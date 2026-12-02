@@ -993,6 +993,9 @@ def validate(pack=None, changes="load", final=False, repo=REPO):
         add("schema/platform_changes.yaml does not exist")
     else:
         problems.extend(_validate_changes(changes, schema))
+        for where, rid in change_requirement_ids(changes):
+            if str(rid).startswith("N-") and rid not in req_ids:
+                add(f"platform_changes.{where}: {rid} is not a requirement row of the pack")
     return problems
 
 
@@ -1296,6 +1299,76 @@ def _validate_changes(changes, schema):
     for where, text in _walk_strings(changes):
         if re.search(r"(?<!\d)\d{9,}(?!\d)", text):
             add(f"platform_changes{where}: a digit string of 9 or more is in the public change set")
+    out.extend(_changes_say_why(changes))
+    return out
+
+
+REQ_ID_RE = re.compile(r"(R|N)-[A-Z]{2}-\d{2}")
+
+
+def _changes_say_why(changes):
+    """Every rename, new table, view and proposal of the change set says why and names the requirement row it serves
+    (a live id R-.. or a row of the pack N-..; validate() checks that an N- id is a row of the pack)."""
+    out = []
+    add = out.append
+
+    def reqs(where, e):
+        ids = (e or {}).get("requirements")
+        if not ids or not isinstance(ids, list):
+            add(f"{where}: requirements is missing (the row or rows the change serves)")
+            return
+        for i in ids:
+            if not REQ_ID_RE.fullmatch(str(i)):
+                add(f"{where}: requirement id {i} is not R-XX-nn or N-XX-nn")
+
+    tn = changes.get("team_neutral") or {}
+    reqs("platform_changes.team_neutral", tn)
+    for t, entries in (tn.get("other_renames") or {}).items():
+        for e in entries or []:
+            if not (e or {}).get("why") or not (e or {}).get("to"):
+                add(f"platform_changes.team_neutral.other_renames.{t}.{(e or {}).get('column')}: needs to and why")
+    for t, spec in (changes.get("new_tables") or {}).items():
+        if not (spec or {}).get("why"):
+            add(f"platform_changes.new_tables.{t}: why is missing")
+        reqs(f"platform_changes.new_tables.{t}", spec)
+    for t, entries in (changes.get("column_additions") or {}).items():
+        for c in entries or []:
+            reqs(f"platform_changes.column_additions.{t}.{(c or {}).get('column')}", c)
+    for v, spec in (changes.get("views") or {}).items():
+        if not (spec or {}).get("why"):
+            add(f"platform_changes.views.{v}: why is missing")
+        reqs(f"platform_changes.views.{v}", spec)
+    for block in ("harness_proposals", "state_machine_proposals"):
+        for e in changes.get(block) or []:
+            where = f"platform_changes.{block}.{(e or {}).get('id')}"
+            for k in ("id", "file", "change"):
+                if not (e or {}).get(k):
+                    add(f"{where}: {k} is missing")
+            reqs(where, e)
+    for e in changes.get("requirement_text_fixes") or []:
+        if not REQ_ID_RE.fullmatch(str((e or {}).get("row", ""))) or not (e or {}).get("fix"):
+            add(f"platform_changes.requirement_text_fixes: an entry needs row (a requirement id) and fix")
+    for e in changes.get("follow_ups") or []:
+        for k in ("id", "from", "owner", "work"):
+            if not (e or {}).get(k):
+                add(f"platform_changes.follow_ups.{(e or {}).get('id')}: {k} is missing")
+    return out
+
+
+def change_requirement_ids(changes):
+    """Every requirement id the change set names, with where: [(where, id)]."""
+    out = []
+    tn = (changes or {}).get("team_neutral") or {}
+    out += [("team_neutral", i) for i in tn.get("requirements") or []]
+    for section in ("new_tables", "views"):
+        for name, spec in ((changes or {}).get(section) or {}).items():
+            out += [(f"{section}.{name}", i) for i in (spec or {}).get("requirements") or []]
+    for t, entries in ((changes or {}).get("column_additions") or {}).items():
+        for c in entries or []:
+            out += [(f"column_additions.{t}.{(c or {}).get('column')}", i) for i in (c or {}).get("requirements") or []]
+    for block in ("column_redefinitions", "harness_proposals", "state_machine_proposals"):
+        for e in (changes or {}).get(block) or []:
+            out += [(f"{block}.{(e or {}).get('id') or (e or {}).get('column')}", i) for i in (e or {}).get("requirements") or []]
     return out
 
 
