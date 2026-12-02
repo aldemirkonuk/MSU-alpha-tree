@@ -41,7 +41,7 @@ def test_full_config_has_no_swaps(scene):
     for mode in ("live", "offline"):
         m = metrics.identity_metrics(d, res[mode].label, info["in_fov"], d.dt)
         assert m["swap_events"] == 0, (mode, m["confusion_pairs"])
-        assert m["coverage"] > 0.2
+        assert m["coverage"] > 0.1  # sanity floor (0.2 before the evidence batch of review round 2, which costs coverage: RV-27 to RV-32)
         assert metrics.invariant_breaks(d, res[mode].label, g.cand) == {"inv1_duplicates": 0, "inv3_outside_lineup": 0}
 
 

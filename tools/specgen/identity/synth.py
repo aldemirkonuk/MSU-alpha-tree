@@ -11,7 +11,10 @@ import numpy as np
 from obsmodel import COURT_L, COURT_W, Truth
 
 DT = 0.04
-JERSEYS = [["0", "1", "3", "11", "23", "35", "5"], ["2", "4", "10", "12", "21", "33", "44"]]
+# No one-digit number is a digit of a teammate's two-digit number and no two numbers of a team are one confusable digit
+# apart: full reads alone can then tell every pair apart (REPEATED READ and TRUNCATION, YAML jersey model). Tests of
+# those two rules pass their own numbers.
+JERSEYS = [["0", "9", "7", "11", "23", "35", "6"], ["8", "5", "10", "12", "21", "33", "44"]]
 POSITIONS = ["G", "G", "F", "F", "C", "G", "F"]
 
 

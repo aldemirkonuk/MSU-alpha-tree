@@ -55,10 +55,29 @@ def test_state_machine_is_closed():
 
 
 def test_every_hard_case_has_a_test():
+    """A hard case names its tests, or says `test: none` with the reason why the harness cannot test it (review round
+    2, TR-10: three hard cases of the requirements were missing from the list with no reason given)."""
     for hc in SPEC["hard_cases"]:
+        if hc["test"] == "none":
+            assert len(str(hc.get("reason", "")).strip()) > 40, hc["id"]
+            continue
+        assert "reason" not in hc, hc["id"]
         names = [n.strip() for n in hc["test"].split(",")]
         for n in names:
             assert re.search(rf"def {n}\(", TESTS), (hc["id"], n)
+    ids = {h["id"] for h in SPEC["hard_cases"]}
+    assert {"HC-orientation", "HC-uniform-variant", "HC-arena-light"} <= ids
+
+
+def test_every_transition_is_named_in_a_test():
+    """TR-10: the YAML said the tests cover every state-machine rule; nothing checked it. Every SM id must appear in the
+    docstring (or, as sm<N>, in the name) of a test function, and the solver must know every state of the YAML."""
+    funcs = re.findall(r'def (test_\w+)\([^)]*\):\n\s+(?:r?"""(.*?)""")?', TESTS, flags=re.S)
+    for t in SPEC["state_machine"]["transitions"]:
+        n = t["id"].split("-")[1]
+        hit = [name for name, doc in funcs if re.search(rf"SM-{n}\b", doc or "") or re.search(rf"sm{n}(?!\d)", name)]
+        assert hit, f"{t['id']} is named in no test"
+    assert idlib.STATES == list(SPEC["state_machine"]["states"]) and "per_box" in SPEC["state_machine"]
 
 
 def test_acceptance_refers_to_defined_metrics():
@@ -150,3 +169,135 @@ def test_review_round_2_purity_batch_recorded():
     assert {"PW-5", "PW-6", "PW-7"} <= pw
     j = next(x for x in SPEC["journal"] if x["version"] == "0.2.0")
     assert any("purity" in c.lower() for c in j["changes"])
+
+
+def test_review_round_2_evidence_batch_recorded():
+    """Evidence-model and open-world batch (RV-27 to RV-36): the rules exist in the YAML text, their parameters are in
+    the right blocks, the state machine, outputs, metrics and acceptance rows follow, and nothing new needs staff data."""
+    r2 = {x["id"]: x for x in SPEC["review_round_2"]}
+    assert {f"RV-{i}" for i in range(27, 37)} <= set(r2)
+    asg, sc, tr = SPEC["assignment"]["rule"], SPEC["swap_catch"]["rule"], SPEC["tracklets"]["rule"]
+    assert all(k in asg for k in ("NOT IN THE LINEUP", "LINEUP CONFLICT", "KIT FIT", "BOUNDARY", "HELD", "OWN-CUE SUPPORT over the roster"))
+    assert "dummy labels with score log(dummy_eps) absorb the extras" not in asg          # the closed world is gone
+    assert all(k in sc for k in ("WINDOW ALARM", "WINDOW CHECK")) and "SIGMA ESTIMATE" in tr
+    jersey = next(c for c in SPEC["cues"] if c["id"] == "jersey_number")
+    assert all(k in jersey["model"] for k in ("TRUNCATION", "REPEATED READ")) and "OWN TORSO" in jersey["validity"]
+    assert "number_in_torso_ios" in SPEC["production_only_params"] and "number_in_torso_ios" in jersey["params"]
+    for sec, names in (("assignment", ("lineup_conflict_nats", "lineup_conflict_s", "kit_fit_nats", "app_fit_min", "boundary_band_m",
+                                       "boundary_jersey_nats", "court_length_m", "court_width_m")),
+                       ("swap_catch", ("alarm_window_s", "alarm_window_nats")), ("tracklets", ("sigma_est_scale", "sigma_est_max_m")),
+                       ("cue_common", ("evidence_derate", "derate_tolerance"))):
+        for name in names:
+            assert name in SPEC[sec]["params"], name
+    assert all(k in jersey["params"] for k in ("e_trunc", "p_repeat_misread"))
+    P = idlib.P
+    assert P["sighting_gap_s"] >= 1.0 and 0 < P["p_repeat_misread"] <= 0.5 and P["dummy_eps"] >= 1e-2
+    assert P["sighting_cap_nats"] - __import__("math").log(P["p_repeat_misread"]) < P["twin_jersey_nats"] + 1  # two agreeing views never lock a twin
+    assert P["own_margin_nats"] >= 6.0 and P["evidence_derate"] <= 0.25
+    assert abs(P["court_length_m"] - 28.65) < 0.01 and abs(P["court_width_m"] - 15.24) < 0.01  # metres, the court of named_spots
+    sm = {t["id"]: t for t in SPEC["state_machine"]["transitions"]}
+    assert sm["SM-11"]["to"] == "ALARM" and "LINEUP CONFLICT" in sm["SM-11"]["when"] and "WINDOW ALARM" in sm["SM-7"]["when"]
+    assert "reserved" in SPEC["state_machine"]["states"]["HELD"]
+    out = SPEC["outputs"]
+    assert "lineup_conflict" in str(out["switch_log"]["fields"]) and "window_alarm" in str(out["switch_log"]["fields"])
+    assert "must be 1.0" not in out["per_possession"]["rule"] and "lineup_conflicts" in str(out["per_possession"]["fields"])
+    assert "forced_label_reliability" in {m["id"] for m in SPEC["metrics"]}
+    acc = {a["id"]: a for a in SPEC["acceptance"]}
+    assert acc["ACC-8"]["metric"] == "forced_label_reliability" and "ACC-H5" in acc
+    assert not any("ShotTracker" in str(acc[i]) for i in ("ACC-8", "ACC-H3", "ACC-H5"))  # lead note: no staff data
+    prof = SPEC["harness"]["cue_profiles"]
+    assert {"hard_uncalibrated", "good_all_ml"} <= set(prof)
+    assert prof["hard"]["assigner_overrides"]["kappa_app"] < P["kappa_app"] and prof["hard_uncalibrated"]["assigner_overrides"] == {}
+    assert "refit on MSU crops (the harness uses the simulator" not in SPEC_TEXT            # ST-3: the sentence that removed the margin
+    assert "evidence_derate" in SPEC["harness"]["calibration_note"] or "EVIDENCE DE-RATE" in SPEC["harness"]["calibration_note"]
+    hc = {h["id"] for h in SPEC["hard_cases"]}
+    assert {"HC-same-kit-non-player", "HC-colour-run", "HC-truncated-number", "HC-neighbour-number", "HC-held-label"} <= hc
+    assert {"PW-9", "PW-10", "PW-11", "PW-12", "PW-13"} <= {x["id"] for x in SPEC["planned_work"]}
+    j = next(x for x in SPEC["journal"] if x["version"] == "0.2.0")
+    assert any("open-world" in c for c in j["changes"])
+
+
+def test_review_round_2_outputs_batch_recorded():
+    """Review round 2, batch B (metrics, acceptance honesty, outputs, tests, research text; RV-37 onward) and the owner
+    decisions of 11 Nov 2026: what the YAML must say after it."""
+    r2 = {x["id"]: x for x in SPEC["review_round_2"]}
+    assert {f"RV-{i}" for i in range(37, 50)} <= set(r2)
+    acc = {a["id"]: a for a in SPEC["acceptance"]}
+    # every acceptance row of the gold sample names the requirement rows it answers; nothing depends on staff data
+    for i in ("ACC-1", "ACC-2", "ACC-3", "ACC-4", "ACC-5", "ACC-6", "ACC-7", "ACC-8", "ACC-9", "ACC-10", "ACC-C1"):
+        assert acc[i].get("requirement_ids"), i
+        assert "ShotTracker" not in str(acc[i]), i
+    assert "ShotTracker ids" not in SPEC["gold_sample"]["plan"].split("no row depends on")[0]
+    assert "Hand labels alone" in SPEC["gold_sample"]["plan"] and "never along a chain of the system" in SPEC["gold_sample"]["plan"]
+    # owner decision 11 Nov 2026: 0 wrong locked labels plus a coverage figure; coverage rows report, they do not gate
+    assert "11 Nov 2026" in SPEC["requirement"]["zero_swaps"]
+    for i in ("ACC-3", "ACC-4", "ACC-6"):
+        assert acc[i]["threshold"].startswith("reported") and acc[i].get("reachable_at"), i
+    assert acc["ACC-4"]["metric"] == "coverage_of_view" and "in view" in acc["ACC-5"]["threshold"]
+    assert "== 0" in acc["ACC-1"]["threshold"] and "upper bound" in acc["ACC-1"]["threshold"]
+    assert acc["ACC-2"]["threshold"].startswith("<= 1")              # the owner has not answered OQ-10: unchanged
+    oq = {q["id"]: q for q in SPEC["open_questions"]}
+    assert {"OQ-10", "OQ-11", "OQ-12"} <= set(oq) and "Recommendation" in oq["OQ-10"]["question"]
+    # requirement map: every identity row of the live requirements (R-ID-01 .. R-ID-16) is mapped or out of scope
+    rm = {x["id"]: x for x in SPEC["requirement_map"]}
+    assert {f"R-ID-{i:02d}" for i in range(1, 17)} <= set(rm)
+    for x in SPEC["requirement_map"]:
+        assert set(x["acceptance"]) <= set(acc), x["id"]
+        assert x["acceptance"] or any(k in x["status"] for k in ("out of scope", "dropped", "standing constraint", "outputs.", "reference_pack",
+                                                                 "harness ablation", "open question")), x["id"]
+    used = {r_ for a in SPEC["acceptance"] for r_ in a.get("requirement_ids", [])}
+    assert used <= set(rm), sorted(used - set(rm))
+    live = Path.home() / "MSU-Alpha-3-private/work/live_doc_export_2026-11-11/sections/09_player_identity_and_appearance_layer.md"
+    if live.exists():  # the private working copy of the live requirements, when present
+        assert set(re.findall(r"R-ID-\d\d", live.read_text())) <= set(rm)
+    assert {"R-ID-01", "R-ID-04", "R-ID-06"} <= {x["id"] for x in SPEC["requirement_proposals"]}
+    assert not re.search(r"requirements? lines? \d", SPEC_TEXT)        # rows are cited by id, never by line number
+    # owner decisions 11 Nov 2026: no headshots, no protective equipment, staff items excluded
+    rp = SPEC["reference_pack"]
+    assert "headshot_ref" not in rp["per_player_season"]["fields"]
+    card = rp["per_player_game_card"]["fields"]
+    assert not {"sleeve", "tape_or_wrist", "tights_or_knee_sleeve"} & set(card)
+    assert {"headshot", "protective_equipment"} <= set(SPEC["forbidden_cues"])
+    items = {x["id"]: x for x in SPEC["open_items"]}
+    for i in ("AI-1", "AI-2"):
+        assert items[i]["status"].startswith("no response from MSU staff as of 11 Nov 2026; excluded for now; tracked"), i
+    assert not {"ACC-1", "ACC-P1", "gold_sample"} & set(items["AI-1"]["feeds"])
+    # metrics and parameters
+    mids = {m["id"] for m in SPEC["metrics"]}
+    assert {"coverage_of_view", "coverage_by_context", "amb_share", "time_to_restore_after_cut", "candidate_recall", "live_catch",
+            "review_load"} <= mids
+    ttr = next(m for m in SPEC["metrics"] if m["id"] == "time_to_reconfirm")["definition"]
+    assert "censored" in ttr and "ALL" in ttr
+    assert not {"candidate_min_p", "review_hold_s", "calibration_slack"} & set(SPEC["production_only_params"])
+    P = idlib.P
+    assert P["calibration_edges"][0] == P["p_unlock"] and P["review_chain_s"] < P["review_hold_s"]
+    assert "oracle_cues" in SPEC["harness"]["cue_profiles"]
+    # outputs: candidate lists, lock state, every log kind, the tables proposal (no schema file edited)
+    out = SPEC["outputs"]
+    assert "candidates_open" in str(out["per_frame"]["fields"]) and "candidates_open" in str(out["live_panel"]["fields"])
+    for k in ("live_vs_offline", "review_hold", "invariant_break", "release_substitution"):
+        assert k in str(out["switch_log"]["fields"]), k
+    tb = out["tables"]
+    assert "Proposal" in tb["status"] and (ROOT / tb["change_set"]).exists() and len(tb["changes"]) >= 6
+    import yaml
+    cs = yaml.safe_load((ROOT / tb["change_set"]).read_text())
+    assert "identity_frames" in cs["new_tables"] and "identity_tier" in str(cs["column_additions"]["player_positions"])
+    assert "CANDIDATE LIST" in SPEC["confidence_and_abstention"]["rule"]
+    # the sentences that differed from the code (TR-11)
+    sm = {t["id"]: t for t in SPEC["state_machine"]["transitions"]}
+    assert "uniform prior" in sm["SM-8"]["when"] and "group child of the encounter" not in sm["SM-8"]["when"]
+    assert "message_leak" in SPEC["chains"]["rule"] and "DUPLICATE GUARD" in SPEC["assignment"]["rule"]
+    assert "class evidence" in SPEC["swap_catch"]["rule"] and "review_chain_s" in SPEC["swap_catch"]["rule"]
+    assert "(1 - outlier_h)" in SPEC["assignment"]["params"]["confusable_rate"]["why"]
+    assert "each side" in next(c for c in SPEC["cues"] if c["id"] == "lineup")["params"]["sub_window_s"]["unit"]
+    # research text
+    refs = " ".join(x["ref"] for x in SPEC["research"]["sources"])
+    assert all(k in refs for k in ("Yamada", "GTA", "SportsMOT", "Sony", "SkillCorner", "Balaji", "Golovkin"))
+    assert "themoonlight" not in SPEC_TEXT and "do not publish their identity methods" not in SPEC["research"]["summary"]
+    pw = {x["id"]: x for x in SPEC["planned_work"]}
+    for text in (SPEC["requirement"]["recording_standard"]["why"], pw["PW-1"]["why"]):   # SOTA-12: what 60 fps does and does not
+        assert "doubles jersey-read chances" not in text and "twice the frames per jersey" not in text
+        assert "does not by itself double" in text
+    assert {"PW-14", "PW-15", "PW-16", "PW-17"} <= set(pw) and "coverage/" in pw["PW-16"]["measure"]
+    j = next(x for x in SPEC["journal"] if x["version"] == "0.2.0")
+    assert any("Outputs and honesty batch" in c for c in j["changes"])

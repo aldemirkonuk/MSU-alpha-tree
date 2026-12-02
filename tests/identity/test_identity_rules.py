@@ -22,15 +22,21 @@ from synth import DT, QUIET, make_truth, quiet_profile  # noqa: E402
 
 SIGMA = 0.1
 ALL = ["team", "jersey", "appearance", "height", "gait"]
+# The synthetic scenes use the jersey as a decisive cue to drive the state machine, and their reads are never wrong.
+# In this test world a repeated read is therefore independent (p_repeat_misread 0.02: a repeat adds 3.9 nats, so two
+# agreeing views lock as they did before review round 2). With the YAML value 0.5 a repeat adds 0.69 nats and five
+# agreeing views are needed with team colour and jersey only; the tests of the REPEATED READ, TRUNCATION and view rules
+# below run with the YAML values (prm=idlib.P).
+INDEP = dict(idlib.P, p_repeat_misread=0.02)
 
 
-def run_scene(truth, cues=ALL, opts=None, prof=None, sigma=SIGMA, seed=3, **cfg_kw):
+def run_scene(truth, cues=ALL, opts=None, prof=None, sigma=SIGMA, seed=3, prm=None, **cfg_kw):
     o = dict(QUIET)
     o.update(opts or {})
     d, g, info = observe(truth, prof or quiet_profile(), sigma, np.random.default_rng(seed), o)
     cfg = {"tracklets": "pure", "cues": cues, "lineup": True, "abstain": True, "alarms": True, "splits": True}
     cfg.update(cfg_kw)
-    res = idlib.run(d, g, cfg, sigma)
+    res = idlib.run(d, g, cfg, sigma, prm or INDEP)
     return d, g, info, res
 
 
@@ -51,16 +57,20 @@ def labels_of(d, r, p, t0, t1):
     return r.label[m]
 
 
-def reads(t0, t1, num):
-    """Two sightings 0.6 s apart: one sighting alone never locks (sighting_cap_nats)."""
-    return [(t0, t1, num), (t0 + 0.6, t1 + 0.6, num)]
+STEP = 1.5  # s between the starts of two views (the gap between their reads must exceed sighting_gap_s 1.0 s)
+
+
+def reads(t0, t1, num, n=2):
+    """Two views of the jersey 1.5 s apart (the second ends at t1 + 1.5 s). One view never locks (sighting_cap_nats).
+    The 0.1.1 helper gave two sightings 0.6 s apart; those are one view now (sighting_gap_s 1.0 s, review round 2)."""
+    return [(t0 + i * STEP, t1 + i * STEP, num) for i in range(n)]
 
 
 # Scenes run in the free area x < 15 m, y > 12.5 m (synth's default spots are elsewhere, > 2.5 m away).
 # a cross of two teammates: 0 runs right along y = 13.2, 1 runs left along y = 13.5, they pass at t ~ 4.5 s
 Y0 = 13.2
 CROSS = {0: [(0, 6, Y0), (3, 6, Y0), (6, 12, Y0), (12, 12, Y0)], 1: [(0, 12, Y0 + 0.3), (3, 12, Y0 + 0.3), (6, 6, Y0 + 0.3), (12, 6, Y0 + 0.3)]}
-JERSEY = {0: "0", 1: "1", 2: "3", 3: "11", 4: "23", 7: "2", 8: "4", 9: "10", 10: "12", 11: "21"}
+JERSEY = {0: "0", 1: "9", 2: "7", 3: "11", 4: "23", 7: "8", 8: "5", 9: "10", 10: "12", 11: "21"}
 
 
 # --------------------------------------------------------------------------------------
@@ -72,7 +82,7 @@ def test_sm2_lock_needs_evidence_and_locks_with_it():
     d, g, info, res = run_scene(tr, cues=["team", "jersey"], opts={"jersey_schedule": sched})
     assert_no_swaps(d, g, res)
     assert np.all(labels_of(d, res["live"], 0, 0.0, 0.9) == idlib.HOLD)  # nothing before the first read
-    assert np.all(labels_of(d, res["live"], 0, 2.2, 6.0) == 0)  # locked after two sightings, kept to the end
+    assert np.all(labels_of(d, res["live"], 0, 3.0, 6.0) == 0)  # locked after two views, kept to the end
     assert np.all(labels_of(d, res["offline"], 0, 0.0, 6.0) == 0)  # offline: the whole chain
 
 
@@ -84,7 +94,7 @@ def test_sm2_elimination_alone_never_locks():
     assert_no_swaps(d, g, res)
     for mode in ("live", "offline"):
         assert np.all(labels_of(d, res[mode], 4, 0, 6) == idlib.HOLD)
-        assert np.all(labels_of(d, res[mode], 1, 2.2, 6) == 1)
+        assert np.all(labels_of(d, res[mode], 1, 3.0, 6) == 1)
 
 
 def test_sm3_continuation_reconfirms():
@@ -93,23 +103,23 @@ def test_sm3_continuation_reconfirms():
     team colour and jersey only every teammate is a confusable pair, so two sightings), labelled again right after.
     Replaces test_sm3_unique_continuation_inherits_lock (0.1.1 joined the two and kept the lock)."""
     tr = make_truth(6, {0: [(0, 4, Y0), (6, 12, Y0)]})
-    sched = {0: reads(0.5, 0.8, "0") + reads(4.0, 4.3, "0")}
+    sched = {0: reads(0.5, 0.8, "0") + reads(3.5, 3.8, "0")}
     o = dict(QUIET, jersey_schedule=sched)
     d, g, info = observe(tr, quiet_profile(), SIGMA, np.random.default_rng(3), o)
     gapf = (d.src == 0) & (d.frame >= 75) & (d.frame < 79)  # 4 missing frames at 3.0 s
     keep = ~gapf
     d2 = idlib.Dets(d.dt, d.n_frames, d.frame[keep], d.xy[keep], d.src[keep], d.nocue[keep], d.cls_obs[keep], d.jersey[keep],
                     d.emb[keep], d.height[keep], d.gait[keep], d.cut, d.fov)
-    res = idlib.run(d2, g, {"tracklets": "pure", "cues": ["team", "jersey"]}, SIGMA)
+    res = idlib.run(d2, g, {"tracklets": "pure", "cues": ["team", "jersey"]}, SIGMA, INDEP)
     assert_no_swaps(d2, g, res)
     r = res["live"]
     ch = np.unique(r.det_chain[d2.src == 0])
     assert len(ch) == 2, "the drop-out ends the chain; nothing is joined"
     first, second = sorted(ch, key=lambda c: d2.frame[r.chains[c].dets[0]])
     assert r.chains[second].kind == "group" and r.chains[second].parents == [first]
-    assert np.all(labels_of(d2, r, 0, 1.5, 2.9) == 0)
-    assert np.all(labels_of(d2, r, 0, 3.2, 3.9) == idlib.HOLD)  # RECONFIRM: the parent's label is a prior only
-    assert np.all(labels_of(d2, r, 0, 5.0, 6.0) == 0)  # own cues at 4.0 and 4.6 s -> locked again
+    assert np.all(labels_of(d2, r, 0, 2.5, 2.9) == 0)
+    assert np.all(labels_of(d2, r, 0, 3.2, 3.4) == idlib.HOLD)  # RECONFIRM: the parent's label is a prior only
+    assert np.all(labels_of(d2, r, 0, 5.5, 6.0) == 0)  # own cues at 3.5 and 5.0 s -> locked again
 
 
 def hijack_scene(seed, gap, dist):
@@ -131,7 +141,7 @@ def test_continuation_of_another_person_is_not_labelled(gap, dist):
     for cues in (["team", "jersey"], ALL):
         for seed in (0, 1, 2):
             d, g = hijack_scene(seed, gap, dist)
-            res = idlib.run(d, g, {"tracklets": "pure", "cues": cues}, SIGMA)
+            res = idlib.run(d, g, {"tracklets": "pure", "cues": cues}, SIGMA, INDEP)
             assert_no_swaps(d, g, res)
             for mode in ("live", "offline"):
                 assert not np.any(res[mode].label[d.src == 1] == 0), (cues, seed, mode)
@@ -141,13 +151,13 @@ def test_continuation_of_another_person_is_not_labelled(gap, dist):
 
 def test_crossing_reconfirmed_by_jersey():
     tr = make_truth(12, CROSS)
-    sched = {0: reads(1.0, 1.3, "0") + reads(8.0, 8.3, "0"), 1: reads(1.0, 1.3, "1") + reads(9.0, 9.3, "1")}
+    sched = {0: reads(1.0, 1.3, "0") + reads(8.0, 8.3, "0"), 1: reads(1.0, 1.3, "9") + reads(9.0, 9.3, "9")}
     d, g, info, res = run_scene(tr, cues=["team", "jersey"], opts={"jersey_schedule": sched})
     assert_no_swaps(d, g, res)
     live = res["live"]
     assert np.all(labels_of(d, live, 0, 6.5, 7.9) == idlib.HOLD)  # RECONFIRM: no label until a cue says who
-    assert np.all(labels_of(d, live, 0, 9.1, 12) == 0)
-    assert np.all(labels_of(d, live, 1, 10.1, 12) == 1)
+    assert np.all(labels_of(d, live, 0, 10.0, 12) == 0)
+    assert np.all(labels_of(d, live, 1, 11.0, 12) == 1)
     kinds = {live.chains[c].kind for c in np.unique(live.det_chain[d.src == 0])}
     assert "group" in kinds
     # offline frame matching: one read after the crossing labels the whole post-crossing chain
@@ -156,13 +166,13 @@ def test_crossing_reconfirmed_by_jersey():
 
 def test_crossing_without_evidence_holds():
     tr = make_truth(12, CROSS)
-    sched = {0: reads(1.0, 1.3, "0"), 1: reads(1.0, 1.3, "1")}
+    sched = {0: reads(1.0, 1.3, "0"), 1: reads(1.0, 1.3, "9")}
     d, g, info, res = run_scene(tr, cues=["team", "jersey"], opts={"jersey_schedule": sched})
     assert_no_swaps(d, g, res)
     for mode in ("live", "offline"):
         assert np.all(labels_of(d, res[mode], 0, 6.5, 12) == idlib.HOLD)
         assert np.all(labels_of(d, res[mode], 1, 6.5, 12) == idlib.HOLD)
-        assert np.all(labels_of(d, res[mode], 0, 2.2, 2.5) == 0)
+        assert np.all(labels_of(d, res[mode], 0, 3.0, 3.3) == 0)
 
 
 def test_opponent_crossing_resolved_by_team_colour():
@@ -170,7 +180,7 @@ def test_opponent_crossing_resolved_by_team_colour():
     samples only have to not contradict the inherited label)."""
     paths = {0: CROSS[0], 7: CROSS[1]}
     tr = make_truth(12, paths)
-    sched = {0: reads(1.0, 1.3, "0"), 7: reads(1.0, 1.3, "2")}
+    sched = {0: reads(1.0, 1.3, "0"), 7: reads(1.0, 1.3, "8")}
     d, g, info, res = run_scene(tr, cues=ALL, opts={"jersey_schedule": sched})
     assert_no_swaps(d, g, res)
     assert np.mean(labels_of(d, res["offline"], 0, 6.5, 12) == 0) > 0.9
@@ -183,11 +193,11 @@ def test_pileup_group_of_four():
     paths = {p: [(0, *starts[p]), (2, *starts[p]), (4, *pt), (6, *pt), (8, *starts[p]), (12, *starts[p])]
              for p, pt in zip(starts, pts)}
     tr = make_truth(12, paths)
-    sched = {p: reads(0.5, 0.8, JERSEY[p]) + reads(10.0, 10.3, JERSEY[p]) for p in starts}
+    sched = {p: reads(0.5, 0.8, JERSEY[p]) + reads(9.0, 9.3, JERSEY[p]) for p in starts}
     d, g, info = observe(tr, quiet_profile(), SIGMA, np.random.default_rng(3), dict(QUIET, jersey_schedule=sched))
     trks, det_trk, groups = idlib.build_tracklets(d, SIGMA, "pure", None, {"team"})
     assert max((len(v) for v in groups.values()), default=0) >= 3, "the pile-up must form one encounter group"
-    res = idlib.run(d, g, {"tracklets": "pure", "cues": ["team", "jersey"]}, SIGMA)
+    res = idlib.run(d, g, {"tracklets": "pure", "cues": ["team", "jersey"]}, SIGMA, INDEP)
     assert_no_swaps(d, g, res)
     for p in starts:
         assert np.all(labels_of(d, res["live"], p, 11.2, 12) == p)
@@ -197,41 +207,41 @@ def test_same_build_pair_needs_jersey():
     tr = make_truth(12, CROSS)
     prof = quiet_profile()
     cues = ["team", "appearance", "height", "gait"]
-    sched = {0: reads(1.0, 1.3, "0"), 1: reads(1.0, 1.3, "1")}
+    sched = {0: reads(1.0, 1.3, "0"), 1: reads(1.0, 1.3, "9")}
     d, g, info, res = run_scene(tr, cues=cues, prof=prof, opts={"jersey_schedule": sched, "twins": [(0, 1)]})
     assert_no_swaps(d, g, res)
-    sched2 = {0: reads(1.0, 1.3, "0") + reads(8.0, 8.3, "0"), 1: reads(1.0, 1.3, "1") + reads(8.0, 8.3, "1")}
+    sched2 = {0: reads(1.0, 1.3, "0") + reads(8.0, 8.3, "0"), 1: reads(1.0, 1.3, "9") + reads(8.0, 8.3, "9")}
     d, g, info, res = run_scene(tr, cues=cues + ["jersey"], prof=prof, opts={"jersey_schedule": sched2, "twins": [(0, 1)]})
     assert_no_swaps(d, g, res)
-    assert np.all(labels_of(d, res["live"], 0, 9.2, 12) == 0)
+    assert np.all(labels_of(d, res["live"], 0, 10.0, 12) == 0)
 
 
 def test_partial_digit_reads_count():
-    """Only partial reads ('2' of 23): enough among the on-court numbers 0, 1, 3, 11, 23."""
+    """Only partial reads ('2' of 23) in four views: enough among the roster numbers 0, 9, 7, 11, 23, 35, 6."""
     tr = make_truth(6, {4: [(0, 8, Y0), (6, 8, Y0)]})
     code2 = idlib.PARTIAL0 + 2
-    sched = {4: reads(1.0, 1.1, code2) + reads(2.0, 2.1, code2) + reads(3.0, 3.1, code2) + reads(4.0, 4.1, code2)}
+    sched = {4: reads(0.5, 0.6, code2, n=4)}
     d, g, info, res = run_scene(tr, cues=["team", "jersey"], opts={"jersey_schedule": sched})
     assert_no_swaps(d, g, res)
     assert np.all(labels_of(d, res["offline"], 4, 0, 6) == 4)
 
 
 def test_same_number_both_teams():
-    js = ["0", "1", "3", "11", "23", "35", "5", "0", "4", "10", "12", "21", "33", "44"]  # 0 and 7 both wear 0
+    js = ["0", "9", "7", "11", "23", "35", "6", "0", "5", "12", "13", "21", "33", "44"]  # 0 and 7 both wear 0
     paths = {0: CROSS[0], 7: CROSS[1]}
     tr = make_truth(12, paths, jerseys=js)
     sched = {0: reads(1.0, 1.3, "0") + reads(8.0, 8.3, "0"), 7: reads(1.0, 1.3, "0") + reads(8.0, 8.3, "0")}
     d, g, info, res = run_scene(tr, cues=["team", "jersey"], opts={"jersey_schedule": sched})
     assert_no_swaps(d, g, res)
-    assert np.all(labels_of(d, res["live"], 0, 9.2, 12) == 0)
-    assert np.all(labels_of(d, res["live"], 7, 9.2, 12) == 7)
+    assert np.all(labels_of(d, res["live"], 0, 10.0, 12) == 0)
+    assert np.all(labels_of(d, res["live"], 7, 10.0, 12) == 7)
 
 
 def test_camera_cut_releases_and_reacquires():
     paths = {0: [(0, 6, Y0), (4, 6, Y0), (6, 12, 14.5), (12, 12, 14.5)], 1: [(0, 12, Y0), (4, 12, Y0), (6, 4, 14.0), (12, 4, 14.0)]}
     tr = make_truth(12, paths)
     cut = (int(4.0 / DT), int(6.0 / DT))
-    sched = {0: reads(1.0, 1.3, "0") + reads(9.0, 9.3, "0"), 1: reads(1.0, 1.3, "1") + reads(9.5, 9.8, "1")}
+    sched = {0: reads(1.0, 1.3, "0") + reads(9.0, 9.3, "0"), 1: reads(1.0, 1.3, "9") + reads(9.5, 9.8, "9")}
     d, g, info, res = run_scene(tr, cues=["team", "jersey"], opts={"jersey_schedule": sched, "cut_intervals": [cut]})
     assert_no_swaps(d, g, res)
     live = res["live"]
@@ -241,21 +251,21 @@ def test_camera_cut_releases_and_reacquires():
         if fr.min() >= cut[1]:
             assert c.parents == []
     assert np.all(labels_of(d, live, 0, 6.0, 8.9) == idlib.HOLD)
-    assert np.all(labels_of(d, live, 0, 10.1, 12) == 0)
+    assert np.all(labels_of(d, live, 0, 11.0, 12) == 0)
 
 
 def test_fov_exit_releases():
     paths = {0: [(0, 12, Y0), (2, 12, Y0), (5, 24, 14.5), (7, 24, 14.5), (10, 12, Y0), (14, 12, Y0)]}
     tr = make_truth(14, paths, ball=np.tile([10.0, 7.0], (int(round(14 / DT)) + 1, 1)))
-    sched = {0: reads(0.5, 0.8, "0") + reads(12.0, 12.3, "0")}
+    sched = {0: reads(0.5, 0.8, "0") + reads(11.0, 11.3, "0")}
     d, g, info, res = run_scene(tr, cues=["team", "jersey"], opts={"jersey_schedule": sched, "fov": True})
     assert_no_swaps(d, g, res)
     live = res["live"]
     back = (d.src == 0) & (d.frame >= int(9.0 / DT))
     ch = np.unique(live.det_chain[back])
     assert all(live.chains[c].parents == [] for c in ch), "re-entry starts without parents (released on exit)"
-    assert np.all(labels_of(d, live, 0, 9.0, 11.9) == idlib.HOLD)
-    assert np.all(labels_of(d, live, 0, 13.1, 14) == 0)
+    assert np.all(labels_of(d, live, 0, 9.0, 10.9) == idlib.HOLD)
+    assert np.all(labels_of(d, live, 0, 13.0, 14) == 0)
 
 
 def test_substitution_window():
@@ -265,7 +275,7 @@ def test_substitution_window():
     sched = {4: reads(1.0, 1.3, "23"), 5: reads(9.0, 9.3, "35")}
     d, g, info, res = run_scene(tr, cues=["team", "jersey"], opts={"jersey_schedule": sched})
     assert_no_swaps(d, g, res)
-    assert np.all(labels_of(d, res["live"], 5, 10.1, 14) == 5)
+    assert np.all(labels_of(d, res["live"], 5, 11.0, 14) == 5)
     assert not np.any(res["offline"].label[d.frame >= int(6.0 / DT)] == 4)
 
 
@@ -298,7 +308,7 @@ def test_injected_tracker_swap_is_split_offline():
     tracker swap the motion layer cannot see). Live raises an alarm; offline splits the chain at the encounter."""
     paths = {0: [(0, 1.0, 2.0), (12, 1.0, 14.0)], 1: [(0, 2.2, 2.0), (12, 2.2, 14.0)]}  # side by side, not on one camera ray
     tr = make_truth(12, paths)
-    sched = {p: reads(1.0, 1.3, n) + reads(8.0, 8.3, n) + [(10.0, 10.3, n)] for p, n in ((0, "0"), (1, "1"))}
+    sched = {p: reads(1.0, 1.3, n) + reads(8.0, 8.3, n) + [(10.0, 10.3, n)] for p, n in ((0, "0"), (1, "9"))}
     o = dict(QUIET, jersey_schedule=sched)
     d, g, info = observe(tr, quiet_profile(), SIGMA, np.random.default_rng(3), o)
     k = int(6.0 / DT)
@@ -312,12 +322,15 @@ def test_injected_tracker_swap_is_split_offline():
         tmp = arr[ia].copy()
         arr[ia] = arr[ib]
         arr[ib] = tmp
-    prm = dict(idlib.P, encounter_m=1.5)
+    prm = dict(INDEP, encounter_m=1.5)
     res = idlib.run(d, g, {"tracklets": "pure", "cues": ["team", "jersey"]}, SIGMA, prm)
     off = res["offline"]
     assert wrong(d, off) == 0
     assert any(x["kind"] == "offline_split" for x in off.log)
-    assert any(x["kind"] == "alarm" for x in res["live"].log)
+    # live: the WINDOW ALARM (review round 2, RV-31) fires at the first read after the swap (8.0 s), before the
+    # whole-chain posterior of the old lock falls below p_unlock (the 0.1.1 test asked for kind "alarm")
+    al = [x for x in res["live"].log if x["kind"] in ("alarm", "window_alarm")]
+    assert al and min(x["frame"] for x in al) <= int(8.5 / DT)
     assert np.all(labels_of(d, off, 1, 8.5, 12) == 1)
 
 
@@ -331,7 +344,7 @@ def hand_scene(F, tracks, reads_=None, fov=(-50.0, 80.0), cls_override=None):
     """Detections written by hand: tracks = [(person, {frame: (x, y)})]; team colour read without error unless
     cls_override {(person, frame): class}; jersey reads_ {person: [(f0, f1, number)]}. Cues: team and jersey only."""
     team = np.array([0] * 7 + [1] * 7)
-    js = ["0", "1", "3", "11", "23", "35", "5", "2", "4", "10", "12", "21", "33", "44"]
+    js = ["0", "9", "7", "11", "23", "35", "6", "8", "5", "10", "12", "21", "33", "44"]
     rows = []
     for p_, pts in tracks:
         for f, (x, y) in pts.items():
@@ -371,12 +384,12 @@ def test_hidden_teammate_handover_is_not_labelled():
     t0 = {f: (8.0, 13.5) for f in range(0, 108)}
     t1 = {f: (10.0, 13.5) for f in range(0, 100)}
     t1.update({f: (7.3, 13.5) for f in range(108, F)})
-    d, g = hand_scene(F, [(0, t0), (1, t1)], {1: [(150, 158, "1"), (170, 178, "1")], 0: [(20, 28, "0"), (40, 48, "0")]})
+    d, g = hand_scene(F, [(0, t0), (1, t1)], {1: [(150, 158, "9"), (190, 198, "9")], 0: [(20, 28, "0"), (60, 68, "0")]})
     pure, trks = clean_tracklets_are_pure(d)
     assert pure, "a clean tracklet holds boxes of two people"
-    res = idlib.run(d, g, JCFG, TOLD)
+    res = idlib.run(d, g, JCFG, TOLD, INDEP)
     assert_no_swaps(d, g, res)
-    assert np.all(res["offline"].label[(d.src == 1) & (d.frame >= 180)] == 1)  # the teammate is still re-acquired
+    assert np.all(res["offline"].label[(d.src == 1) & (d.frame >= 200)] == 1)  # the teammate is still re-acquired
 
 
 def test_unresolved_group_resolves_when_the_hidden_member_is_back():
@@ -400,19 +413,19 @@ def test_same_edge_exit_and_entry_is_not_one_tracklet():
     F = 260
     t0 = {f: (15.0 + 0.03 * f, 13.5) for f in range(0, 100)}          # walks right, last box at x = 17.97
     t1 = {f: (17.3 - 0.03 * (f - 100), 13.5) for f in range(100, F)}   # walks left from x = 17.3
-    d, g = hand_scene(F, [(0, t0), (1, t1)], {0: [(5, 13, "0"), (25, 33, "0")], 1: [(200, 208, "1"), (220, 228, "1")]}, fov=(0.0, 18.0))
+    d, g = hand_scene(F, [(0, t0), (1, t1)], {0: [(5, 13, "0"), (45, 53, "0")], 1: [(200, 208, "9"), (240, 248, "9")]}, fov=(0.0, 18.0))
     pure, trks = clean_tracklets_are_pure(d)
     assert pure, "exit and entry at the same edge ended up in one clean tracklet"
     band = idlib.P["edge_band_m"]
     for t in trks:
         if not t.amb:
             assert np.all(d.xy[t.dets, 0] < 18.0 - band + 1e-9), "a clean tracklet has a box inside the edge band"
-    res = idlib.run(d, g, JCFG, TOLD)
+    res = idlib.run(d, g, JCFG, TOLD, INDEP)
     assert_no_swaps(d, g, res)
     r = res["offline"]
     after = np.unique(r.det_chain[(d.src == 1) & (d.frame >= 200)])
     assert all(r.chains[c].parents == [] for c in after if r.chains[c].kind != "amb")
-    assert np.all(r.label[(d.src == 1) & (d.frame >= 230)] == 1)
+    assert np.all(r.label[(d.src == 1) & (d.frame >= 250)] == 1)
 
 
 def test_exit_through_the_edge_band_is_still_an_exit():
@@ -445,7 +458,7 @@ def test_fov_edge_start_next_to_another_player_has_no_parents():
     assert late, "the scene must produce clean tracklets after the entry"
     for c in late:
         assert d.fov[0, 1] - d.xy[c.dets[0], 0] < idlib.P["fov_edge_m"] and c.parents == []
-    res = idlib.run(d, g, JCFG, TOLD)  # pack values: nothing inside the band is ever labelled
+    res = idlib.run(d, g, JCFG, TOLD, INDEP)  # pack values: nothing inside the band is ever labelled
     assert_no_swaps(d, g, res)
     for mode in ("live", "offline"):
         assert np.all(res[mode].label[d.frame > 50] == idlib.HOLD)
@@ -460,12 +473,12 @@ def test_opponent_hidden_behind_a_player_takes_his_box_no_label():
     t0 = {f: (8.0, 13.5) for f in range(0, 107)}
     t7 = {f: (9.6, 13.5) for f in range(0, 100)}
     t7.update({f: (8.6, 13.5) for f in range(107, F)})
-    d, g = hand_scene(F, [(0, t0), (7, t7)], {0: [(20, 28, "0"), (40, 48, "0")]}, cls_override={(7, 109): 0})
+    d, g = hand_scene(F, [(0, t0), (7, t7)], {0: [(20, 28, "0"), (60, 68, "0")]}, cls_override={(7, 109): 0})
     pure, trks = clean_tracklets_are_pure(d)
     assert pure, "the player's clean tracklet continues on the opponent's box"
-    res = idlib.run(d, g, JCFG, TOLD)
+    res = idlib.run(d, g, JCFG, TOLD, INDEP)
     assert_no_swaps(d, g, res)
-    assert np.all(res["live"].label[(d.src == 0) & (d.frame >= 60) & (d.frame < 96)] == 0)  # locked before the encounter
+    assert np.all(res["live"].label[(d.src == 0) & (d.frame >= 70) & (d.frame < 96)] == 0)  # locked before the encounter
 
 
 def official_takeover(n_off, misread_at):
@@ -474,7 +487,7 @@ def official_takeover(n_off, misread_at):
     F = 320
     t0 = {f: (8.0, 13.5) for f in range(F) if not 150 <= f < 150 + n_off}
     tr_ = {f: (8.0, 13.5) for f in range(150, 150 + n_off)}
-    return hand_scene(F, [(0, t0), (-1, tr_)], {0: [(20, 28, "0"), (40, 48, "0")]}, cls_override={(-1, misread_at): 0})
+    return hand_scene(F, [(0, t0), (-1, tr_)], {0: [(20, 28, "0"), (60, 68, "0")]}, cls_override={(-1, misread_at): 0})
 
 
 def test_track_jump_to_official_with_one_colour_misread_emits_no_label():
@@ -482,13 +495,13 @@ def test_track_jump_to_official_with_one_colour_misread_emits_no_label():
     (posterior 0.9999) before the 1 s class alarm. COLOUR LATCH: after a box that shows another class the label is
     withheld until colour_latch_n boxes in a row show the chain's class again (offline also before such a box)."""
     d, g = official_takeover(15, 155)
-    res = idlib.run(d, g, JCFG, TOLD)
+    res = idlib.run(d, g, JCFG, TOLD, INDEP)
     for mode in ("live", "offline"):
         assert not np.any(res[mode].label[d.src < 0] >= 0), f"{mode}: label on an official's box"
     assert_no_swaps(d, g, res)
     assert res["live"].stats["latch_hold"] >= 1
     d, g = official_takeover(15, 150)  # the FIRST official box is the misread one: only offline can know (latch before)
-    res = idlib.run(d, g, JCFG, TOLD)
+    res = idlib.run(d, g, JCFG, TOLD, INDEP)
     assert not np.any(res["offline"].label[d.src < 0] >= 0)
 
 
@@ -496,7 +509,7 @@ def test_class_alarm_splits_at_the_first_contradicting_box():
     """ATK-04 (RV-24): with no encounter on record the class alarm used to split at the alarm frame, 1 s after the
     swap. It now splits at the first box of the run of contradicting boxes and logs it."""
     d, g = official_takeover(60, 155)
-    res = idlib.run(d, g, JCFG, TOLD)
+    res = idlib.run(d, g, JCFG, TOLD, INDEP)
     assert_no_swaps(d, g, res)
     al = [x for x in res["live"].log if x["kind"] == "class_alarm"]
     assert len(al) == 1 and al[0]["frame"] > 150 + 5
@@ -521,7 +534,7 @@ def test_foreign_teammate_tail_is_not_labelled_offline():
     s1 = tail[d.frame[tail] == fs + 5]              # ... and the one cue sample among them is his
     assert not np.isnan(d.emb[s1[0], 0])
     d.emb[s1], d.height[s1], d.gait[s1] = g.template[1], g.height_ref[1], g.gait_ref[1]
-    res = idlib.run(d, g, {"tracklets": "pure", "cues": ALL}, SIGMA)
+    res = idlib.run(d, g, {"tracklets": "pure", "cues": ALL}, SIGMA, INDEP)
     off, live = res["offline"], res["live"]
     assert np.all(off.label[tail] == idlib.HOLD) and wrong(d, off) == 0
     body = off.label[(d.src == 0) & (d.frame >= 100) & (d.frame <= fs)]
@@ -631,12 +644,12 @@ def test_od8_probable_tier_never_changes_locked_labels():
     """The probable tier is a separate output: switching it off (p_probable > 1) leaves every locked label identical, and
     a probable label never repeats a locked or another probable label in a frame."""
     tr = make_truth(8, CROSS)
-    sched = {0: [(1.0, 1.3, "0")], 1: reads(0.5, 0.8, "1") + [(7.0, 7.3, "1")]}
+    sched = {0: [(1.0, 1.3, "0")], 1: reads(0.5, 0.8, "9") + [(7.0, 7.3, "9")]}
     o = dict(QUIET, jersey_schedule=sched)
     d, g, info = observe(tr, quiet_profile(), SIGMA, np.random.default_rng(3), o)
     cfg = {"tracklets": "pure", "cues": ["team", "jersey"], "lineup": True, "abstain": True, "alarms": True, "splits": True}
-    on = idlib.run(d, g, cfg, SIGMA)
-    off = idlib.run(d, g, cfg, SIGMA, dict(idlib.P, p_probable=1.1))
+    on = idlib.run(d, g, cfg, SIGMA, INDEP)
+    off = idlib.run(d, g, cfg, SIGMA, dict(INDEP, p_probable=1.1))
     for mode in ("live", "offline"):
         assert np.array_equal(on[mode].label, off[mode].label)
     assert np.all(off["offline"].probable == idlib.HOLD)
@@ -650,19 +663,26 @@ def test_od8_probable_tier_never_changes_locked_labels():
 # ---- review round 2 (RV-15, RV-16): jersey reads are not independent after 0.2 s, and a two-digit number is read as one digit.
 # Both scenes fail on the 0.2.0 harness-batch rules (the wrong label is emitted, live and offline); the assigner batch that
 # changes the jersey rules must make them pass and then remove the xfail marks.
-@pytest.mark.xfail(strict=True, reason="RV-15 / SOTA-01: two reads 0.3 s apart count as two independent sightings and lock the misread number")
 def test_repeated_misread_within_one_view_never_locks():
     """One view of the jersey of player 4 (number 23), interrupted for 0.3 s, misread both times as 11 (player 3, a
     teammate on the floor). Jersey and team colour only: the wrong label must never be emitted."""
     tr = make_truth(12.0, paths={4: [(0, 5.0, 13.2)]})
-    d, g, info, res = run_scene(tr, cues=["team", "jersey"], opts={"jersey_schedule": {4: [(3.0, 3.2, "11"), (3.5, 3.7, "11")]}})
+    d, g, info, res = run_scene(tr, cues=["team", "jersey"], opts={"jersey_schedule": {4: [(3.0, 3.2, "11"), (3.5, 3.7, "11")]}},
+                                prm=idlib.P)
     assert_no_swaps(d, g, res)
+    for mode in ("live", "offline"):
+        assert np.all(res[mode].label[d.src == 4] == idlib.HOLD), mode
 
 
-@pytest.mark.xfail(strict=True, reason="RV-16 / SOTA-03: a full one-digit read of a two-digit number counts 7.5 nats against the truth and locks the teammate who wears that digit")
+TRUNC_JS = ["0", "1", "3", "11", "23", "35", "5", "2", "4", "10", "12", "21", "33", "44"]  # the 0.1.1 roster: 3 and 23, 1 and 11
+
+
 def test_truncated_read_never_locks_the_one_digit_teammate():
     """Player 4 wears 23; player 2 (number 3) is on the floor. Two full reads '3' on the chain of 23 (one digit hidden,
     not flagged partial): label 3 must never be emitted for him."""
-    tr = make_truth(12.0, paths={4: [(0, 5.0, 13.2)]})
-    d, g, info, res = run_scene(tr, cues=["team", "jersey"], opts={"jersey_schedule": {4: reads(3.0, 3.2, "3")}})
-    assert_no_swaps(d, g, res)
+    tr = make_truth(12.0, paths={4: [(0, 5.0, 13.2)]}, jerseys=TRUNC_JS)
+    for sched in ([(3.0, 3.2, "3"), (3.6, 3.8, "3")], reads(3.0, 3.2, "3", n=5)):  # one view; five views 1.5 s apart
+        d, g, info, res = run_scene(tr, cues=["team", "jersey"], opts={"jersey_schedule": {4: sched}}, prm=idlib.P)
+        assert_no_swaps(d, g, res)
+        for mode in ("live", "offline"):
+            assert np.all(res[mode].label[d.src == 4] == idlib.HOLD), mode

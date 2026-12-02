@@ -24,10 +24,13 @@ SPEC = idlib.SPEC
 STORED = {"good": "8244116ef501c13c", "poor": "7dcd29463a085045", "poor_uncalibrated": "7dcd29463a085045"}  # from the 0.1.1 code
 
 
-def busy_scene():
+ROSTER_011 = ["0", "1", "3", "11", "23", "35", "5", "2", "4", "10", "12", "21", "33", "44"]  # synth numbers of the 0.1.1 code
+
+
+def busy_scene(jerseys=None):
     paths = {0: [(0, 3.0, 13.2), (9, 12.0, 13.2), (20, 4.0, 13.4)], 1: [(0, 12.0, 13.5), (9, 3.0, 13.5), (20, 11.0, 13.3)],
              7: [(0, 5.0, 12.8), (10, 10.0, 13.4), (22, 5.0, 13.0)]}
-    return make_truth(30.0, paths=paths, off={5: [(0.0, 15.0)], 4: [(15.0, 31.0)]}, gaps=(15.0,))
+    return make_truth(30.0, paths=paths, off={5: [(0.0, 15.0)], 4: [(15.0, 31.0)]}, gaps=(15.0,), jerseys=jerseys)
 
 
 def fingerprint(d, g):
@@ -47,8 +50,9 @@ def sim(prof=None, opts=None, seed=5, truth=None, sigma=0.1, prm=None):
 @pytest.mark.parametrize("name", sorted(STORED))
 def test_stored_profiles_reproduce_bit_for_bit(name):
     """The stored cue profiles give exactly the 0.1.1 detections when the box-order shuffle is off: every new error model
-    draws from a side random stream and is off in them."""
-    d, g, _ = observe(busy_scene(), profile(name), 0.3, np.random.default_rng(7), {"shuffle": False})
+    draws from a side random stream and is off in them. The scene keeps the jersey numbers the 0.1.1 synth roster had
+    (the roster of synth.py changed in review round 2; the simulator did not)."""
+    d, g, _ = observe(busy_scene(ROSTER_011), profile(name), 0.3, np.random.default_rng(7), {"shuffle": False})
     assert fingerprint(d, g) == STORED[name]
     opt = set(SPEC["harness"]["cue_profile_options"])
     assert not opt & set(SPEC["harness"]["cue_profiles"][name]), "a stored profile switches a new option on"
@@ -263,3 +267,42 @@ def test_results_carry_spec_version_and_hashes():
     assert harness.spec_hashes() == h
     src = (ROOT / "tools" / "specgen" / "identity" / "harness.py").read_text()
     assert '"spec_version": idlib.SPEC["version"]' in src and "**hashes" in src
+
+
+def test_acc_h4_verdict_is_computed_from_the_results():
+    """RV-23: the page judges ACC-H4 (chain purity) from the per-run rows: met only when every game-run of good and
+    hard is there with 0 swap events on impure chains and 0 labelled foreign boxes; one such box makes it NOT met."""
+    import gen_doc
+
+    def rows(prof, bad=None, seeds=range(1, int(idlib.P["seeds"]) + 1)):
+        return [{"game": gm, "profile": prof, "sigma_p": sg, "seed": sd, "config": "full", "mode": "offline", "swap_events": 0,
+                 "swap_mechanism": {"impure_chain": 1} if bad == "event" and (gm, sg, sd) == ("G1", 0.3, 2) else {},
+                 "impure_labelled_boxes": 3 if bad == "box" and (gm, sg, sd) == ("G2", 0.15, 4) else 0}
+                for gm in ("G1", "G2", "G3") for sg in (0.15, 0.3) for sd in seeds]
+
+    assert gen_doc.purity_verdict({"per_game": rows("good") + rows("hard")}).startswith("met (")
+    assert gen_doc.purity_verdict({"per_game": rows("good") + rows("hard", "box")}).startswith("NOT met")
+    assert gen_doc.purity_verdict({"per_game": rows("good", "event") + rows("hard")}).startswith("NOT met")
+    assert gen_doc.purity_verdict({"per_game": rows("good")}).startswith("not evaluated")           # hard not run
+    assert gen_doc.purity_verdict({"per_game": rows("good", seeds=[1]) + rows("hard")}).startswith("not evaluated")
+    old = [dict(r, impure_labelled_boxes=None) for r in rows("good")]                                 # rows without the metric
+    assert "`good` not run" in gen_doc.purity_verdict({"per_game": old + rows("hard")})
+
+
+def test_acc_h5_verdict_is_computed_from_the_results():
+    """ACC-H5: the page judges the danger rows from the de-rate check the harness writes per detection set: met only
+    when every danger profile was run and derate_ok is false on each of its runs; a danger profile whose assigner
+    turns out to be de-rated makes it NOT met (it is no danger row any more), a missing one leaves it not evaluated."""
+    import gen_doc
+
+    def res(profs, ok=None):
+        cues = [{"profile": p_, "app_derate": 0.2 if p_ == ok else 0.6, "derate_ok": p_ == ok} for p_ in profs for _ in range(3)]
+        rows = [{"config": "full", "profile": p_, "mode": m_, "swap_events": 2} for p_ in profs for m_ in ("offline", "live")]
+        return {"cue_stats_runs": cues, "per_game": rows}
+
+    assert set(gen_doc.DANGER_PROFILES) <= set(idlib.SPEC["harness"]["cue_profiles"])
+    v = gen_doc.danger_verdict(res(gen_doc.DANGER_PROFILES))
+    assert v.startswith("met (") and "derate_ok true in 0 of 3 runs, swap events offline 2, live 2" in v
+    assert gen_doc.danger_verdict(res(gen_doc.DANGER_PROFILES, ok="good_all_ml")).startswith("NOT met")
+    v = gen_doc.danger_verdict(res(gen_doc.DANGER_PROFILES[:2]))
+    assert v.startswith("not evaluated") and "`good_all_ml` not run" in v

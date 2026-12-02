@@ -138,3 +138,46 @@ def test_swap_mechanism_separates_a_foreign_box_from_a_wrong_chain():
     label = np.r_[np.full(n, -1), np.full(n, 3)]             # chain 1 (pure, player 2) labelled 3: a wrong chain
     assert metrics.swap_mechanisms(d, label, cand, team, flags, 0.04, 0, det_chain) == {"other": 1}
     assert metrics.swap_mechanisms(d, label, cand, team, flags, 0.04, 0) == {"other": 1}  # without chains: no attribution
+
+
+def test_forced_label_reliability_counts_withheld_labels_and_can_fail():
+    """Statistics lens 3.2 (RV-32): the calibration table holds emitted labels only (posterior >= p_lock) and cannot fail
+    before a swap is counted. The reliability table scores the forced label of every box, emitted or not."""
+    F = 40
+    frame = np.repeat(np.arange(F), 2)
+    src = np.tile([0, 1], F)
+    d = idlib.Dets(0.04, F, frame, np.zeros((2 * F, 2)), src, np.zeros(2 * F, dtype=bool), np.zeros(2 * F, dtype=np.int64),
+                   np.full(2 * F, -1), None, None, None, np.zeros(F, dtype=bool), np.zeros((F, 2)))
+    best = src.copy()
+    best[src == 1] = 0                      # person 1 is forced to label 0 on every box: wrong, and never emitted
+    post = np.where(src == 0, 0.9995, 0.93)
+    det_chain = src.copy()
+    rel = metrics.forced_label_reliability(d, best, post, det_chain)
+    by = {tuple(b["bin"]): b for b in rel}
+    assert by[(0.9, 0.95)]["boxes"] == F and by[(0.9, 0.95)]["wrong"] == F and by[(0.9, 0.95)]["wrong_chains"] == 1
+    assert by[(0.9, 0.95)]["wrong"] > 2.0 * by[(0.9, 0.95)]["predicted"]   # over-confident: the test fails here
+    assert by[(0.999, 0.9999)]["boxes"] == F and by[(0.999, 0.9999)]["wrong"] == 0
+    label = np.where(post >= idlib.P["p_lock"], best, idlib.HOLD)
+    cal = metrics.calibration(d, label, post)
+    assert sum(b["wrong"] for b in cal) == 0   # the table of emitted labels sees nothing
+
+
+def test_cue_stats_give_the_fitted_concentration():
+    """EVIDENCE DE-RATE (RV-32): the fitted appearance concentration is measured on every run; the assigner's kappa_app
+    must be evidence_derate times it."""
+    import zlib  # noqa: F401
+    from obsmodel import observe, profile
+    from synth import QUIET, make_truth
+    tr = make_truth(30.0)
+    out = {}
+    for name in ("good", "hard", "poor", "poor_uncalibrated", "masked_app", "hard_uncalibrated", "good_all_ml"):
+        prof = profile(name)
+        d, g, info = observe(tr, prof, 0.15, np.random.default_rng(4), dict(QUIET))
+        cs = metrics.cue_stats(d, g, info, ~np.isnan(tr.pos[:, :, 0]))
+        kappa = dict(idlib.P, **(prof.get("assigner_overrides") or {}))["kappa_app"]
+        out[name] = kappa / cs["app_kappa_fit"]
+    lim = idlib.P["evidence_derate"] * (1 + idlib.P["derate_tolerance"])
+    for name in ("good", "hard", "poor", "masked_app"):
+        assert out[name] <= lim * 1.1, (name, out[name])    # short synthetic scene: 10 % slack on the estimate
+    for name in ("poor_uncalibrated", "hard_uncalibrated", "good_all_ml"):
+        assert out[name] > 1.5 * idlib.P["evidence_derate"], (name, out[name])

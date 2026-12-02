@@ -1,0 +1,172 @@
+# Proposed schema changes of the player identity pack (baseline 3, review round 2, 2026-11-11). PROPOSAL; do not treat
+# as schema. Source of every entry: config/identity_pack.yaml 0.2.0 (outputs, reference_pack). No file of
+# schema/tables/ is edited. The requirements session approves; the schema owner merges. Every entry carries
+# "not applied: proposal for the requirements session". Shape as in the sister files (schema/*_changes.yaml), so the
+# views lint can read it. Licence of every column: computed by us; the rows hold ids, times and numbers only.
+version: 0.2.0
+status: proposed (not applied; proposal for the requirements session)
+date: '2026-11-11'
+owner: Mac session for Aldemir (baseline 3 of 8, review round 2, finding TR-03, journal row RV-38)
+pack: config/identity_pack.yaml (outputs.tables)
+reading_order: [column_additions, new_tables, enum_changes, definition_changes, removals]
+design: >-
+  The identity layer emits more than a player id: most player boxes carry HOLD with a candidate list, a lock state and
+  sometimes a flagged probable label that must never feed stats (owner decision OD-8). No proposed table can store
+  that. player_positions requires a player id on every row and has one player_id column, so a HOLD box cannot be
+  written and a probable label written there would feed stats. The fix is one new per-box table for what the identity
+  layer says, a tier column on player_positions so that only locked rows feed player stats, and tables for the logs
+  the reviews and the acceptance rows read. Units: metres, seconds, probabilities in [0, 1].
+
+column_additions:
+  player_positions:
+  - {column: identity_tier, type: 'enum (locked, probable, hold, imputed)', unit: n/a, status: 'not applied: proposal for the requirements session', definition: 'Tier of the identity on this row. Only locked rows feed player-level stats (OD-8). A hold row keeps team and candidates so that counts and spacing can use it.'}
+  - {column: det_id, type: string, unit: n/a, status: 'not applied: proposal for the requirements session', definition: 'Person box of the row (FK detections). Proposed key (video_id, frame_index, det_id), with player_id nullable: a HOLD box has no player id.'}
+  - {column: candidates, type: 'list<string>', unit: n/a, status: 'not applied: proposal for the requirements session', definition: 'Candidate player ids of a hold row (identity_frames.candidates).'}
+  - {column: candidates_open, type: bool, unit: n/a, status: 'not applied: proposal for the requirements session', definition: 'True: the person may be somebody outside the candidate list.'}
+  tracks:
+  - {column: chain_kind, type: 'enum (root, group, split, amb)', unit: n/a, status: 'not applied: proposal for the requirements session', definition: 'Kind of the identity chain: root (no parents), group (child of an encounter group or of one lost chain), split (part after an offline split), amb (encounter segment, never labelled).'}
+  - {column: end_reason, type: 'enum (cut, ambiguous, lost, fov_exit, end)', unit: n/a, status: 'not applied: proposal for the requirements session', definition: 'Why the tracklet ended (identity pack, tracklets.outputs).'}
+  - {column: parent_chain_ids, type: 'list<string>', unit: n/a, status: 'not applied: proposal for the requirements session', definition: 'Chains whose identities form the prior of this chain.'}
+  - {column: encounter_group_id, type: string, unit: n/a, status: 'not applied: proposal for the requirements session', definition: 'Encounter group of an amb segment.'}
+  - {column: n_frames_locked, type: int32, unit: frames, status: 'not applied: proposal for the requirements session', definition: 'Boxes of the chain with a locked label.'}
+  - {column: n_frames_probable, type: int32, unit: frames, status: 'not applied: proposal for the requirements session', definition: 'Boxes of the chain with a probable label only.'}
+  - {column: n_frames_hold, type: int32, unit: frames, status: 'not applied: proposal for the requirements session', definition: 'Boxes of the chain on HOLD.'}
+  - {column: probable_player_id, type: string, unit: n/a, status: 'not applied: proposal for the requirements session', definition: 'Probable label of the chain (offline, flagged; never a stat input).'}
+  appearance_cards:
+  - {column: card_seq, type: int32, unit: n/a, status: 'not applied: proposal for the requirements session', definition: 'Sequence number of the card within the game (a card is refreshed at every substitution entry and after every camera cut). Proposed key (game_id, player_id, card_seq).'}
+  - {column: valid_from_ts_ms, type: int64, unit: ms, status: 'not applied: proposal for the requirements session', definition: 'Video time from which this card applies.'}
+  - {column: game_template_ref, type: string, unit: n/a, status: 'not applied: proposal for the requirements session', definition: 'Reference to the game template (season template plus the first confirmed crops of this game) in the private store.'}
+  identity_confusions:
+  - {column: kind, type: 'enum (alarm, offline_split, live_vs_offline, probable_wrong, a_priori_confusable)', unit: n/a, status: 'not applied: proposal for the requirements session', definition: 'How the pair got on the list: measured (alarm, split, live label replaced offline, wrong probable label) or expected (confusable pair of the reference pack).'}
+
+new_tables:
+  identity_frames:
+    status: 'not applied: proposal for the requirements session'
+    requirement: [R-ID-01, R-ID-03, R-ID-06]
+    grain: one row per person box x run x mode (live or offline)
+    primary_key: [video_id, frame_index, det_id, run_id, mode]
+    why: 'What the identity layer says about a box: label or HOLD, tier, candidates, lock state. No table holds it.'
+    columns:
+    - {column: video_id, type: string, unit: n/a, definition: 'Video file (FK video_files.video_id).'}
+    - {column: frame_index, type: int32, unit: frames, definition: 'Frame of the box.'}
+    - {column: det_id, type: string, unit: n/a, definition: 'Person box (FK detections).'}
+    - {column: run_id, type: string, unit: n/a, definition: 'Processing run (spec version and parameter hash).'}
+    - {column: mode, type: 'enum (live, offline)', unit: n/a, definition: 'Live labels use evidence so far; offline labels the whole chain. Reports read offline.'}
+    - {column: chain_id, type: string, unit: n/a, definition: 'Identity chain of the box.'}
+    - {column: label_player_id, type: string, unit: n/a, definition: 'Locked label; null = HOLD.'}
+    - {column: posterior, type: float32, unit: probability, definition: 'Joint posterior of the label (of the best label when HOLD).'}
+    - {column: tier, type: 'enum (locked, probable, hold)', unit: n/a, definition: 'Only locked feeds stats.'}
+    - {column: probable_player_id, type: string, unit: n/a, definition: 'Probable label (offline only, flagged).'}
+    - {column: probable_posterior, type: float32, unit: probability, definition: 'Its joint posterior.'}
+    - {column: candidates, type: 'list<string>', unit: n/a, definition: 'Candidate list of a HOLD box.'}
+    - {column: candidate_posteriors, type: 'list<float32>', unit: probability, definition: 'Joint marginals of the candidates (team problem boxes).'}
+    - {column: candidates_open, type: bool, unit: n/a, definition: 'True: the person may be outside the list.'}
+    - {column: candidate_kind, type: 'enum (team_problem, group, chain_carry, class_unknown)', unit: n/a, definition: 'Where the list comes from.'}
+    - {column: lock_state, type: 'enum (ENTER, CONFIRMING, LOCKED, HELD, RECONFIRM, ALARM, RELEASED)', unit: n/a, definition: 'State of the chain on this box (live rows only).'}
+    - {column: hold_reason, type: 'enum (class_unsure, below_p_lock, low_margin, no_own_cue_support, merged, alarm, in_group, colour, latch, bracket, kit_fit, boundary, held, window_check)', unit: n/a, definition: 'Why the box is on HOLD (confidence_and_abstention a to m).'}
+    - {column: evidence_by_cue, type: struct, unit: nats, definition: 'Evidence for the label per cue.'}
+    - {column: class_posterior, type: 'list<float32>', unit: probability, definition: 'Team A, team B, official or other.'}
+    - {column: merged_flag, type: bool, unit: n/a, definition: 'Two people in one box, or no cue.'}
+  identity_switch_log:
+    status: 'not applied: proposal for the requirements session'
+    requirement: [R-ID-06, R-ID-11]
+    grain: one row per alarm, release, offline split, live label replaced offline, review trigger or invariant break
+    primary_key: [game_id, run_id, row_seq]
+    why: 'outputs.switch_log: every label change and every review trigger. ACC-2 and ACC-7 read it.'
+    columns:
+    - {column: game_id, type: string, unit: n/a, definition: 'Game key.'}
+    - {column: run_id, type: string, unit: n/a, definition: 'Processing run.'}
+    - {column: row_seq, type: int32, unit: n/a, definition: 'Row number within the run.'}
+    - {column: kind, type: 'enum (alarm, window_alarm, class_alarm, lineup_conflict, release_substitution, offline_split, live_vs_offline, review_hold, invariant_break)', unit: n/a, definition: 'What happened.'}
+    - {column: frame, type: int32, unit: frames, definition: 'First frame of the row.'}
+    - {column: frame_last, type: int32, unit: frames, definition: 'Last frame of the row (runs).'}
+    - {column: split_frame, type: int32, unit: frames, definition: 'Alarms: frame at which the chain was split.'}
+    - {column: restart_frame, type: int32, unit: frames, definition: 'Window alarm: first box whose evidence still counts.'}
+    - {column: chain_id, type: string, unit: n/a, definition: 'Chain of the row (null for a label trigger).'}
+    - {column: from_label, type: string, unit: n/a, definition: 'Label before (live label of a live_vs_offline row).'}
+    - {column: to_label, type: string, unit: n/a, definition: 'Label after (offline label; null = HOLD).'}
+    - {column: evidence_before, type: struct, unit: nats, definition: 'Cue evidence per side before the row.'}
+    - {column: evidence_after, type: struct, unit: nats, definition: 'Cue evidence per side after it.'}
+    - {column: group_members, type: 'list<string>', unit: n/a, definition: 'Identities of the encounter group.'}
+    - {column: review_status, type: 'enum (open, confirmed, corrected, dismissed)', unit: n/a, definition: 'State in the review queue.'}
+  identity_probable_runs:
+    status: 'not applied: proposal for the requirements session'
+    requirement: [R-ID-01]
+    grain: one row per run of probable labels on a chain
+    primary_key: [game_id, run_id, chain_id, frame_start]
+    why: 'outputs.probable_log (OD-8): probable labels are logged apart and never feed stats.'
+    columns:
+    - {column: game_id, type: string, unit: n/a, definition: 'Game key.'}
+    - {column: run_id, type: string, unit: n/a, definition: 'Processing run.'}
+    - {column: chain_id, type: string, unit: n/a, definition: 'Chain.'}
+    - {column: frame_start, type: int32, unit: frames, definition: 'First frame.'}
+    - {column: frame_end, type: int32, unit: frames, definition: 'Last frame.'}
+    - {column: probable_label, type: string, unit: n/a, definition: 'Probable player id.'}
+    - {column: mean_posterior, type: float32, unit: probability, definition: 'Mean joint posterior over the run.'}
+    - {column: review_status, type: 'enum (open, confirmed, corrected, dismissed)', unit: n/a, definition: 'State in the review queue.'}
+  identity_possession_checks:
+    status: 'not applied: proposal for the requirements session'
+    requirement: [R-ID-09]
+    grain: one row per possession
+    primary_key: [game_id, run_id, possession_id]
+    why: 'outputs.per_possession: lineup conflicts and abstention per possession (the check that can see a play-by-play error).'
+    columns:
+    - {column: game_id, type: string, unit: n/a, definition: 'Game key.'}
+    - {column: run_id, type: string, unit: n/a, definition: 'Processing run.'}
+    - {column: possession_id, type: string, unit: n/a, definition: 'Possession.'}
+    - {column: lineup_pbp, type: 'list<string>', unit: n/a, definition: 'Ten ids of the play-by-play lineup.'}
+    - {column: lineup_seen, type: 'list<string>', unit: n/a, definition: 'Labels emitted at least once.'}
+    - {column: lineup_conflicts, type: 'list<struct>', unit: nats, definition: 'Roster players outside the lineup that a chain favours, with the evidence.'}
+    - {column: unexplained_holds_s, type: float32, unit: s, definition: 'HOLD time not explained by an encounter, a merge or a class doubt.'}
+    - {column: abstention_share, type: float32, unit: '1', definition: 'Share of player boxes on HOLD.'}
+  kit_cards:
+    status: 'not applied: proposal for the requirements session'
+    requirement: [R-ID-12]
+    grain: one row per team x game
+    primary_key: [game_id, team_id]
+    why: 'reference_pack.per_team_game_kit has no table.'
+    columns:
+    - {column: game_id, type: string, unit: n/a, definition: 'Game key.'}
+    - {column: team_id, type: string, unit: n/a, definition: 'Team.'}
+    - {column: kit_colour_primary, type: 'Lab colour', unit: n/a, definition: 'Team classifier centre, normalised per arena.'}
+    - {column: kit_colour_secondary, type: 'Lab colour', unit: n/a, definition: 'Trim and numbers.'}
+    - {column: number_colour, type: 'Lab colour', unit: n/a, definition: 'Number detector contrast.'}
+    - {column: uniform_variant, type: 'enum (home_light, road_dark, alternate, throwback)', unit: n/a, definition: 'Uniform of the game.'}
+    - {column: arena_colour_norm, type: '3x3 matrix + offset', unit: n/a, definition: 'Lighting and floor-glare normalisation of the arena.'}
+  identity_packs:
+    status: 'not applied: proposal for the requirements session'
+    requirement: [R-ID-13, R-ID-14]
+    grain: one row per player x season
+    primary_key: [season, player_id]
+    why: 'reference_pack.per_player_season has no table. Private store only; no face data, no headshot.'
+    columns:
+    - {column: season, type: string, unit: n/a, definition: 'Season.'}
+    - {column: player_id, type: string, unit: n/a, definition: 'Roster player.'}
+    - {column: jersey_number, type: string, unit: n/a, definition: 'Official number (00 and 0 differ).'}
+    - {column: listed_height_m, type: float32, unit: m, definition: 'Public roster height.'}
+    - {column: measured_height_m, type: float32, unit: m, definition: 'Median over confirmed upright frames.'}
+    - {column: build_index, type: float32, unit: '1', definition: 'Shoulder width / height from pose.'}
+    - {column: gait_signature_ref, type: string, unit: n/a, definition: 'Reference to the gait vector in the private store.'}
+    - {column: reid_template_ref, type: string, unit: n/a, definition: 'Reference to the appearance template (torso and legs, skin masked) in the private store.'}
+  confusable_pairs:
+    status: 'not applied: proposal for the requirements session'
+    requirement: [R-ID-11]
+    grain: one row per pair of teammates x game
+    primary_key: [game_id, player_id_a, player_id_b]
+    why: 'The per-game confusable pairs of the reference pack (a lock between them needs jersey evidence).'
+    columns:
+    - {column: game_id, type: string, unit: n/a, definition: 'Game key.'}
+    - {column: player_id_a, type: string, unit: n/a, definition: 'First player.'}
+    - {column: player_id_b, type: string, unit: n/a, definition: 'Second player.'}
+    - {column: separation_rate_nats_per_s, type: float32, unit: nats/s, definition: 'Expected soft-cue evidence per second between the two (below confusable_rate: confusable).'}
+
+enum_changes: []
+
+definition_changes:
+- {id: IDC-1, where: track_exits.reentry_matched, change: 'means: the re-entering chain got the stored track as a prior (exit memory), not that it inherited the identity. The identity pack releases an identity on frame exit and re-acquires it by cues (hard case HC-fov; open question OQ-8, planned work PW-8).', status: 'not applied: proposal for the requirements session'}
+- {id: IDC-2, where: 'player_positions primary key and player_id', change: 'key (video_id, frame_index, det_id); player_id nullable (null = HOLD); identity_conf nullable. Alternative: keep the key and write locked rows only, which loses the HOLD boxes that counts and spacing need.', status: 'not applied: proposal for the requirements session'}
+- {id: IDC-3, where: appearance_cards grain, change: 'one row per player x game x card_seq (refreshed at every substitution entry and after every camera cut), not one row per player x game at tip.', status: 'not applied: proposal for the requirements session'}
+
+removals:
+- {id: IDR-1, where: 'appearance_cards: protective-equipment fields (tape, sleeves, braces, wraps)', change: 'not stored: protective equipment is not an identity cue (owner decision 11 Nov 2026; requirement row R-ID-16 dropped).', status: 'not applied: proposal for the requirements session'}
+- {id: IDR-2, where: 'any headshot reference', change: 'not stored anywhere (owner decision 11 Nov 2026).', status: 'not applied: proposal for the requirements session'}

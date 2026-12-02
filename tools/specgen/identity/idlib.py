@@ -9,7 +9,10 @@ Pipeline (each step is a section of the YAML):
     -> evidence    tempered cue log-likelihoods per detection and roster player
     -> solve       per frame and team, the exact joint label posterior under one-person-one-label,
                    with the identity state machine (lock, hold, re-confirm, alarm, release),
-                   live (evidence so far) and offline (whole chain, change-point splits)
+                   live (evidence so far) and offline (whole chain, change-point splits).
+                   The world is open (0.2.0): a NOT IN THE LINEUP label in every team problem, own-cue support and
+                   the twin rule over the whole roster, LINEUP CONFLICT, KIT FIT, BOUNDARY, HELD, WINDOW ALARM (live)
+                   and WINDOW CHECK (offline)
 Every numeric parameter is read from the YAML at import (single source of truth).
 """
 from __future__ import annotations
@@ -133,17 +136,39 @@ def jersey_code_full(num: str) -> int:
     return NUM_INDEX[num]
 
 
-def jersey_ll_table(roster_numbers, e_ocr, share, e_partial):
-    """LL[code, p] for every full code (0..100) and partial code (1000..1009), roster players p."""
+def truncations(num: str):
+    """One-digit numbers a two-digit number reads as when one of its digits is hidden (TRUNCATION, YAML jersey model)."""
+    return sorted(set(num)) if len(num) == 2 else []
+
+
+def read_group(code: int, roster_numbers):
+    """Roster players a read cannot tell apart when it repeats (REPEATED READ, YAML jersey model): the wearer of the
+    read number, the numbers one shape-confusable digit away from it, and for a one-digit read every two-digit number
+    that contains the digit; for a partial digit every number that contains it."""
+    if code >= PARTIAL0:
+        dgt = str(code - PARTIAL0)
+        return [p for p, n in enumerate(roster_numbers) if dgt in n]
+    r = NUMBERS[code]
+    return [p for p, n in enumerate(roster_numbers) if n == r or r in confusables(n) or r in truncations(n)]
+
+
+def jersey_ll_table(roster_numbers, e_ocr, share, e_partial, e_trunc=0.0):
+    """LL[code, p] for every full code (0..100) and partial code (1000..1009), roster players p.
+
+    TRUNCATION: a two-digit number n read as a full one-digit number d (one digit hidden) has P(d | n) = e_trunc /
+    |digits(n)| for each digit d of n, and P(n | n) = 1 - e_ocr - e_trunc."""
     n = len(roster_numbers)
     full = np.zeros((len(NUMBERS), n))
     part = np.zeros((10, n))
     for p, num in enumerate(roster_numbers):
         conf = confusables(num)
-        n_other = len(NUMBERS) - 1 - len(conf)
+        trunc = truncations(num) if e_trunc > 0 else []
+        n_other = len(NUMBERS) - 1 - len(conf) - len(trunc)
         for i, r in enumerate(NUMBERS):
             if r == num:
-                full[i, p] = 1 - e_ocr
+                full[i, p] = 1 - e_ocr - (e_trunc if trunc else 0.0)
+            elif r in trunc:
+                full[i, p] = e_trunc / len(trunc)
             elif r in conf:
                 full[i, p] = e_ocr * share / len(conf)
             else:
@@ -346,7 +371,7 @@ def build_tracklets(d: Dets, sigma_p: float, mode: str = "pure", prm=None, cues=
         if T and M:
             gap = np.array([f - a["last"] for a in act], dtype=float)
             pred = np.array([a["pos"] + a["vel"] * g * dt for a, g in zip(act, gap)])
-            sig = sig0 * (1.0 + 0.5 * (gap - 1.0))
+            sig = sig0 * (1.0 + prm["sigma_gap_growth"] * (gap - 1.0))
             gate = prm["gate_base_m"] * gap + prm["gate_k"] * sig
             C = ((pred[:, None, :] - d.xy[idx][None, :, :]) ** 2).sum(-1)
             feas = C <= gate[:, None] ** 2
@@ -357,7 +382,7 @@ def build_tracklets(d: Dets, sigma_p: float, mode: str = "pure", prm=None, cues=
         elif T:
             gap = np.array([f - a["last"] for a in act], dtype=float)
             pred = np.array([a["pos"] + a["vel"] * g * dt for a, g in zip(act, gap)])
-            sig = sig0 * (1.0 + 0.5 * (gap - 1.0))
+            sig = sig0 * (1.0 + prm["sigma_gap_growth"] * (gap - 1.0))
         bad_pairs, solo_bad, contested, jumped, edged = [], set(), {}, set(), set()
         if pure and T:
             I = np.array(sorted(matched))
@@ -578,7 +603,8 @@ class Chain:
     dets: np.ndarray            # detection indices in frame order
     parents: list               # chain ids whose identities form this chain's mixture prior ([] = uniform)
     enc: list                   # encounter frames (candidate split points)
-    kind: str = "root"          # root | group | split
+    kind: str = "root"          # root | group | split | amb
+    group: list = field(default_factory=list)  # amb segment: chains of the identities that entered its encounter group
 
 
 def link_chains(trks, det_trk, d: Dets, sigma_p, mode="pure", prm=None, groups=None):
@@ -645,6 +671,7 @@ def link_chains(trks, det_trk, d: Dets, sigma_p, mode="pure", prm=None, groups=N
     chains: list[Chain] = []
     tdets = {}
     taken = set()
+    amb_members = {}  # amb chain -> clean tracklets whose identities entered its encounter group (HOLD candidate list)
     for t in order:
         tr = trks[t]
         ps = parents_of[t]
@@ -654,6 +681,7 @@ def link_chains(trks, det_trk, d: Dets, sigma_p, mode="pure", prm=None, groups=N
             chains.append(Chain(cid, None, [], list(tr.enc), "amb"))
             tdets[cid] = list(tr.dets)
             chain_of[t] = cid
+            amb_members[cid] = resolve(groups.get(t, []), tr.end + 1)
             continue
         if mode != "pure":  # naive: nearest free parent, inherit (pure: a continuation is a group child, RECONFIRM)
             free = [u for u in ps if u not in taken and u in chain_of]
@@ -673,6 +701,8 @@ def link_chains(trks, det_trk, d: Dets, sigma_p, mode="pure", prm=None, groups=N
         chain_of[t] = cid
     for c in chains:
         c.dets = np.array(sorted(tdets[c.cid], key=lambda j: d.frame[j]), dtype=np.int64)
+    for cid, tids in amb_members.items():
+        chains[cid].group = sorted({chain_of[u] for u in tids if u in chain_of})
     return chains
 
 
@@ -732,29 +762,46 @@ def own_evidence(d: Dets, g: Game, cues, prm=None):
 
 
 def jersey_evidence(d: Dets, g: Game, chains, cues, prm=None, cap=True):
-    """Jersey LL (D, N): each sighting (run of reads on one chain, gaps <= sighting_gap_s) counts once.
+    """Jersey LL (D, N): each view (run of reads on one chain, gaps <= sighting_gap_s) counts once.
 
-    cap=True limits each sighting's contrast to sighting_cap_nats (used for locking); the uncapped version is
+    cap=True limits each view's contrast to sighting_cap_nats (used for locking); the uncapped version is
     used by the offline change-point test, where more evidence can only add splits (HOLD), never labels.
+    REPEATED READ: a read that an earlier view of the same chain already carried is not independent (a misread
+    persists). It adds nothing between the players of its read group (read_group) and at most repeat_nats =
+    ln(1 / p_repeat_misread) against every other player.
     """
     prm = prm or P
     J = np.zeros((d.n, g.n))
     if "jersey" not in cues:
         return J
-    full, part = jersey_ll_table(g.jersey, prm["e_ocr"], prm["confusable_share"], prm["e_partial"])
+    full, part = jersey_ll_table(g.jersey, prm["e_ocr"], prm["confusable_share"], prm["e_partial"], prm["e_trunc"])
     gapf = max(1, frames(prm["sighting_gap_s"], d.dt))
+    rep_nats = -math.log(prm["p_repeat_misread"])
+    groups = {}
     for c in chains:
         rd = c.dets[d.jersey[c.dets] >= 0]
         if len(rd) == 0:
             continue
         fr = d.frame[rd]
         brk = np.where(np.diff(fr) > gapf)[0] + 1
+        seen = set()
         for run in np.split(rd, brk):
             w = prm["tau_jersey"] / len(run)
-            rows = np.array([full[c_] if c_ < PARTIAL0 else part[c_ - PARTIAL0] for c_ in d.jersey[run]])
-            # one sighting may favour a label by at most sighting_cap_nats (one misread never locks an identity)
+            codes = d.jersey[run]
+            rows = np.array([full[c_] if c_ < PARTIAL0 else part[c_ - PARTIAL0] for c_ in codes])
+            rows = rows - rows.max(1, keepdims=True)
+            # one view may favour a label by at most sighting_cap_nats (one misread never locks an identity)
             if cap:
-                rows = np.maximum(rows - rows.max(1, keepdims=True), -prm["sighting_cap_nats"])
+                rows = np.maximum(rows, -prm["sighting_cap_nats"])
+            for i, c_ in enumerate(codes):
+                c_ = int(c_)
+                if c_ in seen:
+                    if c_ not in groups:
+                        groups[c_] = read_group(c_, g.jersey)
+                    rows[i] = np.maximum(rows[i], -rep_nats)
+                    if len(groups[c_]) > 1:
+                        rows[i, groups[c_]] = rows[i, groups[c_]].max()
+            seen.update(int(c_) for c_ in codes)
             J[run] = w * rows
     return J
 
@@ -799,6 +846,122 @@ class Result:
     det_chain: np.ndarray
     stats: dict
     probable: np.ndarray = None  # (D,) offline-only flagged 'probable' label (OD-8) or HOLD; never part of `label`
+    best: np.ndarray = None      # (D,) forced label of every box that entered a team problem (argmax), emitted or not
+    best_post: np.ndarray = None  # (D,) its joint posterior (metric forced_label_reliability; never an output label)
+    cand: np.ndarray = None      # (D, N) bool: candidate list of the box (OD-10); an emitted label is its own list
+    cand_open: np.ndarray = None  # (D,) bool: the list is open (the person may be somebody outside it)
+    cand_kind: np.ndarray = None  # (D,) index into CAND_KINDS
+    state: np.ndarray = None     # (D,) index into STATES (live only; -1 = no chain)
+
+
+STATES = list(SPEC["state_machine"]["states"])  # ENTER, CONFIRMING, LOCKED, HELD, RECONFIRM, ALARM, RELEASED
+ST = {name: i for i, name in enumerate(STATES)}
+CAND_KINDS = ["label", "team_problem", "group", "chain_carry", "class_unknown"]
+
+
+def candidate_lists(d: Dets, g: Game, chains, det_chain, label, MARG, dmass, in_team, mode, prm=None):
+    """HOLD candidate lists (YAML confidence_and_abstention, OD-10) -> (cand (D, N) bool, open (D,) bool, kind (D,)).
+
+    team_problem: the labels whose joint marginal on this box is >= candidate_min_p; open when the NOT IN THE LINEUP
+    label holds that much too. group (a box of an amb segment): the union of the lists of the chains that entered
+    the encounter group (live: each at its latest team frame so far; offline: over its whole life); open when the
+    group is empty, a member's list is open or missing, a candidate of a listed team or of the box's own colour is
+    not visible anywhere in the frame (the adaptive-leak condition: he may be the one in the box), the box shows a
+    team colour the group does not hold, or the box has no team colour (merged, no-cue, official). chain_carry (a box of a clean chain that
+    did not enter a team problem: merged or no-cue box, colour HOLD, class window, kit fit): the chain's latest list,
+    always open because the box itself was not checked. class_unknown: no list. An emitted label is its own list."""
+    prm = prm or P
+    pmin = prm["candidate_min_p"]
+    D, N = d.n, g.n
+    cand = np.zeros((D, N), dtype=bool)
+    opened = np.zeros(D, dtype=bool)
+    kind = np.full(D, CAND_KINDS.index("class_unknown"), dtype=np.int8)
+    em = label >= 0
+    cand[np.where(em)[0], label[em]] = True
+    kind[em] = CAND_KINDS.index("label")
+    tp = in_team & ~em
+    cand[tp] = MARG[tp] >= pmin
+    opened[tp] = dmass[tp] >= pmin
+    kind[tp] = CAND_KINDS.index("team_problem")
+    # per clean chain: its list along its own boxes (live: latest team frame so far; offline: all its team frames)
+    rows, opens, tfr = {}, {}, {}
+    for c in chains:
+        if c.kind == "amb" or len(c.dets) == 0:
+            continue
+        it = in_team[c.dets]
+        if not it.any():
+            continue
+        js = c.dets[it]
+        if mode == "offline":
+            r_ = (MARG[js] >= pmin).any(0)
+            o_ = bool((dmass[js] >= pmin).any())
+            rows[c.cid], opens[c.cid], tfr[c.cid] = r_[None, :], np.array([o_]), None
+        else:
+            rows[c.cid], opens[c.cid], tfr[c.cid] = MARG[js] >= pmin, dmass[js] >= pmin, d.frame[js]
+        rest = c.dets[~it & ~em[c.dets]]
+        if len(rest) == 0:
+            continue
+        if mode == "offline":
+            cand[rest] = rows[c.cid][0]
+            kind[rest] = CAND_KINDS.index("chain_carry")
+        else:
+            k_ = np.searchsorted(tfr[c.cid], d.frame[rest], side="right") - 1
+            ok = k_ >= 0
+            cand[rest[ok]] = rows[c.cid][k_[ok]]
+            kind[rest[ok]] = CAND_KINDS.index("chain_carry")
+        opened[rest] = True
+
+    def member_list(cid, f, seen):
+        """(list, open) of one group member at frame f; amb members resolve to their own groups."""
+        if cid in seen:
+            return np.zeros(N, dtype=bool), False
+        seen.add(cid)
+        c = chains[cid]
+        if c.kind == "amb":
+            out, op = np.zeros(N, dtype=bool), len(c.group) == 0
+            for m_ in c.group:
+                l_, o_ = member_list(m_, f, seen)
+                out |= l_
+                op |= o_
+            return out, op
+        if cid not in rows:
+            return np.zeros(N, dtype=bool), True  # a member that never entered a team problem: who he is is unknown
+        if mode == "offline":
+            return rows[cid][0], bool(opens[cid][0])
+        k_ = int(np.searchsorted(tfr[cid], f, side="right")) - 1
+        return (rows[cid][k_], bool(opens[cid][k_])) if k_ >= 0 else (np.zeros(N, dtype=bool), True)
+
+    n_cls = np.zeros((d.n_frames, 2), dtype=np.int64)  # boxes of each team colour per frame (who is visible)
+    for t in (0, 1):
+        np.add.at(n_cls[:, t], d.frame[d.cls_obs == t], 1)
+    n_cand = np.stack([(g.cand & (g.team == t)[None, :]).sum(1) for t in (0, 1)], 1)
+    unseen = n_cand > n_cls  # (F, 2): a lineup candidate of the team is not visible anywhere in the frame
+    for c in chains:
+        if c.kind != "amb" or len(c.dets) == 0:
+            continue
+        fr = d.frame[c.dets]
+        if mode == "offline" or not c.group:
+            l_, o_ = member_list(c.cid, int(fr[-1]), set())
+            lists, ops = np.repeat(l_[None, :], len(fr), 0), np.full(len(fr), o_)
+        else:
+            l0, o0 = member_list(c.cid, int(fr[0]), set())
+            l1, o1 = member_list(c.cid, int(fr[-1]), set())
+            if o0 == o1 and np.array_equal(l0, l1):  # the members' lists did not change while the segment ran
+                lists, ops = np.repeat(l0[None, :], len(fr), 0), np.full(len(fr), o0)
+            else:
+                lists, ops = np.zeros((len(fr), N), dtype=bool), np.zeros(len(fr), dtype=bool)
+                for i, f in enumerate(fr):
+                    lists[i], ops[i] = member_list(c.cid, int(f), set())
+        co = d.cls_obs[c.dets]
+        for t in (0, 1):
+            listed = lists[:, g.team == t].any(1)
+            ops = ops | ((listed | (co == t)) & unseen[fr, t])  # somebody of that team is not visible: he may be in the box
+            ops = ops | ((co == t) & ~listed)                   # the box shows a team colour the group does not hold
+        ops = ops | ~lists.any(1) | (co < 0) | (co == OFFICIAL)  # no list, no colour (merged / no-cue box), or not a team colour
+        cand[c.dets], opened[c.dets], kind[c.dets] = lists, ops, CAND_KINDS.index("group")
+    opened[kind == CAND_KINDS.index("class_unknown")] = True
+    opened[em] = False
+    return cand, opened, kind
 
 
 def _cum_tables(chains, EV, CL, n_dets):
@@ -880,11 +1043,13 @@ def split_chains(chains, d: Dets, EV, CL, g: Game, prm=None):
     last_part = {}
     newc = []
     for oc, dets, par, kind in out:
-        newc.append(Chain(nid, dets, par, [e for e in chains[oc].enc if d.frame[dets[0]] < e <= d.frame[dets[-1]]], kind))
+        newc.append(Chain(nid, dets, par, [e for e in chains[oc].enc if d.frame[dets[0]] < e <= d.frame[dets[-1]]], kind,
+                          list(chains[oc].group) if kind == "amb" else []))
         last_part[oc] = nid
         nid += 1
     for c in newc:
         c.parents = sorted({last_part[p] for p in c.parents})
+        c.group = sorted({last_part[p] for p in c.group})
     return newc, log
 
 
@@ -906,7 +1071,7 @@ def directional_mixtures(chains, d: Dets, EV, CL, g: Game, prm=None):
     final score log fwd + log bwd + own counts every cue once.
     """
     prm = prm or P
-    eps = prm["leak_eps"]
+    eps = prm["message_leak"]  # fixed leak of the offline messages (the adaptive leak needs a frame; a message has none)
     nC = len(chains)
     team, cands, own_tot = [None] * nC, [None] * nC, [None] * nC
     for c in chains:
@@ -1011,26 +1176,72 @@ def solve(d: Dets, g: Game, chains, EV, CL, cfg, mode="live", prm=None, J=None, 
     own_min = prm["own_margin_nats"]
     conf = np.zeros((g.n, g.n), dtype=bool) if conf is None else conf
     CUMJ = None
-    if conf.any() and J is not None:  # jersey-only cumulative evidence, needed to lock against a confusable teammate
+    if J is not None:  # jersey-only cumulative evidence (twin rule, BOUNDARY rule)
         CUMJ = np.zeros((len(order), g.n), dtype=np.float32)
         for c in chains:
             CUMJ[ptr[c.cid]:ptr[c.cid + 1]] = np.cumsum(J[c.dets], 0)
+    team_idx = {t: np.where(g.team == t)[0] for t in (0, 1)}
+    # BOUNDARY rule: distance of every box to the nearest boundary line of the court, cumulative per chain
+    bd = np.minimum.reduce([d.xy[:, 0], prm["court_length_m"] - d.xy[:, 0], d.xy[:, 1], prm["court_width_m"] - d.xy[:, 1]])
+    CUMB = np.zeros(len(order))
+    for c in chains:
+        CUMB[ptr[c.cid]:ptr[c.cid + 1]] = np.cumsum(bd[c.dets])
+    app_on = "appearance" in cfg.get("cues", ["appearance"]) and d.emb is not None and g.template is not None
 
-    def twin_ok(cid, k, L, cand, need=None):
-        """A label with a confusable teammate among the candidates needs jersey evidence against that teammate."""
-        need = prm["twin_jersey_nats"] if need is None else need
-        tw = [t for t in cand if conf[L, t]]
-        if not tw:
-            return True
+    def jersey_vec(cid, k):
         if CUMJ is None:
-            return need <= 0
+            return np.zeros(g.n)
         a = ptr[cid]
-        jv = CUMJ[ptr[cid + 1] - 1] if mode == "offline" else CUMJ[a + k] - (CUMJ[a + k_off[cid] - 1] if k_off[cid] > 0 else 0)
-        return all(jv[L] - jv[t] >= need for t in tw)
+        if mode == "offline":
+            return CUMJ[ptr[cid + 1] - 1]
+        return CUMJ[a + k] - (CUMJ[a + k_off[cid] - 1] if k_off[cid] > 0 else 0)
+
+    def twin_ok(cid, k, L, need=None):
+        """A label with a confusable teammate on the roster needs own jersey evidence against that teammate (he may be
+        on the floor although the lineup feed says he is not)."""
+        need = prm["twin_jersey_nats"] if need is None else need
+        tw = np.where(conf[L])[0]
+        if len(tw) == 0:
+            return True
+        jv = jersey_vec(cid, k)
+        return bool(np.all(jv[L] - jv[tw] >= need))
+
+    def span(cid, k):
+        """(first, last) position in the chain of the boxes whose evidence counts (live: since the last alarm split)."""
+        return (0, ptr[cid + 1] - ptr[cid] - 1) if mode == "offline" else (int(k_off[cid]), int(k))
+
+    def boundary_ok(cid, k, L):
+        """BOUNDARY: a chain that stays within boundary_band_m of a boundary line is labelled only on own jersey evidence."""
+        k0, k1 = span(cid, k)
+        a = ptr[cid]
+        mean_bd = (CUMB[a + k1] - (CUMB[a + k0 - 1] if k0 > 0 else 0.0)) / (k1 - k0 + 1)
+        if mean_bd >= prm["boundary_band_m"]:
+            return True
+        jv = jersey_vec(cid, k)
+        oth = team_idx[int(g.team[L])]
+        oth = oth[oth != L]
+        return bool(jv[L] - (jv[oth].max() if len(oth) else -np.inf) >= prm["boundary_jersey_nats"])
+
+    def fit_ok(cid, k, L):
+        """KIT FIT (absolute): the chain's appearance samples fit the label's template (mean cosine >= app_fit_min)."""
+        if not app_on:
+            return True
+        k0, k1 = span(cid, k)
+        e = d.emb[chains[cid].dets[k0:k1 + 1]]
+        e = e[~np.isnan(e[:, 0])]
+        return len(e) > 0 and float((e @ g.template[L]).mean()) >= prm["app_fit_min"]
+
+    def roster_margin(o, L):
+        """Own evidence of label L minus the best other roster player of its team (candidates and non-candidates)."""
+        oth = team_idx[int(g.team[L])]
+        oth = oth[oth != L]
+        return o[L] - (o[oth].max() if len(oth) else -np.inf)
 
     label = np.full(d.n, HOLD, dtype=np.int64)
     probable = np.full(d.n, HOLD, dtype=np.int64)  # OD-8: offline viewer tier, never merged into `label`
     post = np.zeros(d.n)
+    best = np.full(d.n, HOLD, dtype=np.int64)      # forced label per box (reliability metric only)
+    best_post = np.zeros(d.n)
     log = []
     starts = {}
     for c in chains:
@@ -1044,7 +1255,14 @@ def solve(d: Dets, g: Game, chains, EV, CL, cfg, mode="live", prm=None, J=None, 
     log_pt = math.log(prm["p_team"] / (1 - prm["p_team"]))
     cw = max(1, frames(prm["class_window_s"], d.dt))
     stats = {"enum_fallback_frames": 0, "alarms": 0, "class_alarms": 0, "dup_guard": 0, "releases": 0, "colour_hold": 0,
-             "latch_hold": 0, "bracket_hold": 0}
+             "latch_hold": 0, "bracket_hold": 0, "kit_fit_hold": 0, "class_window_hold": 0, "lineup_conflicts": 0,
+             "window_alarms": 0, "held_block": 0, "window_hold": 0}
+    aw = max(1, frames(prm["alarm_window_s"], d.dt))
+    lc_n = max(1, frames(prm["lineup_conflict_s"], d.dt))
+    lc_since = np.full(nC, -1, dtype=np.int64)     # live: frame at which the chain's lineup conflict started
+    lc_done = np.zeros(nC, dtype=bool)
+    held_n = frames(prm["link_window_s"], d.dt)
+    held = {}                                      # live HELD: label -> (last frame it was emitted, chain)
     latch_n = int(prm["colour_latch_n"])
     agree = np.full(nC, latch_n, dtype=np.int64)   # COLOUR LATCH: agreeing boxes since the chain's last contradicting box
     first_bad = np.full(nC, -1, dtype=np.int64)    # k of the first box of the current run of contradicting boxes
@@ -1052,13 +1270,15 @@ def solve(d: Dets, g: Game, chains, EV, CL, cfg, mode="live", prm=None, J=None, 
     contra = np.zeros(d.n, dtype=bool)             # the box showed another class than its chain
     cues_used = set(cfg.get("cues", ["team", "jersey", "appearance", "height", "gait"]))
     enc_sets = [np.array(sorted(set(c.enc))) for c in chains]
+    MARGF = np.zeros((d.n, g.n), dtype=np.float32)  # joint marginal of every box that entered a team problem
+    DMASS = np.zeros(d.n, dtype=np.float32)         # its NOT IN THE LINEUP mass (candidate lists: open flag)
+    in_team = np.zeros(d.n, dtype=bool)
+    state = np.full(d.n, -1, dtype=np.int8)         # lock state per box (live; YAML state_machine.states)
+    alarmed = np.zeros(nC, dtype=bool)              # live: the chain was split by an alarm (SM-8: CONFIRMING, uniform prior)
     if mode == "offline":
         fwd_mix, bwd_mix = directional_mixtures(chains, d, EV, CL, g, prm)
         mean_marg = np.zeros((nC, g.n))
-        MARGF = np.zeros((d.n, g.n), dtype=np.float32)
         SNEF = np.full((d.n, g.n), -np.inf, dtype=np.float32)
-        OWNF = np.full((d.n, g.n), -np.inf, dtype=np.float32)
-        in_team = np.zeros(d.n, dtype=bool)
 
     def own(cid, k):
         a = ptr[cid]
@@ -1085,6 +1305,8 @@ def solve(d: Dets, g: Game, chains, EV, CL, cfg, mode="live", prm=None, J=None, 
             extra = dict(extra, first_bad_frame=int(d.frame[chains[cid].dets[first_bad[cid]]]))
         k_off[cid] = k_split
         mix[cid] = None
+        alarmed[cid] = True
+        state[j] = ST["ALARM"]
         agree[cid], first_bad[cid] = latch_n, -1
         log.append({"kind": kind, "frame": f, "chain": int(cid), "from": locked_from,
                     "split_frame": int(d.frame[chains[cid].dets[k_split]]), **extra})
@@ -1103,6 +1325,15 @@ def solve(d: Dets, g: Game, chains, EV, CL, cfg, mode="live", prm=None, J=None, 
         seen = {0: 0, 1: 0}  # detections of each team in this frame (for the adaptive leak)
         for j in range(lo, hi):
             cid = det_chain[j]
+            if mode == "live" and cid >= 0:
+                if chains[cid].kind == "amb":
+                    state[j] = ST["HELD"]  # inside an encounter group: the identities that entered it are held
+                elif locked[cid] >= 0:
+                    state[j] = ST["HELD"] if d.nocue[j] else ST["LOCKED"]
+                elif chains[cid].parents and not alarmed[cid]:
+                    state[j] = ST["RECONFIRM"]
+                else:
+                    state[j] = ST["ENTER"] if det_k[j] == 0 and not chains[cid].parents else ST["CONFIRMING"]
             if cid < 0 or chains[cid].kind == "amb" or d.nocue[j]:  # merged / occluded boxes carry HOLD
                 if 0 <= d.cls_obs[j] < 2:
                     seen[int(d.cls_obs[j])] += 1
@@ -1134,6 +1365,17 @@ def solve(d: Dets, g: Game, chains, EV, CL, cfg, mode="live", prm=None, J=None, 
                     agree[cid] += 1
                     if agree[cid] > latch_n:
                         first_bad[cid] = -1
+                if "team" in cues_used and det_k[j] - k_off[cid] >= cw:  # CLASS WINDOW: the last class_window_s agree too
+                    a0 = ptr[cid]
+                    rc = CUMC[a0 + det_k[j]] - CUMC[a0 + det_k[j] - cw]
+                    srt = np.sort(rc)
+                    if int(np.argmax(rc)) != cls or srt[-1] - np.logaddexp(srt[0], srt[1]) < log_pt:
+                        stats["class_window_hold"] += 1
+                        continue
+                # KIT FIT (relative): the chain's own cues may not fit a player of the other team better than its own team
+                if o[team_idx[1 - cls]].max() - o[team_idx[cls]].max() > prm["kit_fit_nats"]:
+                    stats["kit_fit_hold"] += 1
+                    continue
                 per_team[cls].append((j, cid, o))
         for team, items in per_team.items():
             if not items:
@@ -1155,11 +1397,12 @@ def solve(d: Dets, g: Game, chains, EV, CL, cfg, mode="live", prm=None, J=None, 
                 S[r] = lp + o[cand]
                 ref = (np.logaddexp.reduce(o[bench]) - math.log(len(bench))) if len(bench) else o[cand].max()
                 dummy[r] = log_dummy + ref + math.log(1.0 / m)
-            D_ = max(0, n - m)
-            Sx = np.hstack([S, np.repeat(dummy[:, None], D_, 1)]) if D_ else S
+            D_ = max(1, n - m)  # NOT IN THE LINEUP: at least one dummy label in every team problem
+            Sx = np.hstack([S, np.repeat(dummy[:, None], D_, 1)])
             marg, exact = joint_marginals(Sx, prm["max_enum"])
             if not exact:
                 stats["enum_fallback_frames"] += 1
+            dm = marg[:, m:].sum(1)  # mass on NOT IN THE LINEUP
             marg = marg[:, :m]
             map_lab = None
             if not abstain:
@@ -1177,39 +1420,76 @@ def solve(d: Dets, g: Game, chains, EV, CL, cfg, mode="live", prm=None, J=None, 
                 b = int(np.argmax(mrow))
                 srt = np.sort(S[r])
                 margin = S[r, b] - (srt[-2] if m > 1 else -np.inf)  # chain evidence margin (no elimination)
+                MARGF[j], DMASS[j], in_team[j] = full, dm[r], True
                 if mode == "offline":
                     mean_marg[cid] += full
-                    MARGF[j] = full
                     SNEF[j, cand] = S[r]
-                    OWNF[j, cand] = o[cand]
-                    in_team[j] = True
                     continue
                 last_marg[cid] = full
+                best[j], best_post[j] = cand[b], mrow[b]
                 L0 = locked[cid]
+                kj = det_k[j]
+                # LINEUP CONFLICT: a roster player outside the lineup fits the chain better than every candidate
+                bbest = int(bench[int(np.argmax(o[bench]))]) if len(bench) else -1
+                if bbest >= 0 and o[bbest] - o[cand].max() >= prm["lineup_conflict_nats"]:
+                    if lc_since[cid] < 0:
+                        lc_since[cid] = f
+                    if not lc_done[cid] and f - lc_since[cid] >= lc_n:
+                        lc_done[cid] = True
+                        stats["lineup_conflicts"] += 1
+                        log.append({"kind": "lineup_conflict", "frame": f, "chain": int(cid), "better": bbest,
+                                    "nats": round(float(o[bbest] - o[cand].max()), 2)})
+                else:
+                    lc_since[cid] = -1
                 if L0 >= 0:
                     if L0 not in cand:
                         locked[cid] = -1
+                        state[j] = ST["RELEASED"]
                         stats["releases"] += 1
                         log.append({"kind": "release_substitution", "frame": f, "chain": int(cid), "from": int(L0)})
-                    elif (not alarms) or full[L0] >= p_unlock:
-                        post[j] = full[L0]
-                        if not blocked[j]:
-                            label[j] = L0
+                    elif alarms and bbest >= 0 and o[bbest] - o[L0] >= prm["lineup_conflict_nats"]:
+                        alarm(cid, j, f, "lineup_conflict", {"better": bbest})  # SM-11
+                        stats["lineup_conflicts"] += 1
+                        lc_done[cid] = True
+                        post[j] = mrow[b]
                         continue
-                    else:
+                    elif alarms and full[L0] < p_unlock:
                         stats["alarms"] += 1
                         alarm(cid, j, f, "alarm", {"posterior": round(float(full[L0]), 4)})
                         post[j] = mrow[b]
                         continue
-                oc_ = o[cand]
-                n_cue = CUMN[ptr[cid] + det_k[j]] - (CUMN[ptr[cid] + k_off[cid] - 1] if k_off[cid] > 0 else 0)
-                oth_ = np.delete(oc_, b)
-                own_ok = n_cue >= 1 and (len(oth_) == 0 or oc_[b] - oth_.max() >= own_min)  # own cues must favour it
-                if mrow[b] >= p_lock and margin >= prm["min_evidence_nats"] and own_ok and twin_ok(cid, det_k[j], cand[b], cand):
-                    locked[cid] = cand[b]
+                    else:
+                        if alarms and kj - k_off[cid] >= aw:  # WINDOW ALARM: the last alarm_window_s of own cues
+                            wv = CUM[ptr[cid] + kj] - CUM[ptr[cid] + kj - aw]
+                            if -roster_margin(wv, L0) >= prm["alarm_window_nats"]:
+                                stats["window_alarms"] += 1
+                                alarm(cid, j, f, "window_alarm", {})
+                                k_off[cid] = max(k_off[cid], kj - aw + 1)  # the row says where the evidence restarts
+                                log[-1]["restart_frame"] = int(d.frame[chains[cid].dets[k_off[cid]]])
+                                post[j] = mrow[b]
+                                continue
+                        post[j] = full[L0]
+                        if not blocked[j] and boundary_ok(cid, kj, L0):
+                            label[j] = L0
+                            held[int(L0)] = (f, int(cid))
+                        continue
+                n_cue = CUMN[ptr[cid] + kj] - (CUMN[ptr[cid] + k_off[cid] - 1] if k_off[cid] > 0 else 0)
+                Lb = int(cand[b])
+                # OWN-CUE SUPPORT over the roster: own cues must favour the label over every teammate, lineup or not
+                own_ok = n_cue >= 1 and roster_margin(o, Lb) >= own_min
+                if mrow[b] >= p_lock and margin >= prm["min_evidence_nats"] and own_ok and twin_ok(cid, kj, Lb) \
+                        and fit_ok(cid, kj, Lb):
+                    h = held.get(Lb)
+                    if h is not None and h[1] != cid and f - h[0] <= held_n and h[1] not in chains[cid].parents:
+                        stats["held_block"] += 1  # HELD: the label is reserved for the children of its last holder
+                        post[j] = mrow[b]
+                        continue
+                    locked[cid] = Lb
+                    state[j] = ST["LOCKED"]
                     post[j] = mrow[b]
-                    if not blocked[j]:
-                        label[j] = cand[b]
+                    if not blocked[j] and boundary_ok(cid, kj, Lb):
+                        label[j] = Lb
+                        held[Lb] = (f, int(cid))
                 elif not abstain:
                     label[j], post[j] = map_lab.get(r, HOLD), mrow[b]  # forced labels ignore the latch (config full_forced)
                 else:
@@ -1219,6 +1499,7 @@ def solve(d: Dets, g: Game, chains, EV, CL, cfg, mode="live", prm=None, J=None, 
             vals, cnt = np.unique(lab[lab >= 0], return_counts=True)
             for v in vals[cnt > 1]:
                 stats["dup_guard"] += 1
+                log.append({"kind": "invariant_break", "invariant": "ID-INV-1", "frame": f, "label": int(v)})
                 label[lo:hi][lab == v] = HOLD
 
     if mode == "offline":
@@ -1235,30 +1516,65 @@ def solve(d: Dets, g: Game, chains, EV, CL, cfg, mode="live", prm=None, J=None, 
             margin = sL - oth.max(1)
             pL = MARGF[js, L].astype(float)
             post[js] = pL
-            ow = OWNF[js].astype(float)
-            ow_oth = ow.copy()
-            ow_oth[:, L] = -np.inf
-            own_ok = (ow[:, L] - ow_oth.max(1) >= own_min) & (CUMN[ptr[c.cid + 1] - 1] >= 1)
+            best[js], best_post[js] = L, pL
+            otot = CUM[ptr[c.cid + 1] - 1]          # the chain's own evidence (whole chain)
+            rmar = roster_margin(otot, L)           # OWN-CUE SUPPORT over the roster (candidates and non-candidates)
+            gate = fit_ok(c.cid, 0, L) and boundary_ok(c.cid, 0, L)   # KIT FIT (absolute), BOUNDARY
+            own_ok = np.full(len(js), bool(rmar >= own_min and CUMN[ptr[c.cid + 1] - 1] >= 1 and gate))
+            if abstain:  # LINEUP CONFLICT: a roster player outside the lineup fits better than every candidate
+                cset = np.isfinite(SNEF[js]).any(0)
+                bench_c = team_idx[int(g.team[L])]
+                bench_c = bench_c[~cset[bench_c]]
+                if len(bench_c) and len(js) >= lc_n:
+                    bb = int(bench_c[int(np.argmax(otot[bench_c]))])
+                    gap_ = float(otot[bb] - otot[cset].max())
+                    if gap_ >= prm["lineup_conflict_nats"]:
+                        stats["lineup_conflicts"] += 1
+                        log.append({"kind": "lineup_conflict", "frame": int(d.frame[js[0]]), "frame_last": int(d.frame[js[-1]]),
+                                    "chain": int(c.cid), "better": bb, "nats": round(gap_, 2)})
             if abstain:
                 kk = np.where(contra[c.dets])[0]  # offline the latch also covers the boxes before a contradicting box
                 for s_ in range(1, latch_n + 1):
                     blocked[c.dets[kk[kk - s_ >= 0] - s_]] = True
                 own_ok &= ~blocked[js]
-                cand_c = np.where(np.isfinite(SNEF[js]).any(0))[0]
                 ok = np.isfinite(sL) & (pL >= p_lock) & (margin >= prm["min_evidence_nats"]) & own_ok \
-                    & twin_ok(c.cid, 0, L, cand_c)
+                    & twin_ok(c.cid, 0, L)
                 # OD-8 probable tier (offline only): where the locked tier abstains but the posterior and the chain's
                 # own cues pass the lower bar; flagged, shown to viewers only, never written to `label`
-                own_p = (ow[:, L] - ow_oth.max(1) >= prm["probable_own_margin_nats"]) & (CUMN[ptr[c.cid + 1] - 1] >= 1) \
-                    & ~blocked[js]
+                own_p = bool(rmar >= prm["probable_own_margin_nats"] and CUMN[ptr[c.cid + 1] - 1] >= 1 and gate) & ~blocked[js]
                 pr = np.isfinite(sL) & ~ok & (pL >= prm["p_probable"]) & (margin >= prm["probable_min_evidence_nats"]) \
-                    & own_p & twin_ok(c.cid, 0, L, cand_c, prm["probable_twin_jersey_nats"])
+                    & own_p & twin_ok(c.cid, 0, L, prm["probable_twin_jersey_nats"])
                 probable[js[pr]] = L
             else:
                 ok = np.isfinite(sL)
             label[js[ok]] = L
         if abstain:
             _bracket(d, g, chains, EV, dense, label, probable, mode, prm, stats)
+            # WINDOW CHECK (offline form of the WINDOW ALARM): no label on the boxes of any window of alarm_window_s in
+            # which the chain's own cues favour another roster teammate over the label by >= alarm_window_nats
+            for c in chains:
+                n_c = len(c.dets)
+                if c.kind == "amb" or n_c <= aw:
+                    continue
+                both = np.where(label[c.dets] >= 0, label[c.dets], probable[c.dets])
+                labs = np.unique(both[both >= 0])
+                if len(labs) == 0:
+                    continue
+                cum = CUM[ptr[c.cid]:ptr[c.cid + 1]]
+                W = cum[aw:] - cum[:-aw]            # window k covers boxes k + 1 .. k + aw
+                for L in labs:
+                    oth = team_idx[int(g.team[L])]
+                    oth = oth[oth != L]
+                    bad = np.where(W[:, oth].max(1) - W[:, L] >= prm["alarm_window_nats"])[0] if len(oth) else []
+                    if len(bad) == 0:
+                        continue
+                    hit = np.zeros(n_c + 1, dtype=np.int64)
+                    np.add.at(hit, bad + 1, 1)
+                    np.add.at(hit, np.minimum(bad + aw + 1, n_c), -1)
+                    drop = c.dets[(np.cumsum(hit[:n_c]) > 0) & (both == L)]
+                    stats["window_hold"] += int(np.sum(label[drop] >= 0))
+                    label[drop] = HOLD
+                    probable[drop] = HOLD
         stats["probable_dup_guard"] = 0
         for f in range(d.n_frames):
             lo, hi = d.fstart[f], d.fstart[f + 1]
@@ -1266,6 +1582,7 @@ def solve(d: Dets, g: Game, chains, EV, CL, cfg, mode="live", prm=None, J=None, 
             vals, cnt = np.unique(lab[lab >= 0], return_counts=True)
             for v in vals[cnt > 1]:
                 stats["dup_guard"] += 1
+                log.append({"kind": "invariant_break", "invariant": "ID-INV-1", "frame": f, "label": int(v)})
                 label[lo:hi][lab == v] = HOLD
             # OD-8: a probable label never repeats a locked label or another probable label in the frame
             pb = probable[lo:hi]
@@ -1278,15 +1595,130 @@ def solve(d: Dets, g: Game, chains, EV, CL, cfg, mode="live", prm=None, J=None, 
         stats["probable_labels"] = int(np.sum(probable >= 0))
     elif abstain:
         _bracket(d, g, chains, EV, dense, label, probable, mode, prm, stats)
-    return Result(label, post, log, chains, det_chain, stats, probable)
+    cand_l, cand_open, cand_kind = candidate_lists(d, g, chains, det_chain, label, MARGF, DMASS, in_team, mode, prm)
+    return Result(label, post, log, chains, det_chain, stats, probable, best, best_post, cand_l, cand_open, cand_kind,
+                  state if mode == "live" else None)
+
+
+# --------------------------------------------------------------------------------------
+# Position noise (YAML tracklets, SIGMA ESTIMATE)
+# --------------------------------------------------------------------------------------
+def estimate_sigma_p(d: Dets, prm=None, max_frames=3000):
+    """sigma_p of a game from the detections themselves: for every isolated box (no other box within isolation_m) the
+    nearest box of the frame before and of the frame after within isolation_m / 2 give a second difference
+    x[f + 1] - 2 x[f] + x[f - 1] per axis (constant velocity cancels); sigma = sigma_est_scale x 1.4826 x median |second
+    difference| / sqrt(6), clamped to [sigma_floor_m / sqrt(2), sigma_est_max_m]. Frames are sampled evenly."""
+    prm = prm or P
+    iso, reach = prm["isolation_m"], prm["isolation_m"] / 2
+    lo, hi = prm["sigma_floor_m"] / math.sqrt(2), prm["sigma_est_max_m"]
+    fs = np.arange(1, d.n_frames - 1)
+    fs = fs[~d.cut[fs] & ~d.cut[fs + 1]]
+    if len(fs) > max_frames:
+        fs = fs[np.linspace(0, len(fs) - 1, max_frames).astype(int)]
+    out = []
+    for f in fs:
+        a, b, c = (d.xy[d.fstart[k]:d.fstart[k + 1]] for k in (f - 1, f, f + 1))
+        if len(a) == 0 or len(b) == 0 or len(c) == 0:
+            continue
+        dbb = np.hypot(b[:, None, 0] - b[None, :, 0], b[:, None, 1] - b[None, :, 1])
+        np.fill_diagonal(dbb, np.inf)
+        for i in np.where(dbb.min(1) >= iso)[0] if len(b) > 1 else [0]:
+            da = np.hypot(a[:, 0] - b[i, 0], a[:, 1] - b[i, 1])
+            dc = np.hypot(c[:, 0] - b[i, 0], c[:, 1] - b[i, 1])
+            ia, ic = int(np.argmin(da)), int(np.argmin(dc))
+            if da[ia] < reach and dc[ic] < reach:
+                out.append(c[ic] - 2 * b[i] + a[ia])
+    if len(out) < 30:
+        return float(hi)  # too few isolated boxes to tell: assume the worst allowed noise (fewest labels, no risk)
+    med = float(np.median(np.abs(np.array(out))))
+    return float(np.clip(prm["sigma_est_scale"] * 1.4826 * med / math.sqrt(6), lo, hi))
+
+
+# --------------------------------------------------------------------------------------
+# Review rows (YAML swap_catch rule 4)
+# --------------------------------------------------------------------------------------
+def _true_runs(mask):
+    """(start, end) index pairs, end inclusive, of the runs of True in a 1-D bool array."""
+    if not mask.any():
+        return []
+    e = np.diff(np.r_[0, mask.astype(np.int8), 0])
+    return list(zip(np.where(e == 1)[0], np.where(e == -1)[0] - 1))
+
+
+def review_rows(d: Dets, g: Game, live: Result, off: Result, abstain=True, prm=None):
+    """Rows of the review queue that need both passes or a whole game (written to the offline log).
+
+    live_vs_offline: per live chain, every maximal run of boxes with a live label where the offline pass says another
+    player (locked or probable tier). Where the offline pass only holds (offline_label -1) a run is a row when the
+    chain is in doubt (it raised a live alarm, or the offline pass names another player somewhere on it) or when the
+    run is longer than review_hold_s; a short live label that offline merely does not confirm is not a row.
+    review_hold (a): every clean offline chain that entered a team problem and has at least review_chain_s of boxes
+    on HOLD. review_hold (b): every
+    lineup label that is on no box for review_hold_s while an unlabelled clean chain of its team colour is in view
+    (a cut ends the run). No truth is used: these are the rows a reviewer would get."""
+    prm = prm or P
+    rows = []
+    hold_n = frames(prm["review_hold_s"], d.dt)
+    offl = np.where(off.label >= 0, off.label, off.probable) if off.probable is not None else off.label
+    alarmed = {int(x["chain"]) for x in live.log if "split_frame" in x}
+    for c in live.chains:
+        if c.kind == "amb" or len(c.dets) == 0:
+            continue
+        js = c.dets
+        ll, ol = live.label[js], offl[js]
+        if not (ll >= 0).any():
+            continue
+        fr = d.frame[js]
+        diff = (ll >= 0) & (ol >= 0) & (ol != ll)
+        doubt = c.cid in alarmed or bool(diff.any())  # the chain raised an alarm, or the offline pass names another player
+        for a, b in _true_runs((ll >= 0) & (ol != ll)):
+            cuts = np.where((ll[a + 1:b + 1] != ll[a:b]) | (ol[a + 1:b + 1] != ol[a:b]))[0] + a + 1
+            for u, v in zip(np.r_[a, cuts], np.r_[cuts - 1, b]):
+                if doubt or ol[u] >= 0 or fr[v] - fr[u] + 1 > hold_n:
+                    rows.append({"kind": "live_vs_offline", "chain": int(c.cid), "frame": int(fr[u]), "frame_last": int(fr[v]),
+                                 "live_label": int(ll[u]), "offline_label": int(ol[u])})
+    if not abstain:
+        return rows
+    chain_n = frames(prm["review_chain_s"], d.dt)
+    clean = np.zeros(d.n, dtype=bool)
+    for c in off.chains:
+        if c.kind == "amb" or len(c.dets) == 0:
+            continue
+        if off.best is None or not (off.best[c.dets] >= 0).any():
+            continue  # never in a team problem (an official, a chain without a sure team colour): nothing to confirm
+        clean[c.dets] = True
+        n_hold = int(np.sum(off.label[c.dets] < 0))
+        if n_hold >= chain_n:
+            rows.append({"kind": "review_hold", "chain": int(c.cid), "frame": int(d.frame[c.dets[0]]),
+                         "frame_last": int(d.frame[c.dets[-1]]), "hold_s": round(n_hold * d.dt, 2)})
+    F = d.n_frames
+    emitted = np.zeros((F, g.n), dtype=bool)
+    em = off.label >= 0
+    emitted[d.frame[em], off.label[em]] = True
+    unl = np.zeros((F, 2), dtype=bool)  # an unlabelled box of a clean chain in this team's colour is in view
+    for t in (0, 1):
+        unl[d.frame[clean & ~em & (d.cls_obs == t)], t] = True
+    seg = np.cumsum(d.cut.astype(np.int64))
+    for L in range(g.n):
+        need = g.cand[:F, L] & ~emitted[:, L] & unl[:, int(g.team[L])]
+        for a, b in _true_runs(need):
+            cuts = np.where(seg[a + 1:b + 1] != seg[a:b])[0] + a + 1
+            for u, v in zip(np.r_[a, cuts], np.r_[cuts - 1, b]):
+                if v - u + 1 >= hold_n:
+                    rows.append({"kind": "review_hold", "label": int(L), "frame": int(u), "frame_last": int(v),
+                                 "hold_s": round((v - u + 1) * d.dt, 2)})
+    return rows
 
 
 # --------------------------------------------------------------------------------------
 # One call
 # --------------------------------------------------------------------------------------
-def run(d: Dets, g: Game, cfg: dict, sigma_p: float, prm=None):
-    """Full pipeline -> {'live': Result, 'offline': Result, 'n_tracklets': .., ...}."""
+def run(d: Dets, g: Game, cfg: dict, sigma_p: float | None, prm=None):
+    """Full pipeline -> {'live': Result, 'offline': Result, 'n_tracklets': .., ...}. sigma_p None: estimated from the
+    detections (SIGMA ESTIMATE); the harness passes a value so that the error of the estimate can be studied apart."""
     prm = prm or P
+    if sigma_p is None:
+        sigma_p = estimate_sigma_p(d, prm)
     mode = cfg.get("tracklets", "pure")
     cues = set(cfg.get("cues", ["team", "jersey", "appearance", "height", "gait"]))
     trks, det_trk, groups = build_tracklets(d, sigma_p, mode, prm, cues)
@@ -1306,7 +1738,7 @@ def run(d: Dets, g: Game, cfg: dict, sigma_p: float, prm=None):
         off_chains, split_log = split_chains(chains, d, EV_raw, CL, g, prm)
         del EV_raw
     off = solve(d, g, off_chains, EV, CL, cfg, "offline", prm, J, conf, dense)
-    off.log = split_log + off.log
+    off.log = split_log + off.log + review_rows(d, g, live, off, cfg.get("abstain", True), prm)
     reasons = {}
     for t in trks:
         reasons[t.reason] = reasons.get(t.reason, 0) + 1

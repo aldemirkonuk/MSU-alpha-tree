@@ -81,6 +81,103 @@ def provenance(res):
                if stale else "The results match the spec on this page.")), stale
 
 
+def reconfirm_cell(x):
+    """Median over all player-crossings / share within 2 s / share never re-confirmed inside the horizon. Rows written
+    before the censored crossings were counted (RV-41) carry the survivors' median only and are not printed."""
+    rp = x.get("reconfirm_pooled")
+    if not rp:
+        return "not run (rows older than RV-41)"
+    med = f"{rp['median_s']:.1f}" if rp["median_s"] is not None else f"> {idlib.P['reconfirm_horizon_s']:.0f}"
+    return f"{med} / {fmt(rp['within_2s'], 2)} / {fmt(rp['censored_share'], 2)}"
+
+
+def extra_tables(res, by):
+    """Tables of review round 2, batch B (config full): where the labels are, the ceiling the tracklet layer leaves,
+    what a HOLD box carries, and the load on the review queue. Rows without the new fields are skipped."""
+    out = []
+    profs = [p_ for p_ in SPEC["harness"]["cue_profiles"] if any(k[0] == "full" and k[1] == p_ for k in by)]
+    sigs = lambda p_: sorted({k[2] for k in by if k[0] == "full" and k[1] == p_})  # noqa: E731
+    pct = lambda v: "-" if v is None else f"{100 * v:.1f} %"  # noqa: E731
+    # coverage by context
+    names = [("all", "all player boxes"), ("near_0_1", "nearest player < 1.0 m"), ("near_1_1.5", "1.0-1.5 m"), ("near_1.5_2", "1.5-2.0 m"),
+             ("near_2_3", "2.0-3.0 m"), ("near_3_up", ">= 3.0 m"), ("rim_0_2.5", "rim < 2.5 m"), ("rim_7_up", "rim >= 7 m"),
+             ("risk_zone", "id_swap_risk zone"), ("contact_any", "any player < 1.2 m"), ("contact_teammate", "teammate < 1.2 m")]
+    rows = []
+    for p_ in profs:
+        for sg in sigs(p_):
+            x = by.get(("full", p_, sg, "offline"))
+            if not x or not x.get("context"):
+                continue
+            c = x["context"]
+            rows.append([f"`{p_}`", f"{sg:.2f}"] + [pct(c[k]["coverage"]) if k in c else "-" for k, _ in names]
+                        + [pct(c["risk_zone"]["boxes"] / c["all"]["boxes"]) if c.get("all", {}).get("boxes") else "-"])
+    if rows:
+        out.append("**Where the locked labels are** (metric `coverage_by_context`, offline, true positions). Share of player boxes "
+                   "with a locked label, by how close the nearest other player is, by distance to the nearer rim and inside the "
+                   "identity-swap risk zone of the movement grammar (an opponent within "
+                   f"{idlib.P['context_risk_dist_m']} m, rim within {idlib.P['context_risk_r_max_m']} m). A player stat built on locked "
+                   "frames is a sample of open-floor play.\n\n"
+                   + table(["Cue profile", "sigma_p (m)"] + [n for _, n in names] + ["Boxes in the risk zone"], rows))
+    # ceiling
+    rows = []
+    for p_ in profs:
+        for sg in sigs(p_):
+            x = by.get(("full", p_, sg, "offline"))
+            if not x or x.get("amb_share") is None:
+                continue
+            rs = x.get("restore_pooled") or {}
+            rows.append([f"`{p_}`", f"{sg:.2f}", pct(x["amb_share"]), pct(1 - x["amb_share"]), pct(x["coverage"]), pct(x.get("coverage_of_view")),
+                         pct(x.get("min_player_coverage")), fmt(x["idf1"]),
+                         (f"{rs['median_s']:.1f}" if rs.get("median_s") is not None else f"> {idlib.P['restore_horizon_s']:.0f}") if rs else "-",
+                         pct(rs.get("censored_share")) if rs else "-", x["games"]])
+    if rows:
+        out.append("**The ceiling the tracklet layer leaves** (offline). Boxes inside encounter segments are never labelled by rule, so "
+                   "1 - `amb_share` is the most any cue can reach; the row `oracle_cues` (near-perfect cues) shows how much of that the "
+                   "label rules give back. Restore = time from a camera cut to the first correct label of a player in view "
+                   "(`time_to_restore_after_cut`, R-ID-07), median over all cases and the share never restored before the next cut "
+                   f"or within {idlib.P['restore_horizon_s']:.0f} s.\n\n"
+                   + table(["Cue profile", "sigma_p (m)", "Boxes in encounter segments", "Ceiling", "Coverage (player boxes)",
+                            "Coverage (in-view frames)", "Lowest player", "IDF1", "Restore median (s)", "Never restored", "Game-runs"], rows))
+    # candidates
+    rows = []
+    for p_ in profs:
+        for sg in sigs(p_):
+            for mode in ("live", "offline"):
+                x = by.get(("full", p_, sg, mode))
+                if not x or not x.get("hold_boxes"):
+                    continue
+                rows.append([f"`{p_}`", f"{sg:.2f}", mode, x["hold_boxes"], pct(x["candidate_open_share"]),
+                             f"{x['cand_closed_hit']} of {x['cand_closed']}", fmt(x.get("candidate_recall"), 4),
+                             x["cand_closed"] - x["cand_closed_hit"], fmt(x.get("candidate_list_size"), 2), pct(x.get("candidate_open_recall"))])
+    if rows:
+        out.append("**What a HOLD box carries** (OD-10, metric `candidate_recall`). A closed list says: he is one of these. An open "
+                   "list says: these, or somebody who is not visible. Misses are closed lists without the true player.\n\n"
+                   + table(["Cue profile", "sigma_p (m)", "Mode", "HOLD player boxes", "Open or no list", "Closed lists with the true player",
+                            "Recall", "Misses", "Mean closed list size", "Open lists with the true player"], rows))
+    # review queue and live record
+    rows = []
+    for p_ in profs:
+        for sg in sigs(p_):
+            off, live = by.get(("full", p_, sg, "offline")), by.get(("full", p_, sg, "live"))
+            if not off or off.get("log_kinds") is None or not off.get("exposure"):
+                continue
+            mins = off["exposure"]["play_minutes"]
+            lk, ll = off["log_kinds"], (live or {}).get("log_kinds") or {}
+            per = lambda n: f"{n / mins:.2f}" if mins else "-"  # noqa: E731
+            rows.append([f"`{p_}`", f"{sg:.2f}", per(lk.get("review_hold:chain", 0)), per(lk.get("review_hold:label", 0)),
+                         per(lk.get("live_vs_offline", 0)), per(sum(v for k, v in ll.items() if "alarm" in k)),
+                         per(lk.get("offline_split", 0)), per(lk.get("lineup_conflict", 0)),
+                         (live or {}).get("live_wrong_boxes", "-"), (live or {}).get("live_uncaught_wrong_boxes", "-"),
+                         (live or {}).get("live_unconfirmed_boxes", "-")])
+    if rows:
+        out.append("**Review queue and the live record** (rows per minute of play, no truth used; then truth: wrong live boxes and how "
+                   "many of them no alarm row or `live_vs_offline` row covers).\n\n"
+                   + table(["Cue profile", "sigma_p (m)", "HOLD chains >= " + f"{idlib.P['review_chain_s']:.0f} s", "Labels unseen >= "
+                            + f"{idlib.P['review_hold_s']:.0f} s", "live_vs_offline", "Live alarms", "Offline splits", "Lineup conflicts",
+                            "Wrong live boxes", "of them uncovered", "Live labels offline does not confirm"], rows))
+    return out
+
+
 def gate_rows(res, prof):
     """Config full, offline, at the two acceptance noise levels: the rows ACC-H1 (good) and ACC-H3 (hard) are judged on."""
     return [r for r in res["per_game"] if r["config"] == "full" and r["profile"] == prof and r["mode"] == "offline"
@@ -104,29 +201,127 @@ def gate_verdict(res, prof):
     return f"met (0 swap events in {m} game-runs)", ev, n, m
 
 
+def purity_verdict(res):
+    """ACC-H4 (chain purity): swap events on impure chains and labelled foreign boxes over the game-runs ACC-H1 (good)
+    and ACC-H3 (hard) are judged on. Rows written before the metric existed do not count as run."""
+    parts, bad, short = [], False, False
+    for prof in ("good", "hard"):
+        m = gate_verdict(res, prof)[3]
+        rows = [r for r in gate_rows(res, prof) if r.get("impure_labelled_boxes") is not None]
+        n = len({(r["game"], round(r["sigma_p"], 2), r["seed"]) for r in rows})
+        if not rows:
+            parts.append(f"`{prof}` not run")
+            short = True
+            continue
+        ev = sum(r["swap_mechanism"].get("impure_chain", 0) for r in rows)
+        lab = sum(r["impure_labelled_boxes"] for r in rows)
+        parts.append(f"`{prof}` {ev} swap events on impure chains, {lab} labelled foreign boxes in {n} of {m} game-runs")
+        bad |= bool(ev or lab)
+        short |= n < m
+    return ("NOT met" if bad else "not evaluated" if short else "met") + " (" + "; ".join(parts) + ")"
+
+
+DANGER_PROFILES = ("poor_uncalibrated", "hard_uncalibrated", "good_all_ml")
+
+
+def danger_verdict(res):
+    """ACC-H5 (danger rows): every danger profile must have been run, and the de-rate check (derate_ok, written by the
+    harness per detection set) must be false on every one of its runs: the harness has to be able to show an assigner
+    that is not de-rated. The swap events of these rows are reported beside it; they are not a pass or fail of the pack."""
+    runs = res.get("cue_stats_runs") or []
+    parts, bad, short = [], False, False
+    for prof in DANGER_PROFILES:
+        cs = [c for c in runs if c["profile"] == prof and c.get("app_derate") is not None]
+        if not cs:
+            parts.append(f"`{prof}` not run")
+            short = True
+            continue
+        dr = sorted(c["app_derate"] for c in cs)
+        ok = sum(1 for c in cs if c.get("derate_ok"))
+        rows = [r for r in res["per_game"] if r["config"] == "full" and r["profile"] == prof]
+        ev = {m_: sum(r["swap_events"] for r in rows if r["mode"] == m_) for m_ in ("offline", "live")}
+        parts.append(f"`{prof}` de-rate {dr[0]:.2f} to {dr[-1]:.2f}, derate_ok true in {ok} of {len(cs)} runs, swap events offline "
+                     f"{ev['offline']}, live {ev['live']}")
+        bad |= ok > 0
+    return ("NOT met" if bad else "not evaluated" if short else "met") + " (" + "; ".join(parts) + ")"
+
+
 def acceptance_table(res, by):
-    """Every acceptance row with what the harness can say about it."""
+    """Every acceptance row with the requirement rows it answers and what the harness can say about it: the value at
+    sigma_p 0.15 / 0.30 m on the good profile (config full), and the ceiling where the row has one."""
     rows = []
     gold = "needs the gold sample (MSU film)"
+    g15, g30 = by.get(("full", "good", 0.15, "offline")), by.get(("full", "good", 0.3, "offline"))
+    l15, l30 = by.get(("full", "good", 0.15, "live")), by.get(("full", "good", 0.3, "live"))
+    full = [s_ for s_ in res["summary"] if s_["config"] == "full"]
+
+    def pair(key, nd=3, src=(g15, g30)):
+        if not all(src) or any(x.get(key) is None for x in src):
+            return None
+        return " / ".join(fmt(x[key], nd) for x in src)
+
     for a in SPEC["acceptance"]:
         i = a["id"]
         if i in ("ACC-H1", "ACC-H3"):
             v = gate_verdict(res, "good" if i == "ACC-H1" else "hard")[0]
+        elif i == "ACC-H4":
+            v = purity_verdict(res)
         elif i == "ACC-H2":
             x = by.get(("naive_tracker", "good", 0.3, "offline"))
             v = "not run" if x is None else (f"met ({x['idsw']} switches)" if x["idsw"] > 0 else "NOT met")
+        elif i == "ACC-1":
+            v = "gold sample; on the harness see ACC-H1 and ACC-H3"
+        elif i == "ACC-2":
+            p_ = pair("swap_events", 0, (l15, l30))
+            u_ = pair("live_uncaught_wrong_boxes", 0, (l15, l30))
+            v = gold if p_ is None else f"harness, good, live: {p_} swap events in {l15['games']} + {l30['games']} game-runs" \
+                + (f"; wrong live boxes no row covers: {u_}" if u_ is not None else "")
+        elif i in ("ACC-3", "ACC-4", "ACC-5", "ACC-6", "ACC-10"):
+            key, nd = {"ACC-3": ("idf1", 3), "ACC-4": ("coverage_of_view", 3), "ACC-5": ("min_player_coverage", 3),
+                       "ACC-6": ("reconfirm_within_2s", 2), "ACC-10": ("restore_censored_share", 2)}[i]
+            what = {"ACC-3": "IDF1", "ACC-4": "coverage of in-view frames", "ACC-5": "lowest player coverage",
+                    "ACC-6": "share re-confirmed within 2 s", "ACC-10": "share never restored"}[i]
+            p_ = pair(key, nd)
+            if i == "ACC-6" and all((x or {}).get("reconfirm_pooled") for x in (g15, g30)):  # pooled, as in the results table
+                p_ = " / ".join(fmt(x["reconfirm_pooled"]["within_2s"], 2) for x in (g15, g30))
+            v = gold if p_ is None else f"harness, good, offline: {what} {p_} at 0.15 / 0.30 m"
+            if i == "ACC-6" and p_ is not None and g15.get("reconfirm_pooled"):
+                v += "; median " + " / ".join((f"{x['reconfirm_pooled']['median_s']:.1f} s" if x["reconfirm_pooled"]["median_s"] is not None
+                                               else f"> {idlib.P['reconfirm_horizon_s']:.0f} s") for x in (g15, g30))
+            if a.get("reachable_at"):
+                v += f". Ceiling: {a['reachable_at']}"
         elif i == "ACC-7":
-            n = sum(s_.get("inv1_duplicates", 0) + s_.get("inv2_over_five", 0) + s_.get("inv3_outside_lineup", 0)
-                    for s_ in res["summary"] if s_["config"] == "full")
-            v = f"harness, config full: {n} breaks of ID-INV-1..3 (ID-INV-4 and ID-INV-5 are not counted by the harness)"
+            keys = ("inv1_duplicates", "inv2_over_five", "inv3_outside_lineup", "inv4_chain_label_changes", "inv5_label_without_team")
+            n = [sum(s_.get(k, 0) or 0 for s_ in full) for k in keys]
+            have45 = any(s_.get("inv4_chain_label_changes") is not None for s_ in full)
+            v = f"harness, config full: {sum(n[:3])} breaks of ID-INV-1..3" + (f", {n[3]} of ID-INV-4, {n[4]} of ID-INV-5" if have45 else
+                                                                               " (ID-INV-4 and ID-INV-5: rows older than RV-40)")
+        elif i == "ACC-8":
+            vs = [(s_["profile"], s_["sigma_p"], s_["mode"], s_.get("acc8_pass"), s_.get("acc8_failed_bins")) for s_ in full
+                  if s_.get("acc8_bins_judged")]
+            bad = [f"{p_} {sg:.2f} {m_} (bins from {', '.join(map(str, fb))})" for p_, sg, m_, ok, fb in vs if ok is False]
+            v = "not run (rows older than RV-40)" if not vs else (f"harness: met on {len(vs)} of {len(vs)} summary rows" if not bad else
+                                                               f"harness: NOT met on {len(bad)} of {len(vs)} summary rows: " + "; ".join(bad))
+        elif i == "ACC-9":
+            ok = g15 and g15.get("context")
+            v = "not run (rows older than RV-39)" if not ok else "reported (table Where the locked labels are): risk zone " \
+                + " / ".join(f"{100 * x['context']['risk_zone']['coverage']:.1f} %" for x in (g15, g30)) + " at 0.15 / 0.30 m"
+        elif i == "ACC-C1":
+            xs = [s_ for s_ in full if s_["profile"] == "good" and round(s_["sigma_p"], 2) in (0.15, 0.3) and s_.get("cand_closed")]
+            miss = sum(s_["cand_closed"] - s_["cand_closed_hit"] for s_ in xs)
+            tot = sum(s_["cand_closed"] for s_ in xs)
+            v = "not run (rows older than RV-42)" if not xs else (f"harness, good: {'met' if miss == 0 else 'NOT met'} ({miss} closed lists "
+                                                               f"of {tot} without the true player, recall {1 - miss / tot:.4f})")
         elif i == "ACC-P1":
             v = "reported (probable tier table)" if any(s_.get("probable_labels") is not None for s_ in res["summary"]) else "not run"
         elif i in ("ACC-R1", "ACC-R2"):
             v = "not measurable on the harness (per-game check on our own film)"
+        elif i == "ACC-H5":
+            v = danger_verdict(res)
         else:
             v = gold
-        rows.append([i, f"`{a['metric']}`", a["threshold"], v])
-    return table(["Id", "Metric", "Threshold", "Harness verdict"], rows)
+        rows.append([i, ", ".join(a.get("requirement_ids") or []) or "-", f"`{a['metric']}`", a["threshold"], v])
+    return table(["Id", "Requirement", "Metric", "Threshold", "Harness status"], rows)
 
 
 def results_section(res):
@@ -137,7 +332,7 @@ def results_section(res):
     games = sorted({r["game"] for r in res["per_game"]})
     frames = {}
     for r in res["per_game"]:
-        frames[r["game"]] = r["frames"]
+        frames[r["game"]] = max(frames.get(r["game"], 0), r["frames"])
     minutes = sum(frames.values()) * res.get("dt", 0.04) / 60
     prov, stale = provenance(res)
     tables = []
@@ -150,14 +345,15 @@ def results_section(res):
                     continue
                 rows.append([f"`{cfg}`", CONFIG_NOTE.get(cfg, ""), f"{sig:.2f}", off["swap_events"], live["swap_events"] if live else "-",
                              fmt(off["idf1"]), fmt(off["hota"]), fmt(off["coverage"]), fmt(live["coverage"]) if live else "-",
-                             fmt(off["reconfirm_median_s"], 2), off["games"]])
+                             reconfirm_cell(off), off["games"]])
         if rows:
             note = SPEC["harness"]["cue_profiles"][prof]["note"]
             tables.append(f"**Cue profile `{prof}`** ({note}). Swaps are summed over the game-runs (games x seeds); the scores are weighted by "
-                          "player boxes. The re-confirm median counts only the players who were labelled again within "
-                          f"{idlib.P['reconfirm_horizon_s']:.0f} s.\n\n"
+                          "player boxes. Re-confirm (offline): median over ALL player-crossings / share within 2 s / share never "
+                          f"labelled again within {idlib.P['reconfirm_horizon_s']:.0f} s; a median beyond that horizon prints as "
+                          f"> {idlib.P['reconfirm_horizon_s']:.0f}.\n\n"
                           + table(["Config", "What it is", "sigma_p (m)", "Swaps offline", "Swaps live", "IDF1 offline", "HOTA offline",
-                                   "Coverage offline", "Coverage live", "Re-confirm median (s)", "Game-runs"], rows))
+                                   "Coverage offline", "Coverage live", "Re-confirm: median (s) / within 2 s / never", "Game-runs"], rows))
     # exposure and rate bounds (config full): a zero is a bound, not a proof
     erows = []
     for prof in SPEC["harness"]["cue_profiles"]:
@@ -209,6 +405,7 @@ def results_section(res):
                       "box that carries a locked label is a swap.\n\n"
                       + table(["Cue profile", "sigma_p (m)", "Mode", "Clean chains", "Impure", "Foreign boxes", "of a teammate",
                                "of an opponent", "of a non-player", "Foreign boxes per million", "Foreign boxes with a label"], prows))
+    tables.extend(extra_tables(res, by))
     tables.append("**Acceptance on the harness.**\n\n" + acceptance_table(res, by))
     full_good = [by.get(("full", "good", sg, "offline")) for sg in (0.15, 0.3)]
     naive = by.get(("naive_tracker", "good", 0.3, "offline"))
@@ -332,11 +529,34 @@ def cue_stats_table(res):
         return "_Not in the results file yet (written by the harness from 0.2.0 on)._"
     rows = [[f"`{c['profile']}`", c["runs"], fmt(c["legible_frame_share"]), fmt(c["sightings_per_visible_s"], 2), fmt(c["no_read_window_share"]),
              fmt(c["app_rank1_teammates"], 2), fmt(c["app_rank1_teammates_lookalikes"], 2),
-             f"{c['pbp_rows']['rows']} / {c['pbp_rows']['late']} / {c['pbp_rows']['missing']} / {c['pbp_rows']['wrong_player']}"] for c in cs]
-    lit = ["published", "-", "0.059 hockey, 0.122 soccer", "-", "0.504 hockey 720p", "0.90-0.91 unmasked crops", "-", "-"]
+             f"{c['pbp_rows']['rows']} / {c['pbp_rows']['late']} / {c['pbp_rows']['missing']} / {c['pbp_rows']['wrong_player']}",
+             fmt(c.get("app_kappa_fit"), 1), derate_cell(c), sigma_est_cell(res, c["profile"])]
+            for c in cs]
+    lit = ["published", "-", "0.059 hockey, 0.122 soccer", "-", "0.504 hockey 720p", "0.90-0.91 unmasked crops", "-", "-", "-", "-", "-"]
+    lim = idlib.P["evidence_derate"] * (1 + idlib.P["derate_tolerance"])
     return table(["Cue profile", "Runs", "Player boxes with a jersey read", "Sightings per visible second",
                   f"{idlib.P['sighting_window_s']} s windows without a read", "Appearance rank-1 among on-court teammates", "Same, look-alike pairs",
-                  "Lineup rows: all / late / missing / wrong player"], rows + [lit])
+                  "Lineup rows: all / late / missing / wrong player", "Fitted appearance concentration",
+                  f"De-rate of the assigner (kappa_app / fitted; EVIDENCE DE-RATE asks <= {lim:.2f})",
+                  "sigma_p estimated / simulated (SIGMA ESTIMATE; median per simulated sigma_p)"], rows + [lit])
+
+
+def sigma_est_cell(res, prof):
+    """Median of estimated / simulated sigma_p over the runs of one cue profile, per simulated noise level: the estimate
+    is not equally good everywhere, so one figure over all levels would hide where it is low."""
+    by = {}
+    for c in res.get("cue_stats_runs") or []:
+        if c["profile"] == prof and c.get("sigma_p_estimated") and c["sigma_p"] > 0:
+            by.setdefault(round(c["sigma_p"], 2), []).append(c["sigma_p_estimated"] / c["sigma_p"])
+    return "; ".join(f"{sg:.2f} m: {sorted(v)[len(v) // 2]:.2f}" for sg, v in sorted(by.items())) or "-"
+
+
+def derate_cell(c):
+    """De-rate of one cue profile (mean over its runs) and whether it keeps the EVIDENCE DE-RATE rule."""
+    v = c.get("app_derate")
+    if v is None:
+        return "-"
+    return f"{v:.2f} ({'ok' if v <= idlib.P['evidence_derate'] * (1 + idlib.P['derate_tolerance']) else 'NOT de-rated'})"
 
 
 def build():
@@ -376,7 +596,8 @@ def build():
             s.append("- **Hard cases:** " + "; ".join(c["hard_cases"]))
         s += ["", params_table(c.get("params") or {})]
         cues.append("\n".join(s))
-    cues.append("### Common to all cues\n\n" + params_table(SPEC["cue_common"]["params"]))
+    cues.append("### Common to all cues\n\n" + (esc(SPEC["cue_common"]["rule"]) + "\n\n" if SPEC["cue_common"].get("rule") else "")
+                + params_table(SPEC["cue_common"]["params"]))
     rep["CUES"] = "\n\n".join(cues)
     rules = []
     for sec, title in (("tracklets", "7.1 Tracklets"), ("chains", "7.2 Chains"), ("assignment", "7.3 Joint assignment")):
@@ -393,15 +614,30 @@ def build():
     rep["SWAP_CATCH"] = f"{sc['summary']}\n\n```text\n{sc['rule'].rstrip()}\n```\n\n{params_table(sc['params'])}"
     ca = SPEC["confidence_and_abstention"]
     rep["ABSTAIN"] = f"```text\n{ca['rule'].rstrip()}\n```\n\n{params_table(ca['params'])}"
-    rep["HARD_CASES"] = table(["Id", "Case", "Handling", "Test"], [[h["id"], h["case"], h["handling"], f"`{h['test']}`"] for h in SPEC["hard_cases"]])
+    rep["HARD_CASES"] = table(["Id", "Case", "Handling", "Test"], [[h["id"], h["case"], h["handling"],
+                                                                      f"`{h['test']}`" if h["test"] != "none" else f"none: {h['reason']}"]
+                                                                     for h in SPEC["hard_cases"]])
     o = SPEC["outputs"]
     rep["OUTPUTS"] = "\n".join(
         f"- **{k.replace('_', ' ')}**: " + ", ".join(f"`{x}`" for x in v["fields"]) + (f". {v['rule']}" if v.get("rule") else "")
-        for k, v in o.items())
+        for k, v in o.items() if k != "tables")
+    if o.get("tables"):
+        tb = o["tables"]
+        rep["OUTPUTS"] += f"\n\n**Tables these outputs need (proposal, `{tb['change_set']}`).** {tb['status']} {tb['why']}\n\n" \
+            + table(["Table", "Change", "What", "Why"], [[f"`{x['table']}`", x["change"], x["what"], x["why"]] for x in tb["changes"]])
     rep["METRICS"] = table(["Id", "Metric", "Definition"], [[f"`{m['id']}`", m["name"], m["definition"]] for m in SPEC["metrics"]]) + "\n\n" \
-        + table(["Id", "Metric", "Scope", "Threshold", "If it fails"], [[a["id"], f"`{a['metric']}`", a["scope"], a["threshold"], a["on_fail"]]
-                                                                        for a in SPEC["acceptance"]]) \
-        + f"\n\n**Gold sample.** {SPEC['gold_sample']['plan']}"
+        + table(["Id", "Requirement", "Metric", "Scope", "Threshold", "If it fails"],
+                [[a["id"], ", ".join(a.get("requirement_ids") or []) or "-", f"`{a['metric']}`", a["scope"], a["threshold"], a["on_fail"]]
+                 for a in SPEC["acceptance"]]) \
+        + f"\n\n**Gold sample.** {SPEC['gold_sample']['plan']}" \
+        + ("\n\n**Requirement map** (live requirements document; every identity row is mapped or out of scope with a reason).\n\n"
+           + table(["Requirement", "What it asks", "Pack", "Status"], [[x["id"], x["asks"], ", ".join(x.get("acceptance") or []) or "-",
+                                                                        x["status"]] for x in SPEC["requirement_map"]])
+           if SPEC.get("requirement_map") else "") \
+        + ("\n\n**Proposed requirement wording** (for the requirements session; nothing in the requirements files was edited).\n\n"
+           + table(["Requirement", "Now", "Proposed", "Why"], [[x["id"], x["now"], x["proposed"], x["why"]]
+                                                                for x in SPEC["requirement_proposals"]])
+           if SPEC.get("requirement_proposals") else "")
     h = SPEC["harness"]
     prof_keys = list(h["cue_profiles"]["good"])
     prof_keys += [k for k in h["cue_profile_options"] if any(k in p_ for p_ in h["cue_profiles"].values())]
@@ -412,7 +648,8 @@ def build():
         if isinstance(v, dict):
             return "; ".join(f"{a} {b}" for a, b in v.items()) or "none (YAML values)"
         return v
-    prof_rows = [[k] + [cell(h["cue_profiles"][p].get(k, "off" if k in h["cue_profile_options"] else "")) for p in h["cue_profiles"]] for k in prof_keys]
+    prof_rows = [[k] + [cell(h["cue_profiles"][p].get(k, "off" if k in h["cue_profile_options"] else {} if k == "assigner_overrides" else ""))
+                        for p in h["cue_profiles"]] for k in prof_keys]
     opt_rows = [[f"`{k}`", cell(v["default"]) if v["default"] is not None else "none", v["unit"], v["meaning"], v["basis"]]
                 for k, v in h["cue_profile_options"].items()]
     cfg_rows = [[f"`{k}`", v["tracklets"], ", ".join(v["cues"]), v["lineup"], v["abstain"], v["alarms"], v["splits"], v.get("note", "")]
@@ -422,10 +659,13 @@ def build():
         + f"\n\nNoise grid sigma_p: {', '.join(map(str, h['noise_grid_sigma_p_m']))} m (white + AR(1) mix of tools/specgen/movement/sim.py). {h['noise_grid_note']}" \
         + "\n\nHeights are not in SportVU; they are drawn per roster position (G / F / C mean and sd: " \
         + "; ".join(f"{k} {v[0]} / {v[1]} m" for k, v in h["height_by_position_m"].items()) + ")." \
-        + "\n\n**Cue profiles** (simulator truth; the assigner keeps the YAML cue parameters):\n\n" \
+        + "\n\n**Cue profiles** (simulator truth; the assigner keeps the YAML cue parameters except for the row " \
+          "assigner_overrides):\n\n" \
         + table(["Field"] + list(h["cue_profiles"]), prof_rows) \
-        + "\n\n**Optional error models** (off in good, poor and poor_uncalibrated; the hard profile switches them on; every one draws from a " \
-          "side random stream, so the stored profiles reproduce bit for bit):\n\n" \
+        + "\n\n**Optional error models** (switched on by " + " and ".join(f"`{p_}`" for p_, v in h["cue_profiles"].items()
+                                                                          if any(k in v for k in h["cue_profile_options"])) \
+        + "; off in every other profile; every one draws from a side random stream, so the stored profiles good, poor and " \
+          "poor_uncalibrated reproduce the 0.1.1 detections bit for bit when the box-order shuffle is off):\n\n" \
         + table(["Option", "Off value", "Unit", "What it simulates", "Basis"], opt_rows) \
         + "\n\n**What each profile assumes, in literature units** (measured on the simulated detections; compare with our own film, OQ-3 and OQ-7):\n\n" \
         + cue_stats_table(res) \
@@ -484,7 +724,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default=str(OUT))
     ap.add_argument("--check", action="store_true")
+    ap.add_argument("--results", default=None, help="preview on another results file (a gate file); never with --check")
     a = ap.parse_args()
+    if a.results:
+        global RESULTS
+        RESULTS = Path(a.results)
     text = build()
     errs = checks(text)
     if errs:
