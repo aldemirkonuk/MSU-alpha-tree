@@ -1,0 +1,1331 @@
+# Metric bindings of the query layer (config/data_platform.yaml, query_layer.schemas.binding_contract).
+# One entry per registry id. The compiler of tools/specgen/platform/query_layer.py turns an entry into one SQL
+# text per (grain view, grain, variant). A value is written once: a rate is numerator over denominator of
+# summed components, so the same text serves a game and a season.
+#   grain_base   the grain view(s) the components are computed on; a list when the same text holds on the team
+#                row and on the player row
+#   components   name: [aggregation, SQL expression over columns of the view]; aggregation is sum, max, min,
+#                count or count_rows; an expression may name a parameter as $name and holds no division
+#   value        arithmetic over component names, numbers, $parameters and m("M-...") references; every
+#                division is compiled with a zero guard
+#   variants     named value expressions under one id (the registry holds several forms under some ids); the
+#                first is the default
+#   formula_sha256   sha256 of the registry's formula text the entry was written against (stale when it differs)
+#   reference    what the prototype compares the value with: a published field (official box), the key of a
+#                private L4 result, and the call that reproduces the publisher's definition when it is not the default
+# During the build freeze this file lives here; config/metric_bindings.yaml is the proposed place afterwards.
+version: 0.1.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  M-SHOOT-002:
+    name: 'Field goals made (FGM)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      fgm: [sum, 'fgm']
+      rows: [count_rows, null]
+    value: 'fgm'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 24752f0584cbf90074eb8c8d7b4499a4e2788ce9b8f69854e2291220db6181d6
+    reference:
+      published: {dp: 0, player: fieldGoals.made, team: fieldGoals.made}
+  M-SHOOT-003:
+    name: 'Field goal attempts (FGA)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      fga: [sum, 'fga']
+      rows: [count_rows, null]
+    value: 'fga'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: ca5711166188b1fa00b429a5ac9fcd4cbde3bb073655b6f0f0493bc91ed371c3
+    reference:
+      published: {dp: 0, player: fieldGoals.attempted, team: fieldGoals.attempted}
+  M-SHOOT-008:
+    name: 'Three-point field goals made (3PM)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      fg3m: [sum, 'fg3m']
+      rows: [count_rows, null]
+    value: 'fg3m'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: fbed29b2b9fa5095eb5ec86100281900c3914b6d3b9ab4b982738c7fb5f4ea00
+    reference:
+      published: {dp: 0, player: threePointFieldGoals.made, team: threePointFieldGoals.made}
+  M-SHOOT-009:
+    name: 'Three-point field goal attempts (3PA)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      fg3a: [sum, 'fg3a']
+      rows: [count_rows, null]
+    value: 'fg3a'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 3b6ad9b84948e7ae0d71ab82b8183cd85179b4ad76a9a64049af1465272220a8
+    reference:
+      published: {dp: 0, player: threePointFieldGoals.attempted, team: threePointFieldGoals.attempted}
+  M-SHOOT-016:
+    name: 'Points (PTS)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      points: [sum, 'points']
+      rows: [count_rows, null]
+    value: 'points'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'points'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: fd614c47ef8d526185a7bfa6cd5da794bd1b69a11c4b2e3700e6d45198776404
+    reference:
+      published: {dp: 0, player: points, team: points.total}
+  M-FOUL-063:
+    name: 'Free throws made'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      ftm: [sum, 'ftm']
+      rows: [count_rows, null]
+    value: 'ftm'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: ccefd6008c1110a04be370c73640f547254c03dd1b51548595dee5dd5e0aaa08
+    reference:
+      published: {dp: 0, player: freeThrows.made, team: freeThrows.made}
+  M-FOUL-064:
+    name: 'Free throws attempted'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      fta: [sum, 'fta']
+      rows: [count_rows, null]
+    value: 'fta'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: c28c50265d426c65929b56584c83c212e7a0b7e87d957c4e11f084cf9f3b7ef3
+    reference:
+      published: {dp: 0, player: freeThrows.attempted, team: freeThrows.attempted}
+  M-PASS-001:
+    name: 'Assists'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      ast: [sum, 'ast']
+      rows: [count_rows, null]
+    value: 'ast'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: b2e3195a8a397973945b66f5d9ad301d59e600f723372fbdd1ffe592788a063f
+    reference:
+      published: {dp: 0, player: assists, team: assists}
+  M-TOV-001:
+    name: 'Turnovers'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      tov: [sum, 'tov']
+      rows: [count_rows, null]
+    value: 'tov'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 70bfab1079c230e732279daee05a091515c6d6fa1256ae9656b8d3e39670f1fc
+    reference:
+      published: {dp: 0, player: turnovers, team: turnovers.total}
+  M-TOV-003:
+    name: 'Steals'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      stl: [sum, 'stl']
+      rows: [count_rows, null]
+    value: 'stl'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: a8eef4d9fbf8d48f5c369741859a642c9016196d7ff588c19720ce4e9e194917
+    reference:
+      published: {dp: 0, player: steals, team: steals}
+  M-DEF-019:
+    name: 'Blocks'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      blk: [sum, 'blk']
+      rows: [count_rows, null]
+    value: 'blk'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 976a88d362c72eca7f262095f53e885a5c5eacfb8b74a184254e5c4e60e854c8
+    reference:
+      published: {dp: 0, player: blocks, team: blocks}
+  M-REB-001:
+    name: 'Offensive rebounds (ORB)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      oreb: [sum, 'oreb']
+      rows: [count_rows, null]
+    value: 'oreb'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 41ef330e1675ddd0f4177d7907d2636b5af5b12ee055b2b5fd2b5c8f9b74cf16
+    reference:
+      published: {dp: 0, player: rebounds.offensive, team: rebounds.offensive}
+  M-REB-002:
+    name: 'Defensive rebounds (DRB)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      dreb: [sum, 'dreb']
+      rows: [count_rows, null]
+    value: 'dreb'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 99cc80c9353df0b4522466d0b446a71df33f63781813abead1bf81e074a825cb
+    reference:
+      published: {dp: 0, player: rebounds.defensive, team: rebounds.defensive}
+  M-FOUL-001:
+    name: 'Personal fouls committed'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      pf: [sum, 'pf']
+      rows: [count_rows, null]
+    value: 'pf'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: a8e8da39309faac21dea72ec619ca2c3f7b4c030c0de978875bd9dfb69f5ad0d
+    reference:
+      published: {dp: 0, player: fouls, team: fouls.total}
+  M-SHOOT-005:
+    name: 'Two-point field goals made (2PM)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      fg2m: [sum, 'fgm - fg3m']
+      rows: [count_rows, null]
+    value: 'fg2m'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 0a6514439b6ec74ca8cd1204d9e32b7fbbc6f7ae9a41e94c28e94f7f05e98eef
+    reference:
+      published: {dp: 0, player: twoPointFieldGoals.made, team: twoPointFieldGoals.made}
+  M-SHOOT-006:
+    name: 'Two-point field goal attempts (2PA)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      fg2a: [sum, 'fga - fg3a']
+      rows: [count_rows, null]
+    value: 'fg2a'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: f5e78ff90622f69a04544344f2f2a909725caf1e8ed5436ac1ce661506b9e53d
+    reference:
+      published: {dp: 0, player: twoPointFieldGoals.attempted, team: twoPointFieldGoals.attempted}
+  M-REB-003:
+    name: 'Total rebounds (TRB)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      trb: [sum, 'oreb + dreb']
+      rows: [count_rows, null]
+    value: 'trb'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: ca06ad023f8505fd4588fed46f321ecd06f932e2e9a732e8983edfa0d1131d55
+    reference:
+      published: {dp: 0, player: rebounds.total, team: rebounds.total}
+  M-SHOOT-004:
+    name: 'Field goal percentage (FG%)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      fgm: [sum, 'fgm']
+      fga: [sum, 'fga']
+    value: 'fgm / fga'
+    scale: 100
+    n: fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 30
+    interval: {method: wilson, successes: fgm, trials: fga}
+    regrain: ratio_of_sums
+    formula_sha256: a6fd5cac052a5f42acd425d0bc3ab7be1f0bab7a3abd9d29663eb653cc37e78c
+    reference:
+      published: {dp: 1, player: fieldGoals.pct, team: fieldGoals.pct}
+      l4: 'M-SHOOT-004 FG% (published at 1 dp or whole number)'
+  M-SHOOT-007:
+    name: 'Two-point field goal percentage (2P%)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      fg2m: [sum, 'fgm - fg3m']
+      fg2a: [sum, 'fga - fg3a']
+    value: 'fg2m / fg2a'
+    scale: 100
+    n: fg2a
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 30
+    interval: {method: wilson, successes: fg2m, trials: fg2a}
+    regrain: ratio_of_sums
+    formula_sha256: 034f4009703ed80810a18cbbaf182e8e9998fd8b3f1e83a56bce97317532324d
+    reference:
+      published: {dp: 1, player: twoPointFieldGoals.pct, team: twoPointFieldGoals.pct}
+      l4: 'M-SHOOT-007 2P%'
+  M-SHOOT-010:
+    name: 'Three-point field goal percentage (3P%)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      fg3m: [sum, 'fg3m']
+      fg3a: [sum, 'fg3a']
+    value: 'fg3m / fg3a'
+    scale: 100
+    n: fg3a
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 30
+    interval: {method: wilson, successes: fg3m, trials: fg3a}
+    regrain: ratio_of_sums
+    formula_sha256: acd6b4f4d993f16b3a0b1147bab683d6db0dd5ac918a4be79aa945a35dfc3480
+    reference:
+      published: {dp: 1, player: threePointFieldGoals.pct, team: threePointFieldGoals.pct}
+      l4: 'M-SHOOT-010 3P% (published at 1 dp or whole number)'
+  M-SHOOT-011:
+    name: 'Effective field goal percentage (eFG%)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      fgm: [sum, 'fgm']
+      fg3m: [sum, 'fg3m']
+      fga: [sum, 'fga']
+    value: '(fgm + 0.5 * fg3m) / fga'
+    scale: 100
+    n: fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 30
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 17e3c6e0dc594b0084aa11c11c9bdeac9314d82ef02391acb2197b41296434cf
+    reference:
+      published: {dp: 1, player: effectiveFieldGoalPct, team: fourFactors.effectiveFieldGoalPct}
+      l4: 'M-SHOOT-011 eFG%'
+  M-SHOOT-012:
+    name: 'True shooting percentage (TS%)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      points: [sum, 'points']
+      fga: [sum, 'fga']
+      fta: [sum, 'fta']
+    value: 'points / (2 * (fga + $ts_fta_coefficient * fta))'
+    scale: 100
+    n: fga
+    n_unit: attempts
+    unit: 'percent'
+    parameters: {ts_fta_coefficient: 0.475}
+    min_n: 30
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: e3b6cab3c68c517e10d58ebf1e54a99e8763329e03f61e17b0dd03c9b311e3dc
+    reference:
+      published: {call: {parameters: {ts_fta_coefficient: 0.44}}, default_cause: 'source_definition: the publisher uses a free-throw coefficient of 0.44, the registry default is 0.475', dp: 1, player: trueShootingPct, team: trueShooting}
+      l4: 'M-SHOOT-012 TS% (k=0.475, registry default)'
+  M-SQ-010:
+    name: 'Three-point attempt rate'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      fg3a: [sum, 'fg3a']
+      fga: [sum, 'fga']
+    value: 'fg3a / fga'
+    scale: 100
+    n: fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: {team_game: 150, player_game: 50}
+    interval: {method: wilson, successes: fg3a, trials: fga}
+    regrain: ratio_of_sums
+    formula_sha256: 7c5ba4ee4eec481c6d4f82e6abb5ff1e1730ed4dc9a35d143b1a100f2e322e9b
+  M-FOUL-065:
+    name: 'Free-throw percentage'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      ftm: [sum, 'ftm']
+      fta: [sum, 'fta']
+    value: 'ftm / fta'
+    scale: 100
+    n: fta
+    n_unit: attempts
+    unit: 'percent'
+    min_n: {team_game: 100, player_game: 30}
+    interval: {method: wilson, successes: ftm, trials: fta}
+    regrain: ratio_of_sums
+    formula_sha256: c6350126d817b3dab894b1b4c2a63e56de26667eaf7306b0cb4a6bc06da03cf4
+    reference:
+      published: {dp: 1, player: freeThrows.pct, team: freeThrows.pct}
+  M-FOUL-068:
+    name: 'Free-throw attempt rate (FTA/FGA)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      fta: [sum, 'fta']
+      fga: [sum, 'fga']
+    value: 'fta / fga'
+    scale: 1
+    n: fga
+    n_unit: attempts
+    unit: 'ratio'
+    min_n: {team_game: 300, player_game: 100}
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 819537c9c1eec8b9fec82cfd54493baa88ce607c8e7ca9ce0e9d1d6152638f41
+    reference:
+      published: {dp: 1, player: freeThrowRate, scale: 100, team: fourFactors.freeThrowRate}
+  M-PASS-005:
+    name: 'Assist-to-turnover ratio'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      ast: [sum, 'ast']
+      tov: [sum, 'tov']
+    value: 'ast / tov'
+    scale: 1
+    n: tov
+    n_unit: turnovers
+    unit: 'ratio'
+    min_n: 20
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 4145941362c7abaced3d8500dc28e49b3b6e5f03a49bb3c56a448a7409fa1b26
+    reference:
+      published: {dp: 1, player: assistsTurnoverRatio}
+      l4: 'M-PASS-005 AST/TO'
+  M-REB-015:
+    name: 'Offensive share of own rebounds (CBBD offensiveReboundPct)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      oreb: [sum, 'oreb']
+      trb: [sum, 'oreb + dreb']
+    value: 'oreb / trb'
+    scale: 100
+    n: trb
+    n_unit: rebounds
+    unit: 'percent'
+    min_n: null
+    interval: {method: wilson, successes: oreb, trials: trb}
+    regrain: ratio_of_sums
+    formula_sha256: c57141bb88b9da3c5409265a24a7299481ecef5439fd9f642db5c4efce3757d4
+    reference:
+      published: {dp: 1, player: offensiveReboundPct, team: fourFactors.offensiveReboundPct}
+      l4: 'CBBD ORB% variant: ORB/(own ORB+DRB)'
+  M-IMP-044:
+    name: 'Game Score (Hollinger)'
+    kind: derived
+    grain_base: [team_game, player_game]
+    components:
+      points: [sum, 'points']
+      fgm: [sum, 'fgm']
+      fga: [sum, 'fga']
+      fta: [sum, 'fta']
+      ftm: [sum, 'ftm']
+      oreb: [sum, 'oreb']
+      dreb: [sum, 'dreb']
+      stl: [sum, 'stl']
+      ast: [sum, 'ast']
+      blk: [sum, 'blk']
+      pf: [sum, 'pf']
+      tov: [sum, 'tov']
+      rows: [count_rows, null]
+    value: 'points + 0.4 * fgm - 0.7 * fga - 0.4 * (fta - ftm) + 0.7 * oreb + 0.3 * dreb + stl + 0.7 * ast + 0.7 * blk - 0.4 * pf - tov'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'points (index)'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 29a7cfd89e5c1c25fe1263051f6fb6903b6a598d63be858469ae0d4114b6709a
+    reference:
+      published: {dp: 1, player: gameScore, team: gameScore}
+      l4: 'M-IMP-044 Game Score (team)'
+  M-TOV-002:
+    name: 'Team turnovers (not charged to a player)'
+    kind: count
+    grain_base: team_game
+    components:
+      team_tov: [sum, 'team_tov']
+      rows: [count_rows, null]
+    value: 'team_tov'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 764f48f34e2fe9a90bbc2c988ca3fc372c8a8fc22d3725009f731a2dcb61ceca
+    reference:
+      published: {dp: 0, team: turnovers.teamTotal}
+  M-TEFF-002:
+    name: 'Box-score possession estimate (single team)'
+    kind: derived
+    grain_base: team_game
+    components:
+      fga: [sum, 'fga']
+      oreb: [sum, 'oreb']
+      tov: [sum, 'tov']
+      fta: [sum, 'fta']
+      rows: [count_rows, null]
+    value: 'fga - oreb + tov + $c_FT * fta'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'possessions'
+    parameters: {c_FT: 0.475}
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: cf37c48150acb9aad7b2e6bce8bccb2e0ce28116c765748b52120dc70091dbd2
+    reference:
+      l4: 'M-TEFF-002 (c_FT=0.475, registry default)'
+  M-TEFF-003:
+    name: 'Two-team averaged possession estimate (game possessions)'
+    kind: derived
+    grain_base: team_game
+    components:
+      fga: [sum, 'fga']
+      oreb: [sum, 'oreb']
+      tov: [sum, 'tov']
+      fta: [sum, 'fta']
+      opp_fga: [sum, 'opp_fga']
+      opp_oreb: [sum, 'opp_oreb']
+      opp_tov: [sum, 'opp_tov']
+      opp_fta: [sum, 'opp_fta']
+      rows: [count_rows, null]
+    value: '0.5 * (fga + 0.475 * fta - oreb + tov) + 0.5 * (opp_fga + 0.475 * opp_fta - opp_oreb + opp_tov)'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'possessions'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: a145442fae3a1a12233e93b6df5f7d7e1cb6225e306340ac20c6d36a70a11e4d
+  M-TEFF-010:
+    name: 'Tempo / pace (raw possessions per 40 minutes)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      poss: [sum, 'possessions']
+      opp_poss: [sum, 'opp_possessions']
+      poss_src: [sum, 'possessions_source']
+      opp_poss_src: [sum, 'opp_possessions_source']
+      gm: [sum, 'game_minutes']
+    variants:
+      counted: {value: '40 * poss / gm', note: 'the registry formula on the possessions the fold counts for the team'}
+      two_team: {value: '40 * 0.5 * (poss + opp_poss) / gm', note: 'both teams averaged (the KenPom variant of the registry)'}
+      source_possessions: {value: '40 * 0.5 * (poss_src + opp_poss_src) / gm', n: 'poss_src', note: 'the publisher''s stored possessions, both teams averaged (the CBBD variant of the registry)'}
+    scale: 1
+    n: poss
+    n_unit: possessions
+    unit: 'possessions per 40 min'
+    min_n: null
+    interval: {method: normal_by_game}
+    regrain: ratio_of_sums
+    formula_sha256: fd9dd7d915a6eb9ce42a158475ac60d7c702a8d0481d28f3528d9e3a59f47b17
+    reference:
+      published: {call: {variant: source_possessions}, default_cause: 'source_definition: the publisher divides by its own stored possession count, both teams averaged; the registry counts possessions with the fold', dp: 1, team_row: pace}
+      l4: 'M-TEFF-010 pace from published possessions (two-team mean per 40)'
+      l4_call: {variant: source_possessions}
+  M-TEFF-018:
+    name: 'Offensive efficiency (points per possession / offensive rating)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      points: [sum, 'points']
+      poss: [sum, 'possessions']
+      opp_poss: [sum, 'opp_possessions']
+      poss_src: [sum, 'possessions_source']
+      opp_poss_src: [sum, 'opp_possessions_source']
+    variants:
+      counted: {value: 'points / poss'}
+      source_possessions: {value: 'points / poss_src', n: 'poss_src', note: 'points over the publisher''s stored possessions (the CBBD rating)'}
+    scale: 100
+    n: poss
+    n_unit: possessions
+    unit: 'points per 100 possessions'
+    min_n: 300
+    interval: {method: normal_by_game}
+    regrain: ratio_of_sums
+    formula_sha256: 7999ae95df1d22ed2d2d2d65aa9d5c881221338356cb7357cb2020f2ee9b3d2f
+    reference:
+      published: {call: {variant: source_possessions}, default_cause: 'source_definition: the publisher divides by its own stored possession count; the registry counts possessions with the fold', dp: 1, team: rating}
+      l4: 'M-TEFF-018 ORtg (on published possessions)'
+      l4_call: {variant: source_possessions}
+  M-TEFF-019:
+    name: 'Defensive efficiency (points allowed per possession / defensive rating)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_points: [sum, 'opp_points']
+      poss: [sum, 'possessions']
+      opp_poss: [sum, 'opp_possessions']
+      poss_src: [sum, 'possessions_source']
+      opp_poss_src: [sum, 'opp_possessions_source']
+    variants:
+      counted: {value: 'opp_points / opp_poss'}
+      source_possessions: {value: 'opp_points / opp_poss_src', n: 'opp_poss_src'}
+    scale: 100
+    n: opp_poss
+    n_unit: possessions
+    unit: 'points per 100 possessions'
+    min_n: 300
+    interval: {method: normal_by_game}
+    regrain: ratio_of_sums
+    formula_sha256: b0cca03fc8aca83ff6ad57a1ddc4dec7345cfc3726dd6fce8c292418faeb2b92
+  M-TEFF-020:
+    name: 'Net rating (raw efficiency margin)'
+    kind: derived
+    grain_base: team_game
+    components:
+      poss_both: [sum, 'possessions + opp_possessions']
+    value: 'm("M-TEFF-018") - m("M-TEFF-019")'
+    scale: 1
+    n: poss_both
+    n_unit: possessions
+    unit: 'points per 100 possessions'
+    min_n: 600
+    interval: {method: normal_by_game}
+    regrain: ratio_of_sums
+    formula_sha256: 1467d567c1c9dbb12952c4705713b5582994eb49a639e3f3211f902197efe0ef
+  M-TEFF-028:
+    name: 'Four factors: effective field-goal percentage (team, offense and defense)'
+    kind: derived
+    grain_base: team_game
+    components:
+      fga: [sum, 'fga']
+    variants:
+      offense: {value: 'm("M-SHOOT-011")'}
+      defense: {value: 'm("M-DEF-006")', n: 'opp_fga'}
+    scale: 1
+    n: fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 30
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: b5dfb554019f955e029bc02eee2e014b905630142afdab6e829645e2b92d5320
+  M-TEFF-029:
+    name: 'Four factors: turnover rate (team, offense and defense)'
+    kind: derived
+    grain_base: team_game
+    components:
+      poss: [sum, 'possessions']
+      opp_poss: [sum, 'opp_possessions']
+      poss_src: [sum, 'possessions_source']
+      opp_poss_src: [sum, 'opp_possessions_source']
+    variants:
+      offense: {value: 'm("M-TOV-006")'}
+      defense: {value: 'm("M-TOV-010")', n: 'opp_poss'}
+    scale: 1
+    n: poss
+    n_unit: possessions
+    unit: 'percent'
+    min_n: 350
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 85059a51096a7a5b93a3bb18e9ee11eb86067613413a46516ccb3e994acc6674
+  M-TEFF-031:
+    name: 'Four factors: free-throw rate (team, offense and defense)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      ftm: [sum, 'ftm']
+      fta: [sum, 'fta']
+      fga: [sum, 'fga']
+    variants:
+      ft_factor: {value: 'ftm / fga', note: 'free throws made per field-goal attempt (the first form of the registry text)'}
+      fta_rate: {value: 'fta / fga', note: 'free-throw attempts per field-goal attempt (the second form of the registry text)'}
+    scale: 100
+    n: fga
+    n_unit: attempts
+    unit: 'percent (ratio x 100)'
+    min_n: 300
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 48cd79f6bb6d05f3d63f561916a496c0e3e8f4b2b7199e87e4534d0df8310804
+    reference:
+      published: {call: {variant: fta_rate}, default_cause: 'source_definition: the publisher shows attempts per field-goal attempt; the registry text names made per attempt first', dp: 1, team: fourFactors.freeThrowRate}
+      l4: 'M-TEFF-031 FTA rate (FTA/FGA)'
+      l4_call: {variant: fta_rate}
+  M-TEFF-043:
+    name: 'Points per game and opponent points per game'
+    kind: ratio
+    grain_base: team_game
+    components:
+      points: [sum, 'points']
+      opp_points: [sum, 'opp_points']
+      rows: [count_rows, null]
+    variants:
+      scored: {value: 'points / rows'}
+      allowed: {value: 'opp_points / rows'}
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'points per game'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: e68887b54146f858862daea9a4a85188e62bc1d41e1ad7f5a2eaaf94042661b2
+  M-TEFF-044:
+    name: 'Scoring margin and per-game stat differentials'
+    kind: ratio
+    grain_base: team_game
+    components:
+      points: [sum, 'points']
+      opp_points: [sum, 'opp_points']
+      rows: [count_rows, null]
+    value: '(points - opp_points) / rows'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'points per game'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 7b68ddb86b22ad0af3854518c3132c4a780ba0f903f2597cea13931c8c59f56a
+  M-TRAT-043:
+    name: 'Won-lost record and winning percentage'
+    kind: ratio
+    grain_base: team_game
+    components:
+      wins: [sum, 'win']
+      losses: [sum, '1 - win']
+      rows: [count_rows, null]
+    variants:
+      pct: {value: 'wins / (wins + losses)'}
+      wins: {value: 'wins', scale: 1, unit: 'count'}
+      losses: {value: 'losses', scale: 1, unit: 'count'}
+    scale: 100
+    n: rows
+    n_unit: games
+    unit: 'percent'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: bbf3d9981634bccec6b300c5ee036d33f0f28e218cdbcad0de93747837fbdbc1
+  M-SIT-079:
+    name: 'Home, away and neutral record and splits'
+    kind: ratio
+    grain_base: team_game
+    components:
+      wins: [sum, 'win']
+      losses: [sum, '1 - win']
+      rows: [count_rows, null]
+    variants:
+      pct: {value: 'wins / (wins + losses)'}
+      wins: {value: 'wins', scale: 1, unit: 'count'}
+      losses: {value: 'losses', scale: 1, unit: 'count'}
+    scale: 100
+    n: rows
+    n_unit: games
+    unit: 'percent'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 159e8a1c09254b69db6907b0d63c4f4fe39e0fa455adf02913ae52a72a072bc7
+  M-TOV-004:
+    name: 'Opponent turnovers (turnovers forced)'
+    kind: count
+    grain_base: team_game
+    components:
+      opp_tov: [sum, 'opp_tov']
+      rows: [count_rows, null]
+    value: 'opp_tov'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 3fcec96e07554c55b13997d443e1c3853062441a754d52e23632a64bb3a09063
+  M-TOV-005:
+    name: 'Opponent steals (stolen possessions, steals allowed)'
+    kind: count
+    grain_base: team_game
+    components:
+      opp_stl: [sum, 'opp_stl']
+      rows: [count_rows, null]
+    value: 'opp_stl'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 2ae08eac013e11bb8e16b4be2f8b81947ade6b85a037becfc995e3f415055d68
+  M-TOV-006:
+    name: 'Turnover percentage (team, per possession)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      tov: [sum, 'tov']
+      poss: [sum, 'possessions']
+      opp_poss: [sum, 'opp_possessions']
+      poss_src: [sum, 'possessions_source']
+      opp_poss_src: [sum, 'opp_possessions_source']
+    variants:
+      counted: {value: 'tov / poss'}
+      source_possessions: {value: 'tov / poss_src', n: 'poss_src'}
+    scale: 100
+    n: poss
+    n_unit: possessions
+    unit: 'percent'
+    min_n: 350
+    interval: {method: normal_by_game}
+    regrain: ratio_of_sums
+    formula_sha256: 5cece61c9a1c9e7f1a71a1004251b25ff614bb08c599881dd5a41378ac9b67bf
+    reference:
+      published: {call: {variant: source_possessions}, default_cause: 'source_definition: the publisher divides by its own stored possession count; the registry counts possessions with the fold', dp: 1, team: fourFactors.turnoverRatio}
+      l4: 'M-TOV-006 TOV% (per published possession)'
+      l4_call: {variant: source_possessions}
+  M-TOV-010:
+    name: 'Opponent turnover percentage (forced turnover rate)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_tov: [sum, 'opp_tov']
+      poss: [sum, 'possessions']
+      opp_poss: [sum, 'opp_possessions']
+      poss_src: [sum, 'possessions_source']
+      opp_poss_src: [sum, 'opp_possessions_source']
+    variants:
+      counted: {value: 'opp_tov / opp_poss'}
+      source_possessions: {value: 'opp_tov / opp_poss_src', n: 'opp_poss_src'}
+    scale: 100
+    n: opp_poss
+    n_unit: possessions
+    unit: 'percent'
+    min_n: 350
+    interval: {method: normal_by_game}
+    regrain: ratio_of_sums
+    formula_sha256: d181ad53b23c979bb80bfe89749ac852e8837b956560821a0a0cb34f20eac85c
+  M-TOV-011:
+    name: 'Turnover margin'
+    kind: ratio
+    grain_base: team_game
+    components:
+      tov: [sum, 'tov']
+      opp_tov: [sum, 'opp_tov']
+      rows: [count_rows, null]
+    value: '(opp_tov - tov) / rows'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'turnovers per game'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: e00a4716b42ace97438374456401dcd62f980ecebd57bb1ab7087c4bbd11b95d
+  M-REB-007:
+    name: 'Offensive rebound percentage (team)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      oreb: [sum, 'oreb']
+      avail: [sum, 'oreb + opp_dreb']
+    value: 'oreb / avail'
+    scale: 100
+    n: avail
+    n_unit: rebound chances
+    unit: 'percent'
+    min_n: null
+    interval: {method: wilson, successes: oreb, trials: avail}
+    regrain: ratio_of_sums
+    formula_sha256: 2b048d4d9bbfe45682950251a97da216605302392c23c5032ed40925ed5b7fc5
+    reference:
+      l4: 'M-REB-007 ORB% Oliver: ORB/(ORB+Opp DRB)'
+  M-REB-008:
+    name: 'Defensive rebound percentage (team)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      dreb: [sum, 'dreb']
+      avail: [sum, 'dreb + opp_oreb']
+    value: 'dreb / avail'
+    scale: 100
+    n: avail
+    n_unit: rebound chances
+    unit: 'percent'
+    min_n: null
+    interval: {method: wilson, successes: dreb, trials: avail}
+    regrain: ratio_of_sums
+    formula_sha256: 6a5ad6105938f2918fb4a5ce9ab9c31c245dc417d9b44733e74b0235ceac6993
+  M-REB-013:
+    name: 'Rebound margin'
+    kind: count
+    grain_base: team_game
+    components:
+      margin: [sum, 'oreb + dreb - opp_oreb - opp_dreb']
+      rows: [count_rows, null]
+    value: 'margin'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 7bc7e7b4d3405be130e02fb8cd86e71ecba48d95db133e2d355224367aaba4c6
+  M-DEF-001:
+    name: 'Opponent points per game (scoring defense)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_points: [sum, 'opp_points']
+      rows: [count_rows, null]
+    value: 'opp_points / rows'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'points per game'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 197740a8ace7e4da41836422cce8576229b6f838bc121dd3b8c0dcd4c10644ea
+  M-DEF-003:
+    name: 'Opponent field-goal percentage (FG% defense)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_fgm: [sum, 'opp_fgm']
+      opp_fga: [sum, 'opp_fga']
+    value: 'opp_fgm / opp_fga'
+    scale: 100
+    n: opp_fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 200
+    interval: {method: wilson, successes: opp_fgm, trials: opp_fga}
+    regrain: ratio_of_sums
+    formula_sha256: e5cf3180f3f07533425c629c61724b80e48b37b50b3bc78cfa87a065ab12a216
+  M-DEF-004:
+    name: 'Opponent three-point percentage (3P% defense)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_fg3m: [sum, 'opp_fg3m']
+      opp_fg3a: [sum, 'opp_fg3a']
+    value: 'opp_fg3m / opp_fg3a'
+    scale: 100
+    n: opp_fg3a
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 200
+    interval: {method: wilson, successes: opp_fg3m, trials: opp_fg3a}
+    regrain: ratio_of_sums
+    formula_sha256: 8a8a21cf3c37fb557404ae87cc1d4fd9a64b2c328ccc0383ce9487c3ea4f1c8c
+  M-DEF-005:
+    name: 'Opponent two-point percentage (2P% defense)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_fg2m: [sum, 'opp_fgm - opp_fg3m']
+      opp_fg2a: [sum, 'opp_fga - opp_fg3a']
+    value: 'opp_fg2m / opp_fg2a'
+    scale: 100
+    n: opp_fg2a
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 200
+    interval: {method: wilson, successes: opp_fg2m, trials: opp_fg2a}
+    regrain: ratio_of_sums
+    formula_sha256: 330e409fbc12a7d1a036130b2e495220460d2c0bb99670fe3dc8e3dc1b05effb
+  M-DEF-006:
+    name: 'Opponent effective field-goal percentage (eFG% defense)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_fgm: [sum, 'opp_fgm']
+      opp_fg3m: [sum, 'opp_fg3m']
+      opp_fga: [sum, 'opp_fga']
+    value: '(opp_fgm + 0.5 * opp_fg3m) / opp_fga'
+    scale: 100
+    n: opp_fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 200
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 16eb45881d0bf9dd7ef9932ac72af5c8b85ce736eeaba96fec76a6e01791feb1
+  M-DEF-007:
+    name: 'Opponent true-shooting percentage allowed'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_points: [sum, 'opp_points']
+      opp_fga: [sum, 'opp_fga']
+      opp_fta: [sum, 'opp_fta']
+    value: 'opp_points / (2 * (opp_fga + $c_FT * opp_fta))'
+    scale: 100
+    n: opp_fga
+    n_unit: attempts
+    unit: 'percent'
+    parameters: {c_FT: 0.44}
+    min_n: 200
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 64be4156bfddc87ee254bfcd5782b90cc0f952f8bae254cf7fa5cd73bf82aa3a
+  M-FOUL-070:
+    name: 'Opponent free-throw attempt rate (defensive FTr)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_fta: [sum, 'opp_fta']
+      opp_fga: [sum, 'opp_fga']
+    value: 'opp_fta / opp_fga'
+    scale: 1
+    n: opp_fga
+    n_unit: attempts
+    unit: 'ratio'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 7462036353f827c6dc5d1e13ad14c308f7e23aa70378d91c59bb9385bae59418
+  M-FOUL-071:
+    name: 'Opponent free-throw attempts conceded'
+    kind: count
+    grain_base: team_game
+    components:
+      opp_fta: [sum, 'opp_fta']
+      rows: [count_rows, null]
+    value: 'opp_fta'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: d28843c17a219260bd0bc0579adc6df06af037d0871f14e30aba518ff4d78514
+  M-FOUL-072:
+    name: 'Opponent free throws made / FT points conceded'
+    kind: count
+    grain_base: team_game
+    components:
+      opp_ftm: [sum, 'opp_ftm']
+      rows: [count_rows, null]
+    value: 'opp_ftm'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 552b82b533b0fca00d05a55302c36e4b7fee025bc7eddd160964c66a59c84138
+  M-FOUL-073:
+    name: 'Opponent free-throw percentage'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_ftm: [sum, 'opp_ftm']
+      opp_fta: [sum, 'opp_fta']
+    value: 'opp_ftm / opp_fta'
+    scale: 100
+    n: opp_fta
+    n_unit: attempts
+    unit: 'percent'
+    min_n: null
+    interval: {method: wilson, successes: opp_ftm, trials: opp_fta}
+    regrain: ratio_of_sums
+    formula_sha256: e72ff693525c7b542decd2223534364bb9df1f9ffe9cf9fea3986709bfd3e578
+  M-SQ-026:
+    name: 'Blocked-shot rate (offense)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_blk: [sum, 'opp_blk']
+      fga: [sum, 'fga']
+    value: 'opp_blk / fga'
+    scale: 100
+    n: fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: null
+    interval: {method: wilson, successes: opp_blk, trials: fga}
+    regrain: ratio_of_sums
+    formula_sha256: e6f7bc5f9f379fa6b91fd7b8daca50bd366219d4151ad337a4b4a50d1ea61e98
+  M-SIT-015:
+    name: 'Largest lead'
+    kind: count
+    grain_base: team_game
+    components:
+      lead: [max, 'largest_lead']
+      rows: [count_rows, null]
+    value: 'lead'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'points'
+    min_n: null
+    interval: {method: none}
+    regrain: extreme
+    formula_sha256: c08ff20c7f9d295326709dd3b1c707256ab9d995a88de48dc8f6df7acc11179a
+    reference:
+      published: {dp: 0, team: points.largestLead}
+      l4: 'M-SIT-015 largest lead from PBP score track vs box largestLead'
+  M-PROF-013:
+    name: 'Usage rate (USG%, possessions used while on court)'
+    kind: ratio
+    grain_base: player_game
+    components:
+      used: [sum, 'fga + 0.44 * fta + tov']
+      gm: [sum, 'game_minutes']
+      mp: [sum, 'minutes']
+      team_used: [sum, 'team_fga + 0.44 * team_fta + team_tov']
+    value: 'used * gm / (mp * team_used)'
+    scale: 100
+    n: mp
+    n_unit: minutes
+    unit: 'percent'
+    min_n: 8
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 490220a9d867c9752f8fa519e293be223d9bf690d47f76a05e5732ae541eda1c
+    reference:
+      published: {dp: 1, player: usage}
+      l4: 'M-PROF-013 USG% (box, 0.44)'
+  M-REB-010:
+    name: 'Player offensive rebound percentage'
+    kind: ratio
+    grain_base: player_game
+    components:
+      oreb: [sum, 'oreb']
+      gm: [sum, 'game_minutes']
+      mp: [sum, 'minutes']
+      avail: [sum, 'team_oreb + opp_dreb']
+    value: 'oreb * gm / (mp * avail)'
+    scale: 100
+    n: mp
+    n_unit: minutes
+    unit: 'percent'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 76b9d6e10605c7fcd70c2927fb03529af04247261ad8318f755cae220633003e
+    reference:
+      l4: 'M-REB-010 ORB% (player, Oliver)'
+  M-PROF-004:
+    name: 'Minutes played (MP) and minutes per game'
+    kind: ratio
+    grain_base: player_game
+    components:
+      mp: [sum, 'minutes']
+      rows: [count_rows, null]
+    variants:
+      total: {value: 'mp'}
+      per_game: {value: 'mp / rows', unit: 'minutes per game'}
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'minutes'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: b82cd159e07951429d17aaa871f1417124b107fa588a4e353ab3f8c13823095c
+    reference:
+      published: {dp: 0, player: minutes}
+  M-PROF-001:
+    name: 'Games played (GP)'
+    kind: count
+    grain_base: player_game
+    components:
+      gp: [sum, 'CASE WHEN minutes > 0 THEN 1 ELSE 0 END']
+      rows: [count_rows, null]
+    value: 'gp'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'games'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 835f3327bebfbf847974244741aac8a3cc039697cb5f6215e3f86823c62da6bf
+  M-FOUL-002:
+    name: 'Fouls committed per 40 minutes'
+    kind: ratio
+    grain_base: player_game
+    components:
+      pf: [sum, 'pf']
+      mp: [sum, 'minutes']
+    value: '40 * pf / mp'
+    scale: 1
+    n: mp
+    n_unit: minutes
+    unit: 'fouls per 40 min'
+    min_n: 200
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 6e4090ca83517ab734ea256612b10f4f7871b52f38f01be8b11e64b7d39acc79
+  M-PROF-010:
+    name: 'Season counting totals'
+    kind: count
+    grain_base: player_game
+    components:
+      points: [sum, 'points']
+      ast: [sum, 'ast']
+      stl: [sum, 'stl']
+      blk: [sum, 'blk']
+      dreb: [sum, 'dreb']
+      fga: [sum, 'fga']
+      fg3a: [sum, 'fg3a']
+      rows: [count_rows, null]
+    variants:
+      points: {value: 'points'}
+      ast: {value: 'ast'}
+      stl: {value: 'stl'}
+      blk: {value: 'blk'}
+      dreb: {value: 'dreb'}
+      fga: {value: 'fga'}
+      fg3a: {value: 'fg3a'}
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: a2f3085e0f06c43aa02f3bfd8b561d84ad7bc4ee8b1c4cded94fb5455fb172e6
+  M-SIT-002:
+    name: 'Score margin (score state)'
+    kind: derived
+    grain_base: event
+    components:
+      h: [max, 'home_score_after']
+      a: [max, 'away_score_after']
+      rows: [count_rows, null]
+    variants:
+      margin_home: {value: 'h - a'}
+      score_home: {value: 'h'}
+      score_away: {value: 'a'}
+    scale: 1
+    n: rows
+    n_unit: events
+    unit: 'points'
+    min_n: null
+    interval: {method: none}
+    regrain: extreme
+    formula_sha256: ce49d45c519bf1096dd90c6c3eeaf6ed33155f697a94d239727657a1452becdf
+    note: 'A running score never falls, so the score at a cut is the largest score of the rows up to it.'
+  M-TEFF-001:
+    name: 'Possessions (counted, our definition)'
+    kind: count
+    grain_base: possession
+    row_filter: 'team_id IS NOT NULL'
+    components:
+      rows: [count_rows, null]
+    value: 'rows'
+    scale: 1
+    n: rows
+    n_unit: possessions
+    unit: 'possessions'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 753af718caafa894da6bb013af725310de740bb6e41656049e2f9595fb349323

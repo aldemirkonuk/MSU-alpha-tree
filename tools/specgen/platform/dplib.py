@@ -308,8 +308,8 @@ def private_root() -> Path:
 
 def scratch_dir(label: str, create=True) -> Path:
     """<private root>/work/platform_2026-11-11/<label>/ - the only place a prototype writes row-level data."""
-    if not re.fullmatch(r"[a-z0-9_]+", label or ""):
-        raise ValueError("label is lower case letters, digits and underscores")
+    if not re.fullmatch(r"[a-z0-9][a-z0-9_-]*", label or ""):
+        raise ValueError("label is lower case letters, digits, underscores and hyphens, and starts with a letter or digit")
     d = ensure_private(private_root() / "work" / SCRATCH_DATE / label)
     if create:
         d.mkdir(parents=True, exist_ok=True)
@@ -396,11 +396,24 @@ class GameRef:
         return json.loads(Path(self.pulls[pull]).read_text(encoding="utf-8"))
 
     def load_record(self) -> dict:
-        """The game record (teams, final score, neutral site). Holds names: private use only."""
-        for g in json.loads(Path(self.record_file).read_text(encoding="utf-8")):
-            if g.get("id") == self.cbbd_game_id:
-                return g
-        raise KeyError(f"{self.code}: no game record")
+        """The game record (teams, final score, neutral site) from the LATEST games file that holds it.
+
+        record_file is the first file that names the game; for a game listed before it was played that file says
+        scheduled, 0-0 (two held games, found by the item-1 prototype). Holds names: private use only."""
+        found = None
+        folder = Path(self.record_file).parent.parent if self.record_file else None
+        files = sorted(folder.glob("*/[0-9][0-9]_games_msu*.json")) if folder and folder.is_dir() else []
+        for f in files or ([Path(self.record_file)] if self.record_file else []):
+            try:
+                rows = json.loads(f.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                continue
+            for g in rows:
+                if isinstance(g, dict) and g.get("id") == self.cbbd_game_id and "homePoints" in g:
+                    found = g
+        if found is None:
+            raise KeyError(f"{self.code}: no game record")
+        return found
 
     def headers_path(self, pull: int = -1):
         p = Path(self.pulls[pull]).with_suffix(".headers")
@@ -574,6 +587,16 @@ def _yaml_cached(path):
     if path not in _CACHE:
         _CACHE[path] = yaml.safe_load(Path(path).read_text(encoding="utf-8"))
     return _CACHE[path]
+
+
+_JSON_CACHE = {}
+
+
+def _json_cached(path):
+    key = (str(path), Path(path).stat().st_mtime_ns)
+    if key not in _JSON_CACHE:
+        _JSON_CACHE[key] = json.loads(Path(path).read_text(encoding="utf-8"))
+    return _JSON_CACHE[key]
 
 
 def metric_ids():
@@ -963,6 +986,7 @@ def validate(pack=None, changes="load", final=False, repo=REPO):
             if d not in dims:
                 add(f"lineage.stage_graph.{sid}: dimension {d} is not in config/state_machine.yaml")
     problems.extend(_check_stage_graph(pack))
+    problems.extend(_check_integration(pack, changes, set(req_ids)))
 
     # ---- change set: status lines, team-neutral audit, nothing MSU-relative added
     if changes is None:
@@ -970,6 +994,128 @@ def validate(pack=None, changes="load", final=False, repo=REPO):
     else:
         problems.extend(_validate_changes(changes, schema))
     return problems
+
+
+DISPOSITIONS = ("applied", "in_change_set", "follow_up", "open", "decided", "declined")
+
+
+def proposal_rows(pack):
+    """Every proposal an item wrote against a file or block that is not its own: [(item, row)]."""
+    out = []
+    for item in ITEMS:
+        pr = (pack.get(item) or {}).get("proposals") or []
+        for r in (pr.get("rows") or []) if isinstance(pr, dict) else pr:
+            out.append((item, r))
+    return out
+
+
+def _check_integration(pack, changes, pack_req_ids):
+    """What ties the four item blocks together: rule and resolution ids, the one vocabulary, a disposition for every
+    proposal an item wrote against another block, and the cross-item open questions."""
+    out = []
+    add = out.append
+    ci = pack.get("cross_item") or {}
+    for key, pat in (("rules", r"X-\d+"), ("resolutions", r"C\d+")):
+        seen = set()
+        for r in ci.get(key) or []:
+            rid = (r or {}).get("id", "?")
+            if not re.fullmatch(pat, str(rid)) or rid in seen:
+                add(f"cross_item.{key}.{rid}: id is malformed or written twice")
+            seen.add(rid)
+            need = ("rule", "serves") if key == "rules" else ("rows", "clash", "resolved")
+            for k in need:
+                if not (r or {}).get(k):
+                    add(f"cross_item.{key}.{rid}: {k} is missing")
+    for rid in set(re.findall(r"\brule (X-\d+)\b", " ".join(t for _, t in _walk_strings(pack)))):
+        if rid not in {r.get("id") for r in ci.get("rules") or []}:
+            add(f"rule {rid} is cited but not defined in cross_item.rules")
+
+    # one vocabulary: the words under avoid appear nowhere else
+    vocab = (ci.get("vocabulary") or {}).get("terms") or {}
+    id_names = set(ci.get("ids") or {})
+    for term, v in vocab.items():
+        if not (v or {}).get("means") or (v or {}).get("id") not in id_names:
+            add(f"cross_item.vocabulary.{term}: needs means and an id of cross_item.ids")
+    avoid = {a.lower(): term for term, v in vocab.items() for a in (v or {}).get("avoid") or []}
+    for where, text in _walk_strings({k: v for k, v in pack.items() if k != "cross_item"}):
+        low = text.lower()
+        for a, term in avoid.items():
+            if a in low:
+                add(f"{where}: says '{a}'; the word of this pack is '{term}' (cross_item.vocabulary)")
+
+    # every proposal has a disposition, and what it points at exists
+    ch = changes or {}
+    in_changes = {str(e.get("id")): e for block in ("harness_proposals", "state_machine_proposals") for e in ch.get(block) or []}
+    follow = {str(e.get("id")) for e in ch.get("follow_ups") or []}
+    seen = set()
+    for item, r in proposal_rows(pack):
+        pid = str((r or {}).get("id", "?"))
+        where = f"{item}.proposals.{pid}"
+        if pid in seen:
+            add(f"{where}: id is written twice")
+        seen.add(pid)
+        disp = str((r or {}).get("disposition", ""))
+        kind = disp.partition(":")[0]
+        if kind not in DISPOSITIONS or not disp.partition(":")[2].strip():
+            add(f"{where}: disposition must start with one of {', '.join(DISPOSITIONS)} and say where")
+            continue
+        if re.fullmatch(r"(SP|HP)-\d+", pid):
+            e = in_changes.get(pid)
+            if e is None:
+                add(f"{where}: not written to schema/platform_changes.yaml")
+            elif " ".join(str(e.get("change", "")).split()) != " ".join(str(r.get("change", "")).split()):
+                add(f"{where}: the change text differs from schema/platform_changes.yaml")
+        for cited in re.findall(r"\b(?:SP|HP)-\d+\b", disp):
+            if cited not in in_changes:
+                add(f"{where}: disposition names {cited}, which is not in schema/platform_changes.yaml")
+        for cited in re.findall(r"\bFU-\d+\b", disp):
+            if cited not in follow:
+                add(f"{where}: disposition names {cited}, which is not a follow-up of schema/platform_changes.yaml")
+        if kind == "follow_up" and not re.search(r"\bFU-\d+\b", disp):
+            add(f"{where}: a follow_up names its FU row of schema/platform_changes.yaml")
+    for e in ch.get("follow_ups") or []:
+        for src in (e or {}).get("from") or []:
+            if re.fullmatch(r"PP-[A-Z]{2}-\d+", str(src)) and src not in seen:
+                add(f"platform_changes.follow_ups.{e.get('id')}: names {src}, which is no proposal of the pack")
+
+    # the one-line summary of every item, with the numbers it cites checked against the results files
+    for item in ITEMS:
+        sm = (pack.get(item) or {}).get("summary") or {}
+        for k in ("exact", "proved", "open", "proved_from"):
+            if not sm.get(k):
+                add(f"{item}.summary: {k} is missing")
+        for ref in sm.get("proved_from") or []:
+            m = re.fullmatch(r"(results/platform_test/[a-z_]+\.json)#([A-Za-z0-9_.]+) = (-?[0-9.]+)", str(ref))
+            if not m:
+                add(f"{item}.summary.proved_from: '{ref}' is not 'results/platform_test/<file>.json#<dotted key> = <number>'")
+                continue
+            f = Path(REPO) / m.group(1)
+            if not f.exists():
+                add(f"{item}.summary.proved_from: {m.group(1)} does not exist")
+                continue
+            try:
+                got = dig(_json_cached(f), m.group(2))
+            except (KeyError, IndexError, TypeError, StopIteration):
+                add(f"{item}.summary.proved_from: key {m.group(2)} does not resolve in {m.group(1)}")
+                continue
+            if isinstance(got, bool) or not isinstance(got, (int, float)) or abs(got - float(m.group(3))) > 1e-9:
+                add(f"{item}.summary.proved_from: {m.group(1)}#{m.group(2)} is {got!r}, the pack says {m.group(3)}")
+
+    # cross-item open questions
+    for qrow in pack.get("open_questions") or []:
+        qid = (qrow or {}).get("id", "?")
+        if not re.fullmatch(r"OQ-DP-X-\d+", str(qid)):
+            add(f"open_questions.{qid}: id is not OQ-DP-X-n")
+        for k in ("question", "recommended", "status"):
+            if not (qrow or {}).get(k):
+                add(f"open_questions.{qid}: {k} is missing")
+
+    # requirement ids the change set cites: a proposed row must be a row of the pack
+    for where, text in _walk_strings({k: v for k, v in ch.items() if k != "team_neutral"}):
+        for rid in re.findall(r"\bN-[A-Z]{2}-\d{2}\b", text):
+            if rid not in pack_req_ids:
+                add(f"platform_changes{where}: cites {rid}, which is no row of the pack")
+    return out
 
 
 def _check_stage_graph(pack):
@@ -1129,6 +1275,24 @@ def _validate_changes(changes, schema):
                                    row_relative=isinstance(c, dict) and bool(c.get("row_relative")))
             if why:
                 add(f"platform_changes.views.{v}.{name}: {why}")
+    for i, e in enumerate(changes.get("column_redefinitions") or []):
+        where = f"platform_changes.column_redefinitions[{i}]"
+        for k in ("table", "column", "fix", "why", "requirements"):
+            if not (e or {}).get(k):
+                add(f"{where}: {k} is missing")
+        if (e or {}).get("column") not in schema.get((e or {}).get("table"), {}):
+            add(f"{where}: {(e or {}).get('table')}.{(e or {}).get('column')} is not a column of schema/tables")
+    for block in ("column_redefinitions", "harness_proposals", "state_machine_proposals", "requirement_text_fixes", "follow_ups"):
+        ids = [e.get("id") for e in changes.get(block) or [] if isinstance(e, dict) and e.get("id")]
+        if len(ids) != len(set(ids)):
+            add(f"platform_changes.{block}: an id is written twice")
+        for e in changes.get(block) or []:
+            if not str((e or {}).get("status", "")).startswith(NOT_APPLIED):
+                add(f"platform_changes.{block}: an entry's status does not start with '{NOT_APPLIED}'")
+    for t, spec in (changes.get("new_tables") or {}).items():
+        for c in (spec or {}).get("columns") or []:
+            if isinstance(c, dict) and c.get("column") == "rows":
+                add(f"platform_changes.new_tables.{t}: a count column is named n_rows, not rows")
     for where, text in _walk_strings(changes):
         if re.search(r"(?<!\d)\d{9,}(?!\d)", text):
             add(f"platform_changes{where}: a digit string of 9 or more is in the public change set")
@@ -1144,6 +1308,130 @@ def acceptance_counts(pack):
     return out
 
 
+# ------------------------------------------------------------------------------------------------------- integration
+INTEGRATION_LAKE_LABEL = "ev-lineage"        # the lake that holds every table of the pipeline (items 1 to 4)
+
+
+def shared_numbers(results_dir=RESULTS_DIR) -> list:
+    """Numbers that more than one results file reports, side by side. Needs the four results files only.
+
+    -> [{what, values: {file#key: number}, equal}]. A row that is not equal is a fault of the integration."""
+    R = {}
+    for item in ITEMS:
+        f = Path(results_dir) / f"{item}.json"
+        if not f.exists():
+            return []
+        R[item] = json.loads(f.read_text(encoding="utf-8"))
+    tn, ql, ln, pv = (R[i] for i in ITEMS)
+    rows = []
+
+    def row(what, **values):
+        vals = {k.replace("__", "#").replace("_json", ".json"): v for k, v in values.items()}
+        rows.append({"what": what, "values": vals, "equal": len({json.dumps(v, sort_keys=True) for v in vals.values()}) == 1})
+
+    row("games held", team_neutral_json__games_held=tn["games_held"], query_layer_json__lake_games=ql["lake"]["games"],
+        lineage_json__scope_games=ln["scope"]["games"], pbp_versions_json__scope_games=pv["scope"]["games"])
+    row("play rows = event rows", team_neutral_json__totals_inputs_pbp_rows=tn["totals"]["inputs"]["pbp_rows"],
+        query_layer_json__views_v_event=ql["views"]["v_event"]["n_rows"], pbp_versions_json__versions_play_rows=pv["versions"]["play_rows"],
+        pbp_versions_json__pipeline_row_counts_events=pv["pipeline"]["row_counts"]["events"])
+    row("transitions", team_neutral_json__totals_inputs_transitions=tn["totals"]["inputs"]["transitions"],
+        pbp_versions_json__pipeline_row_counts_state_transitions=pv["pipeline"]["row_counts"]["state_transitions"])
+    row("segments", team_neutral_json__totals_inputs_segments=tn["totals"]["inputs"]["segments"],
+        pbp_versions_json__pipeline_row_counts_state_segments=pv["pipeline"]["row_counts"]["state_segments"])
+    row("possession rows", query_layer_json__views_v_possession=ql["views"]["v_possession"]["n_rows"],
+        pbp_versions_json__pipeline_row_counts_possessions=pv["pipeline"]["row_counts"]["possessions"])
+    row("chance rows", query_layer_json__views_v_chance=ql["views"]["v_chance"]["n_rows"],
+        pbp_versions_json__pipeline_row_counts_chances=pv["pipeline"]["row_counts"]["chances"])
+    row("lineup stint rows", query_layer_json__views_v_lineup_stint=ql["views"]["v_lineup_stint"]["n_rows"],
+        pbp_versions_json__pipeline_row_counts_lineup_stints=pv["pipeline"]["row_counts"]["lineup_stints"])
+    row("team-game rows from the fold", query_layer_json__timing_rows_team_game_pbp=ql["timing"]["rows_loaded_into_the_engine"]["team_game_pbp"],
+        pbp_versions_json__pipeline_row_counts_team_game_pbp=pv["pipeline"]["row_counts"]["team_game_pbp"])
+    row("games by gate status", team_neutral_json__gate_by_pbp_status=tn["gate"]["by_pbp_status"],
+        query_layer_json__views_v_game_by_pbp_status=ql["views"]["v_game"]["by_pbp_status"])
+    row("games by lineup status", team_neutral_json__gate_by_lineup_status=tn["gate"]["by_lineup_status"],
+        query_layer_json__views_v_game_by_lineup_status=ql["views"]["v_game"]["by_lineup_status"])
+    row("games whose fold in item 4 equals item 1", team_neutral_json__games_held=tn["games_held"],
+        pbp_versions_json__pipeline_games_fold_equals_item_1=pv["pipeline"]["games_fold_equals_item_1"],
+        pbp_versions_json__pipeline_games_possessions_equal_item_1=pv["pipeline"]["games_possessions_equal_item_1"])
+    row("partitions of the lake of items 2 and 3", query_layer_json__lake_partitions=ql["lake"]["partitions"],
+        lineage_json__overhead_total_partitions=ln["overhead"]["total"]["partitions"])
+    row("focus views (two per game)", team_neutral_json__focus_views_views=tn["focus_views"]["views"],
+        query_layer_json__views_focus_macros_focus_game_views=ql["views"]["focus_macros"]["focus_game_views"])
+    # possessions with a side (item 1, counted from the state) + rows of points scored with no possession open
+    with_side = sum(g["possessions"] for g in tn["games"].values())
+    rows.append({"what": "possession rows minus possessions with a side (rows of points scored while no possession is open)",
+                 "values": {"query_layer.json#views_v_possession": ql["views"]["v_possession"]["n_rows"],
+                            "team_neutral.json#games_possessions_summed": with_side},
+                 "difference": ql["views"]["v_possession"]["n_rows"] - with_side, "equal": None})
+    return rows
+
+
+def stored_columns(lake) -> dict:
+    """Columns the prototype lake stores, table by table, against the spec (schema/tables + the change set).
+
+    Reads one partition per table of <lake>/processed. Column names only: nothing licensed leaves the private root."""
+    import pyarrow.parquet as pq
+    schema, changes = schema_tables(), load_changes()
+    new = {t: [c["column"] for c in spec["columns"]] for t, spec in (changes.get("new_tables") or {}).items()}
+    added = {t: [c["column"] for c in cols] for t, cols in (changes.get("column_additions") or {}).items()}
+    out = {}
+    for d in sorted(p for p in (Path(lake) / "processed").iterdir() if p.is_dir()):
+        parts = sorted(d.glob("stage=*/key=*/*/*/part-0.parquet"))
+        if not parts:
+            continue
+        cols = pq.read_schema(parts[0]).names
+        t = d.name
+        spec = new.get(t) or (list(schema.get(t, {})) + added.get(t, []))
+        row = {"spec": "new table of the change set" if t in new else "schema/tables and column additions",
+               "n_partitions": len(parts), "n_stored": len(cols), "n_stored_in_spec": sum(1 for c in cols if c in spec),
+               "stored_under_a_prototype_name": [c for c in cols if c not in spec]}
+        if t in new:
+            row["spec_columns_not_stored"] = [c for c in new[t] if c not in cols]
+        else:
+            row["added_columns_not_stored"] = [c for c in added.get(t, []) if c not in cols]
+        out[t] = row
+    return out
+
+
+def integration(label=INTEGRATION_LAKE_LABEL, write=True) -> dict:
+    """results/platform_test/integration.json: what the four results files share, and what the lake stores."""
+    pack = load_pack()
+    lake = ensure_private(private_root() / "work" / SCRATCH_DATE / label / "lake")
+    cols = stored_columns(lake) if (lake / "processed").is_dir() else {}
+    shared = shared_numbers()
+    disp = {}
+    for _, r in proposal_rows(pack):
+        k = str(r.get("disposition", "")).partition(":")[0]
+        disp[k] = disp.get(k, 0) + 1
+    side_none = None
+    if cols:
+        import pyarrow.parquet as pq
+        side_none = 0
+        for f in (lake / "catalog" / "current_pointers" / "possessions").glob("game_id=*/pass=*.jsonl"):
+            key = json.loads(f.read_text(encoding="utf-8").strip().splitlines()[-1])["output_key"]
+            part = next((lake / "processed" / "possessions").glob(f"stage=*/key={key}/{f.parent.name}/*/part-0.parquet"))
+            side_none += sum(1 for v in pq.read_table(part, columns=["side"]).column("side").to_pylist() if v == "none")
+    obj = {
+        "pack": pack["pack"], "pack_version": pack["version"], "tool": "tools/specgen/platform/dplib.py --integration",
+        "note": "Aggregates and column names only. shared_numbers needs the four results files; stored_columns reads the private lake.",
+        "shared_numbers": {"n_checked": sum(1 for r in shared if r["equal"] is not None),
+                           "n_equal": sum(1 for r in shared if r["equal"]), "list": shared},
+        "possession_rows_without_a_side_in_the_current_snapshot": side_none,
+        "stored_columns": {"lake_of_label": label, "n_tables": len(cols),
+                           "n_stored": sum(r["n_stored"] for r in cols.values()),
+                           "n_stored_in_spec": sum(r["n_stored_in_spec"] for r in cols.values()),
+                           "n_tables_with_a_prototype_name": sum(1 for r in cols.values() if r["stored_under_a_prototype_name"]),
+                           "n_spec_columns_of_new_tables_not_stored": sum(len(r.get("spec_columns_not_stored", [])) for r in cols.values()),
+                           "per_table": cols},
+        "proposals": {"n": sum(disp.values()), "by_disposition": dict(sorted(disp.items()))},
+        "acceptance": acceptance_counts(pack),
+    }
+    if write:
+        forbidden = discover_games().forbidden_strings()
+        write_public_result("integration", obj, forbidden)
+    return obj
+
+
 # --------------------------------------------------------------------------------------------------------------- CLI
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
@@ -1151,7 +1439,15 @@ def main(argv=None):
     ap.add_argument("--final", action="store_true", help="with --check: a row still pending its prototype is a problem")
     ap.add_argument("--audit", action="store_true", help="print the MSU-relative audit of schema/tables")
     ap.add_argument("--games", action="store_true", help="print the game codes of the private play-by-play")
+    ap.add_argument("--integration", action="store_true",
+                    help="write results/platform_test/integration.json (shared numbers of the four results files; stored columns of the private lake)")
     a = ap.parse_args(argv)
+    if a.integration:
+        obj = integration()
+        sn, sc = obj["shared_numbers"], obj["stored_columns"]
+        print(f"shared numbers: {sn['n_equal']} of {sn['n_checked']} equal; stored columns: {sc['n_stored_in_spec']} of {sc['n_stored']} "
+              f"under a spec name in {sc['n_tables']} tables; proposals: {obj['proposals']['by_disposition']}")
+        return 0 if sn["n_equal"] == sn["n_checked"] else 1
     if a.audit:
         rows = audit_msu_relative()
         per = {}

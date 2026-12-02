@@ -1,0 +1,2738 @@
+{
+  "acceptance": {
+    "ACC-DP-QL-1": {
+      "number": "46 ids, 6150 answers, 0 not bound, 0 stale",
+      "status": "met"
+    },
+    "ACC-DP-QL-10": {
+      "number": "open 0.319557 s median, call 0.003997 s median, largest 0.520015 s; budget 5.0 s",
+      "status": "met"
+    },
+    "ACC-DP-QL-12": {
+      "number": "6150 answers asked twice: 6150 same text, 6150 same value; 6150 of 6150 logged values equal a new query",
+      "status": "met"
+    },
+    "ACC-DP-QL-13": {
+      "number": "halftime margin equal in 36 of 36 games; 19 of 19 season rows equal the games before the cut; 2 of 2 impossible cuts refused",
+      "status": "met"
+    },
+    "ACC-DP-QL-14": {
+      "number": "team cells 1336 of 1360 equal, differing by metric {'M-PASS-001': 23, 'M-FOUL-001': 1}; player cells 6544 of 6562 equal, differing {'M-PASS-001': 18}; 0 answers without a box source",
+      "status": "met"
+    },
+    "ACC-DP-QL-2": {
+      "number": "54830 of 54830 rows equal the second computation; 0 mismatches of cause binding fault or unknown; by cause {'source_definition': 474}",
+      "status": "met"
+    },
+    "ACC-DP-QL-3": {
+      "number": "477 partitions: 477 with a manifest, 0 without a pointer, 477 equal in two builds",
+      "status": "met"
+    },
+    "ACC-DP-QL-4": {
+      "number": "9 served views, 0 duplicate keys, 0 rows off",
+      "status": "met"
+    },
+    "ACC-DP-QL-5": {
+      "number": "70 bindings, 239 texts compiled, 0 stale; 6265 of 6265 season rows equal the summed game components",
+      "status": "met"
+    },
+    "ACC-DP-QL-6": {
+      "number": "54830 answers: 0 null required fields, 2538 zero denominators all undefined, 187 no_data",
+      "status": "met"
+    },
+    "ACC-DP-QL-7": {
+      "number": "37 games with one synthetic correction each; all six session checks hold in 37",
+      "status": "met"
+    },
+    "ACC-DP-QL-8": {
+      "number": "402 entries: {'served': 69, 'bindable_now': 69, 'needs_missing_table_or_column': 189, 'needs_source_not_held': 75}",
+      "status": "met"
+    },
+    "ACC-DP-QL-9": {
+      "number": "253 texts, 0 hard-wired teams",
+      "status": "met"
+    }
+  },
+  "answers": {
+    "answers": 54830,
+    "answers_with_a_null_required_field": 0,
+    "by_status": {
+      "below_min_n": 11514,
+      "no_data": 187,
+      "not_bound": 0,
+      "ok": 40591,
+      "stale_binding": 0,
+      "undefined": 2538
+    },
+    "null_value_with_status_ok": 0,
+    "synthetic_empty_and_zero_cases": "tests/platform/test_query_layer.py (three made-up cases)",
+    "zero_denominator_cases": 2538,
+    "zero_denominator_cases_not_answered_undefined": 0
+  },
+  "as_of_event": {
+    "cut_over_games": {
+      "cut_games": 18,
+      "season_rows": 19,
+      "season_rows_equal_to_the_games_before_the_cut": 19,
+      "season_rows_expected": 19
+    },
+    "cuts_refused_where_the_view_cannot_cut": 2,
+    "cuts_that_must_be_refused": 2,
+    "final_margin_equals_the_game_row": 36,
+    "games_with_a_final_margin": 36,
+    "games_with_a_halftime_margin": 36,
+    "halftime_margin_equals_first_half_points": 36
+  },
+  "bindings": {
+    "bindings": 70,
+    "dialect": {
+      "texts": 252,
+      "texts_outside_the_shared_dialect": 0
+    },
+    "distinct_binding_hashes": 217,
+    "formula_hash_equal": 70,
+    "parameter_default_differs_from_registry": [],
+    "parameter_named_only_in_the_formula_text": [
+      "M-DEF-007"
+    ],
+    "season_components_equal_summed_game_components": 6265,
+    "season_rows_checked": 6265,
+    "season_rows_where_the_mean_of_game_values_would_differ": 732,
+    "stale_bindings": [],
+    "texts": 239,
+    "texts_compiled": 239,
+    "texts_failed": 0
+  },
+  "coverage": {
+    "computable_now_after_pbp": {
+      "by_tier": {
+        "box": {
+          "bindable_now": 0,
+          "needs_missing_table_or_column": 14,
+          "needs_source_not_held": 0,
+          "served": 0
+        },
+        "external_only": {
+          "bindable_now": 0,
+          "needs_missing_table_or_column": 0,
+          "needs_source_not_held": 1,
+          "served": 0
+        },
+        "market": {
+          "bindable_now": 0,
+          "needs_missing_table_or_column": 0,
+          "needs_source_not_held": 21,
+          "served": 0
+        },
+        "pbp": {
+          "bindable_now": 3,
+          "needs_missing_table_or_column": 407,
+          "needs_source_not_held": 0,
+          "served": 1
+        }
+      },
+      "classes": [
+        "served",
+        "bindable_now",
+        "needs_missing_table_or_column",
+        "needs_source_not_held"
+      ],
+      "computable_now": "after_pbp",
+      "entries": 447,
+      "every_entry_in_exactly_one_class": true,
+      "most_needed_missing_tables": [
+        {
+          "entries": 131,
+          "table": "shots"
+        },
+        {
+          "entries": 87,
+          "table": "fouls"
+        },
+        {
+          "entries": 75,
+          "table": "state_second"
+        },
+        {
+          "entries": 62,
+          "table": "free_throws"
+        },
+        {
+          "entries": 42,
+          "table": "timeouts"
+        },
+        {
+          "entries": 31,
+          "table": "foul_state"
+        },
+        {
+          "entries": 27,
+          "table": "turnovers"
+        },
+        {
+          "entries": 25,
+          "table": "rebounds"
+        },
+        {
+          "entries": 24,
+          "table": "predictions"
+        },
+        {
+          "entries": 21,
+          "table": "profile_snapshots"
+        }
+      ],
+      "needs_missing_with_every_box_input_served": {
+        "box": 14,
+        "pbp": 57
+      },
+      "strict_rule_on_the_served_ids": {
+        "fails": 1,
+        "passes": 0
+      },
+      "total": {
+        "bindable_now": 3,
+        "needs_missing_table_or_column": 421,
+        "needs_source_not_held": 22,
+        "served": 1
+      }
+    },
+    "computable_now_yes": {
+      "by_tier": {
+        "box": {
+          "bindable_now": 69,
+          "needs_missing_table_or_column": 170,
+          "needs_source_not_held": 2,
+          "served": 67
+        },
+        "external_only": {
+          "bindable_now": 0,
+          "needs_missing_table_or_column": 0,
+          "needs_source_not_held": 10,
+          "served": 0
+        },
+        "market": {
+          "bindable_now": 0,
+          "needs_missing_table_or_column": 0,
+          "needs_source_not_held": 63,
+          "served": 0
+        },
+        "pbp": {
+          "bindable_now": 0,
+          "needs_missing_table_or_column": 19,
+          "needs_source_not_held": 0,
+          "served": 2
+        }
+      },
+      "classes": [
+        "served",
+        "bindable_now",
+        "needs_missing_table_or_column",
+        "needs_source_not_held"
+      ],
+      "computable_now": "yes",
+      "entries": 402,
+      "every_entry_in_exactly_one_class": true,
+      "most_needed_missing_tables": [
+        {
+          "entries": 42,
+          "table": "ratings_snapshots"
+        },
+        {
+          "entries": 24,
+          "table": "rosters"
+        },
+        {
+          "entries": 21,
+          "table": "profile_snapshots"
+        },
+        {
+          "entries": 15,
+          "table": "team_game_context"
+        },
+        {
+          "entries": 15,
+          "table": "predictions"
+        },
+        {
+          "entries": 14,
+          "table": "state_second"
+        },
+        {
+          "entries": 14,
+          "table": "score_events"
+        },
+        {
+          "entries": 13,
+          "table": "teams"
+        },
+        {
+          "entries": 9,
+          "table": "shots"
+        },
+        {
+          "entries": 8,
+          "table": "game_officials"
+        }
+      ],
+      "needs_missing_with_every_box_input_served": {
+        "box": 81,
+        "pbp": 1
+      },
+      "strict_rule_on_the_served_ids": {
+        "fails": 54,
+        "passes": 15
+      },
+      "total": {
+        "bindable_now": 69,
+        "needs_missing_table_or_column": 189,
+        "needs_source_not_held": 75,
+        "served": 69
+      }
+    },
+    "registry_count_block_says_yes": 399
+  },
+  "engine": {
+    "duckdb_installed": false,
+    "duckdb_script_executed": false,
+    "duckdb_script_statements": 26,
+    "used": "sqlite_shim",
+    "version": "sqlite 3.43.1 (pyarrow reads the Parquet files)",
+    "what_the_shim_does": [
+      "a base view is loaded from its Parquet files with pyarrow in place of read_parquet()",
+      "a named parameter $name is written :name",
+      "a table macro is run as its body with the parameter bound"
+    ]
+  },
+  "fold_vs_official": {
+    "answers_without_a_box_source": 0,
+    "fold_only_session": {
+      "player_game_rows": 770,
+      "player_game_rows_with_minutes": 735,
+      "snapshot_differs_from_the_default_session": true,
+      "team_game_rows": 72
+    },
+    "player_rows": {
+      "differ": 18,
+      "equal": 6544,
+      "metrics": 17,
+      "n_rows": 6562,
+      "per_metric": {
+        "M-DEF-019": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-FOUL-001": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-FOUL-063": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-FOUL-064": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-PASS-001": {
+          "differ": 18,
+          "equal": 368,
+          "largest_abs_diff": 2,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-REB-001": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-REB-002": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-REB-003": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-SHOOT-002": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-SHOOT-003": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-SHOOT-005": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-SHOOT-006": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-SHOOT-008": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-SHOOT-009": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-SHOOT-016": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-TOV-001": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        },
+        "M-TOV-003": {
+          "differ": 0,
+          "equal": 386,
+          "largest_abs_diff": 0,
+          "n_rows": 386,
+          "official_rows_without_a_fold_row": 10
+        }
+      }
+    },
+    "team_rows": {
+      "differ": 24,
+      "equal": 1336,
+      "metrics": 20,
+      "n_rows": 1360,
+      "per_metric": {
+        "M-DEF-019": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-FOUL-001": {
+          "differ": 1,
+          "equal": 67,
+          "largest_abs_diff": 1,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-FOUL-063": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-FOUL-064": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-PASS-001": {
+          "differ": 23,
+          "equal": 45,
+          "largest_abs_diff": 3,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-REB-001": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-REB-002": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-REB-003": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-REB-013": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-SHOOT-002": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-SHOOT-003": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-SHOOT-005": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-SHOOT-006": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-SHOOT-008": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-SHOOT-009": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-SHOOT-016": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-SIT-015": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-TOV-001": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-TOV-002": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        },
+        "M-TOV-003": {
+          "differ": 0,
+          "equal": 68,
+          "largest_abs_diff": 0,
+          "n_rows": 68,
+          "official_rows_without_a_fold_row": 2
+        }
+      }
+    }
+  },
+  "games": {
+    "codes": [
+      "P01",
+      "P02",
+      "P03",
+      "P04",
+      "P05",
+      "P06",
+      "P07",
+      "P08",
+      "P09",
+      "P10",
+      "P11",
+      "P12",
+      "P13",
+      "P14",
+      "P15",
+      "P16",
+      "P17",
+      "P18",
+      "P19",
+      "P20",
+      "P21",
+      "P22",
+      "P23",
+      "P24",
+      "P25",
+      "P26",
+      "P27",
+      "P28",
+      "P29",
+      "P30",
+      "P31",
+      "P32",
+      "P33",
+      "P34",
+      "P35",
+      "P36",
+      "P37"
+    ],
+    "held": 37,
+    "per_game": {
+      "P01": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P02": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P03": {
+        "lineup_status": "unreliable",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "broken_attribution"
+      },
+      "P04": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P05": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P06": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P07": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P08": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P09": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P10": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P11": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P12": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P13": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P14": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P15": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P16": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P17": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P18": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P19": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P20": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P21": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P22": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P23": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P24": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P25": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P26": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P27": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P28": {
+        "lineup_status": "unreliable",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P29": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P30": {
+        "lineup_status": "unreliable",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P31": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P32": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P33": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P34": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P35": {
+        "lineup_status": "ok",
+        "official_player_box": true,
+        "official_team_box": true,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P36": {
+        "lineup_status": "ok",
+        "official_player_box": false,
+        "official_team_box": false,
+        "pbp_status": "ok_with_gaps"
+      },
+      "P37": {
+        "lineup_status": "ok",
+        "official_player_box": false,
+        "official_team_box": false,
+        "pbp_status": "ok_with_gaps"
+      }
+    },
+    "with_official_player_box": 35,
+    "with_official_team_box": 35
+  },
+  "lake": {
+    "bytes": 8549001,
+    "games": 37,
+    "partitions": 477,
+    "partitions_by_table": {
+      "chances": 37,
+      "events": 37,
+      "game_gate_results": 37,
+      "games": 37,
+      "lineup_stints": 37,
+      "pbp_plays": 37,
+      "player_box": 35,
+      "player_game_pbp": 37,
+      "possessions": 37,
+      "state_segments": 37,
+      "state_transitions": 37,
+      "team_box": 35,
+      "team_game_pbp": 37
+    },
+    "partitions_file_equals_manifest": 477,
+    "partitions_needing_a_pointer": 477,
+    "partitions_with_equal_path_and_file_hash_in_two_builds": 477,
+    "partitions_with_manifest": 477,
+    "partitions_without_a_pointer": 0,
+    "paths_only_in_one_build": 0,
+    "second_build_partitions": 477
+  },
+  "neutrality": {
+    "team_literals_or_names": 0,
+    "texts": 253
+  },
+  "pack": {
+    "item": "query_layer",
+    "pack": "data_platform",
+    "version": "0.1.0"
+  },
+  "reference_check": {
+    "binding_fault_or_unknown": 0,
+    "l4_stored_values": {
+      "M-IMP-044: M-IMP-044 Game Score (team)": {
+        "common": 70,
+        "common_reading_a_whole_l4_value_as_rounded": 70,
+        "l4_values": 70,
+        "served_values": 70
+      },
+      "M-PASS-005: M-PASS-005 AST/TO": {
+        "common": 210,
+        "common_reading_a_whole_l4_value_as_rounded": 210,
+        "l4_values": 210,
+        "served_values": 210
+      },
+      "M-PROF-013: M-PROF-013 USG% (box, 0.44)": {
+        "common": 396,
+        "common_reading_a_whole_l4_value_as_rounded": 396,
+        "l4_values": 396,
+        "served_values": 396
+      },
+      "M-REB-007: M-REB-007 ORB% Oliver: ORB/(ORB+Opp DRB)": {
+        "common": 70,
+        "common_reading_a_whole_l4_value_as_rounded": 70,
+        "l4_values": 70,
+        "served_values": 70
+      },
+      "M-REB-010: M-REB-010 ORB% (player, Oliver)": {
+        "common": 396,
+        "common_reading_a_whole_l4_value_as_rounded": 396,
+        "l4_values": 396,
+        "served_values": 396
+      },
+      "M-REB-015: CBBD ORB% variant: ORB/(own ORB+DRB)": {
+        "common": 70,
+        "common_reading_a_whole_l4_value_as_rounded": 70,
+        "l4_values": 70,
+        "served_values": 70
+      },
+      "M-SHOOT-004: M-SHOOT-004 FG% (published at 1 dp or whole number)": {
+        "common": 14,
+        "common_reading_a_whole_l4_value_as_rounded": 70,
+        "l4_values": 70,
+        "served_values": 70
+      },
+      "M-SHOOT-007: M-SHOOT-007 2P%": {
+        "common": 70,
+        "common_reading_a_whole_l4_value_as_rounded": 70,
+        "l4_values": 70,
+        "served_values": 70
+      },
+      "M-SHOOT-010: M-SHOOT-010 3P% (published at 1 dp or whole number)": {
+        "common": 22,
+        "common_reading_a_whole_l4_value_as_rounded": 70,
+        "l4_values": 70,
+        "served_values": 70
+      },
+      "M-SHOOT-011: M-SHOOT-011 eFG%": {
+        "common": 70,
+        "common_reading_a_whole_l4_value_as_rounded": 70,
+        "l4_values": 70,
+        "served_values": 70
+      },
+      "M-SHOOT-012: M-SHOOT-012 TS% (k=0.475, registry default)": {
+        "common": 70,
+        "common_reading_a_whole_l4_value_as_rounded": 70,
+        "l4_values": 70,
+        "served_values": 70
+      },
+      "M-SIT-015: M-SIT-015 largest lead from PBP score track vs box largestLead": {
+        "common": 68,
+        "common_reading_a_whole_l4_value_as_rounded": 68,
+        "l4_values": 68,
+        "served_values": 70
+      },
+      "M-TEFF-002: M-TEFF-002 (c_FT=0.475, registry default)": {
+        "common": 70,
+        "common_reading_a_whole_l4_value_as_rounded": 70,
+        "l4_values": 70,
+        "served_values": 70
+      },
+      "M-TEFF-010: M-TEFF-010 pace from published possessions (two-team mean per 40)": {
+        "common": 70,
+        "common_reading_a_whole_l4_value_as_rounded": 70,
+        "l4_values": 70,
+        "served_values": 70
+      },
+      "M-TEFF-018: M-TEFF-018 ORtg (on published possessions)": {
+        "common": 70,
+        "common_reading_a_whole_l4_value_as_rounded": 70,
+        "l4_values": 70,
+        "served_values": 70
+      },
+      "M-TEFF-031: M-TEFF-031 FTA rate (FTA/FGA)": {
+        "common": 70,
+        "common_reading_a_whole_l4_value_as_rounded": 70,
+        "l4_values": 70,
+        "served_values": 70
+      },
+      "M-TOV-006: M-TOV-006 TOV% (per published possession)": {
+        "common": 70,
+        "common_reading_a_whole_l4_value_as_rounded": 70,
+        "l4_values": 70,
+        "served_values": 70
+      }
+    },
+    "mismatches_by_cause": {
+      "source_definition": 474
+    },
+    "published": {
+      "M-DEF-019 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-DEF-019 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-FOUL-001 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-FOUL-001 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-FOUL-063 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-FOUL-063 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-FOUL-064 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-FOUL-064 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-FOUL-065 (player)": {
+        "default": {
+          "match": 183,
+          "max_abs_diff": 0.05,
+          "mismatch": 0,
+          "n_rows": 183,
+          "not_published_or_undefined": 213
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-FOUL-065 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.5,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-FOUL-068 (player)": {
+        "default": {
+          "match": 338,
+          "max_abs_diff": 0.046154,
+          "mismatch": 0,
+          "n_rows": 338,
+          "not_published_or_undefined": 58
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-FOUL-068 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.04898,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-IMP-044 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-IMP-044 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-PASS-001 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-PASS-001 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-PASS-005 (player)": {
+        "default": {
+          "match": 210,
+          "max_abs_diff": 0.05,
+          "mismatch": 0,
+          "n_rows": 210,
+          "not_published_or_undefined": 186
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-PROF-004 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-PROF-013 (player)": {
+        "default": {
+          "match": 305,
+          "max_abs_diff": 0.049986,
+          "mismatch": 0,
+          "n_rows": 305,
+          "not_published_or_undefined": 91
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-REB-001 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-REB-001 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-REB-002 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-REB-002 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-REB-003 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-REB-003 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-REB-015 (player)": {
+        "default": {
+          "match": 307,
+          "max_abs_diff": 0.05,
+          "mismatch": 0,
+          "n_rows": 307,
+          "not_published_or_undefined": 89
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-REB-015 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.05,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-002 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-002 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-003 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-003 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-004 (player)": {
+        "default": {
+          "match": 338,
+          "max_abs_diff": 0.046154,
+          "mismatch": 0,
+          "n_rows": 338,
+          "not_published_or_undefined": 58
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-004 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.490566,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-005 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-005 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-006 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-006 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-007 (player)": {
+        "default": {
+          "match": 306,
+          "max_abs_diff": 0.05,
+          "mismatch": 0,
+          "n_rows": 306,
+          "not_published_or_undefined": 90
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-007 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.048649,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-008 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-008 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-009 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-009 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-010 (player)": {
+        "default": {
+          "match": 248,
+          "max_abs_diff": 0.042857,
+          "mismatch": 0,
+          "n_rows": 248,
+          "not_published_or_undefined": 148
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-010 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.5,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-011 (player)": {
+        "default": {
+          "match": 338,
+          "max_abs_diff": 0.05,
+          "mismatch": 0,
+          "n_rows": 338,
+          "not_published_or_undefined": 58
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-011 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.05,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 1,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-012 (player)": {
+        "default": {
+          "match": 163,
+          "max_abs_diff": 6.252632,
+          "mismatch": 177,
+          "n_rows": 340,
+          "not_published_or_undefined": 56
+        },
+        "default_mismatch_cause": "source_definition",
+        "dp": 1,
+        "publisher_call": {
+          "match": 340,
+          "max_abs_diff": 0.05,
+          "mismatch": 0,
+          "n_rows": 340,
+          "not_published_or_undefined": 56
+        },
+        "reproduced_by": {
+          "parameters": {
+            "ts_fta_coefficient": 0.44
+          }
+        }
+      },
+      "M-SHOOT-012 (team)": {
+        "default": {
+          "match": 1,
+          "max_abs_diff": 1.174802,
+          "mismatch": 69,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": "source_definition",
+        "dp": 1,
+        "publisher_call": {
+          "match": 70,
+          "max_abs_diff": 0.049194,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "reproduced_by": {
+          "parameters": {
+            "ts_fta_coefficient": 0.44
+          }
+        }
+      },
+      "M-SHOOT-016 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-SHOOT-016 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-SIT-015 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-TEFF-010 (team)": {
+        "default": {
+          "match": 9,
+          "max_abs_diff": 4.5,
+          "mismatch": 59,
+          "n_rows": 68,
+          "not_published_or_undefined": 2
+        },
+        "default_mismatch_cause": "source_definition",
+        "dp": 1,
+        "publisher_call": {
+          "match": 70,
+          "max_abs_diff": 0.044444,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "reproduced_by": {
+          "variant": "source_possessions"
+        }
+      },
+      "M-TEFF-018 (team)": {
+        "default": {
+          "match": 18,
+          "max_abs_diff": 8.288889,
+          "mismatch": 50,
+          "n_rows": 68,
+          "not_published_or_undefined": 2
+        },
+        "default_mismatch_cause": "source_definition",
+        "dp": 1,
+        "publisher_call": {
+          "match": 70,
+          "max_abs_diff": 0.05,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "reproduced_by": {
+          "variant": "source_possessions"
+        }
+      },
+      "M-TEFF-031 (team)": {
+        "default": {
+          "match": 0,
+          "max_abs_diff": 21.7,
+          "mismatch": 70,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": "source_definition",
+        "dp": 1,
+        "publisher_call": {
+          "match": 70,
+          "max_abs_diff": 0.04898,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "reproduced_by": {
+          "variant": "fta_rate"
+        }
+      },
+      "M-TOV-001 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-TOV-001 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-TOV-002 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-TOV-003 (player)": {
+        "default": {
+          "match": 396,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 396,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-TOV-003 (team)": {
+        "default": {
+          "match": 70,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "default_mismatch_cause": null,
+        "dp": 0,
+        "reproduced_by": "default call"
+      },
+      "M-TOV-006 (team)": {
+        "default": {
+          "match": 19,
+          "max_abs_diff": 1.566667,
+          "mismatch": 49,
+          "n_rows": 68,
+          "not_published_or_undefined": 2
+        },
+        "default_mismatch_cause": "source_definition",
+        "dp": 1,
+        "publisher_call": {
+          "match": 70,
+          "max_abs_diff": 0.047945,
+          "mismatch": 0,
+          "n_rows": 70,
+          "not_published_or_undefined": 0
+        },
+        "reproduced_by": {
+          "variant": "source_possessions"
+        }
+      }
+    },
+    "second_computation": {
+      "calls": 239,
+      "largest_abs_diff": 1.4210854715202004e-14,
+      "match": 54830,
+      "metrics": 70,
+      "mismatch": 0,
+      "n_rows": 54830,
+      "per_metric": {
+        "M-DEF-001": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-DEF-003": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-DEF-004": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-DEF-005": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-DEF-006": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-DEF-007": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-DEF-019": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-FOUL-001": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-FOUL-002": {
+          "match": 1130,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1130,
+          "no_second_formula": 0
+        },
+        "M-FOUL-063": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-FOUL-064": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-FOUL-065": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-FOUL-068": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-FOUL-070": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-FOUL-071": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-FOUL-072": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-FOUL-073": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-IMP-044": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-PASS-001": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-PASS-005": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-PROF-001": {
+          "match": 1130,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1130,
+          "no_second_formula": 0
+        },
+        "M-PROF-004": {
+          "match": 2260,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 2260,
+          "no_second_formula": 0
+        },
+        "M-PROF-010": {
+          "match": 7910,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 7910,
+          "no_second_formula": 0
+        },
+        "M-PROF-013": {
+          "match": 1130,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1130,
+          "no_second_formula": 0
+        },
+        "M-REB-001": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-REB-002": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-REB-003": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-REB-007": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-REB-008": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-REB-010": {
+          "match": 1130,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1130,
+          "no_second_formula": 0
+        },
+        "M-REB-013": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-REB-015": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-SHOOT-002": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-SHOOT-003": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-SHOOT-004": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-SHOOT-005": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-SHOOT-006": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-SHOOT-007": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-SHOOT-008": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-SHOOT-009": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-SHOOT-010": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-SHOOT-011": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-SHOOT-012": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-SHOOT-016": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-SIT-002": {
+          "match": 108,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 108,
+          "no_second_formula": 0
+        },
+        "M-SIT-015": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-SIT-079": {
+          "match": 327,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 327,
+          "no_second_formula": 0
+        },
+        "M-SQ-010": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-SQ-026": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-TEFF-001": {
+          "match": 108,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 108,
+          "no_second_formula": 0
+        },
+        "M-TEFF-002": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-TEFF-003": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-TEFF-010": {
+          "match": 327,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 327,
+          "no_second_formula": 0
+        },
+        "M-TEFF-018": {
+          "match": 218,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 218,
+          "no_second_formula": 0
+        },
+        "M-TEFF-019": {
+          "match": 218,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 218,
+          "no_second_formula": 0
+        },
+        "M-TEFF-020": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-TEFF-028": {
+          "match": 218,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 218,
+          "no_second_formula": 0
+        },
+        "M-TEFF-029": {
+          "match": 218,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 218,
+          "no_second_formula": 0
+        },
+        "M-TEFF-031": {
+          "match": 218,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 218,
+          "no_second_formula": 0
+        },
+        "M-TEFF-043": {
+          "match": 218,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 218,
+          "no_second_formula": 0
+        },
+        "M-TEFF-044": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-TOV-001": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-TOV-002": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-TOV-003": {
+          "match": 1239,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 1239,
+          "no_second_formula": 0
+        },
+        "M-TOV-004": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-TOV-005": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-TOV-006": {
+          "match": 218,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 218,
+          "no_second_formula": 0
+        },
+        "M-TOV-010": {
+          "match": 218,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 218,
+          "no_second_formula": 0
+        },
+        "M-TOV-011": {
+          "match": 109,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 109,
+          "no_second_formula": 0
+        },
+        "M-TRAT-043": {
+          "match": 327,
+          "max_abs_diff": 0.0,
+          "mismatch": 0,
+          "n_rows": 327,
+          "no_second_formula": 0
+        }
+      }
+    }
+  },
+  "same_text": {
+    "answers": 6150,
+    "logged_values_equal_to_a_new_query": 6150,
+    "rows_logged": 6150,
+    "same_binding_hash": 6150,
+    "same_lineage_handle": 6150,
+    "same_snapshot_id": true,
+    "same_value": 6150
+  },
+  "served": {
+    "answers": 6150,
+    "answers_with_a_null_required_field": 0,
+    "by_status": {
+      "below_min_n": 1038,
+      "no_data": 58,
+      "not_bound": 0,
+      "ok": 5054,
+      "stale_binding": 0,
+      "undefined": 0
+    },
+    "games_answered": {
+      "max": 37,
+      "median": 37.0,
+      "min": 36,
+      "n": 44
+    },
+    "ids": 46,
+    "ids_min": 40,
+    "ids_not_bound_or_stale": [],
+    "per_metric": {
+      "M-DEF-003": {
+        "answers": 74,
+        "below_min_n": 74,
+        "grain": "team_game"
+      },
+      "M-DEF-006": {
+        "answers": 74,
+        "below_min_n": 74,
+        "grain": "team_game"
+      },
+      "M-DEF-019": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-FOUL-001": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-FOUL-063": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-FOUL-064": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-FOUL-065": {
+        "answers": 74,
+        "below_min_n": 74,
+        "grain": "team_game"
+      },
+      "M-FOUL-068": {
+        "answers": 74,
+        "below_min_n": 74,
+        "grain": "team_game"
+      },
+      "M-IMP-044": {
+        "answers": 780,
+        "grain": "player_game",
+        "ok": 780
+      },
+      "M-PASS-001": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-PASS-005": {
+        "answers": 74,
+        "below_min_n": 73,
+        "grain": "team_game",
+        "ok": 1
+      },
+      "M-PROF-004": {
+        "answers": 780,
+        "grain": "player_game",
+        "no_data": 16,
+        "ok": 764
+      },
+      "M-PROF-013": {
+        "answers": 780,
+        "below_min_n": 146,
+        "grain": "player_game",
+        "no_data": 16,
+        "ok": 618
+      },
+      "M-REB-001": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-REB-002": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-REB-007": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-REB-010": {
+        "answers": 780,
+        "grain": "player_game",
+        "no_data": 16,
+        "ok": 764
+      },
+      "M-REB-013": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-SHOOT-002": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-SHOOT-003": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-SHOOT-004": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-SHOOT-005": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-SHOOT-006": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-SHOOT-007": {
+        "answers": 74,
+        "below_min_n": 21,
+        "grain": "team_game",
+        "ok": 53
+      },
+      "M-SHOOT-008": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-SHOOT-009": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-SHOOT-010": {
+        "answers": 74,
+        "below_min_n": 66,
+        "grain": "team_game",
+        "ok": 8
+      },
+      "M-SHOOT-011": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-SHOOT-012": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-SHOOT-016": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-SIT-015": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-SQ-010": {
+        "answers": 74,
+        "below_min_n": 74,
+        "grain": "team_game"
+      },
+      "M-TEFF-002": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-TEFF-003": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-TEFF-010": {
+        "answers": 74,
+        "grain": "team_game",
+        "no_data": 2,
+        "ok": 72
+      },
+      "M-TEFF-018": {
+        "answers": 74,
+        "below_min_n": 72,
+        "grain": "team_game",
+        "no_data": 2
+      },
+      "M-TEFF-019": {
+        "answers": 74,
+        "below_min_n": 72,
+        "grain": "team_game",
+        "no_data": 2
+      },
+      "M-TEFF-020": {
+        "answers": 74,
+        "below_min_n": 72,
+        "grain": "team_game",
+        "no_data": 2
+      },
+      "M-TEFF-031": {
+        "answers": 74,
+        "below_min_n": 74,
+        "grain": "team_game"
+      },
+      "M-TEFF-043": {
+        "answers": 35,
+        "grain": "team_season",
+        "ok": 35
+      },
+      "M-TOV-001": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-TOV-002": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-TOV-003": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-TOV-006": {
+        "answers": 74,
+        "below_min_n": 72,
+        "grain": "team_game",
+        "no_data": 2
+      },
+      "M-TOV-011": {
+        "answers": 74,
+        "grain": "team_game",
+        "ok": 74
+      },
+      "M-TRAT-043": {
+        "answers": 35,
+        "grain": "team_season",
+        "ok": 35
+      }
+    }
+  },
+  "sessions": {
+    "as_of_before_equals_served_before": 37,
+    "games": 37,
+    "games_where_latest_differs_from_before": 25,
+    "kinds": {
+      "clock_move": 5,
+      "foul_changes_team": 4,
+      "insert_substitution": 5,
+      "insert_turnover": 4,
+      "recredit_rebound": 5,
+      "remove_made_shot": 5,
+      "swap_in_second": 4,
+      "two_to_three": 5
+    },
+    "latest_equals_clean_build_of_the_corrected_file": 37,
+    "latest_files_equal_clean_build": 37,
+    "pin_to_a_version_not_built_raises": 37,
+    "pin_to_the_old_state_version_equals_as_of_before": 37,
+    "pin_with_a_missing_downstream_output_raises": 37,
+    "snapshot_before_differs_from_latest": 37,
+    "values_changed_by_the_correction": 4546,
+    "values_compared": 37820
+  },
+  "timing": {
+    "all_calls_s": {
+      "max": 0.043723,
+      "median": 0.004649,
+      "min": 0.002323,
+      "n": 869
+    },
+    "budget_s": 5.0,
+    "build_lake_s": 14.412,
+    "call_all_rows_s": {
+      "max": 0.019903,
+      "median": 0.003997,
+      "min": 0.0037,
+      "n": 46
+    },
+    "call_one_team_one_season_s": {
+      "max": 0.008822,
+      "median": 0.003369,
+      "min": 0.002852,
+      "n": 42
+    },
+    "calls_timed": 869,
+    "open_session_s": {
+      "max": 0.520015,
+      "median": 0.319557,
+      "min": 0.316564,
+      "n": 3
+    },
+    "rows_loaded_into_the_engine": {
+      "chances": 6319,
+      "events": 17798,
+      "game_gate_results": 37,
+      "games": 37,
+      "lineup_stints": 1938,
+      "player_box": 396,
+      "player_game_pbp": 789,
+      "possessions": 5062,
+      "state_frame": 0,
+      "state_second": 0,
+      "team_box": 70,
+      "team_game_pbp": 74
+    },
+    "whole_run_s": 105.5,
+    "within_budget": true
+  },
+  "views": {
+    "focus_macros": {
+      "cells": 50620,
+      "cells_differ": 0,
+      "focus_game_views": 74,
+      "focus_possession_views": 74
+    },
+    "v_chance": {
+      "duplicate_keys": 0,
+      "n_rows": 6319,
+      "null_keys": 0,
+      "rows_minus_table_rows": 0,
+      "served": true
+    },
+    "v_event": {
+      "duplicate_keys": 0,
+      "n_rows": 17798,
+      "null_keys": 0,
+      "rows_minus_table_rows": 0,
+      "served": true
+    },
+    "v_frame": {
+      "n_rows": 0,
+      "served": false
+    },
+    "v_game": {
+      "by_lineup_status": {
+        "ok": 34,
+        "unreliable": 3
+      },
+      "by_pbp_status": {
+        "broken_attribution": 1,
+        "ok_with_gaps": 36
+      },
+      "duplicate_keys": 0,
+      "n_rows": 37,
+      "null_keys": 0,
+      "rows_minus_table_rows": 0,
+      "rows_without_state_version": 0,
+      "served": true
+    },
+    "v_lineup_stint": {
+      "duplicate_keys": 0,
+      "n_rows": 1938,
+      "null_keys": 0,
+      "rows_minus_table_rows": 0,
+      "served": true
+    },
+    "v_player_game": {
+      "duplicate_keys": 0,
+      "n_rows": 780,
+      "null_keys": 0,
+      "rows_by_box_source": {
+        "official": 396,
+        "pbp_fold": 384
+      },
+      "rows_with_null_minutes": 16,
+      "served": true
+    },
+    "v_player_season": {
+      "duplicate_keys": 0,
+      "games_minus_player_game_rows": 0,
+      "n_rows": 350,
+      "null_keys": 0,
+      "served": true
+    },
+    "v_possession": {
+      "duplicate_keys": 0,
+      "n_rows": 5062,
+      "null_keys": 0,
+      "points_differ_from_the_game_row": 0,
+      "rows_minus_table_rows": 0,
+      "served": true
+    },
+    "v_second": {
+      "n_rows": 0,
+      "served": false
+    },
+    "v_team_game": {
+      "duplicate_keys": 0,
+      "n_rows": 74,
+      "null_keys": 0,
+      "points_differ_from_the_game_row": 0,
+      "rows_by_box_source": {
+        "official": 70,
+        "pbp_fold": 4
+      },
+      "rows_minus_expected": 0,
+      "served": true
+    },
+    "v_team_season": {
+      "duplicate_keys": 0,
+      "games_minus_team_game_rows": 0,
+      "n_rows": 35,
+      "null_keys": 0,
+      "rows_minus_expected": 0,
+      "served": true
+    }
+  }
+}

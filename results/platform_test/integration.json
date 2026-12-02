@@ -1,0 +1,339 @@
+{
+  "acceptance": {
+    "failed": 3,
+    "met": 37,
+    "not_yet_testable": 3,
+    "pending_prototype": 0
+  },
+  "note": "Aggregates and column names only. shared_numbers needs the four results files; stored_columns reads the private lake.",
+  "pack": "data_platform",
+  "pack_version": "0.1.0",
+  "possession_rows_without_a_side_in_the_current_snapshot": 3,
+  "proposals": {
+    "by_disposition": {
+      "applied": 17,
+      "decided": 1,
+      "declined": 1,
+      "follow_up": 4,
+      "in_change_set": 11,
+      "open": 2
+    },
+    "n": 36
+  },
+  "shared_numbers": {
+    "list": [
+      {
+        "equal": true,
+        "values": {
+          "lineage.json#scope_games": 37,
+          "pbp_versions.json#scope_games": 37,
+          "query_layer.json#lake_games": 37,
+          "team_neutral.json#games_held": 37
+        },
+        "what": "games held"
+      },
+      {
+        "equal": true,
+        "values": {
+          "pbp_versions.json#pipeline_row_counts_events": 17798,
+          "pbp_versions.json#versions_play_rows": 17798,
+          "query_layer.json#views_v_event": 17798,
+          "team_neutral.json#totals_inputs_pbp_rows": 17798
+        },
+        "what": "play rows = event rows"
+      },
+      {
+        "equal": true,
+        "values": {
+          "pbp_versions.json#pipeline_row_counts_state_transitions": 19226,
+          "team_neutral.json#totals_inputs_transitions": 19226
+        },
+        "what": "transitions"
+      },
+      {
+        "equal": true,
+        "values": {
+          "pbp_versions.json#pipeline_row_counts_state_segments": 74137,
+          "team_neutral.json#totals_inputs_segments": 74137
+        },
+        "what": "segments"
+      },
+      {
+        "equal": true,
+        "values": {
+          "pbp_versions.json#pipeline_row_counts_possessions": 5062,
+          "query_layer.json#views_v_possession": 5062
+        },
+        "what": "possession rows"
+      },
+      {
+        "equal": true,
+        "values": {
+          "pbp_versions.json#pipeline_row_counts_chances": 6319,
+          "query_layer.json#views_v_chance": 6319
+        },
+        "what": "chance rows"
+      },
+      {
+        "equal": true,
+        "values": {
+          "pbp_versions.json#pipeline_row_counts_lineup_stints": 1938,
+          "query_layer.json#views_v_lineup_stint": 1938
+        },
+        "what": "lineup stint rows"
+      },
+      {
+        "equal": true,
+        "values": {
+          "pbp_versions.json#pipeline_row_counts_team_game_pbp": 74,
+          "query_layer.json#timing_rows_team_game_pbp": 74
+        },
+        "what": "team-game rows from the fold"
+      },
+      {
+        "equal": true,
+        "values": {
+          "query_layer.json#views_v_game_by_pbp_status": {
+            "broken_attribution": 1,
+            "ok_with_gaps": 36
+          },
+          "team_neutral.json#gate_by_pbp_status": {
+            "broken_attribution": 1,
+            "ok_with_gaps": 36
+          }
+        },
+        "what": "games by gate status"
+      },
+      {
+        "equal": true,
+        "values": {
+          "query_layer.json#views_v_game_by_lineup_status": {
+            "ok": 34,
+            "unreliable": 3
+          },
+          "team_neutral.json#gate_by_lineup_status": {
+            "ok": 34,
+            "unreliable": 3
+          }
+        },
+        "what": "games by lineup status"
+      },
+      {
+        "equal": true,
+        "values": {
+          "pbp_versions.json#pipeline_games_fold_equals_item_1": 37,
+          "pbp_versions.json#pipeline_games_possessions_equal_item_1": 37,
+          "team_neutral.json#games_held": 37
+        },
+        "what": "games whose fold in item 4 equals item 1"
+      },
+      {
+        "equal": true,
+        "values": {
+          "lineage.json#overhead_total_partitions": 477,
+          "query_layer.json#lake_partitions": 477
+        },
+        "what": "partitions of the lake of items 2 and 3"
+      },
+      {
+        "equal": true,
+        "values": {
+          "query_layer.json#views_focus_macros_focus_game_views": 74,
+          "team_neutral.json#focus_views_views": 74
+        },
+        "what": "focus views (two per game)"
+      },
+      {
+        "difference": 3,
+        "equal": null,
+        "values": {
+          "query_layer.json#views_v_possession": 5062,
+          "team_neutral.json#games_possessions_summed": 5059
+        },
+        "what": "possession rows minus possessions with a side (rows of points scored while no possession is open)"
+      }
+    ],
+    "n_checked": 13,
+    "n_equal": 13
+  },
+  "stored_columns": {
+    "lake_of_label": "ev-lineage",
+    "n_spec_columns_of_new_tables_not_stored": 0,
+    "n_stored": 269,
+    "n_stored_in_spec": 235,
+    "n_tables": 16,
+    "n_tables_with_a_prototype_name": 4,
+    "per_table": {
+      "chances": {
+        "added_columns_not_stored": [],
+        "n_partitions": 60,
+        "n_stored": 13,
+        "n_stored_in_spec": 6,
+        "spec": "schema/tables and column additions",
+        "stored_under_a_prototype_name": [
+          "chance_num",
+          "side",
+          "period",
+          "from_gc_ds",
+          "to_gc_ds",
+          "points_home",
+          "points_away"
+        ]
+      },
+      "change_sets": {
+        "n_partitions": 37,
+        "n_stored": 14,
+        "n_stored_in_spec": 14,
+        "spec": "new table of the change set",
+        "spec_columns_not_stored": [],
+        "stored_under_a_prototype_name": []
+      },
+      "events": {
+        "added_columns_not_stored": [],
+        "n_partitions": 74,
+        "n_stored": 24,
+        "n_stored_in_spec": 14,
+        "spec": "schema/tables and column additions",
+        "stored_under_a_prototype_name": [
+          "seconds_remaining",
+          "play_type",
+          "home_score",
+          "away_score",
+          "play_text",
+          "participant_ids",
+          "shot",
+          "floor_home",
+          "floor_away",
+          "floor_unknown"
+        ]
+      },
+      "game_gate_results": {
+        "n_partitions": 74,
+        "n_stored": 17,
+        "n_stored_in_spec": 17,
+        "spec": "new table of the change set",
+        "spec_columns_not_stored": [],
+        "stored_under_a_prototype_name": []
+      },
+      "games": {
+        "added_columns_not_stored": [
+          "pbp_status",
+          "lineup_status"
+        ],
+        "n_partitions": 37,
+        "n_stored": 13,
+        "n_stored_in_spec": 13,
+        "spec": "schema/tables and column additions",
+        "stored_under_a_prototype_name": []
+      },
+      "lineup_stints": {
+        "added_columns_not_stored": [],
+        "n_partitions": 42,
+        "n_stored": 14,
+        "n_stored_in_spec": 6,
+        "spec": "schema/tables and column additions",
+        "stored_under_a_prototype_name": [
+          "side",
+          "lineup",
+          "n_players",
+          "from_period",
+          "from_gc_ds",
+          "to_period",
+          "to_gc_ds",
+          "duration_ds"
+        ]
+      },
+      "pbp_diffs": {
+        "n_partitions": 37,
+        "n_stored": 15,
+        "n_stored_in_spec": 15,
+        "spec": "new table of the change set",
+        "spec_columns_not_stored": [],
+        "stored_under_a_prototype_name": []
+      },
+      "pbp_plays": {
+        "n_partitions": 74,
+        "n_stored": 12,
+        "n_stored_in_spec": 12,
+        "spec": "new table of the change set",
+        "spec_columns_not_stored": [],
+        "stored_under_a_prototype_name": []
+      },
+      "player_box": {
+        "added_columns_not_stored": [],
+        "n_partitions": 35,
+        "n_stored": 20,
+        "n_stored_in_spec": 20,
+        "spec": "schema/tables and column additions",
+        "stored_under_a_prototype_name": []
+      },
+      "player_game_pbp": {
+        "n_partitions": 65,
+        "n_stored": 21,
+        "n_stored_in_spec": 21,
+        "spec": "new table of the change set",
+        "spec_columns_not_stored": [],
+        "stored_under_a_prototype_name": []
+      },
+      "possessions": {
+        "added_columns_not_stored": [],
+        "n_partitions": 60,
+        "n_stored": 15,
+        "n_stored_in_spec": 6,
+        "spec": "schema/tables and column additions",
+        "stored_under_a_prototype_name": [
+          "possession_num",
+          "side",
+          "period",
+          "from_gc_ds",
+          "to_gc_ds",
+          "score_home_start",
+          "score_away_start",
+          "points_home",
+          "points_away"
+        ]
+      },
+      "stat_corrections": {
+        "n_partitions": 37,
+        "n_stored": 14,
+        "n_stored_in_spec": 14,
+        "spec": "new table of the change set",
+        "spec_columns_not_stored": [],
+        "stored_under_a_prototype_name": []
+      },
+      "state_segments": {
+        "added_columns_not_stored": [],
+        "n_partitions": 74,
+        "n_stored": 15,
+        "n_stored_in_spec": 15,
+        "spec": "schema/tables and column additions",
+        "stored_under_a_prototype_name": []
+      },
+      "state_transitions": {
+        "added_columns_not_stored": [],
+        "n_partitions": 74,
+        "n_stored": 15,
+        "n_stored_in_spec": 15,
+        "spec": "schema/tables and column additions",
+        "stored_under_a_prototype_name": []
+      },
+      "team_box": {
+        "added_columns_not_stored": [],
+        "n_partitions": 35,
+        "n_stored": 23,
+        "n_stored_in_spec": 23,
+        "spec": "schema/tables and column additions",
+        "stored_under_a_prototype_name": []
+      },
+      "team_game_pbp": {
+        "n_partitions": 65,
+        "n_stored": 24,
+        "n_stored_in_spec": 24,
+        "spec": "new table of the change set",
+        "spec_columns_not_stored": [],
+        "stored_under_a_prototype_name": []
+      }
+    }
+  },
+  "tool": "tools/specgen/platform/dplib.py --integration"
+}

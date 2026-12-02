@@ -5,9 +5,10 @@
 version: 0.1.0
 status: proposed (not applied; proposal for the requirements session)
 date: '2026-11-11'
-owner: Mac session for Aldemir (baseline 6 of 8, label core)
+integrated: '2026-11-20'
+owner: Mac session for Aldemir (baseline 6 of 8; written by label core, completed by label doc after the four prototypes ran)
 pack: config/data_platform.yaml
-reading_order: [team_neutral, column_additions, new_tables, views, harness_proposals, requirement_text_fixes]
+reading_order: [team_neutral, column_additions, column_redefinitions, new_tables, views, harness_proposals, state_machine_proposals, requirement_text_fixes, follow_ups]
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Item 1. The team-neutral change set. `audit` is executable: dplib.audit_msu_relative() scans the name and the enum
@@ -159,7 +160,6 @@ column_additions_status:
   games: 'not applied: proposal for the requirements session'
   events: 'not applied: proposal for the requirements session'
   raw_pulls: 'not applied: proposal for the requirements session'
-  state_transitions: 'not applied: proposal for the requirements session'
   state_segments: 'not applied: proposal for the requirements session'
   possessions: 'not applied: proposal for the requirements session'
   chances: 'not applied: proposal for the requirements session'
@@ -167,37 +167,82 @@ column_additions_status:
 column_additions:
   games:
     - {column: home_away_source, type: 'enum (espn_listing, cbbd_listing, official_box, manual)', nullable: false, definition: 'Where the home / away listing of this game comes from. At a neutral site the listing is a convention, not a venue fact.', requirements: [N-FD-20]}
-    - {column: pbp_status, type: 'enum (ok, ok_with_gaps, too_many_gaps, broken_attribution, broken_score, missing)', nullable: false, definition: 'Result of the game gate (ALG-TN-4) on the current play-by-play version. Only ok and ok_with_gaps enter products.', requirements: [N-DQ-19, R-FD-13]}
-    - {column: lineup_status, type: 'enum (ok, unreliable, missing)', nullable: false, definition: 'Result of the lineup part of the game gate. Lineup-grain metrics are served only when ok.', requirements: [N-DQ-19]}
+    - {column: pbp_status, type: 'enum (ok, ok_with_gaps, too_many_gaps, broken_attribution, broken_score, missing)', nullable: false, definition: 'Result of the game gate (ALG-TN-4) on the current play-by-play version. Only ok and ok_with_gaps enter products. Served by v_game from game_gate_results; the stage that ingests games does not write it (the gate is downstream of games, and the stage graph has no cycle).', requirements: [N-DQ-19, R-FD-13]}
+    - {column: lineup_status, type: 'enum (ok, unreliable, missing)', nullable: false, definition: 'Result of the lineup part of the game gate. Lineup-grain metrics are served only when ok. Served by v_game from game_gate_results, as pbp_status.', requirements: [N-DQ-19]}
   events:
     - {column: source_play_id, type: string, nullable: true, definition: 'The source''s own play id, as given (third part of event_id for play-by-play rows). Null for events that no source row states.', requirements: [R-EN-11]}
     - {column: source_order_index, type: int16, nullable: true, definition: 'Position of the row among the rows of the same period and clock second in the pull, 0-based. The source order, kept as evidence; never the order used.', requirements: [R-SY-13]}
     - {column: order_index, type: int16, nullable: false, definition: 'Position of the event inside its period and clock second after the canonical order rule (ORD-03), 0-based. An ordinal: a position, not an identity.', requirements: [R-SY-13, R-SY-18]}
     - {column: order_source, type: 'enum (canonical_rule, video, source)', nullable: false, definition: 'What fixed order_index. canonical_rule = ORD-03 of config/state_machine.yaml.', requirements: [R-SY-13]}
     - {column: side, type: 'enum (home, away, none)', nullable: false, definition: 'Side credited with the event; none for official stoppages and period ends. team_id is the same fact through games.', requirements: [R-MD-35]}
-    - {column: pbp_version_id, type: string, nullable: true, definition: 'The play-by-play version this row was parsed from (pv-...). Null for events of other sources.', requirements: [R-SY-20]}
+    - {column: occurrence, type: int16, nullable: false, definition: '0-based count of earlier rows of the same pull with the same source_play_id. With source_play_id it is the key of a play row inside a version, and the lineage key of the event (class key). 0 on every row of the 37 held pulls.', requirements: [R-EN-19, N-SY-22], why: 'measured: results/platform_test/lineage.json#sample_test - 179 of 179 sampled events resolve to their play row through (source_play_id, occurrence) and the manifest; results/platform_test/pbp_versions.json#diff - 0 duplicate source play ids in 17,798 rows'}
   raw_pulls:
     - {column: pull_id, type: string, nullable: false, definition: 'pl-... id of the pull (cross_item.ids.pull_id).', requirements: [R-SY-12]}
     - {column: request_key, type: string, nullable: false, definition: 'The logical thing asked, without credentials: endpoint plus its sorted parameters. Two pulls of the same thing share it.', requirements: [R-SY-12]}
     - {column: etag, type: string, nullable: true, definition: 'ETag header of the response, as received.', requirements: [R-DQ-05]}
     - {column: sha256_received, type: string, nullable: false, definition: 'sha256 of the body exactly as received (equals sha256 unless identity fields were redacted).', requirements: [R-DQ-05]}
-  state_transitions:
-    - {column: trigger_event_id, type: string, nullable: true, definition: 'event_id of the play row being typed when the transition was emitted, stated or inferred. Null only for the game-opened transition.', requirements: [R-EN-19]}
   state_segments:
     - {column: segment_id, type: string, nullable: false, definition: 'sg-... id from (game, pass, dimension, dim_key, opened_by_transition_id). Stable when only the end of the segment moves.', requirements: [R-EN-17]}
   possessions:
     - {column: possession_key, type: string, nullable: false, definition: 'po-... identity of the possession from the transition that opened it. possession_id stays the ordinal within the game.', requirements: [R-EN-17]}
     - {column: start_transition_id, type: string, nullable: false, definition: 'Transition that opened the possession (range lineage, from).', requirements: [R-EN-19]}
-    - {column: end_transition_id, type: string, nullable: false, definition: 'Transition that closed it (range lineage, to; exclusive).', requirements: [R-EN-19]}
+    - {column: end_transition_id, type: string, nullable: false, definition: 'Transition that closed it (range lineage, to). The range is closed: the closing transition is an input of the row, it gives the end clock and carries the points of what was open (DD-LN-7).', requirements: [R-EN-19]}
   chances:
     - {column: chance_key, type: string, nullable: false, definition: 'ch-... identity of the chance from the transition that opened it.', requirements: [R-EN-17]}
     - {column: possession_key, type: string, nullable: false, definition: 'Identity of the possession the chance belongs to.', requirements: [R-EN-17]}
     - {column: start_transition_id, type: string, nullable: false, definition: 'Transition that opened the chance.', requirements: [R-EN-19]}
-    - {column: end_transition_id, type: string, nullable: false, definition: 'Transition that closed it (exclusive).', requirements: [R-EN-19]}
+    - {column: end_transition_id, type: string, nullable: false, definition: 'Transition that closed it. Included in the range (DD-LN-7).', requirements: [R-EN-19]}
   lineup_stints:
     - {column: stint_key, type: string, nullable: false, definition: 'st-... identity of the stint from (side, the transition that opened it). stint_num stays the ordinal.', requirements: [R-EN-17]}
     - {column: start_transition_id, type: string, nullable: false, definition: 'Transition that opened the stint.', requirements: [R-EN-19]}
-    - {column: end_transition_id, type: string, nullable: false, definition: 'Transition that closed it (exclusive).', requirements: [R-EN-19]}
+    - {column: end_transition_id, type: string, nullable: false, definition: 'Transition that closed it. Included in the range (DD-LN-7).', requirements: [R-EN-19]}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Existing columns whose meaning changes in a content-addressed lake. Nothing is renamed here; the definition changes.
+# Found by the prototypes of items 2, 3 and 4 (proposals PP-PV-1, PP-PV-2, PP-LN-4, PP-QL-7, PP-QL-8).
+column_redefinitions:
+  - table: state_transitions
+    column: source_event_id
+    status: 'not applied: proposal for the requirements session'
+    fix: 'event_id of the play row being typed when the transition was emitted, stated or inferred. Null only for the game-opened transition. It is the one event column of a transition and its lineage key (class key).'
+    why: 'The first text of this change set added a second column (trigger_event_id) for the same fact. measured: results/platform_test/lineage.json#sample_test - 193 of 193 sampled transitions resolve through this one column.'
+    requirements: [R-EN-19, R-EN-17]
+  - table: state_transitions
+    column: supersedes_id
+    status: 'not applied: proposal for the requirements session'
+    fix: 'Not written by a correction that comes from a new pull. The link from an old row to its new form is the change_sets row (same row_id under from_output_key and to_output_key). The column stays for corrections made by review inside one version (state_corrections).'
+    why: 'A clean build of the corrected version has no old version to name; a stored value would make the incremental result differ from the clean build (rule X-1). measured: results/platform_test/pbp_versions.json#equality - 7,884 of 7,884 files equal the clean build without it.'
+    requirements: [R-SY-20, N-SY-24]
+  - table: state_transitions
+    column: state_version
+    status: 'not applied: proposal for the requirements session'
+    fix: 'A column of the views, read from the partition key (sv- = the output key of stage state_fold). Not stored in the rows of a content partition. The same holds for state_segments.state_version.'
+    why: 'The key of an output is not content: a comment in a code file gives the fold a new key and the same rows. measured: results/platform_test/lineage.json#selective_rerun - a changed harness file gives 148 outputs the same content under a new key.'
+    requirements: [R-EN-17, R-EN-09]
+  - table: state_transitions
+    column: known_at_utc
+    status: 'not applied: proposal for the requirements session'
+    fix: 'A column of the views, joined from the catalogue (pbp_versions.known_at_utc through current_pointers.known_from_utc). Not stored in the rows of a content partition (rule X-6).'
+    why: 'A stored time breaks the byte-identical rebuild. measured: results/platform_test/lineage.json#rebuild - 880 of 880 partitions equal in two builds.'
+    requirements: [R-MD-24, R-EN-16]
+  - table: events
+    column: possession_id
+    status: 'not applied: proposal for the requirements session'
+    fix: 'The link from an event to its possession and chance is served by v_event (possession_key, chance_key: the possession whose closed transition range holds the transition the event triggered). It is not written into events. The same holds for events.chance_id.'
+    why: 'events is upstream of possessions in the stage graph; writing the link back would be a cycle (N-EN-28). The prototype does not serve the two view columns yet (query_layer.schemas.not_served_yet; proposal PP-QL-8).'
+    requirements: [N-EN-28, R-EN-18]
+  - table: events
+    column: player_id_1
+    status: 'not applied: proposal for the requirements session'
+    fix: 'The events stage writes the first three players of a row into player_id_1 to player_id_3, in the order of the source. The prototype stores one list column and v_event does not serve the players yet.'
+    why: 'A view cannot index a list in the shared SQL dialect; every metric that needs a shooter per event waits on the scalar columns (proposal PP-QL-8). measured: results/platform_test/query_layer.json#coverage - 131 after-play-by-play entries of the registry name table shots first among the missing tables.'
+    requirements: [R-EN-18]
+  - table: possessions
+    column: margin_start
+    status: 'not applied: proposal for the requirements session'
+    fix: 'Stays stored, as the two scores at the start (score_home_start, score_away_start in the prototype). It is a carried column: its lineage is the earlier rows of the game (DD-LN-13), and a stage that does not read it declares a slice without it.'
+    why: 'Stored, a 1-point correction changes every later possession row; served by the view, every reader would recompute a running sum. The cost is rows marked changed, not time. measured: results/platform_test/pbp_versions.json#per_kind - a made 2 that becomes a 3 changes a median of 49 % of the possession rows and 0.6 % of the chance rows; a whole game re-folds in 0.08 s (results/platform_test/team_neutral.json#timing).'
+    requirements: [R-SY-20, R-EN-19]
 
 # ---------------------------------------------------------------------------------------------------------------------
 # New tables. Storage of all: private lake (never the repo). Content-addressed partitions hold no wall time and no
@@ -239,6 +284,8 @@ new_tables:
       - {column: first_pull_id, type: string, definition: 'The pull that first showed this content.'}
       - {column: known_at_utc, type: timestamp, definition: 'fetched_at_utc of first_pull_id: when this content was first available to us.'}
       - {column: canonical_rule, type: string, definition: 'Version of the canonical-form rule (the pack version that defines it).'}
+      - {column: n_rows_out_of_clock_order, type: int32, definition: 'Rows whose (period, seconds remaining) lies before the row above them in the file (ALG-PV-1 step 7). 0 in the 37 held pulls; a pull with any needs a look before it is folded.'}
+      - {column: fields_without_class, type: 'list<string>', definition: 'Leaf fields of the play rows that params.field_classes does not name (ALG-PV-1 step 7). Empty in the 37 held pulls; a new field of the source shows here first.'}
   pbp_version_pulls:
     status: 'not applied: proposal for the requirements session'
     grain: one row per pull of a game's play-by-play (the version timeline of the game)
@@ -337,7 +384,9 @@ new_tables:
       - {column: run_id, type: string, definition: 'run-<UTC>-<8 random hex>. An event, not content: never written into a row of a content partition.'}
       - {column: stage, type: string, definition: 'Stage id of the stage graph.'}
       - {column: dag_node, type: string, definition: 'Node of the graph (stage, or stage and game).'}
+      - {column: game_id, type: string, definition: 'Game of the run; null for a run over a season.', nullable: true}
       - {column: status, type: 'enum (ok, failed, skipped_cached)', definition: 'skipped_cached = the output key existed, nothing was computed.'}
+      - {column: planned, type: bool, definition: 'True when the skip was decided from the run records and the file sizes and times of the inputs, without hashing a slice again (DD-LN-11).'}
       - {column: started_utc, type: timestamp, definition: 'Start of the run.'}
       - {column: finished_utc, type: timestamp, definition: 'End of the run.'}
       - {column: duration_s, type: float64, definition: 'Wall time of the run in seconds.'}
@@ -347,9 +396,10 @@ new_tables:
       - {column: cost_usd, type: float64, definition: 'gpu_s and api_calls priced with the rates of the cost model (R-CS-13); 0 when both are 0.'}
       - {column: code_version, type: string, definition: 'cv-... id of the declared code files and the lockfile.'}
       - {column: git_commit, type: string, definition: 'Commit of the repo at run time, with a dirty flag; information only, never part of a key.', nullable: true}
+      - {column: n_code_files_not_at_commit, type: int32, definition: 'Declared code files whose bytes differ from the commit (0 = the run is reproducible from the commit). The production runner refuses a run above 0 (DD-LN-14).'}
       - {column: config_hash, type: string, definition: 'cf-... id of the declared config keys.'}
-      - {column: inputs, type: 'list<struct<name, key, rows, kind>>', definition: 'Every input: name, slice hash or body sha256, row count, kind (slice, raw_file, config).'}
-      - {column: outputs, type: 'list<struct<table, output_key, rows, bytes, content_hash, file_sha256>>', definition: 'Every output partition.'}
+      - {column: inputs, type: 'list<struct<name, key, n_rows, kind, source>>', definition: 'Every input: name, slice hash or body sha256, row count, kind (slice, raw_file, config) and its source: the partition (table, output key) the slice was taken from, or the raw pull and the address of the rows in the file.'}
+      - {column: outputs, type: 'list<struct<table, output_key, n_rows, bytes, content_hash, file_sha256>>', definition: 'Every output partition.'}
       - {column: counts, type: 'map<string, int64>', definition: 'Breaks and notes by kind.'}
       - {column: error, type: string, definition: 'Error class and message of a failed run.', nullable: true}
   stage_outputs:
@@ -366,8 +416,8 @@ new_tables:
       - {column: pass, type: string, definition: 'Pass.'}
       - {column: code_version, type: string, definition: 'cv-... id.'}
       - {column: config_hash, type: string, definition: 'cf-... id.'}
-      - {column: inputs, type: 'list<struct<name, key, table_name, output_key>>', definition: 'Input slices: name, slice hash, and the partition (table, output key) or raw pull the slice was taken from.'}
-      - {column: rows, type: int64, definition: 'Rows in the partition.'}
+      - {column: inputs, type: 'list<struct<name, key, table_name, output_key, pull_id, address>>', definition: 'Input slices: name, slice hash, and the source of each: for a table its partition (table, output key), the game row included; for an ingest the raw pull and the address of the rows in the file. An input without a source cannot be walked.'}
+      - {column: n_rows, type: int64, definition: 'Rows in the partition.'}
       - {column: bytes, type: int64, definition: 'Size of the Parquet file.'}
       - {column: content_hash, type: string, definition: 'sha256 of the canonical JSON of the rows, sorted by the table''s sort key.'}
       - {column: file_sha256, type: string, definition: 'sha256 of the Parquet file.'}
@@ -399,7 +449,7 @@ new_tables:
     columns:
       - {column: game_id, type: string, definition: 'Game key.'}
       - {column: pass, type: string, definition: 'Pass.'}
-      - {column: state_version, type: string, definition: 'sv-... id of the fold output the gate read.'}
+      - {column: state_version, type: string, definition: 'sv-... id of the fold output the gate read. Open: proposal PP-LN-8 moves it to the catalogue, because it is the key of another output (follow_ups).'}
       - {column: untyped_transitions, type: int32, definition: 'Count of TRN-01 breaks.'}
       - {column: segment_breaks, type: int32, definition: 'Count of SEG-01..04 breaks.'}
       - {column: view_cells_differ, type: int32, definition: 'Cells where the state rebuilt from segments differs from the walk.'}
@@ -410,6 +460,7 @@ new_tables:
       - {column: breaks_source_gap, type: int32, definition: 'Breaks of class source_gap, without lineup breaks.'}
       - {column: breaks_label_fault, type: int32, definition: 'Breaks of class label_fault.'}
       - {column: breaks_lineup, type: int32, definition: 'Lineup breaks.'}
+      - {column: breaks_unclassified, type: int32, definition: 'Breaks of a kind that team_neutral.break_classes does not name. Any above 0 fails acceptance (ACC-DP-TN-8).'}
       - {column: unknown_floor_labels, type: int32, definition: 'On-floor entries whose team label matches neither side (LIN-01).'}
       - {column: pbp_status, type: 'enum (ok, ok_with_gaps, too_many_gaps, broken_attribution, broken_score, missing)', definition: 'Gate result.'}
       - {column: lineup_status, type: 'enum (ok, unreliable, missing)', definition: 'Lineup gate result.'}
@@ -420,6 +471,7 @@ new_tables:
     kind: content
     requirements: [R-EN-18, R-DQ-14, R-SY-06]
     columns:
+      - {column: row_id, type: string, definition: 'tg-... id from (game, pass, team) (cross_item.ids). One key by which a change set and a rule-class lineage name the row.'}
       - {column: game_id, type: string, definition: 'Game key.'}
       - {column: pass, type: string, definition: 'Pass.'}
       - {column: team_id, type: string, definition: 'Team of the row.'}
@@ -450,12 +502,13 @@ new_tables:
     kind: content
     requirements: [R-EN-18, R-DQ-14]
     columns:
+      - {column: row_id, type: string, definition: 'pg-... id from (game, pass, team, player) (cross_item.ids). One key by which a change set and a rule-class lineage name the row.'}
       - {column: game_id, type: string, definition: 'Game key.'}
       - {column: pass, type: string, definition: 'Pass.'}
       - {column: team_id, type: string, definition: 'Team of the player in this game.'}
       - {column: player_id, type: string, definition: 'Player.'}
       - {column: side, type: 'enum (home, away)', definition: 'Side of the team in this game.'}
-      - {column: seconds_played, type: int32, definition: 'Seconds on the floor from the lineup segments; null when lineup_status is not ok.', nullable: true}
+      - {column: seconds_played, type: int32, definition: 'Seconds on the floor from the lineup segments. Stored whatever the lineup gate says; v_player_game serves minutes as null when lineup_status is not ok (the box stage does not read the gate, and the correction test reads the stored seconds).', nullable: true}
       - {column: points, type: int16, definition: 'Points.'}
       - {column: fgm, type: int16, definition: 'Field goals made.'}
       - {column: fga, type: int16, definition: 'Field goal attempts.'}
@@ -481,8 +534,9 @@ new_tables:
       - {column: metric_id, type: string, definition: 'Registry id.'}
       - {column: registry_version, type: string, definition: 'Version of config/metrics.yaml.'}
       - {column: binding_hash, type: string, definition: 'qs-... id of the compiled SQL text.'}
+      - {column: variant, type: string, definition: 'Which of the values under the id was served (the first variant of the binding when none was asked). Readable twin of what binding_hash already fixes.'}
       - {column: grain, type: string, definition: 'Grain of the value.'}
-      - {column: entity_keys, type: 'map<string, string>', definition: 'Grain keys of the value (game_id, team_id, player_id, season).'}
+      - {column: entity_keys, type: 'map<string, string>', definition: 'Grain keys of the value (game_id, team_id, player_id, season), each in the type of its column, so that the same value can be asked again from the log.'}
       - {column: filters, type: string, definition: 'Canonical JSON of the filters.'}
       - {column: parameters, type: string, definition: 'Canonical JSON of the metric parameters used.'}
       - {column: as_of_known_utc, type: timestamp, definition: 'Record-time cut of the session; null = latest.', nullable: true}
@@ -494,52 +548,80 @@ new_tables:
       - {column: consumer, type: string, definition: 'View id of the views catalogue, or report name.'}
       - {column: served_utc, type: timestamp, definition: 'When it was served.'}
 
+  snapshots:
+    status: 'not applied: proposal for the requirements session'
+    grain: one row per snapshot id that a logged value or a stat correction names (append-only)
+    primary_key: [snapshot_id]
+    kind: catalogue
+    requirements: [R-EN-19, N-AS-13, N-EN-26]
+    columns:
+      - {column: snapshot_id, type: string, definition: 'sn-... id (cross_item.ids.snapshot_id).'}
+      - {column: as_of_known_utc, type: timestamp, definition: 'Record-time cut of the session; null = latest.', nullable: true}
+      - {column: logged_utc, type: timestamp, definition: 'When the row was written: at the opening of the first session that logged a value under this id.'}
+      - {column: bound, type: 'list<struct<table_name, game_id, pass, output_key>>', definition: 'Every partition the snapshot stands for, sorted. The id is the hash of this list, so the list is what opens it again after a pointer has moved.'}
+      - {column: n_partitions, type: int32, definition: 'Length of bound.'}
+  version_documents:
+    status: 'not applied: proposal for the requirements session'
+    grain: one row per code version and per config hash that a run record names (one JSON document each; written once)
+    primary_key: [version_id]
+    kind: catalogue
+    requirements: [N-RR-11, R-EN-19, R-EN-16]
+    columns:
+      - {column: version_id, type: string, definition: 'cv-... or cf-... id.'}
+      - {column: kind, type: 'enum (code, config)', definition: 'What the id names.'}
+      - {column: parts, type: string, definition: 'Canonical JSON of what was hashed: for code, the list of [repo path, sha256 of the file] and the sha256 of the lockfile; for config, {config path: the parsed value of each declared key}.'}
+      - {column: first_run_id, type: string, definition: 'The run that first named the id.'}
+
 # ---------------------------------------------------------------------------------------------------------------------
 # Views of the query layer. layer: base (current files of one table), grain (neutral), team_keyed (one row per team
 # with opp_ columns, relative to the row's team), focus (takes focus_team_id; no default), catalogue.
+# Added after the item-2 prototype (proposals PP-QL-1 to PP-QL-4): season, tip_scheduled_utc and the publisher's
+# possessions on v_team_game; season, tip time, game minutes and five team totals on v_player_game (now team_keyed: the
+# row holds a number of the other team); tip_scheduled_utc on v_game; pbp_status (the game-gate status the compiler
+# filters on, DD-QL-8) on the four grain views below the game.
 views:
   v_event:
     status: 'not applied: proposal for the requirements session'
     layer: grain
     grain: event
-    reads: [events, games]
-    columns: [game_id, event_id, period, game_clock_s, order_index, side, team_id, event_type_code, player_id_1, player_id_2, score_value, scoring_play, home_score_after, away_score_after, possession_key, chance_key, pass, state_version, known_at_utc]
+    reads: [events, v_game]
+    columns: [game_id, event_id, period, game_clock_s, order_index, side, team_id, event_type_code, player_id_1, player_id_2, score_value, scoring_play, home_score_after, away_score_after, possession_key, chance_key, pass, state_version, known_at_utc, pbp_status]
   v_possession:
     status: 'not applied: proposal for the requirements session'
     layer: grain
     grain: possession
-    reads: [possessions, games]
-    columns: [game_id, possession_key, possession_num, team_id, defense_team_id, side, start_period, start_game_clock_s, end_period, end_game_clock_s, duration_s, points, n_chances, n_oreb, end_type, pass, state_version, known_at_utc]
+    reads: [possessions, v_game]
+    columns: [game_id, possession_key, possession_num, team_id, defense_team_id, side, start_period, start_game_clock_s, end_period, end_game_clock_s, duration_s, points, n_chances, n_oreb, end_type, pass, state_version, known_at_utc, pbp_status]
   v_chance:
     status: 'not applied: proposal for the requirements session'
     layer: grain
     grain: chance
-    reads: [chances, games]
-    columns: [game_id, chance_key, possession_key, chance_number, team_id, side, start_period, start_game_clock_s, end_period, end_game_clock_s, time_used_s, end_type, points, pass, state_version, known_at_utc]
+    reads: [chances, v_game]
+    columns: [game_id, chance_key, possession_key, chance_number, team_id, side, start_period, start_game_clock_s, end_period, end_game_clock_s, time_used_s, end_type, points, pass, state_version, known_at_utc, pbp_status]
   v_lineup_stint:
     status: 'not applied: proposal for the requirements session'
     layer: grain
     grain: lineup_stint
-    reads: [lineup_stints, games]
-    columns: [game_id, stint_key, stint_num, team_id, side, lineup_key, player_ids, start_period, start_game_clock_s, end_period, end_game_clock_s, duration_s, off_possessions, def_possessions, points_for, points_against, lineup_status, pass, state_version, known_at_utc]
+    reads: [lineup_stints, v_game]
+    columns: [game_id, stint_key, stint_num, team_id, side, lineup_key, player_ids, start_period, start_game_clock_s, end_period, end_game_clock_s, duration_s, off_possessions, def_possessions, points_for, points_against, lineup_status, pass, state_version, known_at_utc, pbp_status]
   v_player_game:
     status: 'not applied: proposal for the requirements session'
-    layer: grain
+    layer: team_keyed
     grain: player_game
-    reads: [player_box, player_game_pbp, games]
-    columns: [game_id, team_id, player_id, side, site, box_source, minutes, points, fgm, fga, fg3m, fg3a, ftm, fta, oreb, dreb, ast, stl, blk, tov, pf, pass, known_at_utc]
+    reads: [player_box, player_game_pbp, v_team_game, v_game]
+    columns: [game_id, team_id, player_id, side, site, box_source, minutes, points, fgm, fga, fg3m, fg3a, ftm, fta, oreb, dreb, ast, stl, blk, tov, pf, pass, known_at_utc, season, tip_scheduled_utc, game_minutes, team_fga, team_fta, team_tov, team_oreb, opp_dreb]
   v_team_game:
     status: 'not applied: proposal for the requirements session'
     layer: team_keyed
     grain: team_game
-    reads: [team_box, team_game_pbp, games]
-    columns: [game_id, team_id, side, site, opp_team_id, box_source, win, game_minutes, possessions, opp_possessions, points, opp_points, points_h1, points_h2, fgm, fga, fg3m, fg3a, ftm, fta, oreb, dreb, ast, stl, blk, tov, team_tov, pf, largest_lead, opp_fgm, opp_fga, opp_fg3m, opp_fg3a, opp_ftm, opp_fta, opp_oreb, opp_dreb, opp_ast, opp_stl, opp_blk, opp_tov, opp_pf, pass, known_at_utc]
+    reads: [team_box, team_game_pbp, events, v_game]
+    columns: [game_id, team_id, side, site, opp_team_id, box_source, win, game_minutes, possessions, opp_possessions, points, opp_points, points_h1, points_h2, fgm, fga, fg3m, fg3a, ftm, fta, oreb, dreb, ast, stl, blk, tov, team_tov, pf, largest_lead, opp_fgm, opp_fga, opp_fg3m, opp_fg3a, opp_ftm, opp_fta, opp_oreb, opp_dreb, opp_ast, opp_stl, opp_blk, opp_tov, opp_pf, pass, known_at_utc, season, tip_scheduled_utc, possessions_source, opp_possessions_source]
   v_game:
     status: 'not applied: proposal for the requirements session'
     layer: grain
     grain: game
     reads: [games, game_gate_results]
-    columns: [game_id, season, home_team_id, away_team_id, neutral_site, home_away_source, home_score, away_score, overtime_periods, pbp_status, lineup_status, state_version, known_at_utc]
+    columns: [game_id, season, home_team_id, away_team_id, neutral_site, home_away_source, home_score, away_score, overtime_periods, pbp_status, lineup_status, state_version, known_at_utc, tip_scheduled_utc]
   v_team_season:
     status: 'not applied: proposal for the requirements session'
     layer: team_keyed
@@ -628,6 +710,41 @@ harness_proposals:
     fault: 'The samples name their columns for one programme.'
     change: 'left / right in the samples; mapped through the bug template of the game.'
     class: label_fault
+  - id: HP-5
+    file: 'tools/state/k09_fold.py (function ft_k_of_n and its callers)'
+    status: 'not applied: proposal for the requirements session'
+    fault: 'The number of a free throw is read from the words "k of n". Nine held pulls use a wording without them.'
+    change: 'When no free-throw row of a pull carries a number: number the free throws of one side in one trip by the score after the row, a made one before a missed one at the same score.'
+    class: spec_fault
+    measured: 'results/platform_test/team_neutral.json#proposals.HP-5'
+  - id: HP-6
+    file: 'tools/state/k09_fold.py (function Typer.run), config/state_machine.yaml (pbp_mapping.lineups)'
+    status: 'not applied: proposal for the requirements session'
+    fault: 'The starting lineups are the on-floor list of the first row. Two held games list 9 players there and are wrong by one player for the whole game.'
+    change: 'Seed from the first instant whose on-floor list has five and five. When the on-floor list has five and five and differs from the substitution-row lineup for lineup_resync_instants instants in a row, take the on-floor list and count one re-sync.'
+    class: spec_fault
+    measured: 'results/platform_test/team_neutral.json#breaks.kinds'
+  - id: HP-7
+    file: 'tools/state/k09_fold.py (function possession_balance)'
+    status: 'not applied: proposal for the requirements session'
+    fault: 'Counts a possession only when possession_team changes, so a second possession for the same side is not counted and the two sides always look balanced; extra periods are not counted.'
+    change: 'Count every rise of possession_seq by the side in possession after it, per period.'
+    class: spec_fault
+    measured: 'results/platform_test/team_neutral.json#totals.game_facts'
+  - id: HP-8
+    file: 'tools/state/k09_fold.py (function _timeout)'
+    status: 'not applied: proposal for the requirements session'
+    fault: 'A timeout during a try raises two counters for one event.'
+    change: 'Raise one.'
+    class: spec_fault
+    measured: 'results/platform_test/team_neutral.json#breaks.kinds'
+  - id: HP-9
+    file: 'tools/state/k09_fold.py (one lineup transition per instant, written at its last substitution row); cross_item.ids.transition_id'
+    status: 'not applied: proposal for the requirements session'
+    fault: 'A transition written for a group of rows takes the last row in file order as its trigger. Two substitution rows that swap inside a second change no state, yet the lineup transition, its segments and its stints come back under new ids.'
+    change: 'A transition written for a group of rows takes the smallest source play id of the group as its trigger.'
+    class: spec_fault
+    measured: 'results/platform_test/pbp_versions.json#reach - 12 of 111 swaps inside a second and 14 of 876 trials in all retract and insert a transition of equal content (proposal PP-PV-3 of the pack)'
 state_machine_proposals:
   - id: SP-1
     file: config/state_machine.yaml (pbp_mapping.lineups)
@@ -641,6 +758,41 @@ state_machine_proposals:
     file: config/state_machine.yaml (pbp_mapping.ordering_fixes, ORD-03)
     status: 'not applied: proposal for the requirements session'
     change: 'Name the last tie-break "source_order_index" (position inside the second in the pull) so that it is a stored column of the event, not the position in a list.'
+  - id: SP-4
+    file: 'config/state_machine.yaml (T01, pbp_mapping)'
+    status: 'not applied: proposal for the requirements session'
+    fault: 'The opening possession of the second half is taken from an arrow the play-by-play cannot follow (a held ball has no row), and an extra period without a jump-ball row opens no possession at all.'
+    change: 'Open the first possession of every period after the first for the side of its first on-ball row (shot, turnover, the side fouled); set the arrow from it and mark both inferred. Type substitutions listed at the first clock of a period before the period starts.'
+    class: spec_fault
+    measured: 'results/platform_test/team_neutral.json#proposals.SP-4'
+  - id: SP-5
+    file: 'config/state_machine.yaml (pbp_mapping.shooting_fouls), tools/state/k09_fold.py (functions _foul, _free_throw, reorder)'
+    status: 'not applied: proposal for the requirements session'
+    fault: 'A foul is paired with free throws of the same clock second only. The pull puts 1 to 3 s between a foul and its free throws, between two free throws of one trip, and between an and-one basket and its foul.'
+    change: 'Pair by sequence: the free throws that follow a foul with no on-ball row between belong to it, whatever the clock; an and-one keeps the possession of the basket open. The clock of the foul is the clock of the trip.'
+    class: spec_fault
+    measured: 'results/platform_test/team_neutral.json#proposals.SP-5'
+  - id: SP-6
+    file: 'config/state_machine.yaml (T10, T12)'
+    status: 'not applied: proposal for the requirements session'
+    fault: 'A trip by the side that did not hold the ball opens no possession for the shooters, and the last made free throw of a technical-foul trip gives the ball to the other side.'
+    change: 'A trip is a possession of the shooting side when that side did not hold the ball. After a technical-foul trip the ball goes back to the side entitled at the interruption.'
+    class: spec_fault
+    measured: 'not measurable on the input rows; 18 POS-02 breaks at a free-throw trip remain after SP-5'
+  - id: SP-7
+    file: 'config/state_machine.yaml (pbp_mapping.ordering_fixes, ORD-03)'
+    status: 'not applied: proposal for the requirements session'
+    fault: 'Inside one instant a timeout row listed after the substitutions made during it stays after them.'
+    change: 'A timeout row sorts before the substitution rows of its instant.'
+    class: spec_fault
+    measured: 'results/platform_test/team_neutral.json#proposals.SP-7'
+  - id: SP-8
+    file: 'config/state_machine.yaml (integrity)'
+    status: 'not applied: proposal for the requirements session'
+    fault: 'No integrity rule looks at possessions. Points scored with no possession open and two possessions in a row for one side pass unseen.'
+    change: 'Add POS-01 (every point lies in a possession) and POS-02 (inside a period possessions alternate), counted from the state, not from the changes.'
+    class: spec_fault
+    measured: 'results/platform_test/team_neutral.json#breaks.kinds'
 requirement_text_fixes:
   - {row: R-MD-22, fix: 'MSU-relative fields exist only in focus views of the query layer, not in "derived tables": state_frame and state_second are grains of the query layer and are neutral.', status: 'not applied: proposal for the requirements session'}
   - {row: R-MD-25, fix: 'lands in *_home / *_away columns.', status: 'not applied: proposal for the requirements session'}
@@ -655,3 +807,20 @@ requirement_text_fixes:
   - {row: R-EN-18, fix: 'the grain list is fixed at eleven (adds team_game, game, player_season); "computable now" is a named list of metric ids, not a flag count; R-EN-13 becomes its performance clause.', status: 'not applied: proposal for the requirements session'}
   - {row: R-EN-09, fix: 'the input keys of a stage are the hashes of the slices it declares (columns and rows it reads), not the output keys of whole upstream partitions.', status: 'not applied: proposal for the requirements session'}
   - {row: R-EN-07, fix: 'the one layout; the storage lines of the table specs and the K09 harness layout follow it.', status: 'not applied: proposal for the requirements session'}
+  - {row: R-DQ-04, fix: 'the bound of 5 hops is on the manifest chain of a table that a snapshot binds; a change set and a stat correction may take one more; the row chain is bounded by the depth of the declared stage graph, checked by the lint.', status: 'not applied: proposal for the requirements session (open question OQ-DP-LN-3; measured 5, 6 and up to 8)'}
+  - {row: R-MD-35, fix: 'the test adds the game gate: both sides present in the rows (the smaller side holds at least the gate share of the side-credited rows) and the final score equal to the game record. 0 untyped transitions and 0 segment breaks alone pass a game whose every row is credited to one team.', status: 'not applied: proposal for the requirements session (row N-DQ-19 of the pack; measured on P03)'}
+  - {row: R-EN-19, fix: 'lineage resolves inside one snapshot; a partition that two snapshots share resolves to a different pull in each, so the manifest alone (the first writer) is not the answer.', status: 'not applied: proposal for the requirements session (DD-LN-9; measured on 363 rows of 78 shared partitions)'}
+  - {row: R-IV-15, fix: 'possessions per side are counted from the state (every rise of the possession count, by the side in possession after it), not from changes of side.', status: 'not applied: proposal for the requirements session (HP-7; the count by changes of side cannot see two possessions in a row for one side)'}
+
+# ---------------------------------------------------------------------------------------------------------------------
+# Work outside this change set that the prototypes asked for. Not schema: listed so that nothing is lost. Each row
+# names the pack proposal it comes from; the pack holds the measurement.
+follow_ups:
+  - {id: FU-1, from: [PP-QL-10], owner: registry owner, status: 'not applied: proposal for the requirements session', work: 'config/metrics.yaml: one value per id or a declared list of the values under an id; a parameter entry for the free-throw coefficient that sits in a formula text only; the count block (399 computable now) corrected to 402; a mark on each input that says which variant needs it; a grain field in place of the free-text level.'}
+  - {id: FU-2, from: [PP-QL-11], owner: baseline 6, status: 'not applied: proposal for the requirements session', work: 'tools/specgen/platform/pbp_versions.py: replace the 44 stand-in expressions of the re-score by calls of the entry point of the query layer, then run the 876 trials again. Until then the query-layer half of the correction proof is ACC-DP-QL-7 (37 games, one correction each).'}
+  - {id: FU-3, from: [PP-LN-5], owner: baseline 6, status: 'not applied: proposal for the requirements session', work: 'tools/specgen/platform/pbp_versions.py: compare a new pull with the version under the current pointer (ALG-PV-1 as corrected in the pack), not with the version of the last pull row.'}
+  - {id: FU-4, from: [PP-LN-6, PP-LN-7], owner: production, status: 'not applied: proposal for the requirements session', work: 'One module per stage; the pass name and the source name in one shared module; new partitions counted from the writes, not by walking the lake.'}
+  - {id: FU-5, from: [PP-LN-8], owner: requirements session, status: 'not applied: proposal for the requirements session', work: 'Decide whether game_gate_results keeps state_version as a column (as stored by the prototype) or reads it from the catalogue. Recommended: the catalogue; the primary key becomes (game_id, pass).'}
+  - {id: FU-6, from: [PP-LN-10], owner: requirements session, status: 'not applied: proposal for the requirements session', work: 'Decide with OQ-DP-LN-4 whether pbp_plays.row_sha256 is stored at 16 characters. It is the largest lineage column (637,802 of 8,550,630 partition bytes).'}
+  - {id: FU-7, from: [OQ-DP-QL-1], owner: lead or Aldemir, status: 'not applied: proposal for the requirements session', work: 'Install DuckDB in the test environment and run the prepared session script; ACC-DP-QL-11 is not testable until then.'}
+  - {id: FU-8, from: [live_state_note], owner: baseline 4 owner, status: 'not applied: proposal for the requirements session', work: 'config/live_state/core.yaml maps its fields to the old column names; it follows the renames of team_neutral.audit when they are applied. Six parsed scorebug columns stay home / away pending that owner.'}
