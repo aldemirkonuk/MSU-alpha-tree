@@ -42,6 +42,8 @@ import mvlib as mv  # noqa: E402
 import spotlib  # noqa: E402
 from mvlib import DT, K_CAL, Event, edge_factor, gap_factor, p_above, p_below, phi, window_conf  # noqa: E402
 
+Event = mv.family_event("ball_actions")  # one owner per kind: config/movement_grammar/ownership.yaml
+
 YAML_PATH = _HERE.parents[4] / "config" / "movement_grammar" / "ball_actions.yaml"
 
 
@@ -72,6 +74,12 @@ def _params(item: str, overrides: dict) -> SimpleNamespace:
 
 def _frames(seconds: float) -> int:
     return mv.frames(seconds)
+
+
+def _w_short() -> int:
+    """Frames of touch.short_window_s (0.1 s: 3 frames at 29.97 fps): the first free frames of a flight test, the
+    step back at a rim-finish cut, the pads of a tip-heading window. Was the literal 3 (audit MB-02)."""
+    return _frames(PARAMS["touch"]["short_window_s"])
 
 
 # --------------------------------------------------------------------------------------
@@ -385,7 +393,7 @@ def _decode(scene, P):
                 last_in, out_run = t, 0
             else:
                 out_run += 1
-                if out_run >= P.exit_frames:
+                if out_run >= _frames(P.exit_s):
                     raw.append((cur, a, last_in))
                     last_team, cur = team[cur], None
             if cur is not None:  # takeover by another player (handoff, strip)
@@ -395,7 +403,7 @@ def _decode(scene, P):
                         tk_n += 1
                     else:
                         tk, tk_n, tk_s = q, 1, t
-                    if tk_n >= P.takeover_frames:
+                    if tk_n >= _frames(P.takeover_s):
                         if gate(q, tk_s):
                             raw.append((cur, a, max(a, tk_s - 1)))
                             cur, a, last_in, out_run = q, tk_s, t, 0
@@ -415,7 +423,7 @@ def _decode(scene, P):
                     cand_n += 1
                 else:
                     cand, cand_n, cand_s = q, 1, t
-                if cand_n >= P.enter_frames:
+                if cand_n >= _frames(P.enter_s):
                     if gate(q, cand_s):
                         cur, a, last_in, out_run = q, cand_s, t, 0
                     cand = None  # failed gate: a new run may start on the next frame
@@ -455,7 +463,7 @@ def _split_rim_finishes(scene, ball, raw, D, kins, team, P):
             out.append((i, a, b))
             continue
         near = [t for t in range(max(a, cut - win), cut) if D[i, t] <= P.refine_radius_m]
-        rel = near[-1] if near else max(a, cut - 3)
+        rel = near[-1] if near else max(a, cut - _w_short())
         out.append((i, a, rel))
         res = cut + _frames(P.rim_finish_resume_s)
         if res <= b:
@@ -637,9 +645,9 @@ def _confirm_team_changes(scene, P, S, merged, D, ids, team, contacts):
         # changes_loop1 BA-T10: a short defender segment in the shooter's last frames followed by a shot
         # flight is a closeout contest, not a possession change; the flight is the shooter's
         # changes_loop4 BA-R4a: either team's shooter (each at its own basket)
-        if team[pi] != team[qi] and short and (qa - pb) * DT <= P.contact_merge_max_s and qb + 3 < nb \
-                and np.any(np.isfinite(ball.speed[qb + 1:qb + 4])) \
-                and float(np.nanmean(ball.speed[qb + 1:qb + 4])) >= P.flight_min_speed_mps \
+        if team[pi] != team[qi] and short and (qa - pb) * DT <= P.contact_merge_max_s and qb + _w_short() < nb \
+                and np.any(np.isfinite(ball.speed[qb + 1:qb + 1 + _w_short()])) \
+                and float(np.nanmean(ball.speed[qb + 1:qb + 1 + _w_short()])) >= P.flight_min_speed_mps \
                 and _shot_like(scene, qb, nxt_a - 1, S, team[pi]):
             contacts.append((ids[qi], qa, qb))
             merged[j - 1] = (pi, pa, qb)
@@ -655,7 +663,7 @@ def _confirm_team_changes(scene, P, S, merged, D, ids, team, contacts):
         # adjacent 'exchange'): at sigma 0.3-0.5 the rolling ball is handed from the deflector's exit radius
         # straight into the recoverer's enter radius
         if qb + 1 < nb:
-            sl = ball.speed[qb + 1:min(nb, qb + 1 + P.deflect_slow_frames)]
+            sl = ball.speed[qb + 1:min(nb, qb + 1 + _frames(P.deflect_slow_s))]
             nxt_slow = bool(np.any(np.isfinite(sl)) and np.nanmean(sl) < P.flight_min_speed_mps)
         recede = bool(D[qi, qb] - np.nanmin(D[qi, qa:qb + 1]) >= P.deflect_recede_m)
         deflect = nxt_slow and recede and (qb - qa) * DT < P.deflect_max_s
@@ -727,7 +735,7 @@ def _build_model(scene, P) -> BallModel:
         end = nxt.a if nxt is not None else b
         travel = float(math.hypot(ball.x[end] - ball.x[s.b], ball.y[end] - ball.y[s.b]))
         air = (end - s.b) * DT
-        k3 = min(b, s.b + 3)
+        k3 = min(b, s.b + _w_short())
         speed0 = float(np.nanmean(ball.speed[a:k3 + 1]))
         away = bool(D[si, k3] > D[si, s.b])
         slow = ball.speed[a:b + 1] < P.flight_min_speed_mps
@@ -1061,15 +1069,15 @@ def detect_contested_ball(scene, **params) -> list[Event]:
             (mmean((S2d < P.still_s2_max).astype(float), 0.0) >= 0.5)
         between = (lam >= P.between_proj_lo) & (lam <= P.between_proj_hi) & (lat <= P.between_lateral_m) & \
             still & (bmean(ball.speed) < P.ball_still_mps)
-    runs = mv.hysteresis(near & free, near & free, P.min_frames * DT, max_gap_frames=P.max_gap_frames)
+    runs = mv.hysteresis(near & free, near & free, P.min_run_s, max_gap_frames=_frames(P.max_gap_s))
     # a confirmed run spans the enclosing distance run: the stillness test lags the arrival by 0.2-0.4 s,
     # and the tie-up starts when both players are on the ball
-    near_runs = mv.hysteresis(near, near, 0.0, max_gap_frames=P.max_gap_frames)
+    near_runs = mv.hysteresis(near, near, 0.0, max_gap_frames=_frames(P.max_gap_s))
     lb = _frames(P.onset_lookback_s)
     runs = [next(((max(na, a - lb), nb) for na, nb in near_runs if na <= a and b <= nb), (a, b)) for a, b in runs]
     # changes_loop2 BA-T4b: a ball-between (tie-up) run starts when both players have come to rest on the ball:
     # the start of the rest stretch (the faster of the two smoothed speeds below onset_still_mps for >=
-    # onset_still_s, gaps <= onset_still_gap_frames) that contains the run start, back by at most onset_search_s. The near
+    # onset_still_s, gaps <= onset_still_gap_s) that contains the run start, back by at most onset_search_s. The near
     # run's own start scatters 0.3-1.0 s either way under noise (the moving-mean distances cross the margin
     # early or break late); the speeds do not.
     So = np.stack([scene.kins[o].speed for o in scene.offense])[io, rows]
@@ -1077,8 +1085,8 @@ def detect_contested_ball(scene, **params) -> list[Event]:
     with np.errstate(invalid="ignore"):
         rest = np.maximum(So, Sd) < P.onset_still_mps
     ws, sb = _frames(P.onset_still_s), _frames(P.onset_search_s)
-    rest_runs = mv.hysteresis(rest, rest, P.onset_still_s, max_gap_frames=P.onset_still_gap_frames)
-    for a, b in mv.hysteresis(near & between, near & between, P.held_ball_min_s, max_gap_frames=P.max_gap_frames):
+    rest_runs = mv.hysteresis(rest, rest, P.onset_still_s, max_gap_frames=_frames(P.onset_still_gap_s))
+    for a, b in mv.hysteresis(near & between, near & between, P.held_ball_min_s, max_gap_frames=_frames(P.max_gap_s)):
         # the rest stretch that contains the run start (else the first one that starts inside the run),
         # back by at most onset_search_s
         t0 = next((max(ra_, a - sb) for ra_, rb_ in rest_runs if ra_ <= a <= rb_), None)
@@ -1090,7 +1098,7 @@ def detect_contested_ball(scene, **params) -> list[Event]:
     runs = sorted(set(runs))
     merged = []
     for a, b in runs:
-        if merged and a <= merged[-1][1] + P.max_gap_frames + 1:
+        if merged and a <= merged[-1][1] + _frames(P.max_gap_s) + 1:
             merged[-1] = (merged[-1][0], max(b, merged[-1][1]))
         else:
             merged.append((a, b))
@@ -1278,7 +1286,7 @@ def _find_drives(scene, P):
             if np.any(np.isfinite(dd)):
                 lo = w0 + int(np.nanargmin(dd))
         s2 = k.stationary_s2
-        for ra, rb in mv.hysteresis(enter, enter, P.sustain_s, max_gap_frames=P.run_max_gap_frames):
+        for ra, rb in mv.hysteresis(enter, enter, P.sustain_s, max_gap_frames=_frames(P.run_max_gap_s)):
             if ra <= last_t1:
                 continue
             t0 = ra
@@ -1468,9 +1476,9 @@ def detect_paint_touch(scene, **params) -> list[Event]:
         sg = K_CAL * np.sqrt(np.maximum(k.var_p[idx], 1e-6))
         pin = np.asarray(phi(-sd / sg))
         ok = pin >= P.p_in_min
-        # changes_loop1 BA-T15: one consecutive run (gaps <= max_gap_frames) of >= min_dwell_s whose window
+        # changes_loop1 BA-T15: one consecutive run (gaps <= max_gap_s) of >= min_dwell_s whose window
         # confidence passes p_in_min, not a cumulative count of flickering frames
-        runs = [(a, b) for a, b in mv.hysteresis(ok, ok, P.min_dwell_s, max_gap_frames=P.max_gap_frames)
+        runs = [(a, b) for a, b in mv.hysteresis(ok, ok, P.min_dwell_s, max_gap_frames=_frames(P.max_gap_s))
                 if window_conf(pin, a, b) >= P.p_in_min]
         if not runs:
             continue
@@ -1478,7 +1486,7 @@ def detect_paint_touch(scene, **params) -> list[Event]:
         t0 = int(idx[ra_])
         tc = s.t_catch if s.t_catch is not None else s.a
         catch_in = bool(coord("sd_paint_out", *_xy(k, tc)) <= 0) and _start_kind(scene, m, s) in ("pass", "handoff")
-        via = "catch" if catch_in else ("drive" if any(d.s is s and d.t0 <= t0 <= d.t1 + 3 for d in drives)
+        via = "catch" if catch_in else ("drive" if any(d.s is s and d.t0 <= t0 <= d.t1 + _w_short() for d in drives)
                                         else "other")
         pc = window_conf(pin, ra_, rb_)
         out.append(Event("paint_touch", {"holder": s.pid}, t0, t0, s.b, _conf(min(pc, s.conf), k, t0, t0, s.b),
@@ -1639,7 +1647,7 @@ def detect_pass_incomplete(scene, **params) -> list[Event]:
                 continue
         t0 = f.t_release
         bx, by = _xy(ball, t0)
-        th = min(f.b, t0 + P.heading_frames)
+        th = min(f.b, t0 + _frames(P.heading_window_s))
         hv = (ball.x[th] - bx, ball.y[th] - by)
         best, ba = None, P.intended_max_angle_deg
         for o in scene.offense if A.off else scene.defense:
@@ -1679,7 +1687,7 @@ def detect_lob_pass(scene, **params) -> list[Event]:
         v_close = max(vmin, v - float(kb.vx[tc] * u[0] + kb.vy[tc] * u[1])) if np.isfinite(kb.vx[tc]) else v
         air = p.f.air + rr / v + rr / v_close
         dist = p.attrs["distance_m"]
-        sT = math.sqrt(2) * P.catch_jitter_frames * DT
+        sT = math.sqrt(2) * _frames(P.catch_jitter_s) * DT
         sv = float(np.nanmean(kb.sigma_speed[w0:tc + 1]))
         p_target = max(float(p_below(r_c, P.target_r_max_m, _sig(kb, tc))), float(p_below(vr, P.target_vr_max_mps, sv)))
         tof = air >= P.tof_min_s and dist <= P.tof_max_dist_m and (r_c < P.target_r_max_m or vr <= P.target_vr_max_mps)
@@ -2192,7 +2200,7 @@ def _slight_tip(scene, a, b, P):
     turns by <= tip_max_turn_deg (SM 6 A.R.5(b)); else it is a clean deflection (A.R.5(a))."""
     ball = scene.ball
     n = scene.n
-    a0, b0 = max(1, a - 3), min(n - 2, b + 3)
+    a0, b0 = max(1, a - _w_short()), min(n - 2, b + _w_short())
     sp = ball.speed[a:b + 1]
     if not np.any(np.isfinite(sp)) or float(np.nanmin(sp)) < PARAMS["touch"]["flight_min_speed_mps"]:
         return False
@@ -2309,7 +2317,7 @@ def _turnovers(scene, **ov):
                 defl, to.S = G.pid, nx
                 tip = _slight_tip(scene, G.a, G.b, P)
             else:
-                taps = [p for p in _touches_between(scene, m, G.off, L.b - 2, G.a - 1) if p != G.pid]
+                taps = [p for p in _touches_between(scene, m, G.off, L.b - _frames(PARAMS["touch"]["exit_s"]), G.a - 1) if p != G.pid]
                 if taps:
                     defl = taps[0]
                     tip = f.kind == "flight" and f.loose_s < PARAMS["touch"]["loose_min_s"]
@@ -2425,14 +2433,87 @@ def detect_turnover_abstention(scene, **params) -> list[Event]:
     return sorted(out, key=lambda e: e.t0)
 
 
+def _rebound_origin(scene, m, seg, P):
+    """True when the control segment `seg` starts out of a rebound: <= rebound_control.scramble_window_s after the rim
+    frame of the last shot before it, or after an XY rim visit (as _rim_scramble, without its length test)."""
+    R = PARAMS["rebound_control"]
+    rim = None
+    for f in m.frees:
+        if f.a > seg.a:
+            break
+        if f.shot and f.rim_frame is not None and f.rim_frame <= seg.a:
+            rim = f.rim_frame
+    if rim is not None and (seg.a - rim) * DT <= R["scramble_window_s"]:
+        return True
+    t, r = _rim_min(scene, seg.a - _frames(R["scramble_window_s"]), seg.a + _frames(P.rim_visit_pad_s))
+    return t is not None and r <= P.rim_visit_r_m
+
+
+def _held_ball_prior_control(scene, m, h, R, P, tieups):
+    """TO-H1b (audit MB-01): a PBP held-ball row with no held_ball_arrow abstention near it. The whistle is a fact;
+    tracking is asked only who was in control before it. Returns (verdict, info):
+      'control'    a player controlled the ball before the tie-up: info = {prior, control_s, tying, tracked}
+      'no_control' tracking shows no established control: no control segment before the whistle, one shorter than
+                   held_prior_min_s, or a tracked tie-up that starts with the control or out of a rim scramble
+      'unclear'    tracking cannot say (ball unobserved; the clip starts less than held_prior_min_s before the
+                   whistle; an untracked tie-up after a control that began out of a rebound less than
+                   held_whistle_max_s + held_prior_min_s before the whistle): an abstention, never 'not a turnover'."""
+    n = scene.n
+    k = int(min(max(round(h["t"] / DT), 0), n - 1))
+    w = _frames(R.match_window_s)
+    ball = scene.ball
+    lo = max(0, k - w)
+    if ball is None or not np.any(np.isfinite(ball.x[lo:k + 1])):
+        return "unclear", {"reason": "held_ball_tracking_missed", "detail": "ball_unobserved"}
+    prior = next((s for s in reversed(m.segs) if s.a <= k and s.b >= k - w - _frames(P.held_prior_max_gap_s)), None)
+    if prior is None:
+        return "no_control", {}
+    kk = min(k, prior.b)
+    if prior.b < k:
+        # the control ended before the whistle. After a try there is no team control (TO-D1): a tie-up on the rebound
+        fa = _free_after(m, prior)
+        if fa is not None and fa.shot and fa.a <= k:
+            return "no_control", {}
+        t_v, r_v = _rim_min(scene, prior.b, k)
+        if t_v is not None and r_v <= P.rim_visit_r_m:  # XY rim visit: a try or a pass off the rim (no ball height)
+            return "unclear", {"reason": "held_ball_tracking_missed", "detail": "rim_visit_before_the_whistle",
+                               "candidate": prior.pid}
+    censored = prior.a < _frames(PARAMS["touch"]["clip_start_s"])  # the control began before the clip
+    c_whistle = (kk - prior.a) * DT  # control before the whistle: an upper bound of the control before the tie-up
+    tie = min((e for e in tieups if abs(e.start * DT - h["t"]) <= R.match_window_s),
+              key=lambda e: abs(e.start * DT - h["t"]), default=None)
+    if tie is not None:  # the tie-up was tracked: its start is known
+        c = (min(int(tie.start), kk) - prior.a) * DT
+        if (not censored and c < P.held_prior_min_s) or _rim_scramble(scene, m, prior, P) is not None:
+            return "no_control", {}
+    else:
+        c = c_whistle
+        if not censored and c < P.held_prior_min_s:
+            return "no_control", {}
+        if _rebound_origin(scene, m, prior, P) and c < R.held_whistle_max_s + P.held_prior_min_s:
+            return "unclear", {"reason": "held_ball_tracking_missed", "detail": "control_began_at_a_rebound",
+                               "candidate": prior.pid, "control_s": round(c, 2)}
+    if censored and c_whistle < P.held_prior_min_s:
+        return "unclear", {"reason": "held_ball_tracking_missed", "detail": "clip_starts_at_the_tie_up",
+                           "candidate": prior.pid, "control_s": round(c_whistle, 2)}
+    rivals = scene.defense if prior.off else scene.offense
+    tying = _nearest(scene, rivals, kk, *_xy(ball, kk))[0] if np.isfinite(ball.x[kk]) else None
+    return "control", {"prior": prior, "control_s": round(max(c, c_whistle) if censored else c, 2), "tying": tying,
+                       "tracked": tie is not None}
+
+
 def reconcile_turnovers(scene, rows, **ov) -> dict:
     """PBP reconciliation hook (rule ba_turnover_rules): applies the NCAA rules tracking cannot see to the tracking
     turnovers and abstentions of one clip. `rows`: PBP rows aligned to the clip (t = seconds from the clip start),
     each {t, type: turnover | foul | held_ball | review | period_end, team: offense | defense (the scene lists),
     player, ...}; turnover rows may carry turnover_type, fouler, live; foul rows offensive (bool) and
-    forced_by_pass; held_ball rows arrow_team, tying_player; review rows outcome (overturned | upheld).
-    Returns {'turnovers': final records, 'dropped': [(record or row, rule)]}."""
+    forced_by_pass; held_ball rows arrow_team, player (the tied-up player), tying_player; review rows outcome
+    (overturned | upheld).
+    Returns {'turnovers': final records, 'dropped': [(record or row, rule)], 'unresolved': [abstention records the
+    rows given could not decide: {t, type, reason, resolve_with, ...}]}. A held-ball row always lands in exactly one
+    of the three (TO-H1 / TO-H1b)."""
     R = _params("ba_turnover_rules", ov)
+    P = _params("live_ball_turnover", {})
     tos = detect_live_ball_turnover(scene)
     abst = detect_turnover_abstention(scene)
     m = _model(scene)
@@ -2501,23 +2582,63 @@ def reconcile_turnovers(scene, rows, **ov) -> dict:
             dropped.append((rec, "end_of_period"))  # TO-E1: the clock expired with the team in control
             continue
         final.append(rec)
+    unresolved = []
+    tieups = [e for e in detect_contested_ball(scene) if e.attrs.get("held_ball_candidate")]
     for h in (r for r in rows if r["type"] == "held_ball"):
-        # TO-H1: held ball with player control: arrow to the opponent = turnover + steal to the tying defender;
-        # arrow to the controlling team = nothing (SM 4 A.R.10); no prior control (rebound) = no turnover (3 A.R.1)
+        # TO-H1: held ball with player control: arrow to the opponent = a dead-ball turnover + steal to the tying
+        # defender; arrow to the controlling team = nothing (SM 4 A.R.10); no prior control (rebound) = no turnover
+        # (3 Art.2 A.R.1). Never a live-ball turnover.
+        arrow = h.get("arrow_team")
         ab = min((a for a in abst if a.attrs["reason"] == "held_ball_arrow" and
                   abs(a.t0 * DT - h["t"]) <= R.match_window_s), key=lambda a: abs(a.t0 * DT - h["t"]), default=None)
-        if ab is None:
-            dropped.append((h, "held_ball_without_control"))
+        if ab is not None:
+            lost, t_rec = team(ab.actors["lost_by"]), round(ab.t0 * DT, 3)
+            charged, stealer, source, extra = ab.actors["lost_by"], ab.actors["gained_by"], "abstention+pbp", {}
+        else:
+            # TO-H1b (audit MB-01): no abstention for this whistle (the tie-up was missed, or its onset was read
+            # early or late). Never a silent 'not a turnover': decide from the control before the whistle, or
+            # report an abstention
+            verdict, info = _held_ball_prior_control(scene, m, h, R, P, tieups)
+            if verdict == "no_control":
+                dropped.append((h, "held_ball_without_control"))
+                continue
+            if verdict == "unclear":
+                # the play-by-play reconciles it when it lists the turnover itself (the scorer's ruling)
+                own = next((x for x in final if x["source"] in ("pbp", "abstention+pbp", "both") and arrow is not None
+                            and x["team"] != arrow and abs(x["t"] - h["t"]) <= R.match_window_s), None)
+                if own is not None:
+                    own.update(live=False, rule="held_ball_arrow_to_defence", held_ball_row_t=h["t"])
+                    if own.get("steal_to") is None:
+                        own["steal_to"] = h.get("tying_player")
+                    continue
+                unresolved.append(dict(info, t=h["t"], type="held_ball", arrow_team=arrow,
+                                       resolve_with="pbp_turnover_row_or_video"))
+                continue
+            prior = info["prior"]
+            lost, t_rec = team(prior.pid), round(h["t"], 3)
+            charged, stealer, source = prior.pid, info["tying"], "pbp+control"
+            extra = {"needs_review": "tie_up_onset_uncertain" if info["tracked"] else "tie_up_not_tracked",
+                     "control_before_whistle_s": info["control_s"]}
+        if arrow == lost or arrow is None:
+            dropped.append((h, "held_ball_arrow_to_controlling_team" if arrow else "held_ball_no_arrow"))
             continue
-        lost = team(ab.actors["lost_by"])
-        if h.get("arrow_team") == lost or h.get("arrow_team") is None:
-            dropped.append((h, "held_ball_arrow_to_controlling_team" if h.get("arrow_team") else "held_ball_no_arrow"))
-            continue
-        final.append({"t": round(ab.t0 * DT, 3), "team": lost, "charged_to": h.get("player") or ab.actors["lost_by"],
-                      "steal_to": h.get("tying_player") or ab.actors["gained_by"], "deflector": None,
-                      "recoverer": None, "live": False, "fouler": None, "source": "abstention+pbp",
-                      "rule": "held_ball_arrow_to_defence"})
-    return {"turnovers": sorted(final, key=lambda x: x["t"]), "dropped": dropped}
+        rec = {"t": t_rec, "team": lost, "charged_to": h.get("player") or charged,
+               "steal_to": h.get("tying_player") or stealer, "deflector": None, "recoverer": None, "live": False,
+               "fouler": None, "source": source, "rule": "held_ball_arrow_to_defence"}
+        rec.update(extra)
+        # TO-M1: the same loss already in the list (a PBP turnover row for it, or a tracking strip read out of the
+        # tie-up) is one turnover: it becomes the dead-ball held-ball record
+        dup = next((x for x in final if x["team"] == lost and x["rule"] != "offensive_foul"
+                    and abs(x["t"] - h["t"]) <= R.match_window_s), None)
+        if dup is not None:
+            dropped.append((dict(dup), "duplicate_of_held_ball"))
+            rec["source"] = source if dup["source"] == "tracking" else source + "+pbp_row"
+            if dup["source"] != "tracking":
+                rec["charged_to"] = h.get("player") or dup.get("charged_to") or rec["charged_to"]
+                rec["steal_to"] = h.get("tying_player") or dup.get("steal_to") or rec["steal_to"]
+            final.remove(dup)
+        final.append(rec)
+    return {"turnovers": sorted(final, key=lambda x: x["t"]), "dropped": dropped, "unresolved": unresolved}
 
 
 # --------------------------------------------------------------------------------------
@@ -2611,8 +2732,9 @@ def detect_hockey_assist(scene, **params) -> list[Event]:
 
 
 def detect_outlet_pass(scene, **params) -> list[Event]:
-    """BA-50: pass by the defensive rebounder <= 3.0 s after rebound control; outlet_quick flag (<= 1.5 s, 6-15 m)."""
-    P = _params("outlet_pass", params)
+    """BA-50 (kind ba_outlet_pass; transition.outlet_pass owns outlet_pass): pass by the defensive rebounder <= 3.0 s
+    after rebound control; outlet_quick flag (<= 1.5 s, 6-15 m)."""
+    P = _params("ba_outlet_pass", params)
     rebs = [e for e in detect_rebound_control(scene) if e.attrs["label"] == "defensive"]
     out = []
     for p in _passes(scene):
@@ -2620,7 +2742,7 @@ def detect_outlet_pass(scene, **params) -> list[Event]:
             if e.actors["rebounder"] == p.a.pid and p.a.a == e.start and (p.t0 - e.t0) * DT <= P.max_after_rebound_s:
                 dt = (p.t0 - e.t0) * DT
                 quick = dt <= P.quick_s and P.quick_min_len_m <= p.attrs["distance_m"] <= P.quick_max_len_m
-                out.append(_pass_event(scene, p, "outlet_pass", min(p.pc, e.conf),
+                out.append(_pass_event(scene, p, "ba_outlet_pass", min(p.pc, e.conf),
                                        {"after_rebound_s": round(dt, 3), "outlet_quick": quick}, "BA-50"))
     return out
 
@@ -2634,7 +2756,7 @@ def _phi_deg(px, py, ax_, ay_, bx, by):
 
 def detect_post_seal(scene, **params) -> list[Event]:
     """BA-60 fixed: off-ball post player still in the post, defender in contact on the far side from the ball."""
-    P = _params("post_seal", params)
+    P = _params("ba_post_seal", params)  # kind ba_post_seal: bigs.post_seal owns post_seal
     ball = scene.ball
     if ball is None:
         return []
@@ -2666,7 +2788,7 @@ def detect_post_seal(scene, **params) -> list[Event]:
             pphi[t] = float(phi((ph - P.phi_min_deg) / max(math.degrees(sd / max(dd, 0.3)), 1.0)))
             cond[t] = (gate and k.stationary_s2[t] < P.s2_max and dd <= P.contact_radius_m and ph >= P.phi_min_deg
                        and math.hypot(ball.x[t], ball.y[t]) >= P.ball_min_r_m)
-        for a, b in mv.hysteresis(cond, cond, P.min_s, max_gap_frames=P.max_gap_frames):
+        for a, b in mv.hysteresis(cond, cond, P.min_s, max_gap_frames=_frames(P.max_gap_s)):
             w = min(b, a + _frames(P.min_s))
             disp = float(np.nanmax(np.hypot(k.x[a:w + 1] - k.x[a], k.y[a:w + 1] - k.y[a])))
             if disp > P.max_disp_m:
@@ -2679,7 +2801,7 @@ def detect_post_seal(scene, **params) -> list[Event]:
             x, y = _xy(k, a)
             phis = [_phi_deg(k.x[t], k.y[t], scene.kins[dsel[t]].x[t], scene.kins[dsel[t]].y[t], ball.x[t], ball.y[t])
                     for t in range(a, b + 1) if dsel[t]]
-            out.append(Event("post_seal", {"post": o, "defender": dmode}, a, a, b, _conf(pc, k, a, a, b),
+            out.append(Event("ba_post_seal", {"post": o, "defender": dmode}, a, a, b, _conf(pc, k, a, a, b),
                              {"phi_median_deg": round(float(np.median(phis)), 1), "duration_s": round((b - a) * DT, 3),
                               "deep_seal": in_spot("deep_seal", x, y), "spot": spot_labels(x, y),
                               "seal_strict": bool(math.hypot(x, y) < P.seal_strict_r_m), "research_id": "BA-60"}))
@@ -2802,7 +2924,7 @@ def detect_isolation(scene, **params) -> list[Event]:
             cond = (dD <= P.defender_max_m) & (dT >= P.teammate_min_m + P.teammate_noise_k * sg)
         cond[:s.a] = False
         cond[s.b + 1:] = False
-        for a, b in mv.hysteresis(cond, cond, P.min_s, max_gap_frames=P.max_gap_frames):
+        for a, b in mv.hysteresis(cond, cond, P.min_s, max_gap_frames=_frames(P.max_gap_s)):
             lb = max(0, a - _frames(P.screen_lookback_s))
             screened = bool(np.nanmin(dT[lb:a + 1]) <= P.screen_proxy_m) if a > lb else False
             if screened:
@@ -2944,9 +3066,9 @@ DETECTORS = {
     "dump_off": detect_dump_off,
     "potential_assist": detect_potential_assist,
     "hockey_assist": detect_hockey_assist,
-    "outlet_pass": detect_outlet_pass,
+    "ba_outlet_pass": detect_outlet_pass,
     "throw_in_pass": detect_throw_in_pass,
-    "post_seal": detect_post_seal,
+    "ba_post_seal": detect_post_seal,
     "post_up": detect_post_up,
     "isolation": detect_isolation,
     "shot_release": detect_shot_release,

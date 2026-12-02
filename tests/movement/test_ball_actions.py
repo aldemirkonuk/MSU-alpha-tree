@@ -552,9 +552,10 @@ POSITIVE = [
     ("potential_assist", "pass_cs", "potential_assist", {"passer": "A", "receiver": "B"}, 1.5, 0.5, 1.0, None),
     ("hockey_assist", "hockey", "hockey_assist", {"passer": "C", "receiver": "A"}, 0.5, 0.5, 1.0,
      {"hockey_assist_nba": True}),
-    ("outlet_pass", "rebound_outlet", "outlet_pass", {"passer": "R", "receiver": "Q"}, 3.6, 0.5, 1.0,
+    # audit MB-04 (0.1.8): kinds ba_outlet_pass / ba_post_seal; transition owns outlet_pass, bigs owns post_seal
+    ("ba_outlet_pass", "rebound_outlet", "ba_outlet_pass", {"passer": "R", "receiver": "Q"}, 3.6, 0.5, 1.0,
      {"outlet_quick": True}),
-    ("post_seal", "post", "post_seal", {"post": "P", "defender": "DP"}, 0.8, 0.5, 1.0, None),
+    ("ba_post_seal", "post", "ba_post_seal", {"post": "P", "defender": "DP"}, 0.8, 0.5, 1.0, None),
     ("post_up", "post", "post_up", {"post": "P", "defender": "DP", "passer": "W"}, 2.4, 0.5, 1.0,
      {"defense_position": "behind", "end_kind": "pass"}),
     ("isolation", "iso", "isolation", {"handler": "A", "defender": "D"}, 1.0, 0.5, 1.0, None),
@@ -599,8 +600,8 @@ NEGATIVE = [
     ("dump_off", "drive_kick", None),
     ("potential_assist", "drive_kick", None),
     ("hockey_assist", "pass_cs", None),
-    ("outlet_pass", "pass_cs", None),
-    ("post_seal", "wing_catch", None),
+    ("ba_outlet_pass", "pass_cs", None),
+    ("ba_post_seal", "wing_catch", None),
     ("post_up", "wing_catch", None),
     ("isolation", "screen", None),
     ("shot_release", "baseline_pass", None), ("shot_release", "drive_kick", None),
@@ -815,8 +816,8 @@ def test_loop1_t18_constants_are_yaml_params():
     """BA-T18: the formerly hard-coded windows are YAML params that reach the rules."""
     expect = {"lob_pass": ["receiver_vr_window_s", "lob_to_rim_r_m"], "drive": ["closeout_closing_window_s"],
               "shot_release": ["closing_window_s"], "catch_and_shoot": ["catch_speed_window_s"],
-              "entry_pass": ["post_match_s"], "post_seal": ["seal_strict_r_m"], "isolation": ["max_gap_frames"],
-              "touch": ["clip_start_s"], "pass_incomplete": ["heading_frames"]}
+              "entry_pass": ["post_match_s"], "ba_post_seal": ["seal_strict_r_m"], "isolation": ["max_gap_s"],
+              "touch": ["clip_start_s"], "pass_incomplete": ["heading_window_s"]}
     for item, names in expect.items():
         for nm in names:
             assert nm in BA.PARAMS[item], (item, nm)
@@ -1717,7 +1718,8 @@ def test_loop5_params_are_yaml_params():
                                      "period_end_eps_s", "dedupe_window_s", "held_prior_max_gap_s", "held_prior_min_s",
                                      "no_steal_clear_m", "no_steal_clear_s"],  # OD-3 (changes_decisions_oct25)
               "ba_turnover_rules": ["match_window_s", "review_window_s", "dup_window_s", "foul_link_s",
-                                    "pass_forced_charge_s", "period_end_eps_s"]}
+                                    "pass_forced_charge_s", "period_end_eps_s",
+                                    "held_whistle_max_s"]}  # audit MB-01 (TO-H1b)
     for item, names in expect.items():
         assert set(names) == set(BA.PARAMS[item]), item
     # overrides reach the rules: a zero rim-visit radius turns the pass over the rim back into a turnover
@@ -1763,7 +1765,7 @@ def test_loop5_negative(case, seed):
 
 def test_loop6_hidden_dribble_measurement_recorded():
     """changes_loop6 BA-L6-01: the hidden-dribble priors were measured on SportVU ball z and kept (no parameter change)."""
-    assert BA.DOC["version"] in ("0.1.6", "0.1.7")  # 0.1.7: changes_decisions_oct25
+    assert BA.DOC["version"] in ("0.1.6", "0.1.7", "0.1.8", "0.1.9")  # 0.1.7: changes_decisions_oct25; 0.1.8 / 0.1.9: changes_audit_nov11
     ch = {c["id"].split()[0]: c for c in BA.DOC["changes_loop6"]}
     assert set(ch) == {"BA-L6-01"} and all(ch["BA-L6-01"][k] for k in ("what", "why", "evidence"))
     items = {it["id"]: it for it in BA.DOC["items"]}
@@ -1818,7 +1820,7 @@ def test_od3_no_steal_needs_nobody_near_the_loss():
 
 def test_od_decisions_recorded():
     """OD-1 .. OD-5 journalled with what / why / evidence; recorded-only decisions leave their params unchanged."""
-    assert BA.DOC["version"] == "0.1.7"
+    assert BA.DOC["version"] in ("0.1.7", "0.1.8", "0.1.9")
     ch = {c["id"].split()[0]: c for c in BA.DOC["changes_decisions_oct25"]}
     assert set(ch) == {"OD-1", "OD-2", "OD-3", "OD-4", "OD-5", "version"}
     assert all(c[k] and "25 Oct" in ch[i]["why"] for i, c in ch.items() if i != "version" for k in ("what", "why", "evidence"))
@@ -1830,3 +1832,188 @@ def test_od_decisions_recorded():
     items = {it["id"]: it for it in BA.DOC["items"]}
     assert "OD-3" in items["live_ball_turnover"]["rule"] and "OD-5" in items["ba_turnover_rules"]["rule"]
     assert any("OD-1" in c for c in items["live_ball_turnover"]["conflicts_resolved"])
+
+
+# --------------------------------------------------------------------------------------
+# Foundation audit 11 Nov 2026 (changes_audit_nov11): one owner per event kind
+# --------------------------------------------------------------------------------------
+def test_audit_owned_and_variant_kinds():
+    """MB-04 / MO-08: post_up is owned here; the outlet and seal detectors emit ba_outlet_pass / ba_post_seal (owners:
+    transition, bigs); the lob apex number lives here. Fails on 0.1.7 (kinds outlet_pass, post_seal)."""
+    import mvlib
+
+    own = mvlib.load_ownership(refresh=True)["kinds"]
+    items = {it["id"]: it for it in BA.DOC["items"]}
+    assert own["post_up"] == "ball_actions" and items["post_up"]["owns_kind"] == "post_up"
+    assert own["outlet_pass"] == "transition" and own["post_seal"] == "bigs"
+    for old, new, of in (("outlet_pass", "ba_outlet_pass", "transition.outlet_pass"), ("post_seal", "ba_post_seal", "bigs.post_seal")):
+        assert old not in items and old not in BA.DETECTORS and own[new] == "ball_actions"
+        assert items[new]["variant_of"] == of and items[new]["differs"] and items[new]["status"] == "proposal"
+    for seed in (1, 2, 3):
+        ev = run("ba_outlet_pass", "rebound_outlet", seed)
+        assert ev and {e.kind for e in ev} == {"ba_outlet_pass"} and {e.family for e in ev} == {"ball_actions"}
+        sl = run("ba_post_seal", "post", seed)
+        assert sl and {e.kind for e in sl} == {"ba_post_seal"}
+        assert {e.kind for e in run("post_up", "post", seed)} == {"post_up"}
+        assert events("entry_pass", "post", seed)  # the entry pass still finds this family's seal
+    assert BA.PARAMS["lob_pass"]["apex_min_m"] == 3.5
+    assert "held_ball" in {e["token"] for e in mvlib.load_ownership()["doc"]["reserved_tokens"]}
+
+
+def test_audit_nov11_changes_recorded():
+    """Version pin updated 0.1.8 -> 0.1.9 for the second audit batch (kinematics, ball actions, transition): the
+    journal holds the ownership batch (MB-04, MB-15, MO-08) and this batch (MB-01, MB-02, MB-05, MB-12, MB-13, MB-14)."""
+    assert BA.DOC["version"] == "0.1.9" and BA.DOC["date"] == "2026-11-11"
+    assert BA.DOC["ownership"].startswith("config/movement_grammar/ownership.yaml")
+    ch = {c["id"].split()[0]: c for c in BA.DOC["changes_audit_nov11"]}
+    assert set(ch) == {"MB-04", "MB-15", "MO-08", "version", "MB-01", "MB-02", "MB-05", "MB-12", "MB-13", "MB-14",
+                       "version-0.1.9"}
+    assert all(c[k] for c in ch.values() for k in ("what", "why", "evidence"))
+
+
+# --------------------------------------------------------------------------------------
+# Foundation audit 11 Nov 2026, batch "kinematics, ball actions, transition"
+# --------------------------------------------------------------------------------------
+TIERS = (0.2, 0.3, 0.5)
+SEEDS10 = tuple(range(1, 11))
+
+
+def _held(name, seed, sigma, t, arrow, **row):
+    return BA.reconcile_turnovers(scene(name, seed, sigma), [dict({"t": t, "type": "held_ball", "arrow_team": arrow}, **row)])
+
+
+@pytest.mark.parametrize("name,t", [("tie_up", 1.3), ("l2_drive_tieup", 2.0)])
+@pytest.mark.parametrize("sigma", TIERS)
+def test_audit_mb01_held_ball_row_is_decided_when_tracking_misses_the_tie_up(name, t, sigma):
+    """MB-01 / TO-H1b: A, in control, is tied up by D and the play-by-play has the held-ball row. Arrow to the
+    defence = one dead-ball turnover on A with the steal to D on every seed, also on the seeds where tracking has no
+    held_ball_arrow abstention (those records carry needs_review). Arrow to the offence = nothing. Before the fix a
+    missed tie-up dropped the row as held_ball_without_control: tie_up 9 / 10 / 4 and l2_drive_tieup 10 / 8 / 3 of
+    10 seeds at sigma_p 0.2 / 0.3 / 0.5."""
+    missed = 0
+    for seed in SEEDS10:
+        out = _held(name, seed, sigma, t, "defense")
+        assert [(r["charged_to"], r["steal_to"], r["live"], r["rule"], r["team"]) for r in out["turnovers"]] == \
+            [("A", "D", False, "held_ball_arrow_to_defence", "offense")], (seed, out)
+        assert not out["unresolved"] and not out["dropped"]
+        tracked = bool(_abst(scene(name, seed, sigma), "held_ball_arrow"))
+        rec = out["turnovers"][0]
+        assert (rec["source"] == "abstention+pbp" and "needs_review" not in rec) if tracked else \
+            (rec["source"] == "pbp+control" and rec["needs_review"] in ("tie_up_not_tracked", "tie_up_onset_uncertain"))
+        missed += not tracked
+        out = _held(name, seed, sigma, t, "offense")
+        assert not out["turnovers"] and not out["unresolved"]
+        assert [d[1] for d in out["dropped"]] == ["held_ball_arrow_to_controlling_team"], (seed, out)
+    if sigma == 0.5:
+        assert missed >= 5  # the fix is exercised: most tie-ups are missed at this tier (contested_ball BA-T4c)
+
+
+@pytest.mark.parametrize("sigma", TIERS)
+@pytest.mark.parametrize("t", [2.0, 3.0, 3.9])
+def test_audit_mb01_rebound_tie_up_is_never_a_turnover(sigma, t):
+    """TO-H1 (3 Art.2 A.R.1): two players reach a rebound together; nobody had control. Whatever the arrow and
+    wherever the whistle falls, no turnover is counted, and the row lands in exactly one list: dropped
+    (held_ball_without_control) or unresolved (held_ball_tracking_missed: the control began at the rebound)."""
+    for seed in SEEDS10:
+        for arrow in ("defense", "offense"):
+            out = _held("l5_rebound_tieup", seed, sigma, t, arrow)
+            assert not out["turnovers"], (seed, arrow, out)
+            assert len(out["dropped"]) + len(out["unresolved"]) == 1
+            assert all(d[1] == "held_ball_without_control" for d in out["dropped"])
+            assert all(u["reason"] == "held_ball_tracking_missed" and u["resolve_with"] == "pbp_turnover_row_or_video"
+                       and u["type"] == "held_ball" for u in out["unresolved"])
+    if t == 2.0:  # the whistle 0.2 s after the tie-up: control before it is below held_prior_min_s on every seed
+        assert all(_held("l5_rebound_tieup", sd, sigma, t, "defense")["dropped"] for sd in SEEDS10)
+
+
+def test_audit_mb01_unresolved_row_is_reconciled_by_the_pbp_turnover_row():
+    """An unresolved held-ball row is an abstention the play-by-play reconciles: when the PBP itself lists the
+    turnover of the team that lost the arrow, that row is the dead-ball held-ball record (one turnover, not two)."""
+    hit = 0
+    for seed in SEEDS10:
+        if not _held("l5_rebound_tieup", seed, 0.3, 3.9, "defense")["unresolved"]:
+            continue
+        hit += 1
+        out = BA.reconcile_turnovers(scene("l5_rebound_tieup", seed, 0.3), [
+            {"t": 3.9, "type": "turnover", "team": "offense", "player": "A", "stealer": "D"},
+            {"t": 3.9, "type": "held_ball", "arrow_team": "defense"}])
+        assert [(r["charged_to"], r["steal_to"], r["live"], r["rule"], r["source"]) for r in out["turnovers"]] == \
+            [("A", "D", False, "held_ball_arrow_to_defence", "pbp")], (seed, out)
+        assert not out["unresolved"]
+    assert hit >= 3
+
+
+@pytest.mark.parametrize("sigma,seed", [(0.2, 1), (0.3, 1), (0.5, 1), (0.5, 3)])
+def test_audit_mb01_listed_turnover_and_held_ball_row_are_one_turnover(sigma, seed):
+    """TO-M1: the scorer lists the turnover AND the held ball. Before the fix that was two turnovers for one loss."""
+    out = BA.reconcile_turnovers(scene("tie_up", seed, sigma), [
+        {"t": 1.4, "type": "turnover", "team": "offense", "player": "A", "stealer": "D"},
+        {"t": 1.3, "type": "held_ball", "arrow_team": "defense"}])
+    assert len(out["turnovers"]) == 1, out
+    r = out["turnovers"][0]
+    assert (r["charged_to"], r["steal_to"], r["live"], r["rule"]) == ("A", "D", False, "held_ball_arrow_to_defence")
+    assert r["source"].endswith("+pbp_row") and [d[1] for d in out["dropped"]] == ["duplicate_of_held_ball"]
+
+
+def test_audit_mb01_unobserved_ball_and_no_arrow_are_reported_not_decided():
+    """Ball unobserved before the whistle: unresolved (held_ball_tracking_missed), never 'without control'. A row
+    without the arrow cannot be decided either way and says so (held_ball_no_arrow)."""
+    sc = _fresh("hold", 1, 0.3)
+    k = int(round(2.0 / DT))
+    sc.ball.x[: k + 10] = float("nan")
+    sc.ball.y[: k + 10] = float("nan")
+    out = BA.reconcile_turnovers(sc, [{"t": 2.0, "type": "held_ball", "arrow_team": "defense"}])
+    assert not out["turnovers"] and not out["dropped"]
+    assert [(u["reason"], u["detail"]) for u in out["unresolved"]] == [("held_ball_tracking_missed", "ball_unobserved")]
+    out = _held("tie_up", 1, 0.3, 1.3, None)
+    assert not out["turnovers"] and [d[1] for d in out["dropped"]] == ["held_ball_no_arrow"]
+
+
+def test_audit_mb01_rule_and_params_recorded():
+    items = {it["id"]: it for it in BA.DOC["items"]}
+    rule = items["ba_turnover_rules"]["rule"]
+    assert "TO-H1b" in rule and "never a live-ball one" in rule and "unresolved" in rule
+    p = items["ba_turnover_rules"]["params"]["held_whistle_max_s"]
+    assert p["value"] == 2.0 and p["unit"] == "s" and p["status"] == "proposal"
+    assert BA.PARAMS["ba_turnover_rules"]["held_whistle_max_s"] == 2.0
+    assert any("held_whistle_max_s" in q for q in BA.DOC["open_questions"])
+
+
+@pytest.mark.parametrize("name", sorted(L5_RATES))
+def test_audit_mb12_turnover_rule_rates_hold_on_ten_seeds(name):
+    """MB-12: the pass counts quoted in changes_loop5 (seeds 1-10 at sigma_p 0.2 / 0.3 / 0.5) are asserted, not only
+    three hand-picked passing seeds per tier: a change that takes a scene from 9 / 10 to 3 / 10 now fails."""
+    for sigma, need in zip(TIERS, L5_RATES[name]):
+        got = sum(bool(L5_CHECKS[name](scene(name, seed, sigma))) for seed in SEEDS10)
+        assert got >= need, (name, sigma, got, need)
+
+
+def test_audit_mb12_picked_seeds_are_inside_the_ten():
+    assert set(L5_SEEDS) == set(L5_RATES) == set(L5_CHECKS)
+    assert all(set(seeds) <= set(SEEDS10) and len(seeds) <= need
+               for name in L5_SEEDS for seeds, need in zip(L5_SEEDS[name], L5_RATES[name]))
+
+
+def test_audit_mb02_no_frame_count_parameter():
+    """MB-02: every duration is in seconds (MP-02); the detector derives the count from the input frame interval."""
+    for it in BA.DOC["items"]:
+        for nm, pv in (it.get("params") or {}).items():
+            assert not str(pv.get("unit", "")).startswith("frames") and not nm.endswith("_frames"), (it["id"], nm)
+    t = BA.PARAMS["touch"]
+    assert (BA._frames(t["enter_s"]), BA._frames(t["takeover_s"]), BA._frames(t["exit_s"]), BA._w_short()) == (3, 9, 2, 3) \
+        or BA.DT != 1001 / 30000
+    assert BA.PARAMS["ba_kinematics_noise"]["k_cal"] == BA.mv.K_CAL
+
+
+def test_audit_mb13_mb14_statements_are_current():
+    """MB-13: the review threshold is this grammar's choice, cited by requirement id, not by a line number.
+    MB-14: no stale named-spots pin, the 20 Oct sweep is marked superseded, the open questions are current."""
+    text = (ROOT / "config" / "movement_grammar" / "ball_actions.yaml").read_text()
+    head = text.split("\nchanges_loop1:")[0]
+    assert "requirements.md:587" not in head and "named_spots.yaml 0.3.2" not in head
+    assert BA.DOC["v0_sweep"]["version"] == BA.DOC["version"] and BA.DOC["v0_sweep"]["date"] == "2026-11-11"
+    assert BA.DOC["v0_sweep_0_1_0"]["status"].startswith("superseded")
+    oq = " ".join(BA.DOC["open_questions"])
+    assert "not in 0.1.0" not in oq and "defense.matchup" in oq
+    conf = next(it for it in BA.DOC["items"] if it["id"] == "ba_confidence")
+    assert conf["params"]["review_below"]["status"] == "proposal" and "gives no threshold" in conf["rule"]

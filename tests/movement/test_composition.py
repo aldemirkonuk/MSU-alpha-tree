@@ -111,10 +111,10 @@ def test_yaml_contract():
     """Every item has the required fields; detectable items are in DETECTORS; needs_data items return []."""
     need = ["id", "level", "name", "aliases", "actors", "t0", "rule", "params", "min_duration_s", "outputs",
             "confidence", "noise_notes", "conflicts_resolved", "sources", "status"]
-    assert C.DOC["version"] == "0.8.2" and C.DOC["date"] == "2026-10-25" and C.DOC["family"] == "composition"
+    assert C.DOC["version"] == "0.8.3" and C.DOC["date"] == "2026-11-11" and C.DOC["family"] == "composition"
     for ch in (C.DOC["changes_loop1"] + C.DOC["changes_loop2"] + C.DOC["changes_loop4"] + C.DOC["changes_loop5"]
                + C.DOC["changes_loop6"] + C.DOC["changes_loop7"] + C.DOC["changes_loop8"] + C.DOC["changes_loop9"]
-               + C.DOC["changes_decisions_oct25"]):  # change logs: one entry per item (+ version)
+               + C.DOC["changes_decisions_oct25"] + C.DOC["changes_audit_nov11"]):  # change logs: one entry per item (+ version)
         assert {"id", "what", "why", "evidence"} <= set(ch), ch
     assert {c["id"].split("-")[0] for c in C.DOC["changes_loop7"]} >= {"C1", "C3", "C7", "C9", "version"}
     assert "provisional" in next(c for c in C.DOC["changes_loop7"] if c["id"] == "C9-overfit-caveat")["why"]
@@ -1825,3 +1825,58 @@ def test_c7_loop8_reach_test_is_the_measured_minimum_edge():
         assert len(pair(C.detect_drag(_stop_drag(1.35, seed, 0.05)))) == 1, seed
     assert C.detect_drag(_rim_run_drag(1003, 0.3)) == []
     assert C.detect_drag(_rim_run_drag(1003, 0.3), wide_reach_test=False)
+
+
+# --------------------------------------------------------------------------------------
+# Foundation audit 11 Nov 2026 (changes_audit_nov11): set components have owners
+# --------------------------------------------------------------------------------------
+def _grammar(family):
+    doc = C.yaml.safe_load((C.CONFIG.parent / f"{family}.yaml").read_text())
+    return {it["id"]: it for it in doc["items"]}
+
+
+def test_audit_set_components_point_at_their_owners():
+    """MD-03 / MD-01: every token this family shares with a component another family owns is in ownership.yaml
+    concepts; the cited items carry component_of and read the same quantities from the owner."""
+    own = mvlib.load_ownership(refresh=True)["doc"]
+    scr, ba = _grammar("screens"), _grammar("ball_actions")
+    want = {"stagger": "screens.stagger_screen", "drag": "screens.drag_screen", "elevator": "screens.elevator_screen",
+            "iso": "ball_actions.isolation"}
+    for item, owner in want.items():
+        assert C.ITEMS[item]["component_of"] == owner and own["concepts"][item]["owner"] == owner
+    for token in ("spain", "dho_chain", "hammer", "iverson", "zipper", "ucla", "flex", "ram"):
+        fam, it = own["concepts"][token]["owner"].split(".")
+        assert it in _grammar(fam) and own["concepts"][token]["composition_token"] == token
+    P = C.PRM
+    s = scr["stagger_screen"]["params"]
+    assert P["stagger"]["gap_m"] == [s["tight_m"]["value"], s["gap_hi_m"]["value"]] == [2.0, 5.0]
+    assert P["stagger"]["second_within_s"] == s["dt_hi_s"]["value"]
+    d = scr["double_drag"]["params"]
+    assert P["drag"]["double_gap_m"] == [d["sep_lo_m"]["value"], d["sep_hi_m"]["value"]]
+    e = scr["elevator_screen"]["params"]
+    assert P["elevator"]["g0_m"] == [e["pre_lo_m"]["value"], e["wide_hi_m"]["value"]]
+    assert P["elevator"]["standard_g0_max_m"] == e["pre_hi_m"]["value"]
+    assert ba["isolation"]["params"]["min_s"]["value"] == 2.0 and P["iso"]["min_hold_s"] == 3.0  # two levels, kept apart
+    assert "owner event is the record" in " ".join(C.ITEMS["name_precedence"]["conflicts_resolved"])
+    assert "defense family" in C.ITEMS["defensive_context"]["rule"] and "screens family enum" not in C.ITEMS["defensive_context"]["rule"]
+    assert own["concepts"]["ball_screen_coverage"]["owner"] == "defense"
+
+
+def test_audit_drag_radius_difference_is_recorded():
+    """MD-03: the drag proxy keeps its 9.0 m upper radius (owner screens.drag_screen 9.5 m). The owner's edge was tried
+    and rejected on evidence: with 9.5 m two loop-6 / loop-7 contact-rule regressions fire a drag. The lower edge is the
+    owner's."""
+    scr = _grammar("screens")["drag_screen"]["params"]
+    raw = C.ITEMS["drag"]["params"]["screen_r_m"]
+    assert raw["value"] == [scr["ps_r_lo_m"]["value"], 9.0] and raw["same_as"] == ["screens.drag_screen.ps_r_lo_m", None]
+    assert scr["ps_r_hi_m"]["value"] == 9.5 and "test_c7" in raw["note"]
+    assert "upper screen radius 9.0 m" in " ".join(C.ITEMS["drag"]["conflicts_resolved"])
+    # the evidence: with the owner's edge a contact frame at r 9.0-9.5 m passes although the physical contact band
+    # is switched off (the loop-7 C7 regression: no widening, no drag)
+    pair = lambda evs: [e for e in evs if e.actors["handler"] == "o1" and e.actors["screener"] == "o5"]  # noqa: E731
+    fired = 0
+    for seed in SEEDS3:
+        sc = _stop_drag(1.35, seed, 0.05)
+        assert pair(C.detect_drag(sc, wide_body_m=0.0)) == [], seed
+        fired += bool(pair(C.detect_drag(sc, wide_body_m=0.0, screen_r_m=[6.0, 9.5])))
+    assert fired >= 1

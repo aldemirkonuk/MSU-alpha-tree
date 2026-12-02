@@ -59,7 +59,9 @@ def run_chunk(scene, mods, timing, errors, extra_ctx):
                 res = mod.detect_all(scene)
             events[fam] = flatten(res)
             if fam == "screens":
-                extra_ctx["screens"] = [e for e in events[fam] if getattr(e, "kind", "") in ("screen", "ball_screen", "screen_set")]
+                # bigs reads the screens family's events: the screen rows and the spain_pnr set that names its back screen
+                extra_ctx["screens"] = [e for e in events[fam]
+                                        if getattr(e, "kind", "") in ("screen", "ball_screen", "screen_set", "spain_pnr")]
         except Exception as ex:  # keep going; count the failure
             errors[fam][type(ex).__name__ + ": " + str(ex)[:120]] += 1
             if errors[fam].total() <= 1:

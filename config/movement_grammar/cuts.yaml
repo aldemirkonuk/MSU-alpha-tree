@@ -3,8 +3,9 @@
 # Frame: named_spots attacked-rim frame (metres, rim at the origin, +y up the floor, theta/m in degrees).
 # Time base: 29.97 fps (dt = 1001/30000 s). Elapsed durations are (n_frames - 1) x dt.
 family: cuts_and_off_ball_paths
-version: 0.9.0
-date: 2026-10-23
+version: 0.9.2
+date: 2026-11-11
+ownership: config/movement_grammar/ownership.yaml (one owner per event kind and item id across the eight families)
 owner: Mac session
 status: proposal
 research_input: "families.json element 'Cuts and off-ball paths' (items OB.R0-OB.R5, OB.P1-OB.P20, OB.A1-OB.A13) plus its skeptic check (14 errors, 8 missing items). Ids are renamed OB.* -> CU.*; every high/critical error is fixed in the item it concerns and listed under fixed_check_errors."
@@ -518,7 +519,7 @@ items:
     2. Half-court gate (L5-01, carry rule L6-01, run test L7-02, structure L9-01..04): except for exempt_kinds (transition labels and the MOVE carrier), the primary actor must be in the frontcourt (y <= cut.frontcourt_y_max_m) on every frame of [start, end] (where the action happens). If he was beyond half court on a frame of [start - cut.transition_carry_s, start) (the transition carry), the label is dropped only when that crossing was part of a transition: (a) a run carried into the label: every carry_sustain_chord_s chord speed from his last backcourt frame to the label start >= carry_run_mps - carry_sustain_k x its sigma and their median >= carry_run_mps (carry_run_mps 2.0 m/s is the human walk-run gait transition, Froude number 0.5, below the 2.5-3.5 m/s band of real jog-ups), and then the phase is read from the structure of the action, not from a burst-ratio threshold (loop 9): on-ball, the actor still holds the ball after the label start (L8-02) or his next ball touch after his holder run is his own inside the label (L9-04, a dribble whose holder flag dropped out): transition; 'keeps running' is judged on the post-release segment, the label's first carry_post_s (L9-02), not the whole label; an off-ball runner (no holder run of his in [crossing - carry_hold_back_s, start)) is the transition while he keeps running pace (median post-release chord >= carry_run_mps), and a runner who slows to a walk after the crossing starts a half-court action (L9-03); a handler who released the ball by the label start out of a push (L9-01: every carry_push_chord_s chord ending in the last carry_push_span_s before the release >= carry_push_mps, the TRN-P08 push speed) and keeps running is the transition, whatever he does next (the push that hits ahead and sprints or accelerates to the rim); after a jog-up the pass is the phase change: the handler keeps running only when the post-release median clears carry_run_mps by carry_post_k sigma of that median (one-sided), and only a steady continuation (whole-label median chord < carry_burst_ratio x the carry median, a secondary cue without margin) stays a transition, while a slow-down or a burst after the pass is a half-court action; (b) the defense not set, >= carry_def_unset_n defenders beyond half court on a frame of the carry window (only with >= carry_def_min_tracked tracked defenders); or (c) the ball beyond half court during the label. A walk-up, or a jog-up that slows into or after the pass, the catch or the set-up, or that bursts after the pass, is a half-court phase, so a handler who walks or jogs the ball over and passes and cuts within 2 s keeps his label. XY only (no ball height). This extends L4-02 (CUT windows only) to the turn-, arc- and contact-anchored labels (V, L, I, veer, banana, straight, curl, flare, fade, ...).
     3. De-duplication (L5-04): per (kind, actors) only the highest-conf event within dedup_t0_s of its t0 is kept.
   params:
-    exempt_kinds: {value: [move, rim_run, sprint_to_corner], unit: list}
+    exempt_kinds: {value: [move, cut_rim_run, sprint_to_corner], unit: list}
     dedup_t0_s: {value: 0.334, unit: s}  # 10 frames
     glitch_max_mps: {value: 10.0, unit: m/s}
     carry_run_mps: {value: 2.0, unit: m/s}  # loop 7 (L7-02, was carry_sustain_mps 3.0): the carry rejects a label after a run at >= walk-run gait speed (Froude 0.5; loop 8: also its median chord) ...
@@ -550,7 +551,7 @@ items:
   actors: n/a
   t0: n/a
   rule: |
-    1. Screen-family labels on the screener (ROLL, SLIP, POP) win: basket/dive/flash are not emitted when the player was a ball screener within 1.0 s before onset.
+    1. Screen-family labels on the screener (ROLL, SLIP, POP) win. Basket / dive / 45 / front cuts are not emitted when the player was a ball screener within cut_basket.screener_precedence_s + cut_basket.screener_onset_window_s (1.5 + 0.5 s) before onset: the window in which bigs.roll still accepts a roll onset (audit MO-03; 1.0 s until 0.9.0). A flash is not emitted when he was a ball screener within cut_flash.screener_precedence_s (2.0 s) before onset: the window in which bigs.pop_mid still accepts a pop (audit MO-11; until 0.9.1 this rule named flash and the flash detector had no such test). A lift is not emitted within lift.screener_precedence_s (1.0 s).
     2. One primary label per (actor, overlapping interval) in the order below ('kind:variant' entries rank a variant on its own: a half-court corner sprint ranks below fill and drift); every other label on that actor and interval is kept as secondary (attrs primary = false, secondary_of = winner). move and cut are carriers and never ranked.
     3. Rim cuts behind a high-post screener: UCLA (own pass to the same-side wing) > shuffle (weak-side diagonal or hawk dribble) > chin (reversal by others). The unscreened UCLA path (cut_ucla:ucla_path_no_screen) ranks below cut_basket.
     4. Exclusive pairs report both probabilities: V vs L (turn 120 deg edge), lift vs drift (sign of Dm), shake vs blade, curl vs flare vs straight vs pop_out at one screen moment.
@@ -560,7 +561,7 @@ items:
   params:
     order:
       unit: list
-      value: [rim_run, "sprint_to_corner:transition", blind_pig, give_and_go, wiper, cut_ucla, cut_shuffle, cut_chin, cut_iverson,
+      value: [cut_rim_run, "sprint_to_corner:transition", blind_pig, give_and_go, wiper, cut_ucla, cut_shuffle, cut_chin, cut_iverson,
               cut_flex, cut_zipper, cut_pin_down, cut_turnout, cut_cross_screen, cut_baseline_exit, cut_loop, cut_blade, cut_laker,
               cut_circle, cut_rub, cut_curl, cut_flare, cut_hammer, cut_straight, cut_pop_out, cut_backdoor, cut_thru, cut_i, cut_v,
               cut_l, cut_shallow, cut_weak_baseline, cut_flash, cut_veer, cut_dive, cut_45, cut_front, cut_basket,
@@ -679,7 +680,7 @@ items:
   t0: "t_onset"
   rule: |
     A CUT with: Dr from t_onset to the min-r frame <= dr_max_m; min r <= rim_end_r_m (variant rim) or <= partial_r_max_m (variant partial); mean |angle(v, bearing to rim)| <= bearing_max_deg over main-leg frames with speed >= bearing_min_mps; start outside the paint (sd_paint_out > 0 or r >= start_out_r_m).
-    Not emitted when the cutter was a ball screener within screener_precedence_s before onset (ROLL/SLIP). A stationary teammate near the path does not suppress it (loop 1, F06: a wing cut past a standing post got no label at all); when a screen-cut class also fires, cu_precedence ranks it above the basket cut. The contacts are stored (screen_contacts).
+    Not emitted when the cutter was a ball screener within screener_precedence_s + screener_onset_window_s before onset (ROLL/SLIP: the bigs family accepts a roll whose 0.5 s onset window starts up to 1.5 s after the screen). A stationary teammate near the path does not suppress it (loop 1, F06: a wing cut past a standing post got no label at all); when a screen-cut class also fires, cu_precedence ranks it above the basket cut. The contacts are stored (screen_contacts).
   params:
     dr_max_m: {value: -3.0, unit: m}
     rim_end_r_m: {value: 2.0, unit: m}
@@ -687,7 +688,8 @@ items:
     bearing_max_deg: {value: 45, unit: deg}
     bearing_min_mps: {value: 2.0, unit: m/s}
     start_out_r_m: {value: 4.27, unit: m}
-    screener_precedence_s: {value: 1.0, unit: s}
+    screener_precedence_s: {value: 1.5, unit: s, same_as: bigs.roll.onset_after_s, note: "1.0 s until 0.9.0 (audit MO-03): a roll that started 1.0-1.5 s after the screen was a roll in bigs and a basket / dive cut here"}
+    screener_onset_window_s: {value: 0.5, unit: s, same_as: bigs.shared_params.gate_window_s, note: "length of the bigs roll onset window; a cut onset can sit this long after the window start"}
   min_duration_s: 0.5
   outputs: "CUT fields plus min_r, t_min_r, variant (rim|partial), is_cross_court, end_spot"
   confidence: "tests: CUT tests, Dr, min_r, rim_bearing, start_outside_paint."
@@ -830,6 +832,7 @@ items:
   t0: "t_onset"
   rule: |
     A CUT with no screen contact, starting behind the defence (r <= interior_r_m, or weak side with y <= weak_y_max_m inside the arc, d3 < weak_d3_max_m, so a corner baseline run is not a flash), reaching within end_within_s: high (high_post_area, elbow or nail), mid (ball-side mid_post or pinch_post) or low (ball-side low_post or block, coming from the other side, with the path staying at y >= low_min_y_m: a run through the dunker band is a baseline run, loop 1 F17).
+    Not emitted when the cutter was a ball screener within screener_precedence_s before onset (cu_precedence rule 1; audit MO-11): a low ball screener who steps up toward the ball is the bigs family's pop.
     Own displacement projected on the onset bearing to the ball >= toward_m (fix OB.P7); displacement angle to the ball <= alpha_max_deg.
     stack_flash: >= 2 teammates within stack_dx_m in x of the flasher inside the lane width (|x| <= LANE_X 1.8288, named_spots) at onset, flasher r < stack_r_m. zone_flash needs the defence scheme (null).
   params:
@@ -842,6 +845,7 @@ items:
     stack_dx_m: {value: 1.5, unit: m}
     stack_r_m: {value: 2.5, unit: m}
     low_min_y_m: {value: 0.5334, unit: m}
+    screener_precedence_s: {value: 2.0, unit: s, same_as: bigs.pop_mid.window_s, note: "audit MO-11: no flash for a ball screener within this time before the cut onset; bigs.pop_mid takes a pop whose stop comes within window_s of the screen"}
   min_duration_s: 0.4
   outputs: "flash_kind, stack_flash, zone_flash, t_arrival, toward_ball_m, Dd_ball, received_ball, receiver_open_m"
   confidence: "tests: CUT-independent toward_ball_disp, alpha_ball, start."
@@ -1893,37 +1897,39 @@ items:
   status: proposal
   detector: true
 
-- id: rim_run
+- id: cut_rim_run
   level: primitive
-  name: "Rim run (transition rim runner)"
+  name: "Rim-run path label of the cuts family (variant of transition.rim_run)"
   aliases: [OB.P20, rim runner, rim_run_path]
   actors: {runner: usually a big}
   t0: "possession t0 (scene.possession_t0); the departure frame as a flagged proxy when absent"
-  rule: "named_spots rim_run_lane / rim_run_path: the runner starts a run from r_own <= start_r_own_m (own rim at y = 25.45 m in this frame; start = last slow frame of that stay) in [t0 - start_before_s, t0 + start_within_s], reaches r <= end_r_m; path length >= length_m; mean |x| <= mean_abs_x_m; mean speed >= mean_mps; best speed_window_s-mean >= peak_mps; arrival no later than after_ball_s after the ball first reaches r < 6.75 (when the ball is tracked). rim_run_repo flag: speed >= repo_mps for >= repo_s."
+  rule: "named_spots rim_run_lane / rim_run_path: the runner starts a run from r_own <= start_r_own_m (own rim at y = 25.45 m in this frame; start = last slow frame of that stay) in [t0 - start_before_s, t0 + start_within_s], reaches r <= end_r_m; path length from the departure (the last frame within start_r_own_m of the own rim, the owner's definition) to the arrival >= length_m; mean |x| <= mean_abs_x_m; mean speed >= mean_mps; best speed_window_s-mean >= peak_mps; arrival no later than after_ball_s after the ball first reaches r < 6.75 (when the ball is tracked). rim_run_repo flag: speed >= repo_mps for >= repo_s."
   params:
-    start_r_own_m: {value: 4.0, unit: m}
+    start_r_own_m: {value: 4.0, unit: m, same_as: transition.rim_run.start_r_far_m}
     start_within_s: {value: 2.0, unit: s}
     start_before_s: {value: 1.0, unit: s}
-    end_r_m: {value: 2.5, unit: m}
-    length_m: {value: 20.0, unit: m}
-    mean_abs_x_m: {value: 3.0, unit: m}
-    mean_mps: {value: 4.0, unit: m/s}
+    end_r_m: {value: 2.5, unit: m, same_as: transition.rim_run.end_r_m}
+    length_m: {value: 18.0, unit: m, same_as: transition.rim_run.min_path_m, note: "20.0 m from the start of the run until 0.9.0 (audit MO-05); now the owner's test: departure to arrival >= 18 m"}
+    mean_abs_x_m: {value: 3.0, unit: m, same_as: transition.rim_run.max_mean_abs_x_m}
+    mean_mps: {value: 4.0, unit: m/s, same_as: transition.rim_run.min_speed_mps}
     peak_mps: {value: 5.0, unit: m/s}
     speed_window_s: {value: 0.5, unit: s}
-    after_ball_s: {value: 1.0, unit: s}
-    repo_mps: {value: 5.5, unit: m/s}
-    repo_s: {value: 2.0, unit: s}
-  min_duration_s: 3.0
-  outputs: "t_start, t_arrival, path_length, mean_speed, best_0p5s_speed, t0_proxy, arrival_vs_ball_s, rim_run_repo, first_big_down (needs roster roles: null)"
+    after_ball_s: {value: 1.0, unit: s, same_as: transition.rim_run.arrive_after_ball_s}
+    repo_mps: {value: 5.5, unit: m/s, same_as: transition.rim_run.repo_speed_mps}
+    repo_s: {value: 2.0, unit: s, same_as: transition.rim_run.repo_dur_s}
+  min_duration_s: 2.5
+  outputs: "t_start, t_departure, t_arrival, path_length (departure to arrival), run_length (run start to arrival), mean_speed, best_0p5s_speed, t0_proxy, arrival_vs_ball_s, rim_run_repo, first_big_down (needs roster roles: null)"
   confidence: "tests: path_length, mean_abs_x, mean_speed, best_0p5s_speed, arrival_vs_ball."
   noise: "Far court tier C/D inflates path length; 0.25 m resampling suppresses it."
   observability: "Camera cuts in transition are common; long gaps zero the gap_factor."
-  conflicts_resolved: ["Geometry: from the edge of r_own <= 4.0 to r <= 2.5 is at most 18.95 m straight, so length >= 20 m is measured from the start of the run (the last slow frame of the own-rim stay, else its first frame), not from the r_own = 4.0 crossing; in effect the runner starts within about r_own 2.9 m (normal after a defensive rebound).", "rim_run_repo (>= 5.5 m/s for 2 s) vs rim_run_path: path rule plus mean >= 4.0 and 0.5 s peak >= 5.0 m/s; 5.5 m/s for 2 s is about 88 % of an NCAA centre's maximum (6.23 m/s, Stone et al. 2022 via transition_full), so the repo rule is a stored flag."]
+  conflicts_resolved: ["Audit MO-05 (0.9.1): three rim_run definitions emitted one kind. transition.rim_run owns it (canonical there); this item is the cuts-family path label cut_rim_run, kept because cu_precedence ranks it above the cut labels of the same run. Path test: until 0.9.0 length >= 20 m from the start of the run (the straight line from r_own 4.0 to r 2.5 is only 18.95 m, so a runner had to start within about r_own 2.9 m); now the owner's test, departure to arrival >= 18 m, so a straight 19 m run passes in all three families. min_duration_s 3.0 -> 2.5 (the owner's rim-to-rim minimum).", "rim_run_repo (>= 5.5 m/s for 2 s) vs rim_run_path: path rule plus mean >= 4.0 and 0.5 s peak >= 5.0 m/s; 5.5 m/s for 2 s is about 88 % of an NCAA centre's maximum (6.23 m/s, Stone et al. 2022 via transition_full), so the repo rule is a stored flag."]
   sources:
     - {url: "/Users/aldemirkonuk/Projects/MSU-Alpha-3/docs/research/transition_full.md", supports: "rim_run_repo and rim_run_path; NCAA centre max speed 6.23 m/s"}
     - {url: "/Users/aldemirkonuk/Projects/MSU-Alpha-3/config/named_spots.yaml", supports: "rim_run_lane"}
   status: proposal
   detector: true
+  variant_of: transition.rim_run
+  differs: "Kind cut_rim_run (was rim_run until 0.9.0). Same path, radii, lane, minimum mean speed, arrival margin and repo flag as the owner (same_as). Own parts: t0 is the possession t0 supplied on the scene, the speed test is the best 0.5 s window >= peak_mps 5.0 m/s (absolute, not relative to v_peak), and the label takes part in cu_precedence."
 
 # ======================================================================================
 # Sequence tags (set components)
@@ -2001,16 +2007,49 @@ items:
   aliases: [lob flag]
   actors: {cutter: cutter, passer: lob passer}
   t0: "catch"
-  rule: "offense A6 LOB_CATCH: ball apex >= 3.6 m and a catch at r <= 1.5 by a player whose hands are >= 3.0 m. Needs ball height (z) and hand height, which broadcast XY does not give."
-  params: {}
+  rule: "offense A6 LOB_CATCH: ball apex >= apex_min_m (3.5 m, the ball_actions.lob_pass number, R-ST-26; this text said 3.6 m until 0.9.0, audit MO-08) and a catch at r <= 1.5 by a player whose hands are >= 3.0 m. Needs ball height (z) and hand height, which broadcast XY does not give."
+  params:
+    apex_min_m: {value: 3.5, unit: m, same_as: ball_actions.lob_pass.apex_min_m}
   min_duration_s: null
   outputs: "lob (bool) on cut_backdoor, cut_ucla, cut_chin"
   confidence: n/a
   noise: n/a
   observability: "needs ball z"
-  conflicts_resolved: []
+  conflicts_resolved: ["Lob apex 3.6 m (this item, offense A6) vs 3.5 m (ball_actions.lob_pass, bigs.lob_ball_height, R-ST-26): 3.5 m, read from ball_actions (audit MO-08)."]
   sources:
     - {url: "/Users/aldemirkonuk/Projects/MSU-Alpha-3/docs/taxonomy/offense_full.md", supports: "A6 LOB_CATCH definition"}
   status: proposal
   detector: false
   needs_data: [ball_z, hand_height]
+changes_audit_nov11:
+  # Foundation audit of 11 Nov 2026, batch "one owner per event kind across the eight families" (findings MO-03, MO-05,
+  # MO-08 touch this file). The cross-family table is config/movement_grammar/ownership.yaml.
+  - id: MO-05 rim run has one owner
+    what: "Item and kind rim_run renamed cut_rim_run (variant_of transition.rim_run; cu_precedence order and cu_postrules exempt_kinds follow). Path test changed to the owner's: path from the departure (last frame within start_r_own_m of the own rim) to the arrival >= length_m, and length_m 20.0 -> 18.0 m (same_as transition.rim_run.min_path_m). attrs: path_length is now that departure path, run_length the old path from the run start (still used for mean_speed), t_departure added. min_duration_s 3.0 -> 2.5. Radii, lane, mean speed, arrival margin and repo numbers locked to the owner (same_as, values unchanged)."
+    why: "Three families emitted the kind rim_run with different rules, and the path threshold was 20 m here and 18 m in the other two: a straight 19 m rim-to-rim run was a rim run in transition and bigs and not here. The 20 m needed a start within about r_own 2.9 m; the geometric minimum from r_own 4.0 to r 2.5 is 18.95 m (transition journal, fix TRN-P02/path-length)."
+    evidence: "test_audit_rim_run_variant_uses_the_owner_path (fails on 0.9.0: a runner who starts 3.6 m from his own rim, 19.3 m from the run start, got no label). CASES row and test_l5_01 updated to the kind cut_rim_run; the standard scene (23.3 m) is unchanged. Real data (3 SportVU games, 194 chunks, 6855 s, clean, sigma told 0.15, team_ends, realdata.py; before = the previous commit, after = this change on the same named_spots): rim_run 3.4 -> cut_rim_run 3.8 per 48 (8 -> 9 events); the other 37 cuts kinds have identical rates."
+  - id: MO-03 screener precedence window matches the bigs roll onset window
+    what: "cut_basket.screener_precedence_s 1.0 -> 1.5 s (same_as bigs.roll.onset_after_s) plus the new screener_onset_window_s 0.5 s (same_as bigs.shared_params.gate_window_s); basket / dive / flash cuts are not emitted when the cutter was a ball screener within their sum (2.0 s) before the cut onset. cu_precedence rule 1 names the two params."
+    why: "bigs.roll accepts a roll whose 0.5 s onset window starts up to 1.5 s after the screen; the precedence here stopped at 1.0 s, so a screener who held the screen and then rolled was a roll in bigs and a strict-confidence cut_basket + cut_dive here."
+    evidence: "Auditor's probe (top ball screen, screener holds 1.3 s after the use, rolls at 3.5 m/s), 3 seeds, before: cut_basket 0.98 / 0.99 / 0.98 and cut_dive 0.98 / 0.94 / 0.98 on the screener; after: none (bigs roll unchanged: 1.0, none, 1.0; at seed 2 bigs misses the late roll and the run now gets no label instead of a wrong one). Control (rolls 0.3 s after the use): no cut before and after. test_audit_late_roll_is_not_a_basket_cut (fails on 0.9.0). Real data (same run as MO-05): cut_basket 91.2 and cut_dive 12.6 per 48, identical before / after (no screener cut fell in the widened part of the window in these games)."
+  - id: MO-08 lob apex
+    what: "cut_lob_finish: param apex_min_m 3.5 m read from ball_actions.lob_pass.apex_min_m (same_as); the rule text no longer says 3.6 m. No detector reads it (needs ball z and hand height)."
+    why: "A pass with apex 3.55 m was a lob in ball_actions and bigs and not here; the number would have been copied into the build as written."
+    evidence: "test_audit_lob_apex_is_the_ball_actions_number; tests/movement/test_ownership.py::test_same_as_locks_hold."
+  - id: version
+    what: "version 0.9.0 -> 0.9.1, date 2026-11-11; top-level key ownership."
+    why: "One kind, one path rule, one precedence window and three params changed."
+    evidence: "test_audit_nov11_changes_recorded."
+  # Batch "screens, cuts, bigs" of the same audit (finding MO-11 touches this file).
+  - id: MO-11 flash is not emitted for a ball screener
+    what: "detect_cut_flash tests the screener precedence: no cut_flash when the cutter was the screener of a ball screen (this family's proxy) within the new cut_flash.screener_precedence_s (2.0 s, same_as bigs.pop_mid.window_s) before the cut onset. cu_precedence rule 1 now names the three windows that exist (basket / dive / 45 / front 1.5 + 0.5 s, flash 2.0 s, lift 1.0 s). Correction of the MO-03 entry above: it said basket / dive / flash; flash had no test until this entry."
+    why: "Rule 1 said flash cuts are suppressed for a ball screener and the flash detector never asked. A low ball screener who steps up toward the ball is the bigs family's pop (pop_mid takes a pop whose stop comes within 2.0 s of the screen); he carried a strict-confidence cut_flash next to it."
+    evidence: "Scene (the auditor built none): a handler drives past a standing big at r 2.3 m (ball screen in the proxy at about 0.75 s), the big steps up 4.3 m to the high post from 1.6 / 2.0 / 2.4 s. Before: cut_flash on the screener, kind high, conf 0.96-0.99, 9 of 9 runs (3 seeds each). After: 0 of 9; a step-up 2.4 s after the screen is still a flash (3 of 3); the standard flash scene is unchanged. test_audit_flash_is_not_emitted_for_a_ball_screener (fails on 0.9.1). Real data (3 SportVU games, 194 chunks, 6855 s, clean, sigma told 0.15, team_ends, realdata.py; before = the files at the start of this batch, after = this change, same named_spots): all 5709 cuts events identical, cut_flash 23 events (9.7 per 48) before and after: no flash of a ball screener fell in the window in these games."
+  - id: version-0.9.2
+    what: "version 0.9.1 -> 0.9.2, date 2026-11-11."
+    why: "One precedence test and one param added."
+    evidence: "test_audit_nov11_changes_recorded."
+open_questions:
+  - "Audit batch of 11 Nov (owner question, also in ownership.yaml): cut_rim_run repeats what transition.rim_run owns and is kept because cu_precedence ranks it above the cut labels of the same run. Recommendation: at freeze exit let cu_precedence read the transition family's rim_run through the event lattice (audit MD-02) and drop the detector here."
+  - "Audit batch of 11 Nov: config/named_spots.yaml rim_run_lane still says 'length >= 20 m, start r_own <= 4.0, end r <= 2.5', which no straight run can meet (18.95 m). The three families now test 18 m from the departure. Recommendation: correct the dictionary text at its next version (not edited here: another agent works on named_spots)."
+  - "Audit MO-03 / MO-11 follow-up: the screener precedence (basket, dive, 45, front, flash, lift) still uses this family's own ball-screen proxy and a time window. The exact rule (suppress the cut when a bigs roll / slip / pop event of that screener overlaps it, read from the screens and bigs events) needs the event lattice (audit MD-02)."

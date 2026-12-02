@@ -8,8 +8,9 @@
 # and validity gates per MP-07, sigmas per MP-09, confidence factors per MP-16). Spot labels come
 # from config/named_spots.yaml through tools/specgen/named_spots/spotlib.py (never redefined here).
 family: kinematics
-version: 0.5.2
-date: '2026-10-25'
+version: 0.5.4
+date: '2026-11-11'
+ownership: config/movement_grammar/ownership.yaml (one owner per event kind and item id across the eight families)
 owner: Mac session
 status: proposal
 scheme_version: kin-0.5.2
@@ -18,7 +19,12 @@ frame: >-
   while he faces the basket); defenders defend the rim at the origin. The frame is MIRRORED seen from above
   (x = right of someone facing -y), so a positive cross product pre x post (counter-clockwise in x/y) is a
   physical RIGHT turn; every side attribute (cod, plant_step turn_side, curved_run) is the physical side (KIN-T01).
-time_base: 29.97 fps, DT = 1001/30000 s; every window is given in seconds and converted with mvlib.frames()
+time_base: >-
+  MP-02 (config/movement_grammar/measurement.yaml): every window is given in seconds and converted with
+  mvlib.frames() at the input frame interval DT. Reference rate 29.97 fps (DT = 1001/30000 s); every validation
+  figure in this file was measured at that rate (SportVU 25 Hz resampled to it). The recording standard for
+  player-level numbers is 59.94 fps (identity pack OD-9): the detectors run at that rate (MOVEMENT_FPS=59.94) with
+  the same windows in seconds, but no threshold, sigma or correlation time has been measured there.
 estimators:
   speed: CA-RTS speed |v| (mvlib Kin.speed), invalid in interp_long frames
   speed_L: centred NaN-aware mean of speed over band_window_s (0.5 s); sigma_L = sigma_speed / sqrt(max(1, window / corr_time_s))
@@ -30,12 +36,13 @@ estimators:
 common:
   params:
     emit_min: {value: 0.5, unit: probability, note: KIN-R05 emission threshold; items may override}
-    review_below: {value: 0.6, unit: probability, note: MP-16 review flag (requirements.md:587)}
-    edge_min_frames: {value: 5, unit: frames, note: mvlib.edge_factor is 0 below 5 frames from a segment edge (MP-06)}
+    review_below: {value: 0.6, unit: probability, status: proposal, note: 'MP-16 review flag. The number is a choice of this grammar (audit MB-13): the requirement (docs/requirements.md, section "Defensive structure": "a confidence score; low confidence goes to review") asks for the flag and gives no threshold. To be set with the isotonic calibration on the R-ST-01 hand labels'}
+    edge_min_s: {value: 0.167, unit: s, same_as: 'config/movement_grammar/measurement.yaml#params.edge_zero_s.value', note: 'MP-06: a frame closer than this to a segment edge never seeds an event (5 frames at 29.97 fps, 10 at 59.94). Was edge_min_frames 5 (audit MB-02)'}
+    hinge_min_s: {value: 0.1, unit: s, note: 'shortest window a change-point (hinge) fit is run on (burst, brake, start); shorter: the onset is the turning point or the gate exit. Was the literal 3 frames (audit MB-02)'}
     coverage_min: {value: 0.8, unit: fraction, note: KIN-R03 share of observed (not interpolated) frames in the window}
     corr_time_s: {value: 0.3, unit: s, note: MP-12 / MP-16 assumed correlation time of smoothed errors}
     corr_time_s_q10: {value: 0.5, unit: s, note: 'KIN-T09: correlation time at the q 10 tier (measured speed-error autocorrelation 0.37 at a 0.5 s lag at sigma_p 0.5); used wherever corr_time_s is'}
-    tier_sigma_p: {value: 0.45, unit: m, note: 'mvlib switches CA-RTS to q 10 at median sigma_p >= this; the detector reads the tier from the smoothed covariance ratio sqrt(var_v / var_p) against the steady-state ratios of q 30 and q 10 at this sigma_p (Kin does not carry sigma_p)'}
+    tier_sigma_p: {value: 0.45, unit: m, same_as: 'config/movement_grammar/measurement.yaml#params.tier_sigma_p_m.value', note: 'mvlib switches CA-RTS to q 10 at median sigma_p >= this (MP-04; the number is decided in measurement.yaml, audit MB-05); the detector reads the tier from the smoothed covariance ratio sqrt(var_v / var_p) against the steady-state ratios of q 30 and q 10 at this sigma_p (Kin does not carry sigma_p)'}
     s2_enter: {value: 5.99, unit: chi2_2dof, note: p = 0.05 under v = 0}
     s2_stay: {value: 13.82, unit: chi2_2dof, note: p = 0.001 under v = 0 (exit-side hysteresis)}
     stand_speed: {value: 0.5, unit: m/s, note: semantic stand edge used for the soft stand membership}
@@ -95,7 +102,7 @@ items:
     CA-RTS is non-causal, so speed and event times carry no filter lag (the SG lag table of the research
     does not apply); measured t0 bias per event is listed in validation_v0. At sigma_p 0.3 m a
     still player reads mean speed 0.58 m/s (p95 1.06) and a 2.99 m/s maximum inside the first 5 frames of
-    a segment, so frames closer than edge_min_frames to an edge never seed an event. Correlated noise
+    a segment, so frames closer than edge_min_s to an edge never seed an event. Correlated noise
     (homography drift, pan bias, zoom-dependent sigma_p) is not covered by the white+AR(1) simulator;
     k_cal (MP-09) absorbs it until measured. Dribbling and has_ball frames bias the box-bottom point;
     no separate noise model yet (open question).
@@ -165,7 +172,7 @@ items:
   t0: n/a
   rule: >-
     An instance is emitted only if observed coverage >= 0.8 of its frames, no long gap (c_gap 0),
-    and t0 is at least 5 frames from a segment edge. Camera cuts and gaps over 2.0 s split segments
+    and t0 is at least edge_min_s from a segment edge. Camera cuts and gaps over 2.0 s split segments
     in mvlib (MP-01/MP-05). Live/dead context comes from clock or PBP; the all-players-slow proxy
     (all 10 players speed_L < 2.5 m/s for 2.5 s with ball speed < 1 m/s and a static player centroid)
     may only tag context = dead_candidate, never exclude time, unless clock or PBP confirms. Implemented
@@ -248,11 +255,16 @@ items:
     bias-corrected soft membership Phi((0.5 - v_c) / sigma_L). Sub-label stand_strict when every smoothed
     position of the run lies within max(0.30 m, 2 x k_cal x sigma_pos) of the run centroid (noise-scaled
     MP-12 strict-still test). Spot label at the centroid via named_spots court_region. Run-level check
-    (KIN-T03; the per-frame s2 test cannot reject a 0.9 m/s walker, s2 about 4.5 < 5.99): v_run =
-    |mean position over the last 0.2 s - mean over the first 0.2 s| / (duration - 0.2 s), sigma_run =
-    k_cal sqrt(2 mean var_p) / (duration - 0.2 s); the run is kept only if P_run = Phi((0.5 - v_run) /
-    sigma_run) >= run_check_p_min (0.6 at the q 30 tier, 0.5 at q 10; runs shorter than 0.4 s skip the
-    check). KIN2-STAND: the check is repeated on the run extended by run_check_ext_s (0.5 s) on each side and
+    (KIN-T03; the per-frame s2 test cannot reject a 0.9 m/s walker, s2 about 4.5 < 5.99): span = duration -
+    run_check_end_s; v_run = |mean position over the last run_check_end_s - mean over the first| / span;
+    sigma_run = mean sigma_speed over the run / sqrt(max(1, span / corr_time)) (the family's mean-velocity sigma,
+    MP-09 / MP-12; corr_time_s, corr_time_s_q10 at the q 10 tier); the Rician floor is removed as for v_c:
+    v_run_c = sqrt(max(v_run^2 - 2 sigma_run^2, 0)); the run is kept only if P_run = Phi((stand_speed - v_run_c) /
+    sigma_run) >= run_check_p_min (run_check_p_min_q10 at q 10; a run with span < run_check_end_s skips the
+    check). This is the formula the reference code runs (audit MB-06). The earlier text gave sigma_run = k_cal
+    sqrt(2 mean var_p) / span and no bias correction: that form was measured and rejected in changes_loop1
+    (var_p ignores the AR(1) position error; the true final stand of the screener scene fell from 0.71 to 0.21
+    time share at sigma_p 0.5) and must not be built. KIN2-STAND: the check is repeated on the run extended by run_check_ext_s (0.5 s) on each side and
     the run passes on min(P_run, max(P_left, P_right)) (an extension past the clip edge counts as P 1): a slow
     walker moves on both sides of a noise-stalled fragment, a true stand is entered or left on at most one.
     stop and start use the frame gates only (their runs begin or end inside the speed transition).
@@ -573,14 +585,14 @@ items:
   name: burst (velocity-change acceleration)
   aliases: [KIN-P10, MP-14 acceleration effort, first step, change of pace up]
   actors: [player]
-  t0: onset of the speed rise from a change-point (hinge) fit of the smoothed speed over [max(turning point - 0.3 s, 20% level - 0.5 s), 80% level] (KIN-T07/T08 bound)
+  t0: onset of the speed rise from a change-point (hinge) fit of the smoothed speed over [max(turning point - onset_lookback_s, 20% level - hinge_before_t20_s), 80% level] (KIN-T07/T08 bound; the fit needs a window of at least hinge_min_s)
   rule: >-
     On the 0.2 s mean of CA-RTS speed, a zig-zag with 0.5 m/s retrace finds alternating troughs t_a and
     peaks t_b. A rise is a burst when the largest speed gain inside any <= 1.0 s sub-window of
     [t_a, t_b] is >= 2.0 m/s (mean acceleration >= 2.0 m/s^2) and t_b - t_a >= 0.3 s; the reported
     window ends at t_b or t0 + 1.5 s. high_burst when that gain is >= 3.0 m/s. Sub-type by the
     bias-corrected trough speed: from_stand < 1.0, change_of_pace >= 2.0, else from_walk; start_unknown
-    when the trough is within 5 frames of a segment edge. Non-maximum suppression +-0.5 s. At the q 10
+    when the trough is within edge_min_s (plus one frame) of a segment edge. Non-maximum suppression +-0.5 s. At the q 10
     tier the gain window is win_max_s_q10 (1.3 s, one extra smoother support; KIN-T08).
   params:
     dv_min: {value: 2.0, unit: m/s}
@@ -656,7 +668,7 @@ items:
   rule: >-
     A brake immediately followed by a burst that share the zig-zag trough, each with delta_v >= 1.5 m/s
     within <= 1.0 s, the time from the brake end (80% fall point plus the tangent extrapolation to the
-    trough) to the burst onset <= 0.6 s,
+    trough) to the burst onset <= gap_max_s,
     and the trough speed >= 1.0 m/s -> sub_type change_of_pace (the only sub_type since KIN2-HESI). The trough is the minimum of the per-frame
     bias-corrected CA-RTS speed sqrt(max(speed^2 - 2 sigma_speed^2, 0)) within +-0.2 s of the zig-zag trough
     (KIN-T07: the 0.2 s smoothed speed, and the 0.5 s v_c window, read a 0.3 m/s trough as about 1 m/s). A trough below 1.0 m/s is stop + start when stop fires; when it does not (the
@@ -813,7 +825,7 @@ items:
     Classes: angle [45, 90), sharp [90, 120), reversal >= 120 deg; reversal_alt_135 attr gives the MP-13
     135 deg view. side = physical turn side; the named-spot frame is mirrored (x = attacker's right while
     facing -y), so pre x post > 0 is a RIGHT turn (KIN-T01). A cod whose apex lies inside a curved_run and
-    whose frame-heading change within +-0.15 s of the apex is < 50% of the arc's total turn is an arc,
+    whose frame-heading change within +-arc_apex_half_s of the apex is < arc_uniform_ratio of the arc's total turn is an arc,
     not a cut, and is not emitted (KIN-T04); otherwise the cod carries alternative curved_run. Tags: hard_cut when mean speed over
     [t0+0.2, t0+0.6] >= 4.0 m/s; exit toward/away from the rim when mean v_r there is >= +1.0 / <= -1.0
     m/s (mvlib sign, positive = toward); toward/away from the ball likewise. turn_duration from the last
@@ -851,7 +863,7 @@ items:
     1.0 m/s from scoring 0.95.
   noise_notes: >-
     MP-13 simulation (CA-RTS q30): precision 0.95-0.96 / recall 0.67-0.72 at sigma_p 0.3, t0 median 0,
-    p90 0.13-0.20 s. Cuts through a deep plant are kept because the windows skip +-0.1 s around t.
+    p90 0.13-0.20 s. Cuts through a deep plant are kept because the windows skip +-gap_s around t.
     Two turns within 1.0 s can merge (zig-zag); jab-and-go moves with arms below 0.4 s are missed.
   conflicts_resolved:
   - 'Reversal edge 120 (offense A5, motion_starts, F8.2, KIN-P13) vs 135 (MP-13): 120 primary because every repo taxonomy source and the cut families use it; 135 kept as attrs.reversal_alt_135.'
@@ -886,7 +898,7 @@ items:
     approach_to_s: {value: 0.5, unit: s}
     search_before_s: {value: 0.4, unit: s}
     search_after_s: {value: 0.2, unit: s}
-    fit_frames: {value: 9, unit: frames}
+    fit_half_s: {value: 0.133, unit: s, note: 'half width of the parabola fit around the speed minimum (4 frames each side at 29.97 fps, 9 in all = one correlation time). Was fit_frames 9 (audit MB-02)'}
     drop_abs: {value: 0.8, unit: m/s}
     drop_frac: {value: 0.40, unit: fraction of entry speed, note: 'KIN2-PLANT: 0.25 -> 0.40 at the q 30 tier (a 65 deg cut at speed with a shallow 4.5 -> 3.5 m/s dip reads a corner-cut drop of 1.2-1.7 m/s, plant ratio 0.63-0.75; a real plant reads 0.35-0.62)'}
     drop_frac_q10: {value: 0.35, unit: fraction of entry speed, note: 'KIN2-PLANT: 0.40 at q 10 dropped real-plant recall at sigma_p 0.5 to 0.75; 0.35 keeps 0.85'}
@@ -913,7 +925,7 @@ items:
   name: curved run (arc)
   aliases: [KIN-P15, banana, arc run, curl path]
   actors: [player]
-  t0: first frame of the qualifying run of window centres (back-dated to P >= 0.5)
+  t0: first frame of the qualifying run of window centres, back-dated while P >= p_backdate
   rule: >-
     Geometric curvature, not |turn_rate| / speed. At each centre t: mean velocities over the first
     and last 0.3 s of [t-0.6, t+0.6] s give a signed heading change dpsi; the path length between the
@@ -1062,6 +1074,7 @@ items:
     speed_max_stay: {value: 3.3, unit: m/s}
     low_high_split: {value: 2.0, unit: m/s}
     ball_dist_tol_m: {value: 0.3, unit: m, note: direction_vs_ball change tolerance}
+    ball_dist_end_s: {value: 0.1, unit: s, note: 'direction_vs_ball compares the mean ball distance over this long at the start and at the end of the slide. Was the literal 3 frames (audit MB-02)'}
     xover_ramp_gap_s: {value: 0.5, unit: s, note: 'KIN2-DSLIDE: a slide segment within this of a crossover_run segment of the same player counts as touching it'}
     xover_ramp_max_s: {value: 1.0, unit: s, note: 'KIN2-DSLIDE: touching slide segments up to this long are the acceleration / deceleration ramp of the crossover run (measured fragments 0.40-0.84 s) and are dropped; longer slide phases stay'}
     min_s: {value: 0.4, unit: s}
@@ -1548,6 +1561,91 @@ changes_loop5:
     MP-09 sigma, and the start / stop / stand noise inflation it would touch is a detection-power limit (open finding),
     not a sigma-scale error. The new KIN5-OOB gate does not depend on K_CAL (oob_z 0).
   evidence: 'Loop-4 measurement E[v^2] / (2 sigma_speed^2) 0.76-0.83 on synthetic stills; nothing re-measured here.'
+changes_audit_nov11:
+# Foundation audit of 11 Nov 2026, batch "one owner per event kind across the eight families". No finding of the batch
+# is in this family; it now points at the shared ownership table like the other seven.
+- id: OWNERSHIP-REFERENCE
+  what: >-
+    Top-level key ownership (config/movement_grammar/ownership.yaml). Every kind this family emits is registered
+    there with this family as the owner (bands, efforts, starts / stops, cod, jump, landing and the
+    abstain_unresolvable:<band> reports); kinematics.py builds its events through mvlib.family_event("kinematics").
+    No rule, parameter or label changed; scheme_version stays kin-0.5.2.
+  why: >-
+    Two or three families emitted the same kind with different rules; the cure is one table every family references
+    and a lint that fails on a kind without an owner. This family had no shared kind.
+  evidence: >-
+    tests/movement/test_ownership.py; test_audit_ownership_reference. Outputs unchanged (the events gain the field
+    family, which is not part of equality).
+- id: version
+  what: version 0.5.2 -> 0.5.3, date 2026-11-11; scheme_version unchanged (kin-0.5.2).
+  why: Journal and the ownership key only.
+  evidence: test_yaml_and_registry_consistent.
+# Foundation audit of 11 Nov 2026, batch "kinematics, ball actions, transition" (findings MB-02, MB-05, MB-06, MB-07,
+# MB-13 touch this file). The shared measurement rules are config/movement_grammar/measurement.yaml.
+- id: MB-05-measurement-rules
+  what: >-
+    The MP-01 .. MP-19 rules this file cites are written in config/movement_grammar/measurement.yaml, with every
+    smoother number mvlib.py held as a constant (q 30 / 10 / 5000, tier split 0.45, gate 13.8, re-initialisation,
+    gap classes, edge warm-up and table, k_cal, hold radius). mvlib reads them at import. common.tier_sigma_p and
+    common.edge_min_s carry same_as to that file. No value changed.
+  why: >-
+    The layer this family stands on (56 MP citations here) had no spec text, no evidence field and no direct test;
+    mvlib pointed at a file that never existed.
+  evidence: >-
+    tests/movement/test_measurement.py (29 test cases: file against mvlib, no numeric literal left in mvlib, direct tests
+    of the gate, re-initialisation, segments, gap classes, edge factor, feature gates, hysteresis). All 158 earlier
+    tests of this family give the same events. Two limits found by the direct tests are recorded in
+    measurement.yaml open_questions (position sigma too small by 1.3-1.5; the backward pass bends the track before
+    an identity jump).
+- id: MB-02-time-base
+  what: >-
+    time_base states MP-02: durations in seconds, counts from the input frame interval, 29.97 fps the reference and
+    the only validated rate, 59.94 fps the recording standard (OD-9). common.edge_min_frames 5 -> edge_min_s 0.167
+    s; plant_step.fit_frames 9 -> fit_half_s 0.133 s; four literal frame counts in the detector became params
+    (common.hinge_min_s 0.1 s for the change-point fits of burst, brake and start; defensive_slide.ball_dist_end_s
+    0.1 s; the circle fit and the plant fit minimums follow the window). missing_items_added no longer says '59.94
+    fps needs only DT'.
+  why: >-
+    Player-level numbers come from 59.94 fps video (identity pack OD-9). A frame-count parameter keeps its count
+    there and halves in seconds; the header claimed every window was already in seconds.
+  evidence: >-
+    At 29.97 fps every derived count equals the old one (same events on all earlier tests). At 59.94 fps
+    (MOVEMENT_FPS=59.94), noise-free, 125 of the 127 events of this family's test scenes come out at the same time
+    within 0.1 s (131 events at 59.94; the differences sit at conf 0.4-0.5 and on a peak_speed plateau anchor):
+    tests/movement/test_measurement.py::test_rate_59_94_same_events_at_the_same_times_without_noise. With synthetic
+    noise at 59.94 fps the calibrated sigma no longer covers the velocity error (rms / sigma 1.10 / 1.17 / 1.36
+    at sigma_p 0.2 / 0.3 / 0.5 against 0.80 / 0.85 / 0.97 at 29.97), and 30 of the 163 tests of this family fail
+    on the seeds picked at 29.97: no threshold is validated at 59.94 (measurement.yaml time_base).
+- id: MB-06-stand-run-check-text
+  what: >-
+    stand.rule states the run-level check the code runs: sigma_run = mean sigma_speed / sqrt(max(1, span /
+    corr_time)), bias-corrected v_run_c, P_run = Phi((stand_speed - v_run_c) / sigma_run). The earlier formula
+    (k_cal sqrt(2 mean var_p) / span, no bias correction) is named as rejected. No code change.
+  why: >-
+    stand is canonical and feeds the screen-set test. The rule text gave the variant changes_loop1 measured as
+    harmful (true final stand of the screener scene 0.71 -> 0.21 time share at sigma_p 0.5): a labeller built from
+    the text would lose most true stands at the noisy tier.
+  evidence: >-
+    test_audit_mb06_stand_rule_text_is_the_code_formula recomputes P_run from the rule text on a run and compares
+    it with detectors.kinematics._run_check (equal to 1e-9), and shows the rejected form differs.
+- id: MB-07-stale-numbers-in-text
+  what: >-
+    Five sentences name the parameter instead of an old number: burst.t0 (hinge_before_t20_s, was '0.5 s'),
+    hesitation.rule (gap_max_s, was '0.6 s'), cod.rule (arc_apex_half_s and arc_uniform_ratio, was '+-0.15 s' and
+    '50%'), cod.noise_notes (gap_s, was '+-0.1 s'), curved_run.t0 (p_backdate, was 'P >= 0.5'). Two more that
+    quoted the 5-frame edge name edge_min_s. No code change (the detector read the params in every case).
+  why: The rule and t0 fields are what a reader or a production implementer follows.
+  evidence: >-
+    test_audit_mb07_text_names_the_parameters; lint tests/movement/test_measurement.py::
+    test_rule_text_numbers_agree_with_named_params (a number written next to a parameter name must equal it).
+- id: MB-13-review-threshold
+  what: common.review_below 0.6 is marked proposal; the note cites the requirement by section and wording and says it gives no number.
+  why: docs/requirements.md line 587 holds no threshold; a line-number citation breaks when the document is restructured.
+  evidence: test_audit_mb13_review_threshold_is_a_grammar_choice.
+- id: version-0.5.4
+  what: version 0.5.3 -> 0.5.4, date 2026-11-11; scheme_version unchanged (kin-0.5.2).
+  why: Two param names and units changed, two params added, rule texts corrected; no label, threshold or output changed at 29.97 fps.
+  evidence: test_yaml_and_registry_consistent.
 changes_decisions_oct25:
 # Owner decision of 25 Oct 2026 (Aldemir delegated clear judgment calls), following the 23 Oct movement decision
 # 'abstain, but report abstentions'. Real data: 3 SportVU games, 194 chunks, 6855 s, team_ends, sigma told 0.15,
@@ -1822,7 +1920,7 @@ missing_items_added:
 - {missing: 'turn in place, spin, pivot with the ball', where: 'turn_in_place (needs_data: pose)'}
 - {missing: 'hesitation / stutter / change of pace; jab step', where: 'hesitation (XY action); jab_step (needs_data: pose)'}
 - {missing: 'plausibility caps for backpedal and lateral shuffle', where: 'backpedal.speed_cap and defensive_slide.speed_max marked as unsupported proposals to fit on labelled film'}
-- {missing: 'frame-rate parameterisation', where: 'every window is in seconds and converted with mvlib.frames(); 59.94 fps needs only DT'}
+- {missing: 'frame-rate parameterisation', where: 'every window is in seconds and converted with mvlib.frames(). Audit MB-02 (0.5.4): "59.94 fps needs only DT" was not true until 0.5.3 (edge_min_frames, fit_frames and four literal frame counts in the detector, and the mvlib constants, were frame counts); they are seconds now. What 59.94 fps changes and what the evidence covers: measurement.yaml time_base'}
 - {missing: 'occlusion re-entry and ID swaps for bursts', where: 'burst sub_type start_unknown at segment edges; c_id factor; c_gap'}
 - {missing: 'ball-holder bias of the tracked point', where: 'kin_features.noise_notes (open question, no correction yet); has_ball attrs on burst/stop/start/cod/hesitation'}
 - {missing: 'acceleration attenuation statement', where: 'accel_effort.noise_notes'}

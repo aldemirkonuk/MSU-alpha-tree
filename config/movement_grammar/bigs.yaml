@@ -1,6 +1,7 @@
 family: bigs
-version: 0.3.2
-date: '2026-10-25'
+version: 0.3.4
+date: '2026-11-11'
+ownership: config/movement_grammar/ownership.yaml (one owner per event kind and item id across the eight families)
 owner: Mac session
 status: proposal under the build freeze; numbers are V0-sim-checked proposals until fitted on R-ST-10 labels
 scope: screener actions after a screen (roll, short roll, pop mid, pop arc, slip, slip to arc, ghost, replace, seal, crash,
@@ -10,7 +11,14 @@ frame: named_spots attacked-rim frame, metres, seconds, 29.97 fps (DT = 1001/300
 implementation: tools/specgen/movement/detectors/bigs.py (reads every param from this file); tests tests/movement/test_bigs.py
 input_contract:
   screen: |-
-    mvlib.Event(kind='screen', actors={'screener': id, 'user': id, optional 'screener_defender': id, 'user_defender': id}, t0=<frame of the minimum smoothed screener-user distance (McQueen 2014, A3, R-ST-20)>, start, end, conf=<the screen's own probability>, attrs={'screen_class': 'ball' | 'dho' | 'off_ball', optional 'screen_type' ('ghost', 'spain', ...), optional 't_set'}). user = handler (ball), receiver (dho), cutter (off_ball). The screens family (or a hand label) produces it; this module never imports screens code.
+    The screens family's 'screen' event (owner of the kind; screens.yaml item screen, reader contract), read as emitted:
+    mvlib.Event(kind='screen', actors={'screener': s, 'user': u, 'defender': D_u}, t0 = t_s of screens.screen_moment, start, end, conf=<the screen's own probability>, attrs={'kind': 'on_ball' | 'off_ball' | 'handoff', 'screener_defender': D_s, 't_su_min': frame, ...}).
+    user = handler (on_ball), receiver (handoff), cutter (off_ball). D_u ('defender') is the user's defender, the one the screen is set on; D_s is the screener's own defender.
+    This family reads the screener, the user, both defenders and the screen moment from the event and never re-derives them (audits MO-01, MO-09). It never imports screens code.
+    t0 (audit MO-09): t_s is R-ST-20, the dip of the screener-to-D_u distance nearest the use. It is not the minimum screener-user distance (McQueen 2014, offense A3); that frame is stored by the screens family as t_su_min and copied to the frame attrs. The timing windows of screen_frame (set_before_s, never_set_half_s, use_before_s, heading_from_s) were calibrated on hand labels at t_su_min; on 10 of 10 simulated ball screens t_s = t_su_min (auditor probe), real-data differences are in changes_audit_nov11 MO-09.
+    Hand label: the same keys, or the older ones: actors 'screener_defender' / 'user_defender', attrs 'screen_class' ('ball' | 'dho' | 'off_ball'; shared screen_kind_map maps kind to it), attrs 'screen_type' = 'spain'.
+    Defenders the input does not name: nearest-defender proxy, flagged in the frame (screener_defender_source / user_defender_source = nearest_proxy; screen_event when read).
+  spain_pnr: 'The screens family''s ''spain_pnr'' event in the same input list (optional). It names its back screen: actors back_screener and screener (the roller), attrs back_screen_t0 (frame) and p_ball_screen. spain_pop and screener_post_action read it (audit MO-02).'
   fga: 'mvlib.Event(kind=''fga'', actors={''shooter'': id}, t0=<release frame>); optional, else the ball-XY proxy'
   possession_change: mvlib.Event(kind='possession_change', t0=<frame>); optional, for rim_run t0
   bigs: optional list of player ids treated as bigs (dive, rim_run, offensive_rebound_crash)
@@ -129,7 +137,7 @@ items:
   - P-SCREEN-FRAME
   - screen moment frame
   actors: screener s, user u (handler h for a ball screen, receiver for a DHO, cutter for off-ball)
-  t0: t0 = screen moment = frame of minimum smoothed screener-user distance, supplied by the input screen event
+  t0: t0 = screen moment = t_s of screens.screen_moment (R-ST-20), read from the input screen event (a hand label gives its own frame)
   rule: |-
     INPUT: mvlib.Event kind 'screen' (see input_contract). From it:
     - t_set / set_end: the merged stationary run that contains t0, ends <= set_before_s (0.5 s) before it or starts
@@ -151,8 +159,15 @@ items:
     - first_move (axis B): direction of s - P_s when s first reaches first_move_m (1.0 m) from P_s after t_rel:
       c = (r - r_s0) / |s - P_s|; rimward c <= -0.5, outward c >= +0.5, else lateral; hold if never 1.0 m.
     - window W = [t_rel, t0 + window_cap_s (3.0 s)] (a proposal; CTG's 3 s bounds its screen search, not the post-action).
-    - D_s / D_h: event actors, else the nearest defender over [t0 - defender_window_s (0.5), t0] s. drag flag: s's mean -vy over
-      [t0 - 2.0, t0 - 0.5] s >= 3.0 m/s (transition trailer screen).
+    - D_s / D_h: read from the event (D_s = attrs screener_defender or actors screener_defender; D_h = actors defender or
+      actors user_defender), source screen_event. Only a defender the event does not name is a proxy (source nearest_proxy):
+      the nearest defender over [t0 - defender_window_s (0.5), t0] s who is not the other one; with neither named, the pair of
+      two different defenders with the smallest summed mean distance (one tracked defender: both proxies name him).
+      A proxy taken alone names the handler's defender as D_s at a ball screen, because the screen is set on him (audit MO-01).
+    - drag flag: s's mean -vy over [t0 - 2.0, t0 - 0.5] s >= 3.0 m/s (transition trailer screen).
+    - timing class (audit MO-04): a released screener left before the use (release_timing early, or never_set with an early
+      t_rel; attr early = true) or after it (post_use, or never_set with a late t_rel). The class and the first move only
+      choose between sibling labels (screener_post_action); they never bar a destination.
   params:
     set_before_s: {value: 0.5, unit: s}
     set_after_s: {value: 0.3, unit: s}
@@ -182,7 +197,8 @@ items:
     defender_window_s: {value: 0.5, unit: s}
   min_duration_s: null
   outputs: screen_t0, P_s, r_s0, t_set, dwell_s, t_rel, t_use, use_fallback, release_timing, early, p_early, p_slow, p_never_set,
-    min_speed, first_move, drag, screener_defender, user_defender
+    min_speed, first_move, drag, screener_defender, user_defender, screener_defender_source, user_defender_source
+    (screen_event | nearest_proxy | null), t_su_min (from the input event, null on a hand label without it)
   confidence: conf = product of the item's test probabilities (window_conf of a per-frame Phi(margin / sigma) for per-frame
     conditions, Phi(margin / sigma) for point tests; sigma from the smoother covariance x K_CAL) x edge_factor(t0) x gap_factor(window)
     (MP-16) x the input screen's conf when there is one.
@@ -194,8 +210,9 @@ items:
     p_slow but do not branch on it there). If t0 falls on interp_long frames the frame is built but every post-action gets
     gap_factor 0 (camera_cut_policy).'
   conflicts_resolved:
-  - 'Screen timestamp: CTG''s ''frame the screen is set'' is stored as t_set; t0 is McQueen et al. 2014 / repo A3 / R-ST-20
-    minimum distance.'
+  - 'Screen timestamp: CTG''s ''frame the screen is set'' is stored as t_set; t0 is the screens family''s t_s (R-ST-20: minimum
+    screener-defender distance nearest the use). Until 0.3.3 this line and the input contract called t0 the minimum
+    screener-user distance and cited R-ST-20 for it; that frame (McQueen 2014, offense A3) is t_su_min (audit MO-09).'
   - '''Within 1.0 s of the handler passing'' (A11.18) vs ''after t0'' (motion_starts): everything is anchored to t0 with t_use
     stored separately.'
   - 'E2 (dwell not resolvable at 0.1 s): never_set uses the minimum CA-RTS speed (sim separates pass-through 2.35 m/s from
@@ -213,6 +230,7 @@ items:
     supports: screener_action_after enum (line 608)
   status: canonical
   detector: detect_screen_frame
+  owns_kind: screen_frame
 - id: screener_set_state
   level: primitive
   name: Screener's set at the screen
@@ -223,7 +241,8 @@ items:
   actors: screener s
   t0: t_set (onset of the set run)
   rule: |-
-    For each input screen that is not never_set: emit 'screen_set' over [t_set, set_end] with dwell_s and p_slow.
+    For each input screen that is not never_set: emit 'screener_set_state' over [t_set, set_end] with dwell_s and p_slow
+    (the kind was screen_set until 0.3.2; screen_set is the screens family's SET row, audit MB-04).
     A touch set (no stationary run, speed minimum < 1.0 m/s) is emitted at the speed minimum with
     conf = P(min speed < 1.0) with never_set_sigma_mps read from screen_frame. moving_screen_candidate: minimum CA-RTS speed >= moving_screen_mps (1.0) and dwell <
     moving_screen_dwell_s (0.2 s).
@@ -246,6 +265,8 @@ items:
     supports: quick vs slow slip by whether the screener set
   status: proposal
   detector: detect_screener_set_state
+  variant_of: screens.screen_set
+  differs: 'Kind screener_set_state (was screen_set until 0.3.2). The SET row (who set a screen on whom, used or not) is the screens family''s screen_set. This event is the screener''s set run at an INPUT screen: t_set, dwell, quick / slow set as a probability, touch set, moving-screen candidate.'
 - id: behind_def
   level: primitive
   name: Roller behind his screener's defender
@@ -335,6 +356,7 @@ items:
     supports: SEAL r < 2.5, >= 0.8 s
   status: proposal
   detector: detect_post_seal
+  owns_kind: post_seal
 - id: id_swap_risk
   level: primitive
   name: Identity-swap risk between an attacker and a defender
@@ -421,16 +443,18 @@ items:
   actors: screener s rel. user h (ball screen, DHO giver or off-ball screen)
   t0: t0 of the screen; roll_start_frame stored
   rule: |-
-    release_timing = post_use and first_move = rimward. Onset gate: some 0.5 s window starting in [t0 - 0.3, t0 + 1.5]
+    Released after the use (post_use, or never_set with a late t_rel) and first_move = rimward. Onset gate: some 0.5 s window starting in [t0 - 0.3, t0 + 1.5]
     s has mean v_r >= v_r_gate_mps (1.5 m/s). Completion within T_roll of t_rel (the release, not t0), T_roll =
     clamp(t_base 0.5 + (r_s0 - 2.5) / travel 2.0 m/s, 1.5, 3.5) s: r <= rim_r (2.5 m), or a catch by s at r <= catch_r
     (3.0) with v_r >= 1.0. Also min r over [t0, completion + dr_eval_after_s 0.3 s] - r_s0 <= -min(dr_min_m 2.0,
     r_s0 - rim_r). The rim test's confidence is read at the minimum r inside the window, not at the first crossing. Excluded when a held
     run of >= short_stop_s (0.3 s) starts after the onset at mean r in (2.5, 6.0] (that is a short roll). Flags
     deep_roll (r_min <= RA_R 1.27), ctg_roll_compat (r_min <= 4.27 m = 14 ft).
-    L4-6 (early_without_slip_gate): release_timing early is also accepted when slip's onset gate fails (no 0.5 s
-    window starting in [t_rel - 0.2, t_rel + 0.5] s with mean v_r >= 2.0 m/s): the screener left a few frames before
-    the use but accelerated like a roller, which is neither a slip nor 'none'.
+    L4-6 (early_without_slip_gate): a release before the use (early, or never_set with an early t_rel) is also accepted
+    when slip does not take it: slip's onset gate fails (no 0.5 s window starting in [t_rel - 0.2, t_rel + 0.5] s with
+    mean v_r >= 2.0 m/s: the screener left a few frames before the use but accelerated like a roller), or the gate passes
+    and neither slip destination is reached in slip's window (audit MO-04: a fast start that reaches the rim only inside
+    T_roll). Neither is a slip, and neither is 'none'. Flag early_release.
   params:
     v_r_gate_mps: {value: 1.5, unit: m/s}
     onset_before_s: {value: 0.3, unit: s}
@@ -449,7 +473,7 @@ items:
     ctg_roll_r: {value: 4.27, unit: m}
   min_duration_s: 0.5
   outputs: roll_start_frame, t_complete_s, completion (rim/catch), T_roll_s, r_min, mean_v_r_gate, peak_speed, deep_roll,
-    ctg_roll_compat, frame attrs
+    ctg_roll_compat, early_release, frame attrs
   confidence: conf = product of the item's test probabilities (window_conf of a per-frame Phi(margin / sigma) for per-frame
     conditions, Phi(margin / sigma) for point tests; sigma from the smoother covariance x K_CAL) x edge_factor(t0) x gap_factor(window)
     (MP-16) x the input screen's conf when there is one.
@@ -490,7 +514,9 @@ items:
   actors: screener s rel. handler h; defenders for the trap flag
   t0: t0 of the screen; catch or stop frame stored
   rule: |-
-    release_timing = post_use (slow slips belong to slip, E6) and first_move = rimward. Within window_s (2.0 s) of
+    Released after the use, or before it when slip does not take the release (early_without_slip_gate, the roll rule
+    of L4-6; audit MO-04: until 0.3.3 only post_use was accepted, so an early release that walked to the pocket below
+    slip's 2.0 m/s gate had no label), and first_move = rimward. Within window_s (2.0 s) of
     t0, either (a) a catch by s at pocket_r_min (2.5) < r <= pocket_r_max (6.0) m and r <= r_s0 - min_sink_m (1.0),
     any angle, with a deceleration (1.0 s-support speed < 1.5 m/s somewhere in [catch - catch_slow_before_s 0.3, catch +
     catch_slow_after_s 0.5] s) or without s reaching r <= 2.5 as the holder within catch_after_s (1.0 s): a catch in
@@ -502,6 +528,7 @@ items:
   params:
     window_s: {value: 2.0, unit: s}
     stop_by_s: {value: 2.0, unit: s}
+    early_without_slip_gate: {value: true, unit: bool, same_as: bigs.roll.early_without_slip_gate, note: 'audit MO-04: a release before the use that fails the slip onset gate and stops in the pocket is a short roll (the roll rule of L4-6, same switch)'}
     pocket_r_min: {value: 2.5, unit: m}
     pocket_r_max: {value: 6.0, unit: m}
     min_sink_m: {value: 1.0, unit: m}
@@ -519,7 +546,7 @@ items:
     trap_min_s: {value: 0.5, unit: s}
   min_duration_s: 0.3
   outputs: variant (catch/stop), a11_18_catch (variant == catch; offense A11.18 SHORT_ROLL needs a catch), frame, r, theta,
-    t_minus_t0_s, r_min, in_short_roll_zone, short_roll_pocket, strict, trap_context, frame attrs
+    t_minus_t0_s, r_min, in_short_roll_zone, short_roll_pocket, strict, early_release, trap_context, frame attrs
   confidence: conf = product of the item's test probabilities (window_conf of a per-frame Phi(margin / sigma) for per-frame
     conditions, Phi(margin / sigma) for point tests; sigma from the smoother covariance x K_CAL) x edge_factor(t0) x gap_factor(window)
     (MP-16) x the input screen's conf when there is one.
@@ -532,7 +559,7 @@ items:
   - 'Catch required? Decided 25 Oct (D3): the label fires on a stop without a catch too (CTG ''stops short''); the
     variant (catch / stop) and a11_18_catch record that offense A11.18 SHORT_ROLL requires a catch, so A11.18 counts
     (R-ST-18 F1) use a11_18_catch = true.'
-  - 'E6: slow_slip removed from the preconditions (slip owns early releases).'
+  - 'E6: slow_slip removed from the preconditions (slip owns the early releases it accepts; the rest come here, audit MO-04).'
   sources:
   - url: https://docs.cleaningtheglass.com/pro/data-sets/ball-screens
     supports: short_roll = moves toward the rim but stops short or takes the ball early
@@ -555,13 +582,17 @@ items:
   actors: screener s rel. handler h
   t0: t0 of the screen; arrival frame stored
   rule: |-
-    release_timing = post_use, first_move outward or lateral, and t_rel <= t0 + release_within_s (1.0 s). Arrival:
+    Released after the use (post_use, or never_set with a late t_rel; a release before the use with the same arrival
+    is slip_to_arc), first_move outward or lateral, and t_rel <= t0 + release_within_s (1.0 s). Arrival:
     first frame in named_spots pop_arc_zone with the screener's OWN displacement from P_s >= disp_m (1.5 m), within
     T_pop of t_rel, T_pop = clamp(0.5 + d_needed / 2.5 m/s, 1.5, 3.0) s with d_needed = max(0, zone_r_min 6.6 - r_s0); extended
     by extend_s (0.5 s) while the 0.5 s mean outward speed (-v_r) at the deadline is >= 1.0 m/s. Path: r >= r_s0 -
     0.75 m throughout [t_rel, arrival] and no 0.3 s window with mean v_r >= 1.0 m/s (rimward run). Flags: pop_fast
     (arrival <= t0 + 1.5 s), beyond_arc (is_three at arrival), arrival_spots (screener_pop, top/slot/wing/corner_three).
     The zone test's confidence is read at the maximum r over [arrival, arrival + point_window_s 0.5 s].
+    conf includes the set share (1 - p_never_set; p_never_set is 0 when the screener has a stationary run at the
+    screen): a never-set screener who leaves for the arc is a ghost (D3), and screener_post_action gives ghost the
+    other share on the row (audit MO-04).
   params:
     t_base_s: {value: 0.5, unit: s}
     travel_mps: {value: 2.5, unit: m/s}
@@ -620,11 +651,14 @@ items:
   actors: screener s rel. handler h
   t0: t0 of the screen; stop/catch frame stored
   rule: |-
-    release_timing = post_use, first_move outward or lateral, r_s0 < r0_max (6.1 m). Within window_s (2.0 s) of t0,
+    Any release timing (audit MO-04: there is no slip-to-mid label, so until 0.3.3 a screener who left 0.1-0.5 s before
+    the use and stopped at the elbow had no label; a release before the use is this label with early_release = true),
+    first_move outward or lateral, r_s0 < r0_max (6.1 m). Within window_s (2.0 s) of t0,
     s stops (1.0 s-support speed < 1.5 m/s for >= 0.3 s) or catches inside named_spots pop_mid_zone (4.0 <= r < 6.6)
     with displacement from P_s >= disp_m (1.5 m) and r - r_s0 >= dr_min_m (+0.5 m). r >= r_s0 - 0.75 m and no rimward
     run (0.3 s window mean v_r >= 1.0) from t_rel to the stop. A pop that entered pop_arc_zone first is pop_arc.
     Displacement and dr are confirmed (and their confidence read) on the mean over [stop/catch, + settle_s 0.5 s].
+    conf includes the set share (1 - p_never_set), as pop_arc.
   params:
     window_s: {value: 2.0, unit: s}
     r0_max: {value: 6.1, unit: m}
@@ -637,8 +671,8 @@ items:
     rimward_mps: {value: 1.0, unit: m/s}
     settle_s: {value: 0.5, unit: s}
   min_duration_s: 0.3
-  outputs: variant, frame, r, dr, displacement_m, t_minus_t0_s, spots (elbow, pinch_post, short_corner, high_short_corner,
-    mid_post), frame attrs
+  outputs: variant, frame, r, dr, displacement_m, t_minus_t0_s, early_release, spots (elbow, pinch_post, short_corner,
+    high_short_corner, mid_post), frame attrs
   confidence: conf = product of the item's test probabilities (window_conf of a per-frame Phi(margin / sigma) for per-frame
     conditions, Phi(margin / sigma) for point tests; sigma from the smoother covariance x K_CAL) x edge_factor(t0) x gap_factor(window)
     (MP-16) x the input screen's conf when there is one.
@@ -728,9 +762,11 @@ items:
   actors: screener s rel. handler h
   t0: t_rel
   rule: |-
-    release_timing early (or never_set with an early t_rel), first_move = outward, and the pop_arc arrival test from
-    t_rel (T_pop, extension, displacement >= 1.5 m, r >= r_s0 - 0.75, no rimward run). conf includes (1 -
-    p_never_set): the never-set share belongs to ghost (precedence ghost > slip_to_arc).
+    release_timing early (or never_set with an early t_rel), first_move outward or lateral (the first moves of pop_arc;
+    lateral added by audit MO-04: an early release that stepped sideways before going to the arc had no label), and the
+    pop_arc arrival test from t_rel (T_pop, extension, displacement >= 1.5 m, r >= r_s0 - 0.75, no rimward run). conf
+    includes (1 - p_never_set): the never-set share belongs to ghost (precedence ghost > slip_to_arc); on the screen's
+    row screener_post_action gives that share to ghost, so the two add up to the arrival test.
   params:
     t_base_s: {value: 0.5, unit: s}
     travel_mps: {value: 2.5, unit: m/s}
@@ -788,6 +824,8 @@ items:
     L4-8: the path turns near t_closest: for some u within +-turn_search_s (0.3 s) of t_closest the heading of the
     displacement over [u - turn_pre_s (0.5 s), u] and over [u, u + turn_post_s (0.7 s)] differs by >= turn_min_deg
     (20 deg). A run straight past the handler is a cut or a transition run, not a fake set.
+    On a screen's row the label ghost can also come without an event of this item: screener_post_action gives ghost
+    the never-set share of an outward exit (audit MO-04; attr ghost_share_of).
   params:
     hold_frac: {value: 0.8, unit: '1'}
     screener_share_min: {value: 0.5, unit: '1'}
@@ -1007,8 +1045,12 @@ items:
   actors: back-screener s2 rel. roller (screen user)
   t0: t0 of the spain back screen
   rule: |-
-    Input screen with attrs.screen_type = 'spain' (off_ball; user = the roller). first_move outward or lateral, then the
+    The Spain back screen (off_ball; user = the roller) is the input screen that a screens 'spain_pnr' event in the
+    same input list names: screener = its back_screener, user = its screener, t0 = its back_screen_t0 (audit MO-02). A
+    hand label may mark it with attrs.screen_type = 'spain'. first_move outward or lateral, then the
     pop_arc arrival test from t_rel with named_spots spain_pop_spot (is_three, m >= 70, r <= 8.5) as the zone.
+    conf carries p_ball_screen of the spain_pnr event (1.0 for a hand label): the back screen's own probability is the
+    input screen's conf. On the back screen's row screener_post_action writes pop_arc with spain_pop = true.
   params:
     t_base_s: {value: 0.5, unit: s}
     travel_mps: {value: 2.5, unit: m/s}
@@ -1024,13 +1066,16 @@ items:
     zone_r_min: {value: 6.75, unit: m}
     point_window_s: {value: 0.5, unit: s}
   min_duration_s: 0.5
-  outputs: arrival attrs, frame attrs
+  outputs: spain_source (spain_pnr | hand_label), p_ball_screen, arrival attrs, frame attrs
   confidence: conf = product of the item's test probabilities (window_conf of a per-frame Phi(margin / sigma) for per-frame
     conditions, Phi(margin / sigma) for point tests; sigma from the smoother covariance x K_CAL) x edge_factor(t0) x gap_factor(window)
     (MP-16) x the input screen's conf when there is one.
-  noise: Depends on the screens family labelling the spain back screen.
+  noise: 'Reads the screens family''s spain_pnr event, which itself needs the back-screener inside spain_pop_spot within its
+    pop window: a back-screener who leaves another way is not a Spain there, and gets no label here.'
   conflicts_resolved:
   - Missing item 'Spain pick-and-roll back-screener action' (check).
+  - 'Until 0.3.3 the rule waited for attrs.screen_type = spain, which no screens detector writes: 0 of 3 simulated Spain
+    actions were labelled from the screens output and the back-screener''s row read none with p 1.0 (audit MO-02).'
   sources:
   - url: file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/config/named_spots.yaml
     supports: spain_pop_spot
@@ -1086,9 +1131,9 @@ items:
     supports: RA_R 1.27
   status: proposal
   detector: detect_dive
-- id: rim_run
+- id: big_rim_run
   level: action
-  name: Rim run (first big down)
+  name: Rim run by a big, first big down (variant of transition.rim_run)
   aliases:
   - A-RIM-RUN
   - rim run
@@ -1103,17 +1148,17 @@ items:
     the prior 6.23 m/s (conf x prior_factor 0.8). Ball (if tracked) first reaches r < 6.75 no more than 1.0 s before
     arrival. rim_run_repo flag: a 2.0 s window mean >= 5.5 m/s.
   params:
-    start_r_own: {value: 4.0, unit: m}
-    end_r: {value: 2.5, unit: m}
-    net_dy_m: {value: 18.0, unit: m}
-    mean_abs_x_m: {value: 3.0, unit: m}
-    v_frac: {value: 0.8, unit: '1'}
+    start_r_own: {value: 4.0, unit: m, same_as: transition.rim_run.start_r_far_m}
+    end_r: {value: 2.5, unit: m, same_as: transition.rim_run.end_r_m}
+    net_dy_m: {value: 18.0, unit: m, same_as: transition.rim_run.min_path_m}
+    mean_abs_x_m: {value: 3.0, unit: m, same_as: transition.rim_run.max_mean_abs_x_m}
+    v_frac: {value: 0.8, unit: '1', same_as: transition.rim_run.rel_peak}
     v_peak_prior_mps: {value: 6.23, unit: m/s}
     speed_window_s: {value: 1.5, unit: s}
-    repo_speed_mps: {value: 5.5, unit: m/s}
-    repo_window_s: {value: 2.0, unit: s}
+    repo_speed_mps: {value: 5.5, unit: m/s, same_as: transition.rim_run.repo_speed_mps}
+    repo_window_s: {value: 2.0, unit: s, same_as: transition.rim_run.repo_dur_s}
     ball_arc_r: {value: 6.75, unit: m}
-    after_ball_s: {value: 1.0, unit: s}
+    after_ball_s: {value: 1.0, unit: s, same_as: transition.rim_run.arrive_after_ball_s}
     pc_before_s: {value: 2.0, unit: s}
     prior_factor: {value: 0.8, unit: '1'}
     skip_s: {value: 1.0, unit: s}
@@ -1136,7 +1181,9 @@ items:
   - url: file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/config/named_spots.yaml
     supports: rim_run_lane path test
   status: proposal
-  detector: detect_rim_run
+  detector: detect_big_rim_run
+  variant_of: transition.rim_run
+  differs: 'Kind big_rim_run (was rim_run until 0.3.2; actor key big). The transition family owns rim_run. This variant is the first-big-down view: only players in the supplied bigs list, net -dy instead of path length, the best 1.5 s window against the player''s own v_peak. Radii, the 18 m length, the lane width, the 0.80 peak ratio, the arrival margin and the repo flag are the owner numbers (same_as).'
 - id: dunker_relocation
   level: action
   name: Dunker relocation
@@ -1422,9 +1469,9 @@ items:
     supports: crash definition (generalised beyond screeners)
   status: proposal
   detector: detect_offensive_rebound_crash
-- id: post_up
+- id: big_post_up
   level: action
-  name: Post-up after a post catch
+  name: Post catch and hold by a big (variant of ball_actions.post_up with its own gates)
   aliases:
   - post-up
   - back down
@@ -1460,11 +1507,14 @@ items:
   noise: Dribbles are not visible from XY; back_down is a displacement proxy.
   conflicts_resolved:
   - Missing item 'post-up action after a seal' (check).
+  - 'Audit MB-04 (0.3.3): post_up was defined here and in ball_actions with different gates. The ball_actions item owns the kind (owner decision 23 Oct: the canonical post-up is the Synergy-style post touch; ball_actions real rate of the order of play-type post-up shares). Measured on 11 Nov on 3 SportVU games: ball_actions post_up 23.9 per 48, this item 5.5 per 48 (the 78 per 48 quoted in the ball_actions journal is from before loop 4, L4-2). This item keeps its rule under the kind big_post_up.'
   sources:
   - url: file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/config/named_spots.yaml
     supports: post_area
   status: proposal
-  detector: detect_post_up
+  detector: detect_big_post_up
+  variant_of: ball_actions.post_up
+  differs: 'Kind big_post_up (was post_up until 0.3.2). Other gates than the owner: only a pass reception (the owner also takes handoff, rebound and loose-ball touches), a slow catch (<= 2.0 m/s), no rim visit around the catch, r 1.27-4.5 m, a defender within 1.5 m over the first 0.5 s, hold >= 0.5 s (the owner: contact within 1.2 m for >= 0.5 s, a quiet sub-window, touch >= 1.0 s). Fires less often than the owner on real data (5.5 against 23.9 per 48). Adds the subtype (back_down, shot, pass_out, hold).'
 - id: screener_post_action
   level: rule
   name: Factorised screener post-action label (fills screens.screener_action_after)
@@ -1489,23 +1539,49 @@ items:
     Screens enum (D3, 25 Oct): screener_action_after = top1 (a base value of screens.yaml screen_record_schema or one
     of its sub-labels slip_to_arc, crash, move_to_screen, roll_into_post); screener_action_parent = the base value a
     sub-label rolls up to (sub_label_parent), the label itself for a base value.
+    One label per action (audit MO-04). The timing class and the first move of screen_frame choose between sibling labels
+    and never bar a destination:
+      rim (first move rimward):     after the use roll; before the use slip when slip takes it, else roll.
+      pocket (rimward):             after the use short_roll; before the use slip (pocket) when slip takes it, else short_roll.
+      arc (outward or lateral):     after the use pop_arc; before the use slip_to_arc.
+      mid-range (outward, lateral): pop_mid at any timing (early_release).
+    Set or never set (D3: ghost = never set). The three outward labels carry the set share 1 - p_never_set; the never-set
+    share of the same test (x p_never_set) is the candidate for ghost on the row (ghost_share_of names the test), next
+    to the free-standing ghost event when one matches. So an outward exit is never lost between the two: until 0.3.3 the
+    never-set share had a label only when the ghost detector's own approach and turn gates fired. Ghost outranks slip,
+    slip_to_arc, pop_arc and pop_mid in a near-tie only when p_never_set >= ghost_never_set_min. Rimward exits keep the
+    never-set reading as an attribute (slip_type ghost_in; release_timing never_set on roll and short_roll).
+    Spain (audit MO-02): on a Spain back screen (input_contract spain_pnr) the spain_pop event is the candidate for pop_arc;
+    the row carries spain_pop = true.
+    none: stored with none_reason. held (no release: the screener never got release_disp_m from P_s in W) and short_move
+    (released, never first_move_m from P_s) keep p 1.0: nothing happened. unlabelled_move (he left P_s by >= first_move_m
+    and no label fired) is not 'nothing happened': p(none) = unlabelled_move_p_none (0.5, placeholder), the rest is stored
+    under the key unlabelled_move in probs (label_2), and r_at_window_end says where he was at the end of W. What still
+    ends there: a drift to the rim below the roll gate, a lateral first move that ends at the rim or in the pocket, a pop
+    that arrives after its window, an off-ball screener who leaves outward (only the Spain pop is named).
   params:
     ambiguous_below: {value: 0.5, unit: '1'}
     sub_label_parent: {value: {slip_to_arc: slip, crash: none, move_to_screen: none, roll_into_post: roll}, unit: enum, note: 'D3 (25 Oct): sub-labels of the screens enum screener_action_after and the base value each rolls up to; identical to screens.yaml screen_record_schema screener_action_sub_labels (test_d3_screens_enum_matches_bigs). slip_to_arc: an early release (CTG slip timing) to the arc; crash: the screener held, no action off the screen until the shot; move_to_screen: the next screen is its own row; roll_into_post: a roll that ends in a post seal'}
     label_given_screen: {value: true, unit: bool, note: 'L4-5: label probabilities conditional on the screen (screen conf 1 inside), output conf = p_label x screen conf'}
     precedence_margin: {value: 0.15, unit: '1'}
+    unlabelled_move_p_none: {value: 0.5, unit: '1', status: placeholder, note: 'audit MO-04: probability of none when the screener left the screen spot by >= screen_frame.first_move_m and no label fired. 0.5 = not known (no labelled film yet); with p_screen 1.0 the row falls below review_below 0.6. To be fitted on R-ST-10 labels as P(no named action | moved, no detector fired).'}
     ghost_never_set_min: {value: 0.5, unit: '1'}
     gap_check_before_s: {value: 0.5, unit: s}
     ghost_match_s: {value: 1.0, unit: s}
   min_duration_s: null
-  outputs: label, top1, screener_action_after, screener_action_parent, precedence_label, p_label, label_2, p_label_2, margin, probs,
+  outputs: label, top1, screener_action_after, screener_action_parent, none_reason (held | short_move | unlabelled_move; null
+    when a label fired), spain_pop, ghost_share_of (slip_to_arc | pop_arc | pop_mid when the ghost label is the never-set
+    share of that test; null otherwise), r_at_window_end, precedence_label, p_label, label_2, p_label_2, margin, probs,
     ctg_compat_label, synergy_compat, frame attrs
   confidence: conf = product of the item's test probabilities (window_conf of a per-frame Phi(margin / sigma) for per-frame
     conditions, Phi(margin / sigma) for point tests; sigma from the smoother covariance x K_CAL) x edge_factor(t0) x gap_factor(window)
     (MP-16) x the input screen's conf when there is one.
   noise: Labels flip near band edges and timing edges; these show up as low margins, not hard errors.
   conflicts_resolved:
-  - 'E6: slip owns every early release; short_roll and pop_arc need post_use, so no branch is unreachable.'
+  - 'E6: slip owns the early releases it accepts (rimward, onset gate, rim or pocket in its window). Until 0.3.3 this line
+    said no branch was unreachable; four were (audit MO-04, probe grid of timing x destination x first move, 5 seeds):
+    early x mid-range, early x lateral first move x arc, early x pocket below the slip gate, and a never-set release
+    whose ghost detector did not fire. Each now has one label (rule text above); what has none is none with a reason.'
   - 'screens.yaml enum: slip_to_arc, crash, move_to_screen, roll_into_post are sub-labels of screener_action_after with a
     base parent each (owner decision 25 Oct, D3; screens.yaml screen_record_schema and sub_label_parent here); ''replace''
     pinned to the screener-level sink-then-pop.'
@@ -1520,6 +1596,7 @@ items:
     supports: enum at line 608
   status: proposal
   detector: detect_screener_post_action
+  owns_kind: screener_post_action
 - id: double_screen_assignment
   level: rule
   name: Double / stack screens
@@ -1684,7 +1761,7 @@ items:
   status: proposal
   detector: detect_coverage_context
   needs_data: defense family coverage events (not produced from this module)
-- id: box_out
+- id: big_box_out
   level: action
   name: Box-out / tip-out by a big
   aliases:
@@ -1705,7 +1782,9 @@ items:
   - Missing item 'box-out or tip-out' (check).
   sources: []
   status: proposal
-  detector: detect_box_out
+  detector: detect_big_box_out
+  variant_of: defense.box_out
+  differs: 'Id big_box_out (was box_out until 0.3.2; defense.box_out owns the kind box_out and detects it from XY). This item is the pose-based box-out / tip-out by a big; it needs data and emits nothing.'
   needs_data: pose keypoints (orientation, contact) and ball height
 - id: lob_ball_height
   level: action
@@ -1716,8 +1795,9 @@ items:
   actors: passer, receiver
   t0: pass release frame
   rule: |-
-    A lob is a pass whose apex is >= 3.5 m. Needs ball z; lob_catch_proxy is the XY substitute.
-  params: {}
+    A lob is a pass whose apex is >= apex_min_m (3.5 m, the ball_actions.lob_pass number, R-ST-26). Needs ball z; lob_catch_proxy is the XY substitute.
+  params:
+    apex_min_m: {value: 3.5, unit: m, same_as: ball_actions.lob_pass.apex_min_m}
   min_duration_s: null
   outputs: apex_m
   confidence: conf = product of the item's test probabilities (window_conf of a per-frame Phi(margin / sigma) for per-frame
@@ -1734,9 +1814,12 @@ items:
   needs_data: ball height (z)
 open_questions:
 # The short-roll catch, ghost vs slip_to_arc and screens-enum questions were decided on 25 Oct (changes_decisions_oct25 D3).
-- T_roll / T_pop travel speeds (2.5 m/s) need fitting on MSU/UConn film; no published NCAA roll-speed distribution found.
+- 'Travel speeds of the distance-scaled windows need fitting on MSU/UConn film: T_roll 2.0 m/s (roll), T_pop 2.5 m/s (pop_arc, slip_to_arc, spain_pop; also seal and roll_into_post), slip 3.0 m/s. No published NCAA roll-speed distribution found.'
 - Dwell calibration (split 0.4 s measured, lag 0.1 s) is for sigma_p 0.3; at 0.5 quick/slow is unresolvable in sim.
-- Defender-relative outputs (behind_def, seal, 4-on-3) need the matchup model; they use nearest-defender proxies here.
+- 'D_s and D_h of a screen come from the screens event since 0.3.4 (audit MO-01). The other defender-relative outputs (the sealed defender of seal and roll_into_post, 4-on-3, the handler''s defender of the free-standing ghost) still use nearest-defender proxies; they need defense.matchup through the event lattice (audit MD-02).'
+- 'Audit batch of 11 Nov, for the owner. (1) The Spain back-screener''s pop is written on its row as pop_arc with spain_pop = true. Should spain_pop be a fifth sub-label (parent pop_arc) of screens screener_action_after? Recommendation: no, keep pop_arc + flag; the D3 set of four sub-labels stays as decided. (2) unlabelled_move_p_none 0.5 is a placeholder: what a row says when the screener left and did nothing this family names. Recommendation: keep none + none_reason + p 0.5 (below review_below) until R-ST-10 labels give the rate. (3) An off-ball screener who leaves outward after his screen has no label unless it is a Spain (L4-1 took pops off off-ball screens: 19 of 64 real ones had carried a pop). Recommendation: leave as is until labelled film shows which of them coaches name. (4) A never-set screener whom the handler used and who then goes to the rim is roll / short_roll with release_timing never_set (4 events in 3 NBA games); one who leaves outward is ghost (D3). Recommendation: keep; for rimward exits never-set stays an attribute, as slip_type ghost_in already is. Evidence for (2) and (3), 3 NBA games: 77 of 163 screen rows are unlabelled moves (36 of 107 on-ball, 39 of 50 off-ball, 2 of 6 handoff); see changes_audit_nov11 MO-04-NONE-HAS-A-REASON.'
+- 'Tracked, not changed (audit MO-01 scope): at a screen of the screens family this family still takes its own reading of the set (t_set, dwell, never_set), of P_s and of t_use, next to stop / dwell_s / P_s / t_h on the screens row. Measured differences are in changes_audit_nov11 MO-01. One reading needs the event lattice (audit MD-02).'
+- 'Audit batch of 11 Nov (owner question, also in ownership.yaml): big_rim_run, big_post_up and screener_set_state repeat, with their own gates, what transition.rim_run, ball_actions.post_up and screens.screen_set own. Recommendation: at freeze exit read the owner events through the event lattice (audit MD-02) and keep here only what this family adds (first big down among the listed bigs, the post-up subtype, the set dwell).'
 changes_loop1:
 - id: B1
   what: roll_and_replace shape window anchored to the roll's completion (first frame r <= rim_r) for shape_len_s 0.4 s;
@@ -2119,3 +2202,161 @@ changes_decisions_oct25:
     screener_action_parent; three open questions closed.'
   why: Owner decisions of 25 Oct.
   evidence: test_changes_decisions_oct25_recorded.
+changes_audit_nov11:
+# Foundation audit of 11 Nov 2026, batch "one owner per event kind across the eight families" (findings MB-04, MO-05,
+# MO-06, MO-08 touch this file). The cross-family table is config/movement_grammar/ownership.yaml.
+- id: MO-05-RIM-RUN
+  what: 'Item and kind rim_run renamed big_rim_run (detector detect_big_rim_run; variant_of transition.rim_run). start_r_own,
+    end_r, net_dy_m, mean_abs_x_m, v_frac, after_ball_s and the repo flag numbers are locked to the owner by same_as
+    (values unchanged: 4.0 m, 2.5 m, 18.0 m, 3.0 m, 0.80, 1.0 s, 5.5 m/s for 2.0 s).'
+  why: 'Three families emitted the kind rim_run with three rules, so a merged reader got up to three events per run. The
+    transition item is canonical and owns the kind; this one is the first-big-down view (listed bigs, own v_peak).'
+  evidence: 'test_audit_variant_kinds_and_owners (fails on 0.3.2); test_rim_run updated to the new kind. Real data (3
+    SportVU games, 194 chunks, 6855 s, clean, sigma told 0.15, team_ends, screens -> bigs; before = the previous
+    commit, after = this change): 27 kinds, every rate identical; rim_run 14.3 -> big_rim_run 14.3, post_up 5.5 ->
+    big_post_up 5.5, screen_set 60.5 -> screener_set_state 60.5 per 48.'
+- id: MB-04-POST-AND-IDS
+  what: 'post_seal is owned here (owns_kind; the ball_actions behind-only seal is ba_post_seal). post_up renamed
+    big_post_up (variant_of ball_actions.post_up, detector detect_big_post_up). The needs-data stub box_out renamed
+    big_box_out (defense.box_out owns box_out). The kind of screener_set_state is screener_set_state, not screen_set
+    (screen_set is the screens SET row). screen_frame stays here as the post-action frame; the screens notation item that
+    shared the id is screen_geometry_frame.'
+  why: 'The same item id or kind was defined in two families with different rules. Evidence for the owners: bigs
+    post_seal P/R at sigma_p 0.2 / 0.3 / 0.5 is 1.00/1.00, 0.90/0.93, 0.71/0.68 (changes_loop2 B13) against a
+    ball_actions recall of 0.45 at 0.5; owner decision 23 Oct makes the Synergy-style post touch of ball_actions the
+    canonical post-up. Real data, 11 Nov, 3 games: post_seal 28.6 per 48 here against 1.7 for the ball_actions
+    behind-only seal; post_up 23.9 per 48 in ball_actions against 5.5 here.'
+  evidence: 'test_audit_variant_kinds_and_owners; test_post_up, test_l4_2 and test_screener_set_state updated to the new
+    kinds; tests/movement/test_ownership.py.'
+- id: MO-06-POST-ACTION-OWNER
+  what: 'screener_post_action carries owns_kind. The screens quick view is scr_post_action and its 2.0 m flag is
+    deep_roll_f54; deep_roll (r_min <= ra_r 1.27 m) is this family''s flag only.'
+  why: 'Two detectors emitted screener_post_action; deep_roll meant 2.0 m in one and 1.27 m in the other.'
+  evidence: 'tests/movement/test_screens.py::test_audit_owned_kinds_and_quick_view; no change to this family''s output.'
+- id: MO-08-LOB-APEX
+  what: 'lob_ball_height gets the param apex_min_m 3.5 m, read from ball_actions.lob_pass.apex_min_m (same_as). No
+    detector reads it (the item needs ball z).'
+  why: 'The apex threshold was 3.6 m in cuts and 3.5 m here and in R-ST-26.'
+  evidence: 'tests/movement/test_ownership.py::test_same_as_locks_hold; test_audit_variant_kinds_and_owners.'
+- id: version
+  what: 'version 0.3.2 -> 0.3.3, date 2026-11-11; top-level key ownership.'
+  why: 'Three item ids and four kinds changed.'
+  evidence: test_audit_nov11_changes_recorded.
+# Batch "screens, cuts, bigs" of the same audit (findings MO-01, MO-02, MO-04, MO-07, MO-09, MO-10 touch this file).
+# Lead's rule for the batch: this family consumes the screens family's output (screener, user, screener's defender,
+# screen moment) and does not re-derive it; every screener action after a screen lands in exactly one label; none with
+# probability 1.0 is right only when nothing happened. Real data = 3 SportVU games, 194 chunks, 6855 s, clean, sigma told
+# 0.15, team_ends, realdata.py screens -> bigs (163 screen rows: 107 on-ball, 50 off-ball, 6 handoff); before = the files
+# at the start of this batch, after = this change, same named_spots; event dumps compared (aggregates only).
+- id: MO-01-READ-THE-SCREENS-EVENT
+  what: 'screen_frame reads D_s and D_h from the input screen event as the screens family writes it: D_s = attrs
+    screener_defender, D_h = actors defender (the older hand-label keys actors screener_defender / user_defender are
+    still read). The nearest-defender proxy fills only a defender the event does not name, never with the other
+    one; with neither named it takes the pair of two different defenders with the smallest summed distance. New frame
+    attrs screener_defender_source, user_defender_source (screen_event | nearest_proxy) and t_su_min. input_contract
+    rewritten: the input is the screens event, read as emitted. ownership.yaml concepts.screen_row.'
+  why: 'The contract asked for actors screener_defender / user_defender; the screens family writes actors defender (D_u)
+    and attrs screener_defender (D_s). bigs found neither key and took, for each role alone, the nearest defender; a
+    screen is set on the user''s defender, so he is also the nearest defender of the screener. behind_def, the seal role,
+    the roll_into_post switch flag and every frame''s screener_defender were computed against the wrong man. No test saw
+    it: every test built its input screen by hand.'
+  evidence: 'Synthetic (auditor probe, screens.detect_screen output of high_pnr, high_pnr_under, pnr_switch, side_step_up,
+    drag, seeds 7 and 1): bigs D_s equal to the screens D_s on 2 of 10 before (behind_def fired against the handler''s
+    defender in 5 runs and missed 1 true case), 10 of 10 after; with seeds 2 and 3 added 19 of 19. Proxy alone
+    (defenders stripped from the event): 18 of 19. Real data: before, bigs D_s equal to the screens D_s on 38 of 163
+    rows (17 of 107 on-ball) and D_s = D_h on 126; after, 144 rows read from the event, 19 rows where the screens
+    event names no D_s filled by the proxy, D_s = D_h on 0. behind_def 32 -> 9 events (13.4 -> 3.8 per 48): 25 were
+    against a defender who is not the screener''s, 2 are new, 4 of the 7 on the same screen changed defender.
+    seal.defender_role help -> screener_defender on 1 of 2 events; roll_into_post.switch_flag false -> true on its 1
+    event; slip.touch unchanged (3 false, 2 true). Tests test_audit_mo01_bigs_reads_the_screens_event (fails on 0.3.3),
+    test_audit_mo01_proxy_only_for_a_missing_defender. Tracked, not changed (this family''s own readings next to the
+    screens row, same 163 rows): never_set on 19 of 107 on-ball rows (0 off-ball), held on 4; |P_s here - P_s on the
+    row| median 0.03 m, p90 0.27 m, above 0.5 m on 7; |t_use here - t_h on the row| median 0.10 s, p90 0.33 s, above
+    0.3 s on 20 of 151.'
+- id: MO-02-SPAIN-POP-FROM-SPAIN-PNR
+  what: 'spain_pop finds the Spain back screen through the screens spain_pnr event in the input list (back_screener,
+    screener, back_screen_t0; conf carries its p_ball_screen); attrs spain_source and p_ball_screen. The hand-label key
+    screen_type = spain is still read. On the back screen''s row screener_post_action takes the spain_pop event as the
+    candidate for pop_arc and writes spain_pop = true. realdata.py passes spain_pnr events to this family with the screen
+    rows. input_contract.spain_pnr added.'
+  why: 'spain_pop waited for a screen event with attrs screen_type = spain. No screens detector writes that key; the
+    screens family records Spain as the event spain_pnr. The back-screener''s pop, the third action that makes the play,
+    was stored as none with p 1.0 whenever the two families ran together.'
+  evidence: 'Scene spain (screens test library), seeds 7, 1, 2, 3, 4, 5, input = screens.detect_screen +
+    detect_spain_pnr: spain_pop 0 of 6 before, 6 of 6 after; back-screener row none (p 1.0) -> pop_arc with spain_pop
+    (p 0.50-0.87: p_ball_screen of the simulated ball screen is 0.5 on 4 seeds, and 3 of those rows are stored as
+    ambiguous:pop_arc|none at p 0.498-0.50); roller row roll, unchanged. Real data: no spain_pnr event in the 3 games,
+    spain_pop 0 before and after. Tests test_audit_mo02_spain_pop_from_the_screens_output (fails on 0.3.3), test_spain_pop
+    (hand label, unchanged), tests/movement/test_screens.py::test_audit_mo02_spain_pnr_names_its_screens.'
+- id: MO-04-ONE-LABEL-PER-ACTION
+  what: 'The release timing and the first move no longer bar a destination. (1) pop_mid takes any release timing (attr
+    early_release). (2) slip_to_arc takes a lateral first move as well as an outward one. (3) short_roll takes a release
+    before the use when slip does not take it (new param early_without_slip_gate, same_as roll). (4) roll and short_roll
+    take a release before the use whenever slip does not take it: slip''s onset gate fails (L4-6, as before) or the gate
+    passes and neither slip destination is reached in slip''s window; a never_set release counts by its own timing
+    (before 0.3.4 roll took only release_timing early with a failed gate). (5) pop_arc takes a never_set release after
+    the use. (6) Outward exits are split by D3 (ghost = never set): pop_arc, pop_mid and slip_to_arc carry the set share
+    1 - p_never_set; on the row the never-set share of the same test is the candidate for ghost (attr ghost_share_of);
+    the near-tie guard ghost_never_set_min covers the three outward labels as it covered slip. Attr early_release on
+    roll, short_roll and pop_mid.'
+  why: 'conflicts_resolved said "slip owns every early release ... so no branch is unreachable". Slip takes only a
+    rimward release that passes its 2.0 m/s gate and reaches the rim or stops in the pocket inside its window. A
+    screener who left 0.1-0.5 s before the use and popped to the elbow, stepped sideways before going to the arc,
+    walked to the pocket, or started fast and finished slowly had no label, and the row said none with p 1.0. The
+    never-set share that slip_to_arc gave away went nowhere unless the free-standing ghost detector fired.'
+  evidence: 'Auditor probe (3 seeds each): early pop to mid-range none (p 1.0) 3 of 3 -> pop_mid p 0.945 / 1.0 / 0.998;
+    early lateral step then arc none 3 of 3 -> ghost, ghost (read never_set), slip_to_arc (read early). Probe grid of
+    11 destinations x 2 release timings x 5 seeds (110 runs, sigma_p 0.3): rows that read none although the screener
+    left the screen spot 29 before (all p 1.0), 4 after (all p 0.5, threshold-edge scenes). Fast start, slow finish (8
+    seeds): none on the seeds slip does not take -> roll 6, slip 2. Real data, 163 rows: 157 labels unchanged; none ->
+    ghost 3 (never-set screeners who left for the arc after the use), none -> roll 1, none -> slip_to_arc 1 (lateral
+    first move), move_to_screen -> short_roll 1. Events: roll 40 -> 42, short_roll 13 -> 15 (the 4 new ones are
+    never_set releases), slip_to_arc 1 -> 2, pop_mid 1 -> 1, pop_arc 7 -> 11 (the 4 new ones are never-set screeners
+    with p_never_set 0.71-0.99, so their conf is the small set share and their rows read ghost); conf of 1 pop_arc
+    and 1 pop_mid on a touch set falls by its never-set share (0.38, 0.20). Tests
+    test_audit_mo04_early_release_pops_have_a_label, test_audit_mo04_set_and_never_set_shares_add_up,
+    test_audit_mo04_early_release_to_the_pocket_is_a_short_roll,
+    test_audit_mo04_early_release_slip_does_not_take_is_a_roll,
+    test_audit_mo04_every_destination_has_one_label_at_either_timing (all fail on 0.3.3).'
+- id: MO-04-NONE-HAS-A-REASON
+  what: 'A none row carries none_reason: held (never released), short_move (released, never first_move_m from P_s),
+    unlabelled_move (left P_s by >= first_move_m, no label fired). held and short_move keep p 1.0. unlabelled_move gets
+    p(none) = unlabelled_move_p_none (new param, 0.5, placeholder); the rest is stored in probs under unlabelled_move.
+    New attr r_at_window_end on every row.'
+  why: 'p(none) was the product of (1 - conf) over the labels that fired, so with no label it was 1.0 whatever the
+    screener did. none with p 1.0 is right only when nothing happened; a row that says so about a screener who ran
+    6 m is wrong at full confidence and cannot be told from a held screen.'
+  evidence: 'Real data: none rows 91 before, all p 1.0; 86 after: held 4 and short_move 5 at p 1.0, unlabelled_move 77
+    at p 0.5 (36 of 107 on-ball rows, 39 of 50 off-ball, 2 of 6 handoff). On-ball unlabelled moves by first move and
+    radius at the end of the window: rimward 18 (rim 1, pocket 8, 6.0-6.6 m 1, beyond 6.6 m 8), lateral 12 (rim 3,
+    pocket 7, other 2), outward 6 (arc 5). Median conf of a row 0.54 -> 0.44. Synthetic: holding screener none /
+    held / 1.0; late walk-in none / unlabelled_move / 0.5; off-ball screener who leaves for the arc none /
+    unlabelled_move / 0.5. Test test_audit_mo04_none_with_p_1_only_when_nothing_happened (fails on 0.3.3). 0.5 has no
+    data behind it: open_questions.'
+- id: MO-07-ENUM-WRITERS
+  what: 'No change in this file. The screens enum screener_action_after lost touch and fake_other (screens.yaml 0.6.5):
+    its 13 values are now exactly the 12 labels of PRECEDENCE plus none, all written here.'
+  why: 'Two enum values had no writer; this family is the writer of the column.'
+  evidence: 'tests/movement/test_screens.py::test_audit_mo07_every_enum_value_has_a_writer; test_d3_screens_enum_matches_bigs
+    unchanged and passing (the D3 sub-label map is untouched).'
+- id: MO-09-SCREEN-MOMENT-TEXT
+  what: 'Text only. input_contract and screen_frame say t0 = t_s of screens.screen_moment (R-ST-20: minimum
+    screener-defender distance nearest the use); the minimum screener-user distance (McQueen 2014, offense A3) is
+    t_su_min, copied to the frame attrs. The note that the timing windows were calibrated at t_su_min is in the contract.'
+  why: 'The contract defined t0 as the minimum screener-user distance and cited R-ST-20 for it; R-ST-20 and the
+    supplying family say screener-defender. Every window of this family is stated relative to t0.'
+  evidence: 'Simulated ball screens: t_s = t_su_min on 10 of 10. Real data: t_s = t_su_min on 102 of 107 on-ball rows
+    (largest gap 0.20 s), 44 of 50 off-ball (0.27 s), 4 of 6 handoff (0.30 s); no row beyond the 0.3 s tolerance of
+    the tests. Test test_audit_mo09_mo10_contract_and_question_text (fails on 0.3.3).'
+- id: MO-10-TRAVEL-SPEED-TEXT
+  what: 'Text only. The open question on travel speeds names the parameters: T_roll 2.0 m/s, T_pop 2.5 m/s, slip 3.0 m/s.'
+  why: 'It said "T_roll / T_pop travel speeds (2.5 m/s)"; roll.travel_mps has been 2.0 since loop 1 (B3), slip is 3.0.
+    The question drives the film fitting.'
+  evidence: 'test_audit_mo09_mo10_contract_and_question_text reads the three numbers from the params.'
+- id: version-0.3.4
+  what: 'version 0.3.3 -> 0.3.4, date 2026-11-11. New params short_roll.early_without_slip_gate,
+    screener_post_action.unlabelled_move_p_none; new attrs screener_defender_source, user_defender_source, t_su_min
+    (frame), early_release (roll, short_roll, pop_mid), spain_source, p_ball_screen (spain_pop), none_reason, spain_pop,
+    ghost_share_of, r_at_window_end (screener_post_action).'
+  why: 'Audit batch "screens, cuts, bigs".'
+  evidence: 'test_audit_nov11_changes_recorded; tests/movement/test_bigs.py 162 -> 180 tests.'

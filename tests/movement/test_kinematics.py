@@ -255,7 +255,7 @@ def none_of(events, player=None, near_s=None):
 # --------------------------------------------------------------------------------------
 def test_yaml_and_registry_consistent():
     doc = yaml.safe_load(K.YAML_PATH.read_text())
-    assert doc["family"] == "kinematics" and doc["version"] == "0.5.2"
+    assert doc["family"] == "kinematics" and doc["version"] == "0.5.4"  # 0.5.3 / 0.5.4: changes_audit_nov11 (no rule change)
     for it in doc["items"]:
         for key in ("id", "level", "name", "aliases", "actors", "t0", "rule", "params", "min_duration_s", "outputs",
                     "confidence", "noise_notes", "conflicts_resolved", "sources", "status"):
@@ -1473,7 +1473,7 @@ def test_kin5_changes_recorded():
     assert {"KIN5-OOB", "KIN5-BRIDGE", "KIN5-FRAME", "KIN5-BALLZ", "KIN5-EFFORT-NOT-KEPT", "KIN5-FRAME-REMEASURE", "KIN5-BALLZ-NAN"} <= ids
     for c in doc["changes_loop5"]:
         assert c["what"] and c["why"] and c["evidence"]
-    assert doc["version"] == "0.5.2" and doc["scheme_version"] == "kin-0.5.2"  # D1 (changes_decisions_oct25)
+    assert doc["version"] in ("0.5.2", "0.5.3", "0.5.4") and doc["scheme_version"] == "kin-0.5.2"  # D1 (changes_decisions_oct25)
     assert K.PARAMS["jump"]["ball_z_path"] is False  # XY is the default path
 
 
@@ -1528,3 +1528,99 @@ def test_d1_decision_recorded():
     for c in doc["changes_decisions_oct25"]:
         assert c["what"] and c["why"] and c["evidence"]
     assert K.PARAMS["high_speed"]["abstain_unresolvable"] is True
+
+
+# --------------------------------------------------------------------------------------
+# Foundation audit 11 Nov 2026 (changes_audit_nov11): ownership reference
+# --------------------------------------------------------------------------------------
+def test_audit_ownership_reference():
+    """This family references the cross-family ownership table and every kind it emits is registered to it."""
+    doc = yaml.safe_load(K.YAML_PATH.read_text())
+    assert doc["ownership"].startswith("config/movement_grammar/ownership.yaml") and doc["scheme_version"] == "kin-0.5.2"
+    # id set updated for the second audit batch (kinematics, ball actions, transition), version 0.5.4
+    assert {c["id"] for c in doc["changes_audit_nov11"]} == {
+        "OWNERSHIP-REFERENCE", "version", "MB-05-measurement-rules", "MB-02-time-base", "MB-06-stand-run-check-text",
+        "MB-07-stale-numbers-in-text", "MB-13-review-threshold", "version-0.5.4"}
+    assert all(c["what"] and c["why"] and c["evidence"] for c in doc["changes_audit_nov11"])
+    own = mvlib.load_ownership(refresh=True)
+    mine = {k for k, f in own["kinds"].items() if f == "kinematics"}
+    assert {"walk", "jog", "run", "high_speed", "sprint", "start", "stop", "cod", "jump", "landing"} <= mine
+    assert mvlib.kind_owner("abstain_unresolvable:high_speed") == "kinematics"
+
+
+# --------------------------------------------------------------------------------------
+# Foundation audit 11 Nov 2026, batch "kinematics, ball actions, transition" (MB-02, MB-06, MB-07, MB-13)
+# --------------------------------------------------------------------------------------
+def _item(doc, iid):
+    return next(it for it in doc["items"] if it["id"] == iid)
+
+
+def test_audit_mb06_stand_rule_text_is_the_code_formula():
+    """MB-06: the canonical stand rule states the run check the reference code runs. P_run recomputed from the rule
+    text (sigma_run = mean sigma_speed / sqrt(max(1, span / corr_time)), bias-corrected v_run_c) equals
+    _run_check; the form the old text gave (k_cal sqrt(2 mean var_p) / span, no bias correction) does not, and is
+    named in the rule as rejected. Fails on 0.5.3 (the text held the rejected form)."""
+    doc = yaml.safe_load(K.YAML_PATH.read_text())
+    rule = _item(doc, "stand")["rule"]
+    assert "sigma_run = mean sigma_speed over the run / sqrt(max(1, span / corr_time))" in " ".join(rule.split())
+    assert "v_run_c = sqrt(max(v_run^2 - 2 sigma_run^2, 0))" in " ".join(rule.split())
+    assert "must not be built" in rule and "sigma_run = k_cal sqrt(2 mean var_p) / (duration - 0.2 s); the run is kept" not in rule
+    scene, _ = S_run_stop_stand()
+    k = scene.k("a")
+    st = K._cfg("stand", {})
+    f = K._F(k, st)
+    ev = [e for e in K.detect_stand(scene) if e.actors["player"] == "a"]
+    assert ev
+    for e in ev:
+        a, b = e.start, e.end
+        w = mvlib.frames(st["run_check_end_s"])
+        span = (b - a) * DT - w * DT
+        if span < w * DT:
+            continue
+        v_run = float(np.hypot(np.nanmean(k.x[b - w:b + 1]) - np.nanmean(k.x[a:a + w + 1]),
+                               np.nanmean(k.y[b - w:b + 1]) - np.nanmean(k.y[a:a + w + 1]))) / span
+        sigma_run = float(np.nanmean(f.sig[a:b + 1])) / np.sqrt(max(1.0, span / f.corr))
+        v_c = np.sqrt(max(v_run**2 - 2 * sigma_run**2, 0.0))
+        p_text = float(mvlib.phi((st["stand_speed"] - v_c) / sigma_run))
+        p_code, v_code = K._run_check(f, a, b, st)
+        assert p_code == pytest.approx(p_text, abs=1e-9) and v_code == pytest.approx(v_c, abs=1e-9)
+        sigma_old = mvlib.K_CAL * np.sqrt(2 * float(np.nanmean(k.var_p[a:b + 1]))) / span
+        p_old = float(mvlib.phi((st["stand_speed"] - v_run) / sigma_old))
+        assert abs(sigma_old - sigma_run) / sigma_run > 0.2, (sigma_old, sigma_run)  # the two forms are not the same rule
+        assert np.isfinite(p_old)
+
+
+def test_audit_mb07_text_names_the_parameters():
+    """MB-07: five rule / t0 sentences quoted a value their own param had replaced; they name the param now.
+    Fails on 0.5.3."""
+    doc = yaml.safe_load(K.YAML_PATH.read_text())
+    burst, hes, cod, curved = (_item(doc, i) for i in ("burst", "hesitation", "cod", "curved_run"))
+    assert "hinge_before_t20_s" in burst["t0"] and "20% level - 0.5 s" not in burst["t0"]
+    assert burst["params"]["hinge_before_t20_s"]["value"] == 0.25
+    assert "burst onset <= gap_max_s" in hes["rule"] and "<= 0.6 s" not in hes["rule"]
+    assert hes["params"]["gap_max_s"]["value"] == 0.7
+    assert "+-arc_apex_half_s" in cod["rule"] and "arc_uniform_ratio" in cod["rule"] and "+-0.15 s" not in cod["rule"]
+    assert (cod["params"]["arc_apex_half_s"]["value"], cod["params"]["arc_uniform_ratio"]["value"]) == (0.25, 0.45)
+    assert "+-gap_s" in cod["noise_notes"] and "+-0.1 s" not in cod["noise_notes"]
+    assert cod["params"]["gap_s"]["value"] == 0.25
+    assert "p_backdate" in curved["t0"] and "0.5" not in curved["t0"]
+    assert curved["params"]["p_backdate"]["value"] == 0.2
+
+
+def test_audit_mb13_review_threshold_is_a_grammar_choice():
+    doc = yaml.safe_load(K.YAML_PATH.read_text())
+    rb = doc["common"]["params"]["review_below"]
+    assert rb["value"] == 0.6 and rb["status"] == "proposal" and "gives no threshold" in rb["note"]
+    assert "requirements.md:587" not in K.YAML_PATH.read_text().split("\nchanges_loop1:")[0]
+
+
+def test_audit_mb02_durations_are_seconds():
+    """MB-02: no frame-count parameter; the counts the detector uses come from seconds at the input frame interval."""
+    doc = yaml.safe_load(K.YAML_PATH.read_text())
+    for blk in [doc["common"]["params"]] + [it.get("params") or {} for it in doc["items"]]:
+        for nm, pv in blk.items():
+            assert not str(pv.get("unit", "")).startswith("frames") and not nm.endswith("_frames"), nm
+    assert "MP-02" in doc["time_base"] and "59.94" in doc["time_base"]
+    assert K.COMMON["edge_min_s"] == mvlib.P("edge_zero_s") and mvlib.frames(K.COMMON["edge_min_s"]) == mvlib.EDGE_ZERO_FRAMES
+    assert mvlib.frames(K.PARAMS["plant_step"]["fit_half_s"]) * 2 + 1 == mvlib.frames(0.3) or DT != 1001 / 30000  # 9 frames at 29.97
+    assert K.PARAMS["defensive_slide"]["ball_dist_end_s"] == 0.1 and K.COMMON["hinge_min_s"] == 0.1

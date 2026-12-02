@@ -8,12 +8,16 @@ Frame and units: attacked-rim frame, metres, seconds, 29.97 fps (mvlib.DT). Sign
 mvlib.Kin.v_r is POSITIVE TOWARD THE RIM (rimward). The research text writes dr/dt (negative
 toward the rim); every gate here is written in the mvlib sign.
 
-Input contract (see YAML `input_contract`): screener post-actions take the screen moment as an
-mvlib.Event of kind 'screen' supplied by the caller (the screens family or a hand label), so this
-module never imports screens code:
-    Event(kind='screen', actors={'screener': id, 'user': id, ['screener_defender': id],
-          ['user_defender': id]}, t0=<frame of minimum smoothed screener-user distance>,
-          start, end, conf, attrs={'screen_class': 'ball'|'dho'|'off_ball', ['screen_type': ...]})
+Input contract (see YAML `input_contract`): the screener, the user, both defenders and the screen moment
+are READ from the screens family's 'screen' event (the owner of the kind); this module never imports
+screens code and never re-derives them (audit MO-01 / MO-09):
+    Event(kind='screen', actors={'screener': s, 'user': u, 'defender': D_u},
+          t0=t_s (screens.screen_moment, R-ST-20), start, end, conf,
+          attrs={'kind': 'on_ball'|'off_ball'|'handoff', 'screener_defender': D_s, 't_su_min': frame, ...})
+A hand label may use the same keys, or the older ones (actors 'screener_defender' / 'user_defender', attrs
+'screen_class' / 'screen_type'). Only a defender the input does not name is filled by the nearest-defender
+proxy, and the frame says so (screener_defender_source / user_defender_source). A Spain back screen is named
+by a screens 'spain_pnr' event in the same input list (actors back_screener / screener, attrs back_screen_t0).
 Other optional context events: kind 'fga' (t0 = release, actors {'shooter'}), kind
 'possession_change' (t0 = change frame). When they are absent, FGA is approximated from ball XY
 (ball_xy_proxy) and transition starts from the path itself.
@@ -42,6 +46,8 @@ for _p in (_HERE.parents[1], _HERE.parents[2] / "named_spots"):  # movement/ (mv
 import mvlib as M  # noqa: E402
 import spotlib  # noqa: E402
 from mvlib import DT, Event, edge_factor, frames, gap_factor, hysteresis, p_above, p_below, phi, window_conf  # noqa: E402
+
+Event = M.family_event("bigs")  # one owner per kind: config/movement_grammar/ownership.yaml
 
 GRAMMAR = _HERE.parents[4] / "config" / "movement_grammar" / "bigs.yaml"
 OWN_RIM_Y = 25.4508  # far rim (the team's own basket) in the attacked-rim frame (named_spots full_court)
@@ -447,15 +453,74 @@ def ball_xy(scene, t):
     return float("nan"), float("nan")
 
 
-def nearest_defender(scene, pid, a, b):
-    """Defender with the smallest mean distance to pid over [a, b] (and that distance)."""
+def nearest_defender(scene, pid, a, b, exclude=()):
+    """Defender (not in `exclude`) with the smallest mean distance to pid over [a, b] (and that distance)."""
     kp = scene.k(pid)
     best, bd = None, np.inf
     for d in scene.defense:
+        if d in exclude:
+            continue
         dd = np.nanmean(M.dist(kp, scene.k(d))[max(a, 0):b + 1]) if b >= a else np.nan
         if np.isfinite(dd) and dd < bd:
             best, bd = d, dd
     return best, bd
+
+
+def screen_defenders(scene, ev, s, h, a, b):
+    """(D_s, D_h, source of D_s, source of D_h) of an input screen (audit MO-01).
+
+    Read from the event: D_s = attrs 'screener_defender' (the screens family's key) or actors 'screener_defender'
+    (hand label); D_h = actors 'defender' (the screens family: the user's defender, the one the screen is set on) or
+    actors 'user_defender' (hand label). Source 'screen_event'.
+    Proxy (source 'nearest_proxy') only for a defender the input does not name: the nearest defender over [a, b] who is
+    not the other one. With neither named, the pair of two different defenders with the smallest summed distance; with
+    a single tracked defender both proxies name him (nothing tells them apart; synthetic scenes only). Before 0.3.4 the event keys of the screens family were not read
+    and each proxy was taken alone: at a ball screen the screen is set ON D_h, so he was also the nearest defender of
+    the screener and D_s = D_h on 8 of 10 simulated ball screens."""
+    ds = ev.actors.get("screener_defender") or ev.attrs.get("screener_defender")
+    dh = ev.actors.get("user_defender") or ev.actors.get("defender")
+    known = set(scene.defense)
+    ds, dh = (ds if ds in known else None), (dh if dh in known else None)
+    src_s, src_h = ("screen_event" if ds else None), ("screen_event" if dh else None)
+    if ds is None and dh is None:
+        best, cost = (None, None), np.inf
+        dist_s = {d: nearest_defender(scene, s, a, b, exclude=known - {d})[1] for d in known}
+        dist_h = {d: nearest_defender(scene, h, a, b, exclude=known - {d})[1] for d in known}
+        for d1 in sorted(known):
+            for d2 in sorted(known):
+                if d1 != d2 and np.isfinite(dist_s[d1] + dist_h[d2]) and dist_s[d1] + dist_h[d2] < cost:
+                    best, cost = (d1, d2), dist_s[d1] + dist_h[d2]
+        if best == (None, None):  # fewer than two defenders with valid frames: each proxy alone, as before 0.3.4
+            best = (nearest_defender(scene, s, a, b)[0], nearest_defender(scene, h, a, b)[0])
+        ds, dh = best
+        src_s, src_h = ("nearest_proxy" if ds else None), ("nearest_proxy" if dh else None)
+    elif ds is None:
+        ds = nearest_defender(scene, s, a, b, exclude=(dh,))[0]
+        src_s = "nearest_proxy" if ds else None
+    elif dh is None:
+        dh = nearest_defender(scene, h, a, b, exclude=(ds,))[0]
+        src_h = "nearest_proxy" if dh else None
+    return ds, dh, src_s, src_h
+
+
+def spain_back_screens(screens) -> dict:
+    """{(back screener, roller, back-screen frame): P(ball screen)} from the screens family's 'spain_pnr' events in the
+    input list (audit MO-02). The spain_pnr event is the record of the set; it names its back screen by the two
+    actors and attrs back_screen_t0, and carries the ball screen's own probability as p_ball_screen."""
+    out = {}
+    for e in screens or []:
+        if e.kind == "spain_pnr" and e.attrs.get("back_screen_t0") is not None:
+            key = (e.actors.get("back_screener"), e.actors.get("screener"), int(e.attrs["back_screen_t0"]))
+            out[key] = max(out.get(key, 0.0), float(e.attrs.get("p_ball_screen", e.conf)))
+    return out
+
+
+def spain_factor(ev, spain: dict):
+    """None when the input screen is not a Spain back screen; else the factor its pop's conf carries: P(ball screen)
+    from the screens spain_pnr event, or 1.0 for a hand label (attrs screen_type 'spain')."""
+    if ev.attrs.get("screen_type") == "spain":
+        return 1.0
+    return spain.get((ev.actors.get("screener"), ev.actors.get("user"), int(ev.t0)))
 
 
 # --------------------------------------------------------------------------------------
@@ -604,13 +669,13 @@ def _screen_frame(scene, ev, overrides):
         if t_fm is not None:
             c = (ks.r[t_fm] - r0) / max(dist_ps[t_fm], 1e-6)
             first_move = "rimward" if c <= -P["first_move_cos"] else ("outward" if c >= P["first_move_cos"] else "lateral")
-    D_s = ev.actors.get("screener_defender") or nearest_defender(scene, s, t0 - frames(P["defender_window_s"]), t0)[0]
-    D_h = ev.actors.get("user_defender") or nearest_defender(scene, h, t0 - frames(P["defender_window_s"]), t0)[0]
+    D_s, D_h, src_s, src_h = screen_defenders(scene, ev, s, h, t0 - frames(P["defender_window_s"]), t0)
     a, b = max(0, t0 - frames(P["drag_from_s"])), max(0, t0 - frames(P["drag_to_s"]))
     drag = bool(np.nanmean(-ks.vy[a:b + 1]) >= P["drag_speed_mps"]) if b > a else False
     return ScreenFrame(ev, s, h, cls, t0, px, py, r0, t_set, set_end, dwell, never_set, min_sl, t_rel, t_use,
                        use_fallback, release, p_early, p_slow, first_move, t_fm, w_end, D_s, D_h, drag,
-                       dict(early=early, p_never_set=round(p_never, 3)))
+                       dict(early=early, p_never_set=round(p_never, 3), screener_defender_source=src_s,
+                            user_defender_source=src_h, t_su_min=ev.attrs.get("t_su_min")))
 
 
 def _frame_attrs(f: ScreenFrame) -> dict:
@@ -655,7 +720,8 @@ def detect_screener_set_state(scene, screens=None, **params_):
         if f.set_end == f.t_set:  # touch set (speed minimum only): confidence from the long-support speed
             pst = float(p_below(f.min_speed, P["never_set_speed_mps"], Pf["never_set_sigma_mps"]))
         conf = _conf(k, [pst], a, a, b, ev.conf)
-        out.append(Event("screen_set", {"screener": f.s, "user": f.h}, a, a, b, conf,
+        # kind = the item id (audit MB-04: screen_set is the screens family's SET row)
+        out.append(Event("screener_set_state", {"screener": f.s, "user": f.h}, a, a, b, conf,
                          dict(dwell_s=round(f.dwell_s, 3), p_slow=round(f.p_slow, 3), touch_set=(f.set_end == f.t_set),
                               moving_screen_candidate=bool(f.min_speed >= P["moving_screen_mps"] and f.dwell_s < P["moving_screen_dwell_s"]))))
     return out
@@ -890,14 +956,49 @@ def _roll_start(scene, f, P):
     return gate_onset(k.v_r, P["v_r_gate_mps"], frames(P["gate_window_s"]) + 1, lo, hi)
 
 
-def _slip_onset(k, f):
-    """L4-6: slip's onset gate (a 0.5 s window starting in [t_rel - onset_before_s, t_rel + onset_after_s] with mean v_r
-    >= slip v_r_gate_mps). An 'early' release WITHOUT it is not a slip (the screener left a few frames before the use
-    but accelerated like a roller), so roll accepts it."""
-    Ps = params("slip")
-    a, _ = gate_onset(k.v_r, Ps["v_r_gate_mps"], frames(Ps["gate_window_s"]) + 1, f.t_rel - frames(Ps["onset_before_s"]),
-                      f.t_rel + frames(Ps["onset_after_s"]))
-    return a
+def _slip_path(scene, f, P):
+    """Slip's own test on a frame released before the use: the onset gate (a 0.5 s window starting in [t_rel -
+    onset_before_s, t_rel + onset_after_s] with mean v_r >= v_r_gate_mps), then the rim (r <= rim_end_r inside T) or a
+    pocket stop. Returns (gate window start, gate mean v_r, completion frame, destination) or None.
+    L4-6 / audit MO-04: a release before the use that slip does not take (no onset gate, or the gate without either
+    destination) is not left without a label: roll and short_roll judge it with their own tests."""
+    k = scene.k(f.s)
+    lo, hi = f.t_rel - frames(P["onset_before_s"]), f.t_rel + frames(P["onset_after_s"])
+    a, vr_mean = gate_onset(k.v_r, P["v_r_gate_mps"], frames(P["gate_window_s"]) + 1, lo, hi)
+    if a is None:
+        return None
+    T = _roll_window(P, f.r0)
+    end = min(scene.n - 1, f.t_rel + frames(T))
+    comp = _first(np.nan_to_num(k.r <= P["rim_end_r"], nan=False).astype(bool), a, end)
+    if comp is not None:
+        return a, vr_mean, comp, "rim"
+    slow = speed_long(k, P) < P["stop_speed_mps"]
+    band = np.nan_to_num((k.r > P["rim_r"]) & (k.r <= P["pocket_r_max"]), nan=False).astype(bool)
+    c = slow & band
+    c[:a] = False
+    # B5 (same fix as short_roll): the pocket stop must start by the window end, it may run past it
+    c[min(scene.n, end + frames(P["stop_min_s"]) + 1 + frames(P["support_long_s"]) // 2):] = False
+    iv = [(x, y) for x, y in hysteresis(c, c, P["stop_min_s"], 2) if x <= end]
+    if not iv:
+        return None
+    return a, vr_mean, iv[0][0], "pocket"
+
+
+def _before_use(f) -> bool:
+    """Release-timing class of a released screener (audit MO-04): True = he left before the user used the screen
+    (release_timing early, or never_set with an early t_rel), False = after the use (post_use, or never_set with a
+    late t_rel). The class only chooses between sibling labels (slip / roll, slip / short_roll, slip_to_arc / pop_arc);
+    it never bars a destination."""
+    return bool(f.attrs["early"])
+
+
+def _roll_family_ok(scene, f, P) -> bool:
+    """Timing gate shared by roll and short_roll: after the use, or before it when slip does not take the release
+    (L4-6: the screener left early but did not accelerate like a slipper; audit MO-04: or he did and reached neither
+    of slip's destinations in slip's window)."""
+    if f.t_rel is None:
+        return False
+    return (not _before_use(f)) or bool(P["early_without_slip_gate"] and _slip_path(scene, f, params("slip")) is None)
 
 
 @_nonzero
@@ -911,7 +1012,7 @@ def detect_roll(scene, screens=None, **params_):
         if f is None or f.first_move != "rimward":
             continue
         k = scene.k(f.s)
-        if f.release != "post_use" and not (P["early_without_slip_gate"] and f.release == "early" and _slip_onset(k, f) is None):
+        if not _roll_family_ok(scene, f, P):
             continue
         a, vr_mean = _roll_start(scene, f, P)
         if a is None:
@@ -952,7 +1053,7 @@ def detect_roll(scene, screens=None, **params_):
                               T_roll_s=round(T, 2), r_min=round(rmin, 2), mean_v_r_gate=round(vr_mean, 2),
                               peak_speed=round(float(np.nanmax(k.speed[a:comp + 1])), 2),
                               deep_roll=bool(rmin <= P["ra_r"]), ctg_roll_compat=bool(rmin <= P["ctg_roll_r"]),
-                              **_frame_attrs(f))))
+                              early_release=_before_use(f), **_frame_attrs(f))))
     return out
 
 
@@ -966,14 +1067,17 @@ def _no_rimward_run(k, a, b, P):
 
 @_nonzero
 def detect_short_roll(scene, screens=None, **params_):
-    """Short roll: post-use rimward release that stops or catches in the pocket band (2.5, 6.0], never r <= 2.5."""
+    """Short roll: rimward release (after the use, or before it when slip does not take it) that stops or catches in the
+    pocket band (2.5, 6.0], never r <= 2.5."""
     P = params("short_roll", params_)
     out = []
     for ev in _screens(screens, ("ball", "dho")):
         f = screen_frame(scene, ev, **params_)
-        if f is None or f.release != "post_use" or f.first_move != "rimward":
+        if f is None or f.first_move != "rimward":
             continue
         k = scene.k(f.s)
+        if not _roll_family_ok(scene, f, P):
+            continue
         end = min(scene.n - 1, f.t0 + frames(P["window_s"]))
         variant, tf = None, None
         sl = speed_long(k, P)
@@ -1023,7 +1127,7 @@ def detect_short_roll(scene, screens=None, **params_):
                               t_minus_t0_s=round((tf - f.t0) * DT, 2), r_min=round(rmin, 2),
                               in_short_roll_zone=in_spot("short_roll_zone", x, y), short_roll_pocket=in_spot("short_roll_pocket", x, y),
                               strict=bool(P["strict_r_min"] <= _r(x, y) <= P["strict_r_max"]),
-                              trap_context=_trap(scene, f, P), **_frame_attrs(f))))
+                              early_release=_before_use(f), trap_context=_trap(scene, f, P), **_frame_attrs(f))))
     return out
 
 
@@ -1084,14 +1188,27 @@ def _peak_after(scene, arr, P, arr_vals):
     return float(seg[i]), arr + i
 
 
+def _share(f, never_set: bool) -> float:
+    """Share of an outward exit (to the arc or to mid-range) that a label takes (D3, 25 Oct: ghost = never set). The
+    pop labels and slip_to_arc take the set share 1 - p_never_set; on the screen's row screener_post_action gives the
+    never-set share p_never_set of the same test to ghost, so the two add up (audit MO-04). p_never_set is 0 when the
+    screener has a stationary run at the screen, so a set screen is unchanged."""
+    return float(f.attrs["p_never_set"]) if never_set else 1.0 - float(f.attrs["p_never_set"])
+
+
 @_nonzero
 def detect_pop_arc(scene, screens=None, **params_):
-    """Pop to the arc: post-use outward/lateral release; arrives in pop_arc_zone inside T_pop from t_rel."""
+    """Pop to the arc: outward/lateral release after the use; arrives in pop_arc_zone inside T_pop from t_rel. A release
+    before the use with the same arrival is slip_to_arc."""
+    return _pop_arc(scene, screens, params_)
+
+
+def _pop_arc(scene, screens, params_, never_set=False):
     P = params("pop_arc", params_)
     out = []
     for ev in _screens(screens, ("ball", "dho")):
         f = screen_frame(scene, ev, **params_)
-        if f is None or f.release != "post_use" or f.first_move not in ("outward", "lateral"):
+        if f is None or f.t_rel is None or _before_use(f) or f.first_move not in ("outward", "lateral"):
             continue
         arr, at = _pop(scene, f, P, "pop_arc_zone", f.t_rel)
         if arr is None:
@@ -1102,7 +1219,7 @@ def detect_pop_arc(scene, screens=None, **params_):
         pz = float(p_above(rpk, P["zone_r_min"], float(_sig_p(k)[ipk])))
         dpk, idk = _peak_after(scene, arr, P, np.hypot(k.x - f.px, k.y - f.py))
         pdsp = float(p_above(dpk, P["disp_m"], float(_sig_p(k)[idk]) * math.sqrt(2)))
-        conf = _conf(k, [pz, pdsp], f.t0, f.t_rel, arr, ev.conf)
+        conf = _conf(k, [pz, pdsp, _share(f, never_set)], f.t0, f.t_rel, arr, ev.conf)
         out.append(Event("pop_arc", {"screener": f.s, "handler": f.h}, f.t0, f.t_rel, arr, conf,
                          dict(pop_fast=bool((arr - f.t0) * DT <= P["fast_s"]), beyond_arc=bool(spotlib.is_three(x, y)),
                               **at, **_frame_attrs(f))))
@@ -1111,12 +1228,17 @@ def detect_pop_arc(scene, screens=None, **params_):
 
 @_nonzero
 def detect_pop_mid(scene, screens=None, **params_):
-    """Pop to mid-range: outward/lateral, displacement >= 1.5 m, dr >= +0.5, stop or catch in pop_mid_zone."""
+    """Pop to mid-range: outward/lateral, displacement >= 1.5 m, dr >= +0.5, stop or catch in pop_mid_zone. Any release
+    timing (audit MO-04: there is no slip-to-mid label; a release before the use is the same label with early_release)."""
+    return _pop_mid(scene, screens, params_)
+
+
+def _pop_mid(scene, screens, params_, never_set=False):
     P = params("pop_mid", params_)
     out = []
     for ev in _screens(screens, ("ball", "dho")):
         f = screen_frame(scene, ev, **params_)
-        if f is None or f.release != "post_use" or f.first_move not in ("outward", "lateral") or f.r0 >= P["r0_max"]:
+        if f is None or f.t_rel is None or f.first_move not in ("outward", "lateral") or f.r0 >= P["r0_max"]:
             continue
         k = scene.k(f.s)
         end = min(scene.n - 1, f.t0 + frames(P["window_s"]))
@@ -1147,10 +1269,11 @@ def detect_pop_mid(scene, screens=None, **params_):
             continue
         pd = float(p_above(d_set, P["disp_m"], float(_sig_p(k)[tf]) * math.sqrt(2)))
         pdr = float(p_above(dr_set, P["dr_min_m"], float(_sig_p(k)[tf]) * math.sqrt(2)))
-        conf = _conf(k, [pd, pdr], f.t0, f.t_rel, tf, ev.conf)
+        conf = _conf(k, [pd, pdr, _share(f, never_set)], f.t0, f.t_rel, tf, ev.conf)
         out.append(Event("pop_mid", {"screener": f.s, "handler": f.h}, f.t0, f.t_rel, tf, conf,
                          dict(variant=variant, frame=tf, r=round(_r(x, y), 2), dr=round(dr_set, 2),
                               displacement_m=round(d_set, 2), t_minus_t0_s=round((tf - f.t0) * DT, 2),
+                              early_release=_before_use(f),
                               spots=spot_labels(x, y, ["elbow", "pinch_post", "short_corner", "high_short_corner", "mid_post"]),
                               **_frame_attrs(f))))
     return out
@@ -1163,28 +1286,13 @@ def detect_slip(scene, screens=None, **params_):
     out = []
     for ev in _screens(screens, ("ball", "dho", "off_ball")):
         f = screen_frame(scene, ev, **params_)
-        if f is None or f.release not in ("early", "never_set") or not f.attrs["early"] or f.first_move != "rimward":
+        if f is None or f.t_rel is None or not _before_use(f) or f.first_move != "rimward":
             continue
         k = scene.k(f.s)
-        lo, hi = f.t_rel - frames(P["onset_before_s"]), f.t_rel + frames(P["onset_after_s"])
-        a, vr_mean = gate_onset(k.v_r, P["v_r_gate_mps"], frames(P["gate_window_s"]) + 1, lo, hi)
-        if a is None:
+        got = _slip_path(scene, f, P)
+        if got is None:
             continue
-        T = _roll_window(P, f.r0)
-        end = min(scene.n - 1, f.t_rel + frames(T))
-        comp = _first(np.nan_to_num(k.r <= P["rim_end_r"], nan=False).astype(bool), a, end)
-        dest = "rim"
-        if comp is None:
-            slow = speed_long(k, P) < P["stop_speed_mps"]
-            band = np.nan_to_num((k.r > P["rim_r"]) & (k.r <= P["pocket_r_max"]), nan=False).astype(bool)
-            c = slow & band
-            c[:a] = False
-            # B5 (same fix as short_roll): the pocket stop must start by the window end, it may run past it
-            c[min(scene.n, end + frames(P["stop_min_s"]) + 1 + frames(P["support_long_s"]) // 2):] = False
-            iv = [(x, y) for x, y in hysteresis(c, c, P["stop_min_s"], 2) if x <= end]
-            if not iv:
-                continue
-            comp, dest = iv[0][0], "pocket"
+        a, vr_mean, comp, dest = got
         n_g = frames(P["gate_window_s"])
         pv = gate_conf(k, P["v_r_gate_mps"], n_g, a, comp)
         peak = float(np.nanmax(k.speed[a:comp + 1]))
@@ -1208,12 +1316,17 @@ def detect_slip(scene, screens=None, **params_):
 
 @_nonzero
 def detect_slip_to_arc(scene, screens=None, **params_):
-    """Slip to the arc: early release with an outward first move, arc reached inside T_pop from t_rel."""
+    """Slip to the arc: release before the use with an outward or lateral first move (the same first moves as pop_arc,
+    audit MO-04), arc reached inside T_pop from t_rel."""
+    return _slip_to_arc(scene, screens, params_)
+
+
+def _slip_to_arc(scene, screens, params_, never_set=False):
     P = params("slip_to_arc", params_)
     out = []
     for ev in _screens(screens, ("ball", "dho")):
         f = screen_frame(scene, ev, **params_)
-        if f is None or f.release not in ("early", "never_set") or not f.attrs["early"] or f.first_move != "outward":
+        if f is None or f.t_rel is None or not _before_use(f) or f.first_move not in ("outward", "lateral"):
             continue
         arr, at = _pop(scene, f, P, "pop_arc_zone", f.t_rel)
         if arr is None:
@@ -1221,8 +1334,8 @@ def detect_slip_to_arc(scene, screens=None, **params_):
         k = scene.k(f.s)
         rpk, ipk = _peak_after(scene, arr, P, k.r)
         pz = float(p_above(rpk, P["zone_r_min"], float(_sig_p(k)[ipk])))
-        # E2: a <= 0.2 s stop is often unresolvable from a pass-through; the ghost share goes to GHOST
-        conf = _conf(k, [pz, f.p_early, 1.0 - f.attrs["p_never_set"]], f.t_rel, f.t_rel, arr, ev.conf)
+        # E2: a <= 0.2 s stop is often unresolvable from a pass-through; the never-set share goes to GHOST (_share)
+        conf = _conf(k, [pz, f.p_early, _share(f, never_set)], f.t_rel, f.t_rel, arr, ev.conf)
         out.append(Event("slip_to_arc", {"screener": f.s, "handler": f.h}, f.t_rel, f.t_rel, arr, conf,
                          dict(t_arrival_minus_t_rel_s=round((arr - f.t_rel) * DT, 2), **at, **_frame_attrs(f))))
     return out
@@ -1517,10 +1630,15 @@ def detect_roll_into_post(scene, screens=None, **params_):
 
 @_nonzero
 def detect_spain_pop(scene, screens=None, **params_):
-    """Spain back-screener's pop to spain_pop_spot after the back screen (screen_type 'spain')."""
+    """Spain back-screener's pop to spain_pop_spot after the back screen. The back screen is the input screen that a
+    screens 'spain_pnr' event in the same list names (audit MO-02), or a hand label with attrs screen_type 'spain'."""
     P = params("spain_pop", params_)
     out = []
-    for ev in [e for e in (screens or []) if e.kind == "screen" and e.attrs.get("screen_type") == "spain"]:
+    spain = spain_back_screens(screens)
+    for ev in [e for e in (screens or []) if e.kind == "screen"]:
+        p_set = spain_factor(ev, spain)
+        if p_set is None:
+            continue
         f = screen_frame(scene, ev, **params_)
         if f is None or f.t_rel is None or f.first_move not in ("outward", "lateral"):
             continue
@@ -1530,8 +1648,10 @@ def detect_spain_pop(scene, screens=None, **params_):
         k = scene.k(f.s)
         dpk, ipk = _peak_after(scene, arr, P, np.hypot(k.x - f.px, k.y - f.py))
         pz = float(p_above(dpk, P["disp_m"], float(_sig_p(k)[ipk]) * math.sqrt(2)))
-        out.append(Event("spain_pop", {"screener": f.s, "user": f.h}, f.t0, f.t_rel, arr, _conf(k, [pz], f.t0, f.t_rel, arr, ev.conf),
-                         dict(**at, **_frame_attrs(f))))
+        out.append(Event("spain_pop", {"screener": f.s, "user": f.h}, f.t0, f.t_rel, arr,
+                         _conf(k, [pz, p_set], f.t0, f.t_rel, arr, ev.conf),
+                         dict(spain_source="hand_label" if ev.attrs.get("screen_type") == "spain" else "spain_pnr",
+                              p_ball_screen=round(float(p_set), 3), **at, **_frame_attrs(f))))
     return out
 
 
@@ -1613,9 +1733,10 @@ def detect_dive(scene, screens=None, bigs=None, **params_):
 
 
 @_nonzero
-def detect_rim_run(scene, transitions=None, bigs=None, v_peak=None, **params_):
-    """Rim run: own rim (r_own <= 4) to attacked rim (r <= 2.5), net -dy >= 18 m, mean |x| <= 3, fast."""
-    P = params("rim_run", params_)
+def detect_big_rim_run(scene, transitions=None, bigs=None, v_peak=None, **params_):
+    """big_rim_run (the transition family owns rim_run): own rim (r_own <= 4) to attacked rim (r <= 2.5), net -dy >=
+    18 m, mean |x| <= 3, fast."""
+    P = params("big_rim_run", params_)
     out = []
     v_peak = v_peak or {}
     pcs = sorted(int(e.t0) for e in (transitions or []) if e.kind == "possession_change")
@@ -1670,7 +1791,7 @@ def detect_rim_run(scene, transitions=None, bigs=None, v_peak=None, **params_):
             ps = float(p_above(best, gate, float(np.nanmedian(_sig_v(k)[dep:arr + 1]))
                                / math.sqrt(max(n15 / frames(P["gate_window_s"]), 1))))
             conf = _conf(k, [ps], max(t0, dep), dep, arr, P["prior_factor"] if b not in v_peak else 1.0)
-            out.append(Event("rim_run", {"big": b}, t0, dep, arr, conf,
+            out.append(Event("big_rim_run", {"big": b}, t0, dep, arr, conf,
                              dict(net_dy_m=round(dy, 2), path_m=round(plen, 2), mean_abs_x=round(mx, 2),
                                   t_to_arrival_s=round((arr - dep) * DT, 2), best_1p5s_speed=round(best, 2),
                                   frac_of_peak=round(best / vp, 2), v_peak_source="player" if b in v_peak else "prior",
@@ -2036,9 +2157,9 @@ def detect_offensive_rebound_crash(scene, shots=None, bigs=None, **params_):
 
 
 @_nonzero
-def detect_post_up(scene, shots=None, **params_):
+def detect_big_post_up(scene, shots=None, **params_):
     """Post-up after a catch in the post (r <= 4.5 in post_area): back_down, pass_out, shot or hold."""
-    P = params("post_up", params_)
+    P = params("big_post_up", params_)  # ball_actions owns the kind post_up; this is the broader post catch and hold
     out = []
     fgas = fga_events(scene, shots, P)
     caught = {(pb, c) for pa, rel, pb, c in passes(scene) if pa != pb}
@@ -2079,7 +2200,7 @@ def detect_post_up(scene, shots=None, **params_):
         pdef = float(p_below(dd, P["def_m"], float(np.nanmean(M.sigma_dist(k, scene.k(d))[a:b + 1]))))
         w0 = max(0, a - frames(P["catch_speed_window_s"]))
         pspd = float(p_below(sp, P["catch_speed_max_mps"], float(np.nanmean(_sig_v(k)[w0:a + 1]))))
-        out.append(Event("post_up", {"post": pid, "defender": d}, a, a, b, _conf(k, [pdef, pspd], a, a, b),
+        out.append(Event("big_post_up", {"post": pid, "defender": d}, a, a, b, _conf(k, [pdef, pspd], a, a, b),
                          dict(subtype=sub, catch_r=round(_r(x, y), 2), hold_s=round((b - a) * DT, 2), dr=round(float(dr), 2),
                               catch_speed=round(sp, 2))))
     return out
@@ -2099,9 +2220,11 @@ SYNERGY_ROLL_MAN = {"roll", "short_roll", "pop_arc", "pop_mid", "slip", "slip_to
 @_nonzero
 def detect_screener_post_action(scene, screens=None, shots=None, **params_):
     """One 'screener_post_action' per input screen: label by precedence, renormalised probabilities,
-    top-2 and margin; 'ambiguous:a|b' when top-1 < 0.5; 'unknown_post_action' on a camera cut / long gap."""
+    top-2 and margin; 'ambiguous:a|b' when top-1 < 0.5; 'unknown_post_action' on a camera cut / long gap.
+    'none' carries none_reason (held | short_move | unlabelled_move); only the first two keep p 1.0."""
     P = params("screener_post_action", params_)
     out = []
+    spain_evs = [e for e in (screens or []) if e.kind == "spain_pnr"]
     # B18: screen-independent detectors run once per call, not once per screen
     m2s_all = detect_move_to_screen(scene, screens=screens)
     ghosts = None
@@ -2118,7 +2241,8 @@ def detect_screener_post_action(scene, screens=None, shots=None, **params_):
         # L4-5: the labels compete CONDITIONAL on the screen: each label detector sees the screen with conf 1 (its
         # standalone event multiplies the screen's conf in, so a sure 6 m roll behind a conf-0.45 screen read 0.45
         # against 'none' 0.55 and came out ambiguous:roll|none). The screen's own conf multiplies the output conf.
-        one = [Event(ev.kind, ev.actors, ev.t0, ev.start, ev.end, 1.0, ev.attrs)] if P["label_given_screen"] else [ev]
+        # a copy of the INPUT screen with conf 1 (it keeps the kind and family of the screens event: mvlib.copy_event)
+        one = [M.copy_event(ev, conf=1.0)] if P["label_given_screen"] else [ev]
         p_scr = float(ev.conf) if P["label_given_screen"] else 1.0
         cand = {}
         for lab, fn, kw in (("move_to_screen", lambda scene_, **_: m2s_all, {}),
@@ -2135,6 +2259,11 @@ def detect_screener_post_action(scene, screens=None, shots=None, **params_):
         reps = [e for e in detect_replace(scene, one) if e.attrs.get("subtype") == "screener_sink_pop"]
         if reps:
             cand["replace"] = max(e.conf for e in reps)
+        # audit MO-02: the Spain back-screener's pop is a pop to the arc on that screen's row (base value pop_arc, flag
+        # spain_pop); pop_arc itself does not take off-ball screens
+        spops = detect_spain_pop(scene, screens=one + spain_evs)
+        if spops:
+            cand["pop_arc"] = max(cand.get("pop_arc", 0.0), max(e.conf for e in spops))
         if f.never_set:
             if ghosts is None:
                 ghosts = detect_ghost(scene)
@@ -2145,11 +2274,29 @@ def detect_screener_post_action(scene, screens=None, shots=None, **params_):
                 g = [e for e in g if e.attrs["subtype"] != "in"]
             if g:
                 cand["ghost"] = max(e.conf for e in g)
+        # audit MO-04: the never-set share of an outward exit is ghost on this screen's row (D3: ghost = never set;
+        # slip_to_arc and the pops = set, with 1 - p_never_set in their conf). Without this the other share was lost
+        # whenever the free-standing ghost detector (its own approach and turn gates) did not fire.
+        ghost_of = None
+        if f.attrs["p_never_set"] > 0.0:
+            shares = {lab: max((e.conf for e in fn(scene, one, {}, never_set=True)), default=0.0)
+                      for lab, fn in (("slip_to_arc", _slip_to_arc), ("pop_arc", _pop_arc), ("pop_mid", _pop_mid))}
+            ghost_of = max(shares, key=shares.get)
+            if shares[ghost_of] > cand.get("ghost", 0.0):
+                cand["ghost"] = shares[ghost_of]
+            else:
+                ghost_of = None
         fired = [lab for lab in PRECEDENCE if lab in cand]
         p_none = float(np.prod([1 - cand[x] for x in fired])) if fired else 1.0
         tot = sum(cand[x] for x in fired) + p_none
         probs = {x: cand[x] / tot for x in fired}
         probs["none"] = p_none / tot
+        # audit MO-04: 'none' with p 1.0 only when nothing happened. A screener who left the screen spot by >=
+        # first_move_m and got no label did something this family does not name (or a detector missed it): the row
+        # stays 'none' but its probability is unlabelled_move_p_none and the rest is stored as 'unlabelled_move'.
+        none_reason = "held" if f.t_rel is None else ("short_move" if f.first_move == "hold" else "unlabelled_move")
+        if not fired and none_reason == "unlabelled_move":
+            probs = {"none": float(P["unlabelled_move_p_none"]), "unlabelled_move": 1.0 - float(P["unlabelled_move_p_none"])}
         # B11: label = argmax of the renormalised probabilities over fired labels; PRECEDENCE only breaks
         # near-ties (within precedence_margin). Ghost outranks slip only when p_never_set >= ghost_never_set_min.
         prec_label = fired[0] if fired else "none"
@@ -2157,7 +2304,8 @@ def detect_screener_post_action(scene, screens=None, shots=None, **params_):
         if fired:
             best = max(probs[x] for x in fired)
             near = [x for x in fired if best - probs[x] < P["precedence_margin"]]
-            if "ghost" in near and "slip" in near and f.attrs["p_never_set"] < P["ghost_never_set_min"]:
+            if "ghost" in near and len(near) > 1 and f.attrs["p_never_set"] < P["ghost_never_set_min"] \
+                    and set(near) & {"slip", "slip_to_arc", "pop_arc", "pop_mid"}:
                 near.remove("ghost")
             label = near[0]  # `fired` is in PRECEDENCE order
         ranked = sorted(probs.items(), key=lambda kv: -kv[1])
@@ -2167,6 +2315,10 @@ def detect_screener_post_action(scene, screens=None, shots=None, **params_):
         stored = label if p1 >= P["ambiguous_below"] else f"ambiguous:{label}|{lab2}"
         out.append(Event("screener_post_action", {"screener": f.s, "user": f.h}, f.t0, f.t0, f.w_end, float(p1) * p_scr,
                          dict(label=stored, top1=label, screener_action_after=label,
+                              none_reason=none_reason if label == "none" else None,
+                              spain_pop=bool(spops) and label == "pop_arc",
+                              ghost_share_of=ghost_of if label == "ghost" else None,
+                              r_at_window_end=round(float(k.r[f.w_end]), 2) if np.isfinite(k.r[f.w_end]) else None,
                               screener_action_parent=P["sub_label_parent"].get(label, label),
                               p_screen=round(p_scr, 3), precedence_label=prec_label, p_label=round(p1, 3), label_2=lab2,
                               p_label_2=round(p2, 3),
@@ -2199,7 +2351,7 @@ DETECTORS = {
     "roll_into_post": detect_roll_into_post,
     "spain_pop": detect_spain_pop,
     "dive": detect_dive,
-    "rim_run": detect_rim_run,
+    "big_rim_run": detect_big_rim_run,
     "dunker_relocation": detect_dunker_relocation,
     "duck_in": detect_duck_in,
     "high_low": detect_high_low,
@@ -2207,7 +2359,7 @@ DETECTORS = {
     "replace": detect_replace,
     "roll_and_replace": detect_roll_and_replace,
     "offensive_rebound_crash": detect_offensive_rebound_crash,
-    "post_up": detect_post_up,
+    "big_post_up": detect_big_post_up,
     "screener_post_action": detect_screener_post_action,
 }
 

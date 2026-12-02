@@ -34,6 +34,8 @@ import mvlib  # noqa: E402
 import spotlib  # noqa: E402
 from mvlib import DT, K_CAL, Event, frames, phi  # noqa: E402
 
+Event = mvlib.family_event("kinematics")  # one owner per kind: config/movement_grammar/ownership.yaml
+
 YAML_PATH = _ROOT / "config" / "movement_grammar" / "kinematics.yaml"
 
 
@@ -206,7 +208,7 @@ class _F:
         self.v = k.speed
         # secondary artefact check (kin_features.artefact_speed_cap); MP-03 screens raw positions first
         self.artefact = np.nan_to_num(self.v) > PARAMS["kin_features"]["artefact_speed_cap"]
-        self.ok = np.isin(k.state, ["observed", "interp_short"]) & (k.edge >= c["edge_min_frames"]) & ~self.artefact
+        self.ok = np.isin(k.state, ["observed", "interp_short"]) & (k.edge >= frames(c["edge_min_s"])) & ~self.artefact
         self.sig = k.sigma_speed  # per-axis velocity sigma incl. k_cal and edge inflation (MP-09)
         nb = _odd(c["band_window_s"])
         self.vL = _mov_mean(self.v, nb)
@@ -317,9 +319,9 @@ def _c_id(scene, oid, a, b, c) -> float:
 
 
 def _edge_mean(k, a, b) -> float:
-    """Mean of the per-frame MP-06 edge factor over [a, b] (0 within 5 frames of an edge)."""
+    """Mean of the per-frame MP-06 edge factor over [a, b] (0 closer than edge_zero_s to an edge)."""
     e = k.edge[a:b + 1]
-    f = np.array([0.0 if x < 5 else 1.0 / mvlib.K_EDGE.get(int(x), 1.0) for x in e])  # same rule as mvlib.edge_factor
+    f = np.array([0.0 if x < mvlib.EDGE_ZERO_FRAMES else 1.0 / mvlib.K_EDGE.get(int(x), 1.0) for x in e])  # same rule as mvlib.edge_factor
     return float(np.mean(f)) if len(f) else 0.0
 
 
@@ -754,7 +756,8 @@ def _velocity_changes(k, f, c, sign) -> list[dict]:
             # KIN-T07: it never starts more than hinge_before_t20_s before the 20% level, so an early
             # zig-zag extreme on a long noisy plateau cannot drag the onset back
             lo = max(a, prev_tp.get(i, a), i - frames(c["onset_lookback_s"]), t20 - frames(c["hinge_before_t20_s"]))
-            t0 = _hinge_onset(vs, lo, max(t80, lo + 3)) if t80 - lo >= 3 else i
+            hmin = frames(c["hinge_min_s"])  # MB-02: the shortest window a change-point fit is run on, in seconds
+            t0 = _hinge_onset(vs, lo, max(t80, lo + hmin)) if t80 - lo >= hmin else i
             t_end = min(j, int(round(t80 + (t80 - t20) / 3.0)))  # tangent extrapolated to the end level
             out.append(dict(i=i, j=j, t0=t0, t20=t20, t80=t80, t_end=t_end, dv=dv, dv_1s=best, sig_dv=sig_dv,
                             v_i=vs[i], v_j=vs[j], vc_i=f.vc[i], vc_j=f.vc[j]))
@@ -779,7 +782,7 @@ def _vc_events(item: str, sign: float, scene, params) -> list[Event]:
             if sign > 0:
                 attrs["mean_acc"] = _r(r["dv"] / max((r["j"] - r["t0"]) * DT, DT))
                 vc0 = r["vc_i"]
-                if k.edge[r["i"]] < c["edge_min_frames"] + 1:
+                if k.edge[r["i"]] < frames(c["edge_min_s"]) + 1:
                     sub = "start_unknown"
                 elif vc0 < c["from_stand_below"]:
                     sub = "from_stand"
@@ -992,7 +995,7 @@ def detect_start(scene, **params) -> list[Event]:
             r_end = min(scene.n - 1, ra + frames(c["refine_end_max_s"]))
             hi_fit = next((t for t in range(ra, r_end + 1) if vs[t] >= c["refine_end_speed"]), r_end)
             seg_ok = np.all(~np.isnan(vs[lo:hi_fit + 1]))
-            t0 = _hinge_onset(vs, lo, hi_fit) if (hi_fit - lo >= 3 and seg_ok) else t_gate
+            t0 = _hinge_onset(vs, lo, hi_fit) if (hi_fit - lo >= frames(c["hinge_min_s"]) and seg_ok) else t_gate
             t0 = int(min(max(t0, t_gate - frames(c["refine_max_lead_s"]), a + 1), t_gate))
             p_move = mvlib.window_conf(phi((f.vc - c["move_speed"]) / np.maximum(f.sL, 1e-6)), ra, rb)
             pc = mvlib.window_conf(f.p_stand, a, max(a, t0 - 1)) * p_move
@@ -1166,11 +1169,11 @@ def _plant_test(f: _F, t0: int, c: dict) -> dict | None:
     if not np.isfinite(entry) or np.all(np.isnan(seg)):
         return None
     tm = lo + int(np.nanargmin(seg))
-    h = int(c["fit_frames"]) // 2
+    h = frames(c["fit_half_s"])  # MB-02: half width of the parabola fit in seconds (4 frames at 29.97 fps: 9 in all)
     ts = np.arange(max(0, tm - h), min(n, tm + h + 1))
     ys = f.v[ts]
     good = ~np.isnan(ys)
-    if good.sum() < 5:
+    if good.sum() < h + 1:  # more than half of the fit window must be valid
         return None
     A2, A1, A0 = np.polyfit(ts[good] - tm, ys[good], 2)
     if A2 > 0 and abs(-A1 / (2 * A2)) <= h:
@@ -1179,7 +1182,7 @@ def _plant_test(f: _F, t0: int, c: dict) -> dict | None:
     else:
         tv, vmin = 0.0, A0
     vmin = max(float(vmin), 0.0)
-    sig_fit = float(f.sig[tm])  # 9 frames = 0.3 s: one correlation time, no reduction
+    sig_fit = float(f.sig[tm])  # the fit window (2 x fit_half_s) is one correlation time: no reduction
     drop = entry - vmin
     thr = max(c["drop_abs"], _tv(c, "drop_frac", f.tier) * entry, c["drop_z"] * sig_fit)  # KIN2-PLANT: tiered
     sig_entry = _nanmean(f.sig, a0, a1) / math.sqrt(max(1.0, (c["approach_from_s"] - c["approach_to_s"]) / f.corr))
@@ -1220,7 +1223,7 @@ def _kasa(x, y):
     """Algebraic least-squares circle fit -> (cx, cy, R) or Nones."""
     m = ~(np.isnan(x) | np.isnan(y))
     x, y = x[m], y[m]
-    if len(x) < 5:
+    if len(x) < mvlib.MIN_SEGMENT_FRAMES + 1:  # MP-01 minimum support (5 frames at 29.97 fps)
         return None, None, None
     A = np.column_stack([x, y, np.ones_like(x)])
     bb = x**2 + y**2
@@ -1499,8 +1502,9 @@ def detect_defensive_slide(scene, **params) -> list[Event]:
             mean_v = float(np.mean(D["vbar"][a:b + 1]))
             vb = "unknown"
             if scene.ball is not None:
-                d0 = _nanmean(np.hypot(scene.ball.x - k.x, scene.ball.y - k.y), a, a + 3)
-                d1 = _nanmean(np.hypot(scene.ball.x - k.x, scene.ball.y - k.y), b - 3, b)
+                we = frames(c["ball_dist_end_s"])  # MB-02: end windows of the ball-distance comparison, in seconds
+                d0 = _nanmean(np.hypot(scene.ball.x - k.x, scene.ball.y - k.y), a, a + we)
+                d1 = _nanmean(np.hypot(scene.ball.x - k.x, scene.ball.y - k.y), b - we, b)
                 tol = c["ball_dist_tol_m"]
                 vb = "toward_ball" if d1 < d0 - tol else "away_from_ball" if d1 > d0 + tol else "with_ball"
             return dict(sub_band="slide_low" if mean_v < c["low_high_split"] else "slide_high", direction_vs_ball=vb)

@@ -1,0 +1,339 @@
+# Movement grammar - MEASUREMENT rules (MP-01 .. MP-19): the layer every family stands on.
+#
+# Single source of truth for tools/specgen/movement/mvlib.py: the time base, the smoother, the outlier gate, gap and
+# edge handling, the calibrated sigmas, the confidence factors and the holder radius. mvlib reads every number below
+# at import; it holds no numeric constant of its own. The eight family files cite these rules by id (MP-xx).
+#
+# History: the ids MP-01 .. MP-19 were cited about 290 times in the family files and in mvlib, which pointed at
+# "config/movement_grammar.yaml (MP rules)". That file never existed (foundation audit of 11 Nov 2026, MB-05). This
+# file writes the rules down from what the reference code does and from how the families cite them. Where no source
+# text survives, the rule says so. Units: metres, seconds, degrees.
+file: measurement
+version: 0.1.0
+date: '2026-11-11'
+ownership: config/movement_grammar/ownership.yaml (this file owns no event kind; it is a shared rule file like the ownership table)
+owner: Mac session (msu-colab) for Aldemir
+status: proposal under the build freeze
+code: tools/specgen/movement/mvlib.py (MEAS, P(), set at import)
+tests: tests/movement/test_measurement.py
+
+# ---------------------------------------------------------------------------------------------
+# Time base (MP-02). Audit MB-02.
+# ---------------------------------------------------------------------------------------------
+time_base:
+  rule: >-
+    Every duration in the grammar is stated in seconds. A frame count is never a parameter: it is derived as
+    mvlib.frames(seconds) = round(seconds / dt), where dt is the frame interval of the input. The reference labeller
+    runs one time base per process: dt = 1 / input rate, set before the detector modules are imported (environment
+    variable MOVEMENT_FPS; default the reference rate). An elapsed duration over n frames is (n - 1) x dt.
+  reference_rate: {num: 30000, den: 1001, unit: frames/s, note: '29.97 fps, dt 1001/30000 s. Most film on hand and every validation run of the eight families.'}
+  recording_standard: {value: 59.94, unit: frames/s, same_as: 'config/identity_pack.yaml#requirement.recording_standard.min_fps', note: 'Owner decision OD-9 (identity pack): a game that feeds player-level numbers is recorded at 1080p and 59.94 fps. dt 1001/60000 s.'}
+  known_rate_tolerance_fps: 0.011
+  known_rates:
+    # MOVEMENT_FPS within known_rate_tolerance_fps of one of these is taken as the exact rational; any other value
+    # gives dt = 1 / value.
+    - {fps: 29.97, num: 30000, den: 1001}
+    - {fps: 59.94, num: 60000, den: 1001}
+    - {fps: 25.0, num: 25, den: 1}
+    - {fps: 30.0, num: 30, den: 1}
+    - {fps: 50.0, num: 50, den: 1}
+    - {fps: 60.0, num: 60, den: 1}
+  resampling: >-
+    A source that is not on a uniform grid at the process rate is resampled to it before the labeller. SportVU
+    (25 Hz) is resampled linearly to the process rate by tools/specgen/movement/sportvu.py. Film at 29.97 or 59.94
+    fps is labelled at its own rate; it is never decimated or up-sampled to fit a frame-count parameter.
+  what_changes_at_59_94:
+    - 'Counts: every window keeps its length in seconds and holds twice the frames (takeover 0.3 s is 18 frames, edge warm-up 0.5 s is 30 frames, the re-initialisation run 0.1 s is 6 rejected frames). Before this change a frame-count parameter kept its count and halved in seconds.'
+    - 'Smoother: the transition and process-noise matrices are built with dt, and q (MP-04) is a continuous-time intensity, so the model is the same. With twice the looks per second the posterior variance of a white-noise input falls; the tracker error that is correlated over about 0.3 s does not fall. The share of error the filter does not model therefore grows. Measured on synthetic noise, 11 Nov 2026 (300 still tracks of 5 s per tier, interior frame; rms velocity error / calibrated sigma_speed at sigma_p 0.2 / 0.3 / 0.5): 0.80 / 0.85 / 0.97 at 29.97 fps and 1.10 / 1.17 / 1.36 at 59.94 fps. So k_cal 1.8 covers the velocity error at 29.97 and is too small at 59.94, where this noise model needs 1.98 / 2.10 / 2.45. Not changed: the synthetic noise model is itself a stand-in (MP-18).'
+    - 'Edge warm-up factor (MP-06): the table is read by time from the edge, so the same inflation applies at the same time. It was fitted at 29.97 fps.'
+    - 'Noise tier (MP-04): the q 30 / q 10 switch reads the median sigma_p per frame. A tracker that reports the same per-frame sigma at both rates carries more information at 59.94; the 0.45 m split was set at 29.97.'
+    - 'Synthetic noise (sim.py): the AR(1) part keeps its correlation time (rho 0.9 per frame at the reference rate = 0.317 s; rho per frame = 0.9 ^ (dt / dt_ref)); the white part is drawn per frame.'
+  evidence_covers:
+    - 'Synthetic scenes at 29.97 fps (white + AR(1) noise, sigma_p 0.2 / 0.3 / 0.5): every family test and every precision / recall figure in the family files.'
+    - 'SportVU 2015-16 at 25 Hz, resampled to 29.97 fps: every real-data rate in the family files. Linear resampling correlates neighbouring frames; no number was measured on the native 25 Hz grid.'
+  evidence_does_not_cover:
+    - 'Any input at 59.94 fps. No footage at that rate has been labelled or measured. tests/movement/test_measurement.py runs the kinematics, ball_actions and transition detectors on their synthetic test scenes at 59.94 fps with the noise switched off and checks that the same events come out at the same times (11 Nov 2026: ball_actions 785 of 785, transition 578 of 579, kinematics 125 of 127 within 0.1 s); that proves the seconds conversion, not the noise model.'
+    - 'Thresholds under 59.94 fps noise. The three family suites, whose seed lists and rate floors were set at 29.97 fps, run with MOVEMENT_FPS=59.94 and the synthetic noise on (11 Nov 2026): kinematics 30 of 163 tests fail, ball_actions 58 of 658, transition 42 of 229. Part of that is a different noise draw on seeds picked at 29.97; part is the sigma that no longer covers the error (what_changes_at_59_94). Neither part has been separated or tuned.'
+    - 'k_cal, the edge table, the tier split and the correlation times (0.3 / 0.5 s) at 59.94 fps or on MSU film at any rate (MP-18).'
+  frame_unit_params_open:
+    # Duration parameters still stated in frames (unit: frames) in the five families outside the batch of 11 Nov
+    # (kinematics, ball_actions, transition and mvlib are converted). At 59.94 fps these keep their count and halve
+    # in seconds. The count per file may only go down (tests/movement/test_measurement.py); zero closes MB-02.
+    note: 'excluded for now, still tracked: these families are outside the 59.94 fps statement until converted'
+    max_count: {bigs: 6, composition: 17, cuts: 2, defense: 3, screens: 20}
+
+# ---------------------------------------------------------------------------------------------
+# Parameters (read by mvlib at import)
+# ---------------------------------------------------------------------------------------------
+params:
+  # MP-01 segments
+  min_segment_s: {value: 0.133, unit: s, rule: MP-01, status: proposal, note: 'a segment shorter than this many intervals (4 at 29.97 fps, i.e. 5 frames) is dropped: the constant-acceleration state has 3 unknowns per axis', evidence: none on record (was the literal b - a >= 4 in mvlib)}
+  default_sigma_p_m: {value: 0.3, unit: m, rule: MP-01, status: proposal, note: 'measurement sigma used where a track has no sigma_p (per frame, or for the tier median of a track with none)', evidence: 'the middle synthetic tier; SportVU runs pass their own sigma (0.15 clean)'}
+  # MP-03 outlier gate
+  gate_chi2: {value: 13.8, unit: chi2, rule: MP-03, status: proposal, note: 'squared innovation / innovation variance above this rejects the frame. Applied to each axis separately (1 degree of freedom: 3.7 sigma, p about 0.0002 per axis). 13.8 is the 2-dof chi-square value for p 0.001; the code never forms the joint 2-dof statistic', evidence: none on record}
+  reinit_after_s: {value: 0.1, unit: s, rule: MP-03, status: proposal, note: 'a run of rejected frames this long (3 frames at 29.97 fps) ends the run: the state is re-initialised at the measurement', evidence: none on record (was REINIT_AFTER 3 frames)}
+  init_window_s: {value: 0.167, unit: s, rule: MP-03, status: proposal, note: 'the first position is the mean of the observed frames of this many intervals (5 at 29.97 fps)', evidence: none on record (was the literal 5)}
+  init_pos_var_factor: {value: 4.0, unit: '1', rule: MP-03, status: proposal, note: 'initial position variance = this x the mean measurement variance of the init window', evidence: none on record}
+  init_vel_var: {value: 25.0, unit: m^2/s^2, rule: MP-03, status: proposal, note: 'initial velocity variance per axis (5 m/s), also after a re-initialisation', evidence: none on record}
+  init_acc_var: {value: 50.0, unit: m^2/s^4, rule: MP-03, status: proposal, note: 'initial acceleration variance per axis (7.1 m/s^2), also after a re-initialisation', evidence: none on record}
+  # MP-04 smoother
+  q_default: {value: 30.0, unit: m^2/s^5, rule: MP-04, status: proposal, note: 'white-jerk intensity of the constant-acceleration model, players', evidence: 'synthetic harness at sigma_p 0.2 / 0.3 (every family validation block); not tuned on real footage'}
+  q_high_noise: {value: 10.0, unit: m^2/s^5, rule: MP-04, status: proposal, note: 'players when the median sigma_p of the track is >= tier_sigma_p_m', evidence: 'synthetic harness at sigma_p 0.5; measured side effects are in the family files (defense DEF-T13: a sprint-stop deceleration reads 5.73 at q 30 and 3.80 m/s^2 at q 10)'}
+  tier_sigma_p_m: {value: 0.45, unit: m, rule: MP-04, status: proposal, note: 'median sigma_p at which a player track switches to q_high_noise. kinematics.common.tier_sigma_p is locked to it', evidence: 'between the 0.3 and 0.5 synthetic tiers; no track with sigma_p in 0.35-0.45 was tested'}
+  q_ball: {value: 5000.0, unit: m^2/s^5, rule: MP-04, status: proposal, note: 'ball: a pass or a catch changes its velocity within a frame or two. Tune on data', evidence: none on record}
+  # MP-05 gaps
+  gap_short_s: {value: 1.0, unit: s, rule: MP-05, status: proposal, note: 'an unobserved run up to this long inside a segment is interp_short (features valid, c_gap gap_factor_short); longer is interp_long (features invalid, c_gap 0)', evidence: none on record}
+  gap_long_s: {value: 2.0, unit: s, rule: MP-05, status: proposal, note: 'an unobserved run longer than this ends the segment (as a camera cut does)', evidence: none on record}
+  gap_factor_short: {value: 0.8, unit: factor, rule: MP-16, status: proposal, note: 'c_gap of a window that contains interp_short frames', evidence: none on record (was a literal in mvlib.gap_factor)}
+  # MP-06 edges
+  edge_warmup_s: {value: 0.5, unit: s, rule: MP-06, status: proposal, note: 'within this of a segment edge (or of a long gap) the smoother has one-sided support: sigmas are inflated by k_edge (15 frames at 29.97 fps)', evidence: 'the k_edge table below'}
+  edge_zero_s: {value: 0.167, unit: s, rule: MP-06, status: proposal, note: 'c_edge = 0 closer than this to an edge (5 frames at 29.97 fps): such a frame never seeds an event. kinematics.common.edge_min_s is locked to it', evidence: 'kinematics kin_features: at sigma_p 0.3 a still player reads up to 2.99 m/s inside the first 5 frames of a segment'}
+  k_edge:
+    value: [2.9, 2.65, 2.4, 2.2, 2.0, 1.83, 1.67, 1.5, 1.38, 1.27, 1.15, 1.12, 1.09, 1.06, 1.03]
+    unit: factor
+    rule: MP-06
+    status: proposal
+    note: 'sigma inflation by time from the nearest edge: entry i applies at i x the reference dt (0 .. 0.467 s); 1.0 from edge_warmup_s on. At another frame rate the factor is read at the frame time by linear interpolation'
+    evidence: 'no fit on record. Measured 11 Nov 2026 (300 still synthetic tracks, sigma_p 0.3, 29.97 fps): rms velocity error / calibrated sigma is 0.16 at the edge frame, 0.33 at 5 frames, 0.62 at 10, 0.71 at 14 and 0.85 in the interior. The sigma covers the error at every edge frame and is most conservative at the edge (the table multiplies a filter covariance that is already wide there). tests/movement/test_measurement.py::test_calibrated_sigma_covers_the_velocity_error'
+  # MP-07 feature validity
+  heading_min_speed_mps: {value: 1.0, unit: m/s, rule: MP-07, status: proposal, note: 'heading is NaN below this speed', evidence: none on record}
+  accel_min_speed_mps: {value: 0.5, unit: m/s, rule: MP-07, status: proposal, note: 'along-track acceleration is NaN below this speed', evidence: none on record}
+  turn_min_speed_mps: {value: 2.0, unit: m/s, rule: MP-07, status: proposal, note: 'turn rate (and curvature) is NaN below this speed', evidence: none on record}
+  # MP-09 calibrated sigma
+  k_cal: {value: 1.8, unit: '1', rule: MP-09, status: proposal, note: 'every sigma taken from the smoother covariance is multiplied by this', evidence: 'synthetic white + AR(1) noise at 29.97 fps, 11 Nov 2026 (300 still tracks per tier): the rms velocity error is 1.44 / 1.53 / 1.75 x the filter sigma at sigma_p 0.2 / 0.3 / 0.5, so 1.8 covers velocity. The rms POSITION error is 1.33 / 1.39 / 1.52 x the calibrated position sigma k_cal sqrt(var_p): position sigmas (MP-19 pair distances) are too small by that factor on this noise (open question). To be measured on our footage (MP-18)'}
+  # MP-15 holder
+  hold_r_m: {value: 1.0, unit: m, rule: MP-15, status: proposal, note: 'raw ball within this of a player reference point = in that player''s control (the scene holder; families refine it)', evidence: 'none on record for the value; the families measure its failure modes (screens SCR poss_k, composition C1 soft holder)'}
+
+# ---------------------------------------------------------------------------------------------
+# Synthetic noise of the validation tier V0 (tools/specgen/movement/sim.py reads these)
+# ---------------------------------------------------------------------------------------------
+synthetic_noise:
+  rule: >-
+    A synthetic observation is the true path plus, per axis, sigma_p x (sqrt(white_share) x white noise +
+    sqrt(1 - white_share) x AR(1) noise of unit variance). The AR(1) coefficient is rho_ref per frame at the reference
+    rate and rho_ref ^ (dt / dt_ref) at another rate (same correlation time, 0.317 s). The ball is observed with
+    ball_sigma_factor x sigma_p. This is a stand-in for tracker error until sigma_p and rho are measured on our
+    footage (MP-18); homography drift, pan bias and zoom-dependent sigma are not modelled.
+  params:
+    default_sigma_p_m: {value: 0.3, unit: m, note: 'the middle tier; tiers used by the family tests: 0.2 / 0.3 / 0.5'}
+    white_share: {value: 0.5, unit: fraction, note: 'share of the variance that is white', evidence: none on record (measurement research proposal)}
+    rho_ref: {value: 0.9, unit: per frame at 29.97 fps, note: 'AR(1) coefficient at the reference rate', evidence: none on record (measurement research proposal)}
+    ball_sigma_factor: {value: 0.7, unit: '1', note: 'ball sigma = this x the player sigma_p', evidence: none on record}
+    outlier_sigma_m: {value: 2.0, unit: m, note: 'size of an injected outlier (only when a test asks for outliers)'}
+    missing_min_s: {value: 0.1, unit: s, note: 'shortest injected missing run (only when a test asks for missing runs)'}
+    missing_max_s: {value: 1.0, unit: s, note: 'longest injected missing run (exclusive)'}
+    missing_tail_s: {value: 1.335, unit: s, note: 'no injected missing run starts closer than this to the clip end (40 frames at 29.97 fps)'}
+
+# ---------------------------------------------------------------------------------------------
+# Rules
+# ---------------------------------------------------------------------------------------------
+rules:
+- id: MP-01
+  name: 'Tracks and segments'
+  code: 'mvlib.Track, mvlib.segments'
+  params: [min_segment_s, default_sigma_p_m, gap_long_s]
+  rule: >-
+    A track is the floor position of one object per frame in the attacked-rim frame of named_spots (metres), NaN
+    where unobserved, with a per-frame measurement sigma sigma_p and a flag at frames that start a new camera
+    segment. A segment is a maximal frame range with no camera cut and no unobserved run longer than gap_long_s.
+    Segments shorter than min_segment_s are dropped. Every later rule runs per segment; nothing is carried across.
+  source_text: 'reconstructed from mvlib (the original MP text was never committed)'
+- id: MP-02
+  name: 'Time base'
+  code: 'mvlib.DT, mvlib.DT_REF, mvlib.frames'
+  params: []
+  rule: 'See time_base above. Durations are seconds; counts are derived from the input frame interval.'
+  source_text: 'written 11 Nov 2026 (audit MB-02). The id MP-02 was never cited before; it is used here because the time base had no rule.'
+- id: MP-03
+  name: 'Outlier gate and re-initialisation'
+  code: 'mvlib.ca_rts'
+  params: [gate_chi2, reinit_after_s, init_window_s, init_pos_var_factor, init_vel_var, init_acc_var]
+  rule: >-
+    Raw positions are screened inside the forward filter, before any feature exists. Per axis, a frame whose
+    squared innovation divided by the innovation variance exceeds gate_chi2 is rejected: the state is not updated
+    and the frame is flagged (Kin.rejected is the union of both axes). When the rejections have run for
+    reinit_after_s without an accepted frame, the model has lost the object (identity jump or a real impulse): the
+    state is re-initialised at that measurement with position variance = its measurement variance and the initial
+    velocity and acceleration variances; that frame stays flagged. A rejected frame is smoothed over like a missing
+    one. Families read Kin.rejected for the identity-ambiguity factor c_id (MP-16). Known limit: the backward pass
+    is not cut at a re-initialisation, so the smoothed track bends toward the new position before the jump (measured
+    11 Nov 2026: a 6 m jump reads as a dash of up to 11 m/s over the last 1.3 s; the track is clean 2 s before). Such
+    frames exceed the kinematics artefact speed cap and carry the rejected flag (open_questions).
+  source_text: 'reconstructed from mvlib. The old docstring said a 2-dof gate was applied by the caller; no caller does. The per-axis form is what runs.'
+- id: MP-04
+  name: 'Constant-acceleration Kalman filter with RTS smoothing'
+  code: 'mvlib.ca_rts, mvlib.smooth'
+  params: [q_default, q_high_noise, tier_sigma_p_m, q_ball]
+  rule: >-
+    One smoother for the whole grammar. Per segment and per axis: state [position, velocity, acceleration],
+    constant-acceleration transition over dt, continuous white-jerk process noise of intensity q, position
+    measurements with variance sigma_p^2, forward Kalman filter then Rauch-Tung-Striebel backward pass. q =
+    q_default for a player, q_high_noise when the median sigma_p of the track is >= tier_sigma_p_m, q_ball for the
+    ball. The smoother is non-causal: speed and event times carry no filter lag. No feature is computed by frame
+    differencing. Outputs per frame: position, velocity, acceleration and their variances (mean of the two axes).
+  source_text: 'reconstructed from mvlib and kinematics kin_features (research KIN-R01 proposed Savitzky-Golay 15 / 31 frames; the CA-RTS replaced it so that all families share one sigma model)'
+- id: MP-05
+  name: 'Gap classes'
+  code: 'mvlib.smooth (Kin.state), mvlib.gap_factor'
+  params: [gap_short_s, gap_long_s, gap_factor_short]
+  rule: >-
+    Inside a segment each frame is observed, interp_short (part of an unobserved run of at most gap_short_s) or
+    interp_long (a longer run, up to gap_long_s). Frames outside every segment are none. Speed is invalid in
+    interp_long frames, and the two ends of a long gap count as segment edges for MP-06.
+  source_text: 'reconstructed from mvlib'
+- id: MP-06
+  name: 'Edge warm-up'
+  code: 'mvlib.Kin.edge, mvlib.Kin.k_edge, mvlib.edge_factor'
+  params: [edge_warmup_s, edge_zero_s, k_edge]
+  rule: >-
+    Near a segment edge the smoother has one-sided support and its covariance understates the error. Within
+    edge_warmup_s of an edge every calibrated sigma is multiplied by k_edge (read by time from the edge). The
+    confidence factor c_edge is 0 closer than edge_zero_s to an edge and 1 / k_edge after that.
+  source_text: 'reconstructed from mvlib'
+- id: MP-07
+  name: 'Derived features and validity gates'
+  code: 'mvlib.Kin (speed, heading, accel_along, turn_rate, curvature, r, v_r)'
+  params: [heading_min_speed_mps, accel_min_speed_mps, turn_min_speed_mps]
+  rule: >-
+    speed = |v| (invalid in interp_long frames); heading = atan2(vy, vx), valid at speed >=
+    heading_min_speed_mps; along-track acceleration = v . a / |v|, valid at speed >= accel_min_speed_mps; turn
+    rate = (v x a) / |v|^2 in deg/s, valid at speed >= turn_min_speed_mps; curvature = |turn rate| / speed; r =
+    distance to the attacked rim; v_r = speed toward the rim. An invalid feature is NaN, never zero.
+  source_text: 'reconstructed from mvlib'
+- id: MP-08
+  name: 'Error budget'
+  code: 'none (a statement, not a computation)'
+  params: []
+  rule: >-
+    The error of a feature is the smoother covariance times k_cal (MP-09) times k_edge (MP-06); white-noise
+    window formulas from the load research are not used. Measured reference points on the synthetic harness are
+    kept in the family files (for example defense: sprint speed RMSE about 0.4 m/s; smoothed peaks of short
+    efforts read 15-40 % low).
+  source_text: 'cited twice (defense.yaml); no table named "MP-08 error budget" survives. Open: write the per-feature table when sigma_p and rho are measured on our footage (MP-18).'
+- id: MP-09
+  name: 'Calibrated sigmas and the stationarity statistic'
+  code: 'mvlib.Kin.sigma_speed, mvlib.Kin.stationary_s2, mvlib.sigma_dist'
+  params: [k_cal]
+  rule: >-
+    sigma_speed = k_cal x sqrt(var_v) x k_edge. Stationarity is a significance test, never a raw speed
+    threshold: s2 = |v|^2 / (k_cal^2 var_v) is chi-square with 2 degrees of freedom under v = 0. The speed of a
+    still player is biased upward: E[speed^2 | v] = v^2 + 2 sigma^2, so low speeds are bias-corrected by the
+    families (kinematics estimators.speed_bias_corrected).
+  source_text: 'reconstructed from mvlib and the citations'
+- id: MP-10
+  name: 'Soft membership and probability hysteresis'
+  code: 'mvlib.p_below, mvlib.p_above, mvlib.hysteresis'
+  params: []
+  rule: >-
+    A threshold test on a measured quantity is a probability: P(true value < thr) = Phi((thr - value) / sigma). A
+    hard segment starts where the probability reaches the enter level and continues while it stays above the stay
+    level, for at least the minimum duration; gaps up to a stated duration are bridged. The levels (0.7 / 0.3 for
+    speed bands) and durations are parameters of the family that uses them (kinematics kin_speed_bands).
+  source_text: 'reconstructed from mvlib and kinematics kin_speed_bands'
+- id: MP-11
+  name: 'Hysteresis on a measured value'
+  code: 'mvlib.hysteresis'
+  params: []
+  rule: >-
+    Where a family segments on the value itself and not on its probability, the exit level is below the enter
+    level by a margin scaled to the noise (form (1) in the citations: exit = enter - max(0.3 m/s, 0.75 sigma)).
+    One mechanism per event type: kinematics uses MP-10 for bands and this form, exit side only, for speed efforts.
+  source_text: 'cited three times; only the form quoted in kinematics kin_speed_bands conflicts_resolved survives'
+- id: MP-12
+  name: 'Correlation time of smoothed errors and the still test'
+  code: 'none in mvlib (families: kinematics.common.corr_time_s, stand)'
+  params: []
+  rule: >-
+    Errors of neighbouring smoothed frames are correlated: a window of length T holds about max(1, T /
+    corr_time) independent looks, so the sigma of a window mean is sigma / sqrt(max(1, T / corr_time)). The
+    correlation time is a family parameter (kinematics 0.3 s, 0.5 s at the q 10 tier). The strict still test is
+    the s2 test of MP-09 with a run-level check (kinematics stand).
+  source_text: 'reconstructed from kinematics (stand, common.corr_time_s)'
+- id: MP-13
+  name: 'Change of direction from pre / post mean velocities'
+  code: 'none in mvlib (kinematics cod)'
+  params: []
+  rule: >-
+    A change of direction is measured between the mean velocity over a window before the turn and over a window
+    after it, skipping a gap around the turn, with a significance gate on the velocity change. The turn angle is
+    never read from frame headings. Windows and thresholds are parameters of kinematics.cod.
+  source_text: 'reconstructed from kinematics cod and the citations in cuts and defense'
+- id: MP-14
+  name: 'Velocity-change efforts'
+  code: 'none in mvlib (kinematics burst, brake)'
+  params: []
+  rule: >-
+    Acceleration and deceleration efforts are measured as a speed change between a trough and a peak of the
+    smoothed speed, with sigma_dv = sqrt(sigma_speed(t_a)^2 + sigma_speed(t_b)^2). Per-frame acceleration band
+    counts are not reported: the smoother attenuates peak accelerations (a sharp 7-9 m/s^2 reads lower).
+  source_text: 'reconstructed from kinematics burst, brake, accel_effort'
+- id: MP-15
+  name: 'Ball holder from raw ball positions'
+  code: 'mvlib.build_scene (Scene.holder, Scene.ball_raw)'
+  params: [hold_r_m]
+  rule: >-
+    Holder logic reads the raw ball observation, not the smoothed ball: the scene holder at a frame is the
+    nearest offensive player within hold_r_m of the raw ball, else nobody. Families build their own debounced
+    control model on top (ball_actions touch, screens possession, composition holds) and say so.
+  source_text: 'reconstructed from mvlib'
+- id: MP-16
+  name: 'Confidence model'
+  code: 'mvlib.window_conf, mvlib.edge_factor, mvlib.gap_factor'
+  params: [gap_factor_short, edge_zero_s, k_edge]
+  rule: >-
+    conf = P_cond x c_edge x c_gap x c_id x c_cap. P_cond is the mean over the window of the per-frame
+    probability that the defining condition holds (window_conf), or Phi(margin / sigma) for a point test. c_edge
+    is MP-06 at the reference frame. c_gap is 1 for an observed window, gap_factor_short when it holds short
+    interpolation, 0 with a long gap or frames outside a segment. c_id and c_cap are family factors (kinematics
+    common). The level below which an event is flagged for review is a family choice (kinematics.common.review_below);
+    the requirement only says that low confidence goes to review. Raw conf is not a calibrated probability until
+    it is fitted on hand labels.
+  source_text: 'reconstructed from mvlib and the family confidence_model fields'
+- id: MP-17
+  name: 'Event reference time (t0)'
+  code: 'none in mvlib (each item states its t0)'
+  params: []
+  rule: >-
+    t0 is defined by the measurement, not by a later consequence: the onset of the defining condition for a
+    state (first frame of the run), the extremum for a distance event (closest approach), the hinge of the speed
+    rise for an effort. Sequencing windows between events of different families allow +-0.2 s.
+  source_text: 'reconstructed from five citations (kinematics stop / start, defense closeout and contact, defense catch noise)'
+- id: MP-18
+  name: 'Validation gates before a number is released'
+  code: 'none'
+  params: []
+  rule: >-
+    (1) sigma_p and the error correlation (rho) are measured on our footage from positions on hand-marked
+    stationary windows (at least 50) before k_cal, the tier split and the correlation times are final. (2)
+    Acceleration views stay exploratory (conf capped, never counted) until an acceleration accuracy gate against an
+    external reference passes. (3) The 59.94 fps noise model is measured before a 59.94 fps number is released
+    (time_base.evidence_does_not_cover).
+  source_text: 'reconstructed from the citations in defense (MP-18 (1)) and kinematics (acceleration gate); item (3) added 11 Nov 2026'
+- id: MP-19
+  name: 'Pair-distance sigma'
+  code: 'mvlib.dist, mvlib.sigma_dist, mvlib.closing_speed'
+  params: [k_cal]
+  rule: >-
+    sigma of the distance between two smoothed tracks = k_cal x sqrt(var_p(a) + var_p(b) - 2 x common), where
+    common is the shared calibration variance when both come from one camera solution (0 until measured). About
+    0.24 m for two players at sigma_p 0.3.
+  source_text: 'reconstructed from mvlib and the citations'
+
+open_questions:
+- 'MB-02 (owner): no evidence exists at 59.94 fps. Recommendation: keep labelling 29.97 fps film at 29.97; when the first 59.94 fps game is recorded, measure sigma_p, rho and k_cal on it (MP-18) before any player-level number from that game is released.'
+- 'MB-02: 48 parameters in bigs, composition, cuts, defense and screens are still stated in frames (time_base.frame_unit_params_open). They are outside the batch of 11 Nov; convert them with their own family tests.'
+- 'MB-05: gate_chi2, reinit_after_s, the gap classes, q_ball and hold_r_m have no evidence on record. They are proposals until measured on MSU film.'
+- 'MP-03 gate: per axis at 13.8 (p 0.0002) or a joint 2-dof test at 13.8 (p 0.001)? The code has always run the per-axis form; the joint form rejects more diagonal jumps. Not changed without data.'
+- 'MP-08: the per-feature error table does not exist. Write it from the MP-18 measurement.'
+- 'MP-03 (found while writing the direct tests, 11 Nov 2026): after a re-initialisation the RTS backward pass still runs across the jump, so an identity jump becomes a smoothed dash before it (6 m: up to 11 m/s over 1.3 s). Recommendation: treat a re-initialisation as a segment edge (cut the backward pass there and apply the MP-06 warm-up on both sides). Not changed in this batch: it changes every family''s output around identity jumps and needs the real-data harnesses of all eight. Pinned by test_run_of_rejections_reinitialises_at_the_measurement.'
+- 'MP-09 / MP-19 (found while writing the direct tests, 11 Nov 2026): k_cal 1.8 covers the velocity error on the synthetic noise but not the position error (rms 1.33-1.52 x the calibrated position sigma at 29.97 fps, 1.75-1.93 x at 59.94): smoothing does not remove the AR(1) part of a position. Every P(d <= radius) that uses sigma_dist is therefore over-confident near its threshold. Not changed in this batch (it would move most distance gates of all eight families); recommendation: a separate k_cal_pos fitted with the MP-18 measurement.'
+
+changes_audit_nov11:
+- id: MB-05-measurement-rules-written
+  what: 'This file. MP-01 .. MP-19 written down; every numeric constant of mvlib.py moved here (K_CAL, Q_DEFAULT, Q_HIGH_NOISE, Q_BALL, the tier split 0.45, gate 13.8, REINIT_AFTER, GAP_SHORT_S, GAP_LONG_S, EDGE_FRAMES, K_EDGE, HOLD_R, and the literals: minimum segment, 5-frame edge zero, 5-frame init window, initial variances, default sigma 0.3, feature speed gates 1.0 / 0.5 / 2.0, short-gap factor 0.8). mvlib loads them at import and keeps the old names as derived module attributes. The ca_rts docstring now describes the per-axis gate that runs.'
+  why: 'The layer every family stands on had no spec text, no evidence field and no direct test (179 MP citations in the YAMLs pointed at a file that never existed).'
+  evidence: 'tests/movement/test_measurement.py: every mvlib number equals this file; mvlib.py has no numeric literal besides 0, 1, 2 and array shapes; direct tests of the gate, the re-initialisation, segments, gap classes, the edge factor and hysteresis; every MP id cited in a family file is defined here. All values are unchanged at 29.97 fps: every earlier movement test gives the same events, and the transition real-data rates (3 SportVU games, NBA variant of the press rules) are identical on all 46 kinds.'
+- id: MB-02-time-base
+  what: 'time_base (MP-02): durations in seconds, counts derived from the input frame interval; MOVEMENT_FPS sets the process rate; mvlib frame counts (minimum segment, init window, re-initialisation run, edge warm-up, edge zero) are seconds here; the edge table is read by time. kinematics, ball_actions and transition have no unit: frames parameter left.'
+  why: 'The recording standard for player-level numbers is 59.94 fps (OD-9) while the grammar was fixed at 29.97 fps with frame-count parameters: at 59.94 every such window would have halved.'
+  evidence: 'tests/movement/test_measurement.py::test_rate_59_94_* (subprocess at MOVEMENT_FPS=59.94). See time_base.evidence_covers / evidence_does_not_cover.'

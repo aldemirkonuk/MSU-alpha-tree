@@ -614,7 +614,7 @@ CASES = [
     ("fill", "fill", {"filler": "b"}, lambda T: leave_from(T, "a", 2.0, 2.0), "fill_late"),
     ("sprint_to_corner", "sprint_half", {"player": "p"}, lambda T: None, "jog_corner"),
     ("sprint_to_corner", "sprint_trans", {"player": "p"}, lambda T: 1.0, "jog_corner"),
-    ("rim_run", "rim_run", {"runner": "p"}, lambda T: 1.0, "rim_jog"),
+    ("cut_rim_run", "rim_run", {"runner": "p"}, lambda T: 1.0, "rim_jog"),  # audit MO-05: transition owns rim_run
     ("blind_pig", "blind_pig", {"cutter": "c"}, lambda T: 2.05, "blind_pig_nofeed"),
     ("wiper", "wiper", {"cutter": "u"}, lambda T: closest(T, "u", "s2", 2.3, 3.6), "pin_down"),
 ]
@@ -1098,7 +1098,7 @@ def test_yaml_changes_loop9_recorded():
     assert ch and all({"id", "what", "why", "evidence"} <= set(c) for c in ch)
     ids = {c["id"].split()[0] for c in ch}
     assert {"L9-00", "L9-01", "L9-02", "L9-03", "L9-04", "L9-05"} <= ids
-    assert cuts.DOC["version"] == "0.9.0"
+    assert cuts.DOC["version"] in ("0.9.0", "0.9.1", "0.9.2")  # 0.9.1 / 0.9.2: changes_audit_nov11
     ev = " ".join(c["evidence"] for c in ch)
     assert "realdata.py" in ev and "team_ends" in ev
 
@@ -1389,7 +1389,7 @@ def test_f18_min_duration_is_enforced():
 
 
 def test_f19_thresholds_live_in_the_yaml():
-    want = {"lift": ["screener_precedence_s"], "shake": ["within_s"], "rim_run": ["start_before_s"],
+    want = {"lift": ["screener_precedence_s"], "shake": ["within_s"], "cut_rim_run": ["start_before_s"],
             "cut_backdoor": ["start_before_s", "dedup_s", "deny_lane_m", "screen_skip_before_s"],
             "fill": ["vacate_before_s", "vacate_after_s", "settle_s", "pre_s"],
             "cut_banana": ["kappa_sig_per_m", "arc_sig_m", "kappa_local_max_per_m"],
@@ -1759,8 +1759,8 @@ def test_l5_01_no_half_court_labels_beyond_half_court():
     assert _rate("icut", "cut_i", {"cutter": "c"}, sigmas=(0.2,), t0fn=lambda T: 2.65) >= 0.9
     assert _rate("veer", "cut_veer", {"cutter": "u"}, sigmas=(0.2, 0.3), t0fn=lambda T: 2.35) >= 0.9
     # transition labels are exempt (they start in the backcourt by definition)
-    assert _rate("rim_run", "rim_run", {"runner": "p"}, sigmas=(0.3,)) >= 0.9
-    assert "rim_run" in cuts.PARAMS["cu_postrules"]["exempt_kinds"]
+    assert _rate("rim_run", "cut_rim_run", {"runner": "p"}, sigmas=(0.3,)) >= 0.9
+    assert "cut_rim_run" in cuts.PARAMS["cu_postrules"]["exempt_kinds"]
 
 
 def test_l5_02_i_cut_needs_a_significant_step_toward_the_rim():
@@ -1831,3 +1831,120 @@ def test_yaml_changes_loop5_recorded():
     assert cuts.DOC["version"] >= "0.5.0"
     assert "in_dr_k" in cuts.PARAMS["cut_i"] and "approach_k_high_noise" in cuts.PARAMS["cut_veer"]
     assert {"exempt_kinds", "dedup_t0_s", "glitch_max_mps"} <= set(cuts.PARAMS["cu_postrules"])
+
+
+# --------------------------------------------------------------------------------------
+# Foundation audit 11 Nov 2026 (changes_audit_nov11): one owner per event kind
+# --------------------------------------------------------------------------------------
+def _grammar(family):
+    import yaml as _yaml
+
+    doc = _yaml.safe_load((cuts.CONFIG.parent / f"{family}.yaml").read_text())
+    return doc, {it["id"]: it for it in doc["items"]}
+
+
+def test_audit_rim_run_variant_uses_the_owner_path():
+    """MO-05: the transition family owns rim_run; the cuts path label is cut_rim_run and tests the owner's path
+    (departure to arrival >= 18 m). Fails on 0.9.0: a 19 m run from 3.6 m off the own rim got no label (20 m rule)."""
+    _, trn = _grammar("transition")
+    p, own = cuts.PARAMS["cut_rim_run"], trn["rim_run"]["params"]
+    assert "rim_run" not in cuts.ITEMS and "rim_run" not in cuts.DETECTORS
+    assert cuts.ITEMS["cut_rim_run"]["variant_of"] == "transition.rim_run"
+    assert p["length_m"] == own["min_path_m"]["value"] == 18.0 and p["end_r_m"] == own["end_r_m"]["value"]
+    assert p["start_r_own_m"] == own["start_r_far_m"]["value"] and p["mean_mps"] == own["min_speed_mps"]["value"]
+    assert mvlib.kind_owner("rim_run") == "transition" and mvlib.kind_owner("cut_rim_run") == "cuts"
+    spec = {"actors": {"h": O((0, -3.0, 22.0), (1.0, -3.0, 22.0), (6.5, -2.0, 6.0)),
+                       "p": OL((0.5, 21.85), (1.2, 5.0, [(0.3, 1.2)], "trap"))},  # starts 3.63 m from his own rim
+            "ball": {"held": [(0, 9, "h")]}}
+    hits = 0
+    for seed in (1, 2, 3):
+        _, sc = build(spec, 7.0, seed, sigma=0.2, possession_t0=30)
+        ev = _matching(cuts.DETECTORS["cut_rim_run"](sc), "cut_rim_run", {"runner": "p"})
+        assert not _matching(cuts.detect_all(sc), "rim_run", {})
+        if ev:
+            hits += 1
+            a = ev[0].attrs
+            assert 18.0 <= a["path_length"] < 20.0 and a["run_length"] < 20.5 and a["t_departure"] >= a["t_start"]
+            assert ev[0].family == "cuts"
+        # the 0.9.0 rule (20 m) drops it
+        assert not _matching(cuts.DETECTORS["cut_rim_run"](sc, length_m=20.0), "cut_rim_run", {"runner": "p"})
+    assert hits == 3
+
+
+def test_audit_late_roll_is_not_a_basket_cut():
+    """MO-03: a screener who holds the ball screen and rolls 1.0-1.5 s later is the bigs family's roll; basket / dive
+    cuts are suppressed for a ball screener over the bigs roll onset window. Fails on 0.9.0 (1.0 s window)."""
+    bdoc, bigs_items = _grammar("bigs")
+    p = cuts.PARAMS["cut_basket"]
+    assert p["screener_precedence_s"] == bigs_items["roll"]["params"]["onset_after_s"]["value"] == 1.5
+    assert p["screener_onset_window_s"] == bdoc["shared_params"]["gate_window_s"]["value"] == 0.5
+    s_set = (0.8, 8.0)
+    h_wp = [(0.0, -5.0, 9.0), (0.5, -4.0, 8.6), (2.6, 2.0, 7.4), (4.5, 5.5, 6.5)]
+    seen_screen = 0
+    for hold, late in ((2.5, False), (3.5, True)):  # rolls 0.3 s / 1.3 s after the handler uses the screen
+        for seed in (1, 2, 3):
+            spec = {"actors": {"s": O((0.0, 2.5, 9.5), (1.0, *s_set), (hold, *s_set), (hold + 2.0, 0.3, 1.0)),
+                               "h": O(*h_wp)},
+                    "ball": {"held": [(0.0, 99.0, "h")], "flights": []}}
+            _, sc = build(spec, 6.5, seed)
+            c = cuts._ctx(sc)
+            seen_screen += any(b["screener"] == "s" for b in c.ball_screens())
+            for det in ("cut_basket", "cut_dive"):
+                assert not _matching(cuts.DETECTORS[det](sc), det, {"cutter": "s"}), (det, hold, seed)
+            if late:  # the 0.9.0 window let the late roll through as a cut
+                old = cuts.DETECTORS["cut_basket"](sc, screener_precedence_s=1.0, screener_onset_window_s=0.0)
+                assert _matching(old, "cut_basket", {"cutter": "s"}), (hold, seed)
+    assert seen_screen == 6  # the cuts family saw the ball screen in every run
+
+
+def test_audit_lob_apex_is_the_ball_actions_number():
+    """MO-08: one lob apex threshold, 3.5 m (R-ST-26), owned by ball_actions.lob_pass."""
+    _, ba = _grammar("ball_actions")
+    _, bg = _grammar("bigs")
+    it = cuts.ITEMS["cut_lob_finish"]
+    assert it["params"]["apex_min_m"]["value"] == ba["lob_pass"]["params"]["apex_min_m"]["value"] == 3.5
+    assert bg["lob_ball_height"]["params"]["apex_min_m"]["value"] == 3.5
+    assert "3.6 m" not in it["rule"].replace("this text said 3.6 m", "")
+
+
+def _stepup_spec(go):
+    """A handler drives along the baseline side past a standing big (closest ~0.9 m at ~0.75 s: a ball screen in this
+    family's proxy), then out to the slot; from `go` the big steps up 4.3 m to the high post, toward the ball."""
+    return {"actors": {"h": O((0.0, -4.4, 1.9), (1.0, -1.2, 1.6), (go + 0.2, 2.6, 5.2)),
+                       "c": O((0.0, -2.0, 1.1), (go, -2.0, 1.1), (go + 1.2, 0.5, 4.6))},
+            "ball": {"held": [(0.0, 99.0, "h")], "flights": []}}
+
+
+def test_audit_flash_is_not_emitted_for_a_ball_screener():
+    """MO-11: cu_precedence rule 1 said flash cuts are suppressed for a ball screener; detect_cut_flash had no such
+    test. A ball screener who steps up toward the ball within cut_flash.screener_precedence_s is the bigs family's pop.
+    Fails on 0.9.1 (cut_flash at conf 0.96-0.99 on the screener, 9 of 9 runs)."""
+    for go in (1.6, 2.0, 2.4):  # the step-up starts 0.9 / 1.3 / 1.7 s after the screen
+        for seed in (1, 2, 3):
+            _, sc = build(_stepup_spec(go), go + 3.0, seed)
+            scr = [b["t"] for b in cuts._ctx(sc).ball_screens() if b["screener"] == "c"]
+            assert scr and max(scr) * DT < 1.0, (go, seed, scr)  # the cuts family saw the ball screen
+            assert not _matching(cuts.detect_cut_flash(sc), "cut_flash", {"cutter": "c"}), (go, seed)
+            old = _matching(cuts.detect_cut_flash(sc, screener_precedence_s=0.0), "cut_flash", {"cutter": "c"})
+            assert old and old[0].attrs["flash_kind"] == "high" and old[0].conf > 0.9, (go, seed)  # the 0.9.1 output
+    for seed in (1, 2, 3):  # 2.4 s after the screen: outside the window, a flash again
+        _, sc = build(_stepup_spec(3.2), 6.2, seed)
+        assert _matching(cuts.detect_cut_flash(sc), "cut_flash", {"cutter": "c"}), seed
+    for seed in (1, 2, 3):  # the standard flash (no ball screen before it) is untouched
+        _, sc = build(*S["flash"][:2], seed)
+        assert not any(b["screener"] == "c" for b in cuts._ctx(sc).ball_screens())
+        assert _matching(cuts.detect_cut_flash(sc), "cut_flash", {"cutter": "c"}), seed
+    _, bigs_items = _grammar("bigs")
+    p = cuts.PARAMS["cut_flash"]
+    assert p["screener_precedence_s"] == bigs_items["pop_mid"]["params"]["window_s"]["value"] == 2.0
+    assert cuts.ITEMS["cut_flash"]["params"]["screener_precedence_s"]["same_as"] == "bigs.pop_mid.window_s"
+    rule1 = cuts.ITEMS["cu_precedence"]["rule"]
+    assert "cut_flash.screener_precedence_s" in rule1 and "basket/dive/flash are not emitted" not in rule1
+
+
+def test_audit_nov11_changes_recorded():
+    assert cuts.DOC["version"] == "0.9.2" and str(cuts.DOC["date"]) == "2026-11-11"
+    assert cuts.DOC["ownership"].startswith("config/movement_grammar/ownership.yaml")
+    ch = {c["id"].split()[0]: c for c in cuts.DOC["changes_audit_nov11"]}
+    assert set(ch) == {"MO-05", "MO-03", "MO-08", "version", "MO-11", "version-0.9.2"}
+    assert all(c[k] for c in ch.values() for k in ("what", "why", "evidence"))

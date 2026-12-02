@@ -1,6 +1,7 @@
 family: screens
-version: 0.6.3
-date: '2026-10-25'
+version: 0.6.5
+date: '2026-11-11'
+ownership: config/movement_grammar/ownership.yaml (one owner per event kind and item id across the eight families)
 owner: Mac session
 status: proposal under the build freeze (items marked canonical are the family's canonical definitions; every numeric value is an engineering proposal until fitted on MSU film)
 scope: one canonical screen detector with strict and loose outputs (R-ST-17), the screen moment, ball screens, off-ball screens, handoffs, screen angle, and defender response as attributes
@@ -14,7 +15,7 @@ conventions:
   confidence: every Event.conf = mvlib.window_conf(p, start, end) x min over actors of edge_factor(t0) x min over actors of gap_factor(start, end) (MP-16), where p is the per-frame product of the item's p_terms; events with conf below emit_min_conf are not emitted.
   probabilities: distance gates use p_below/p_above with mvlib.sigma_dist x screen_noise_calibration.dist_sigma_scale; speed gates on a window use the Rice posterior P(true |v| < thr | v_hat, sigma_win) (2-D Gaussian error, flat prior), not Phi on the magnitude (fixes check SCR-R01-b).
   spots: every location label is a named_spots id evaluated with spotlib (never redefined here); band gates written as r/m numbers are movement gates taken from the cited rows, not spots.
-  symbols: s = screener, u = user (h = handler for on-ball), D_u = user's defender (D_h for on-ball), D_s = screener's defender, b = ball; t_s = screen moment; P_s = screen point (screen_frame); r = hypot(x, y); m = degrees(atan2(y, |x|)); v_r > 0 = toward the rim (mvlib).
+  symbols: s = screener, u = user (h = handler for on-ball), D_u = user's defender (D_h for on-ball), D_s = screener's defender, b = ball; t_s = screen moment; P_s = screen point (screen_geometry_frame); r = hypot(x, y); m = degrees(atan2(y, |x|)); v_r > 0 = toward the rim (mvlib).
   benchmarks: 'Keshri et al. (NESSIS 2017) ball-screen HMM: accuracy 0.868; the check re-read Table 3 as precision 0.94 / recall 0.77 (the research had them transposed). McQueen et al. recall 0.82 / precision 0.80 is research-reported via the hex-map DHO paper. CourtMotion (arXiv 2512.01478) AP 0.82-0.85 is a pick-prediction score against its own heuristic labels, not a detection bar, and is cited only for the side-crossing definition.'
   acceptance: R-ST-02 proposal, STRICT precision >= 0.90 and recall >= 0.85 on gold (>= 50 labelled screens per class, >= 5 games, R-ST-10).
 fixed_check_errors:
@@ -528,7 +529,7 @@ items:
 # ======================================================================================
 # Rules (shared measurement; no events of their own)
 # ======================================================================================
-- id: screen_frame
+- id: screen_geometry_frame
   level: rule
   name: Shared screen notation and per-screen measurement frame
   aliases: [screen frame, F3.0 measurement frame]
@@ -577,6 +578,7 @@ items:
   - {url: 'file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/docs/taxonomy/defense_full.md', supports: F3.0 screen point, screen line and level offset}
   status: canonical
   detector: null
+  note_audit_nov11: 'Item id was screen_frame until 0.6.3. screen_frame is the kind and item of the bigs post-action frame (ownership.yaml); this item is the screen geometry notation of this family and emits nothing.'
 - id: ball_screen_model
   level: rule
   name: Two-stage on-ball screen model (possession, contact candidates, probabilistic decision) and screen-row vetoes
@@ -601,7 +603,7 @@ items:
     ball on half of it, or s catches the ball. The episode is a synthetic stop (attribute plant = moving / loose, source = contact); t_s
     from screen_moment. Only rows that pass the decision below are kept, so this path never adds unused or rejected SET rows.
     ON-BALL DECISION (SCR-M1-03), for every on-ball row (stand or contact): USE = the handler crosses the screen line within
-    max(screen_frame.pass_lateral_m, use_near_m) of P_s, d_su_ca <= use_near_m, the screener blocks D_h's route or is in contact, and the
+    max(screen_geometry_frame.pass_lateral_m, use_near_m) of P_s, d_su_ca <= use_near_m, the screener blocks D_h's route or is in contact, and the
     handler speed at the closest approach >= screen.user_speed_on_mps. screen = CONTACT (min 5-frame median d(s, D_h) over t_s +-
     contact_win_s <= contact_on_m + contact_k x sigma_d) AND min d(s, h) over the same window <= near_m AND possession of h on >=
     hold_frac of [t_s - 0.5, t_s + 0.3] AND the handler's peak 5-frame median speed over [t_s - 0.5, t_s + handler_post_s] >=
@@ -960,15 +962,18 @@ items:
   rule: |
     screen_kind (on_ball | off_ball | handoff | fake_handoff) and screen_geometry (down, pin_down, wide_pin_down, other_pin_down, flare, back, ucla, rip, wedge_offball, cross,
     stagger, double, elevator, hammer, flex, zipper, iverson, shuffle, sts, pin_in, out, baseline_exit, middle, other) are separate columns. On-ball pre_action: none, step_up,
-    sprint_up, drag, ram, wedge_ram, flip. screener_action_after adds touch and fake_other, and the sub-labels slip_to_arc,
+    sprint_up, drag, ram, wedge_ram, flip. screener_action_after = the base values of schema/tables/screens.yaml plus the sub-labels slip_to_arc,
     crash, move_to_screen and roll_into_post (D3, 25 Oct; each rolls up to the base value in screener_action_sub_labels,
     stored as screener_action_parent; bigs.yaml screener_post_action fills both); handler_read adds unused.
+    Every value has a writer (audit MO-07) - bigs.screener_post_action writes all of them. touch and fake_other were listed here until 0.6.4 and
+    no detector wrote them. They are not actions after a screen row - touch is a flag (slip_screen.touch here, slip.touch in bigs, on a row whose
+    value is slip), and fake_other is the event fake_screen (an approach without a screen, so there is no screen row to carry the column).
     Token = <location|geometry>-<kind>[(<pre_action>)][-><post_action>][/<read>], e.g. 'side-PnR(step_up)->roll/use'. Every set stores the name and the ordered screen ids (R-ST-06).
     Composite set links (named by the composition engine, not detected here): Chicago = pin_down -> dho (handoff_chain zoom); pick-the-picker = screen_the_screener;
     Floppy = double_screen on one side + single down/pin_down on the other; Horns = two high bigs (double_ball_screen pre-screen gate) + ball screen; Pistol/21 = drag_screen
     or dho in early offense on the wing.
   params:
-    screener_action_after: {value: [roll, short_roll, pop_mid, pop_arc, slip, ghost, replace, seal, touch, fake_other, none, slip_to_arc, crash, move_to_screen, roll_into_post], unit: enum, note: 'D3 (25 Oct): schema/tables/screens.yaml values + touch, fake_other (this family) + the four sub-labels (bigs screener_post_action); bigs also writes ambiguous:<a>|<b> in label (top1 here) and null for unknown_post_action'}
+    screener_action_after: {value: [roll, short_roll, pop_mid, pop_arc, slip, ghost, replace, seal, none, slip_to_arc, crash, move_to_screen, roll_into_post], unit: enum, note: 'D3 (25 Oct): schema/tables/screens.yaml values + the four sub-labels (bigs screener_post_action); bigs also writes ambiguous:<a>|<b> in label (top1 here) and null for unknown_post_action. touch and fake_other removed in 0.6.5 (audit MO-07: never written; a flag and a separate event)'}
     screener_action_sub_labels: {value: {slip_to_arc: slip, crash: none, move_to_screen: none, roll_into_post: roll}, unit: enum, note: 'D3 (25 Oct): sub-label -> base value (screener_action_parent); must equal bigs.yaml screener_post_action.sub_label_parent'}
   min_duration_s: null
   outputs: [schema]
@@ -1038,6 +1043,7 @@ items:
   - {url: 'https://docs.cleaningtheglass.com/pro/data-sets/off-ball-screens', supports: off-ball screener no more than 40 ft up-court; unused screens captured at a much lower rate}
   status: canonical
   detector: detect_screen_set
+  owns_kind: screen_set
 - id: screen
   level: primitive
   name: SCREEN, the canonical screen with STRICT and LOOSE outputs (R-ST-17)
@@ -1061,6 +1067,9 @@ items:
     away use of a fade) at >= user_speed_off_mps at the closest approach (or the peak within +-ball_screen_model.offball_use_win_s of it with an
     interaction with D_u) AND P_s at least ball_screen_model.offball_r_min_m from the rim (SCR-M1-10); unused and rejected off-ball rows stay in
     screen_set / screen_read. Rows whose tracks coincide (ball_screen_model.coincident_*) are dropped (SCR-M1-05).
+    Reader contract (audit MO-01): the event is the input of the bigs family (bigs.yaml input_contract), which reads and does not re-derive
+    actors screener, user, defender (= D_u, the user's defender, the one the screen is set on), attrs kind and screener_defender (= D_s), and t0 = t_s
+    (screen_moment); t_su_min is stored in attrs. These keys are not renamed without bigs.
   params:
     user_arrive_s: {value: 0.5, unit: s, note: 'SCR-T03: the closest approach t_c is taken over frames where the user moves (displacement speed >= screen_moment.tsu_min_speed_mps), the screener stands (t >= a) and the user is not inside, or within user_arrive_s before, a stand of his own'}
     d_su_max_m: {value: 1.2, unit: m}
@@ -1073,7 +1082,7 @@ items:
     onball_frames: {value: 5, unit: frames of 9}
     user_moving_mps: {value: 1.0, unit: m/s, note: 'displacement speed of the user over +-0.3 s at the closest approach; two standing teammates side by side are not a screen'}
   min_duration_s: 0.3
-  outputs: [kind, strict_rule_fired, loose_rule_fired, rule_values_used (v_ls, sigma_win, dwell, d_su_ca, d_sD_min, user_speed), read, interaction, screen_angle_deg, dir_class_generic, location, rescreen_count, p_logit]
+  outputs: [kind, screener_defender (D_s), t_su_min, strict_rule_fired, loose_rule_fired, rule_values_used (v_ls, sigma_win, dwell, d_su_ca, d_sD_min, user_speed), read, interaction, screen_angle_deg, dir_class_generic, location, rescreen_count, p_logit]
   confidence: {level: medium, p_terms: [p_loose, 'p_below(d_su_ca, d_su_max_m, sigma_d)', 'p_below(d_sD(t_s), set_def_radius_m, sigma_d)', ambiguity_penalty]}
   noise: At sigma_p 0.3 strict is NULL (untestable) on typical 0.5-1.5 s stops; a strict NULL rate above 20 % on film means reports need pose or LOOSE + interaction (screen_noise_calibration).
   conflicts_resolved:
@@ -1133,14 +1142,14 @@ items:
   actors: {user: u, screener: s, defender: D_u}
   t0: t_s
   rule: |
-    USE: d_su_ca <= screen.d_su_max_m AND passed (screen_frame) AND blocking (screen_frame) AND user speed at the closest approach >= 1.0 m/s on-ball / 2.0 m/s off-ball.
+    USE: d_su_ca <= screen.d_su_max_m AND passed (screen_geometry_frame) AND blocking (screen_geometry_frame) AND user speed at the closest approach >= 1.0 m/s on-ball / 2.0 m/s off-ball.
     REJECT: u comes within reject_approach_m of s in [t_s - 1.0, t_s + 1.5], d_su_ca > d_su_max_m, u does not pass, and u's attack direction (mean velocity over 0.5 s from
     the first frame after t_s - 0.5 at which u moves, displacement speed >= 1.0 m/s) makes >= reject_turn_deg with the direction from u to the screen point. Loop 2: a reject also needs u to move (peak 5-frame median speed over [t_s - screen_set.still_pre_s, t_s + screen_set.still_post_s] >= screen_set.still_user_mps).
     UNUSED: SET exists and neither USE nor REJECT within unused_s.
     Mastery r1 (SCR-M1-03): on-ball USE = d_su_ca <= ball_screen_model.use_near_m, passed with a crossing within max(pass_lateral_m, use_near_m) of P_s,
     blocking or contact, user speed >= 1.0 m/s; on-ball REJECT drops the d_su_ca > d_su_max_m term (a handler who brushes the screener and turns away
     without crossing is a reject). Off-ball away use (SCR-M1-08): 'straight away' = the user-screener distance grows by >= cos(away_use_deg) x |displacement|.
-    On-ball extras: SNAKE = USE (the handler crosses the rim->screener line), then he crosses back over it by >= screen_frame.pass_margin_m within snake_s; SPLIT = handler within split_seg_m of segment(D_h, D_s) while they
+    On-ball extras: SNAKE = USE (the handler crosses the rim->screener line), then he crosses back over it by >= screen_geometry_frame.pass_margin_m within snake_s; SPLIT = handler within split_seg_m of segment(D_h, D_s) while they
     are < split_gap_m apart; RETREAT = handler v_r <= -retreat_vr_mps (away from the rim) mean over retreat_s after t_s. Mastery r3 (SCR-M3-07): an on-ball REJECT also needs the handler to travel >= reject_disp_m from h(t_s - 0.5) within [t_s - 0.5, t_s + ball_screen_model.use_disp_post_s]. Precedence: retreat > snake > split > use > reject > unused.
     Exit class (off-ball): curl = end r < r_s - curl_dr_m; fade = exit angle to u->ball > fade_deg; straight otherwise.
   params:
@@ -1201,7 +1210,7 @@ items:
   - {url: 'file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/docs/taxonomy/motion_starts.md', supports: heading change > 30 deg / speed drop within 1.5 m}
   status: canonical
   detector: detect_screen_interaction
-- id: screener_post_action
+- id: scr_post_action
   level: primitive
   name: Screener post-action (roll, short roll, pop to the arc, pop mid)
   aliases: [roll, dive, deep roll, short roll, pop, pick-and-pop, pop mid]
@@ -1211,38 +1220,41 @@ items:
   rule: |
     After an on-ball screen (or a DHO by the hander), first match in order:
     ROLL: mean v_r over a 15-frame window >= roll_vr_mps starting within roll_start_s after t_h, r <= roll_r_m within roll_window_s of t_s, and min r - r(P_s) <= -roll_dr_m.
-    deep_roll flag r <= deep_r_m within 1.5 s; roll_ctg flag r <= 4.27 m (14 ft).
+    deep_roll_f54 flag r <= deep_r_m within 1.5 s (taxonomy F5.4; named deep_roll until 0.6.3 - deep_roll is the bigs flag, r_min <= 1.27 m); roll_ctg flag r <= 4.27 m (14 ft).
     SHORT_ROLL: min r - r(P_s) <= -short_dr_m and s stands (s2 stand >= 5 frames) or holds the ball inside short_roll_zone (named spot) within roll_window_s.
     POP_ARC: s inside pop_arc_zone (named spot) within roll_window_s, displacement from P_s >= pop_move_m, r never < pop_min_r_m, end r >= r(P_s).
     POP_MID: displacement >= pop_move_m outward and a stand at pop_mid_r_lo_m <= r < pop_mid_r_hi_m within roll_window_s.
   params:
-    roll_vr_mps: {value: 1.5, unit: m/s}
+    roll_vr_mps: {value: 1.5, unit: m/s, same_as: bigs.roll.v_r_gate_mps}
     roll_start_s: {value: 1.0, unit: s}
-    roll_r_m: {value: 2.5, unit: m}
+    roll_r_m: {value: 2.5, unit: m, same_as: bigs.shared_params.rim_r}
     roll_window_s: {value: 2.0, unit: s}
     roll_dr_m: {value: 2.0, unit: m}
-    deep_r_m: {value: 2.0, unit: m}
+    deep_r_m: {value: 2.0, unit: m, note: 'deep_roll_f54 flag (F5.4: r < 2 m within 1.5 s); not the bigs deep_roll (restricted-area radius 1.27 m)'}
     short_dr_m: {value: 1.0, unit: m}
     pop_move_m: {value: 1.5, unit: m}
     pop_min_r_m: {value: 5.5, unit: m}
     pop_mid_r_lo_m: {value: 4.0, unit: m}
     pop_mid_r_hi_m: {value: 6.6, unit: m}
     roll_vr_window_s: {value: 0.5, unit: s, note: 'roll start: mean v_r over this window (15 frames; was hard-coded)'}
-    roll_ctg_r_m: {value: 4.27, unit: m, note: 'roll_ctg flag: min r <= 14 ft (CTG roll)'}
+    roll_ctg_r_m: {value: 4.27, unit: m, same_as: bigs.roll.ctg_roll_r, note: 'roll_ctg flag: min r <= 14 ft (CTG roll)'}
     stand_frames: {value: 10, unit: frames, note: 'short roll / pop mid: a stand run of this length'}
     pop_arc_r_m: {value: 6.6, unit: m, note: 'pop_arc p term p_above(r at window end, pop_arc_r_m)'}
   min_duration_s: 0.3
-  outputs: [action (roll | short_roll | pop_arc | pop_mid), deep_roll, roll_ctg, min_r, end spot]
+  outputs: [action (roll | short_roll | pop_arc | pop_mid), deep_roll_f54, roll_ctg, min_r, end spot]
   confidence: {level: medium, p_terms: ['roll: p_below(min r, roll_r_m, sigma_p)', 'pop: p_above(end r, 6.6, sigma_p)']}
   noise: Paint occlusion; Kalman bridging over 0.5 s gives roll_unconfirmed via gap_factor.
   conflicts_resolved:
-  - A11.18 + motion_starts roll gates combined; F5.4 r < 2 within 1.5 s = deep_roll flag; CTG 14 ft = roll_ctg flag
+  - A11.18 + motion_starts roll gates combined; F5.4 r < 2 within 1.5 s = deep_roll_f54 flag; CTG 14 ft = roll_ctg flag
   - POP and SHORT_ROLL zones = named_spots pop_arc_zone / short_roll_zone; shared with the screener/big-actions family, which owns the canonical definition
+  - 'Audit MO-06 (0.6.4): this item and bigs.screener_post_action both emitted the kind screener_post_action with different numbers (fixed 2.0 s window here, distance-scaled window there; deep roll 2.0 m here, 1.27 m there). The bigs item owns the kind (this file already said so; bigs evidence: at r_s0 8.5 m and 2.5-3.0 m/s the fixed 2.0 s rule scores 0.00, the scaled rule 0.95-1.00). This item is the quick base-value view that fills ball_screen.post_action inside this family; id and kind are scr_post_action and its deep flag is deep_roll_f54.'
   sources:
   - {url: 'https://docs.cleaningtheglass.com/pro/data-sets/ball-screens', supports: roll within about 14 ft; pop}
   - {url: 'file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/config/named_spots.yaml', supports: short_roll_zone and pop_arc_zone}
   status: proposal
-  detector: detect_screener_post_action
+  detector: detect_scr_post_action
+  variant_of: bigs.screener_post_action
+  differs: 'Kind scr_post_action (was screener_post_action until 0.6.3). First match of four base values in a fixed roll_window_s after t_s, no early-release or slip labels, no probabilities over labels. The canonical label, its sub-labels and the screens-table column screener_action_after come from bigs.screener_post_action (owner decision D3, 25 Oct).'
 # ======================================================================================
 # Ball screens
 # ======================================================================================
@@ -1276,6 +1288,7 @@ items:
   - {url: 'https://docs.cleaningtheglass.com/pro/data-sets/ball-screens', supports: ball-screen definition}
   status: canonical
   detector: detect_ball_screen
+  owns_kind: ball_screen
 - id: high_ball_screen
   level: action
   name: High PnR (middle / top ball screen)
@@ -1500,6 +1513,7 @@ items:
   - {url: 'file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/config/named_spots.yaml', supports: drag_screen_spot}
   status: canonical
   detector: detect_drag_screen
+  owns_kind: drag_screen
   needs_data: [possession start / transition phase from the game state (optional gate)]
 - id: double_drag
   level: action
@@ -1528,6 +1542,7 @@ items:
   - {url: 'file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/docs/research/transition_full.md', supports: double drag spacing and timing}
   status: canonical
   detector: detect_double_drag
+  owns_kind: double_drag
 - id: spain_pnr
   level: action
   name: Spain / stack pick-and-roll
@@ -1535,7 +1550,7 @@ items:
   research_ids: [SCR-A07]
   actors: {screener: s1, back_screener: s2, handler: h, defender: D_s1}
   t0: t_s1
-  rule: A ball_screen by s1 at t_s1 plus an off-ball screen by s2 whose user is s1 with 0 <= t_s2 - t_s1 <= dt_max_s, n_r(s2 screen) >= n_r_min (back), s1 roll (r(s1) <= roll_r_m within 2.0 s), and s2 inside spain_pop_spot (named spot) within pop_window_s of t_s2. stack flag = at t_s1 - 1.0, s2 within stack_m of s1.
+  rule: A ball_screen by s1 at t_s1 plus an off-ball screen by s2 whose user is s1 with 0 <= t_s2 - t_s1 <= dt_max_s, n_r(s2 screen) >= n_r_min (back), s1 roll (r(s1) <= roll_r_m within 2.0 s), and s2 inside spain_pop_spot (named spot) within pop_window_s of t_s2. stack flag = at t_s1 - 1.0, s2 within stack_m of s1. The event names its two screen rows (audit MO-02) - screen_t0 = t_s1 and back_screen_t0 = t_s2 (frames), with p_ball_screen and p_back_screen (the two rows' own probabilities). A reader finds the back screen as the 'screen' event with screener s2, user s1 and t0 = back_screen_t0; bigs.spain_pop reads it this way.
   params:
     dt_max_s: {value: 1.5, unit: s}
     n_r_min: {value: 0.5, unit: cosine}
@@ -1543,7 +1558,7 @@ items:
     pop_window_s: {value: 2.0, unit: s}
     stack_m: {value: 1.5, unit: m}
   min_duration_s: 1.0
-  outputs: [stack, s2 pops, D_s1 depth]
+  outputs: [stack, s2 pops, D_s1 depth, dt_s, screen_t0, back_screen_t0, p_ball_screen, p_back_screen]
   confidence: {level: medium, p_terms: [product of both screen p terms]}
   noise: Three players within about 2 m; ID swaps likely, gap_factor penalises bridged tracks.
   conflicts_resolved: []
@@ -1640,7 +1655,7 @@ items:
 # ======================================================================================
 - id: ball_screen_coverage
   level: action
-  name: On-ball coverage and defender routes (over / under / through / ice / switch / drop / hedge / blitz / contain)
+  name: On-ball coverage read from the dictionary labels (per-frame pnr_big_* label at t_s + 0.3 s, route and switch proxies); the coverage event classes are the defense family's
   aliases: [coverage_coarse, coverage_fine_code, ballhandler_defender_route]
   research_ids: [SCR-D01]
   actors: {handler_defender: D_h, screener_defender: D_s, handler: h, screener: s}
@@ -1650,12 +1665,12 @@ items:
     OVER = w_D on the handler side (w_D > 0); THROUGH = w_D between 0 and w(D_s) on the other side; UNDER = beyond D_s (or no D_s and w_D < 0). margin = distance to the nearest
     boundary; route_unresolved when |margin| < sigma_d. ICE = D_h stays between h and P_s (lambda_D < 0, within ice_lateral_m of the screen side) for >= ice_s in [t_s - 1.0, t_s]
     and the read is reject. Rejected ball screens are coverage rows too (p = p_set; loop 1, SCR-T02 - before, only is_screen rows were iterated, so ICE was unreachable). No crossing and no ice = none (CTG none).
-    D_s DEPTH at t_s + depth_delay_s: the named_spots pnr_big_* label (x, y = D_s; ax_, ay_ = s; hx, hy = h), precedence blitz > contain > hedge > at_level > high_drop >
-    deep_drop > deep_drop_high; blitz also needs D_h within near_h_m of h for >= blitz_dh_s over [t_s, t_s + blitz_window_s] (TRAP); contain = D_s within near_h_m of h with speed >= contain_speed_mps and D_h not within near_h_m; deep_drop_high = depth >= deep_drop_high_m with r > 5.5 (gap band, check SCR-D01-bands); screener_far when s is > screener_far_m from h (no pnr_big label applies; coarse class none - loop 1, SCR-T01 fixed a crash on it).
+    D_s DEPTH at t_s + depth_delay_s: the named_spots pnr_big_* label (x, y = D_s; ax_, ay_ = s; hx, hy = h), stored under its dictionary id (pnr_big_blitz, pnr_big_hedge, pnr_big_at_level, pnr_big_high_drop, pnr_big_deep_drop; audit MD-01: until 0.6.3 the prefix was cut, which gave at_level and blitz the names of the defense family's R-DF-16 event classes with different bands), precedence pnr_big_blitz > contain > pnr_big_hedge > pnr_big_at_level > pnr_big_high_drop >
+    pnr_big_deep_drop > deep_drop_high; blitz also needs D_h within near_h_m of h for >= blitz_dh_s over [t_s, t_s + blitz_window_s] (TRAP); contain = D_s within near_h_m of h with speed >= contain_speed_mps and D_h not within near_h_m; deep_drop_high = depth >= deep_drop_high_m with r > 5.5 (gap band, check SCR-D01-bands); screener_far when s is > screener_far_m from h (no pnr_big label applies; coarse class none - loop 1, SCR-T01 fixed a crash on it).
     SWITCH = reciprocal matchup exchange (D_h -> s, D_s -> h, P >= switch_p) by t_s + 1.0 persisting >= switch_hold_s; late switch when the exchange happens in
-    (t_s + 1.0, t_s + 2.5]; switch_held_2s flag. coverage_coarse precedence: switch > blitz > ice > hedge > contain > at_level > drop bands.
-    CTG mapping (proposal): route {over: over, under: under, through: under, ice: ice, none: none}; coverage {blitz: blitz, hedge: hedge (bluff when D_s is back within 1.0 m of s
-    within 1.0 s), contain: contain, at_level: drop_contest, high_drop / deep_drop / deep_drop_high: drop, screener_far: none, switch: switch (late / normal)}.
+    (t_s + 1.0, t_s + 2.5]; switch_held_2s flag. coverage_coarse precedence: switch > pnr_big_blitz > ice > pnr_big_hedge > contain > pnr_big_at_level > drop bands (dictionary ids). This is the dictionary read of this family, not the R-DF-16 coarse class of the screens table.
+    CTG mapping (proposal): route {over: over, under: under, through: under, ice: ice, none: none}; coverage {pnr_big_blitz: blitz, pnr_big_hedge: hedge (bluff when D_s is back within 1.0 m of s
+    within 1.0 s), contain: contain, pnr_big_at_level: drop_contest, pnr_big_high_drop / pnr_big_deep_drop / deep_drop_high: drop, screener_far: none, switch: switch (late / normal)}.
   params:
     route_post_s: {value: 1.0, unit: s}
     ice_s: {value: 0.5, unit: s}
@@ -1672,18 +1687,20 @@ items:
     screener_far_m: {value: 1.5, unit: m, note: 'screener more than this from the handler at t_s + depth_delay_s and no pnr_big band: big = screener_far (coverage_coarse none)'}
     deep_drop_high_m: {value: 3.5, unit: m}
   min_duration_s: 0.5
-  outputs: [route, route_margin_m, route_unresolved, big (blitz | contain | hedge | at_level | high_drop | deep_drop | deep_drop_high | screener_far), drop_depth_m, switch (none | normal | late), switch_held_2s, coverage_coarse, ctg_route, ctg_coverage]
+  outputs: [route, route_margin_m, route_unresolved, big (pnr_big_blitz | contain | pnr_big_hedge | pnr_big_at_level | pnr_big_high_drop | pnr_big_deep_drop | deep_drop_high | screener_far), drop_depth_m, switch (none | normal | late), switch_held_2s, coverage_coarse, ctg_route, ctg_coverage]
   confidence: {level: medium, p_terms: [screen p terms, 'route: Phi(|margin| / sigma_d)']}
   noise: Route labels depend on which side of a 0.5-1 m gap D_h passes, close to the noise; the signed margin is kept. Matchup lag delays switch detection by about 0.5 s.
   conflicts_resolved:
   - SWITCH persistence defense section 0.4 >= 1.5 s vs F3.4 >= 2 s -> 1.5 s + switch_held_2s flag
   - depth reference named_spots pnr_big_* canonical; F3.0 -lambda depth secondary
   - bands made contiguous and ordered (check SCR-D01-bands)
+  - 'Audit MD-01 (0.6.4): ball-screen coverage was classified twice (here on the dictionary bands -0.6 / 1.0 / 3.5 m, in the defense family on the R-DF-16 bands 0.6 / 1.83 / 3.05 m) with no precedence. Owner decision 11 Nov (keeper P4): the R-DF-16 bands are the event classes, the dictionary bands are per-frame labels, with distinct names. So the defense family owns the coverage event classes (ownership.yaml concepts.ball_screen_coverage); this item is the dictionary read, its depth values carry the pnr_big_ ids, and where the two differ (depth 0.6-1.0, 1.83-3.05, 3.05-3.5 m) the defense event class is the coverage.'
   sources:
   - {url: 'https://docs.cleaningtheglass.com/pro/data-sets/ball-screens', supports: coverage, ballhandler-defender route and switch labels}
   - {url: 'file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/config/named_spots.yaml', supports: pnr_big_* depth labels}
-  status: canonical
+  status: proposal
   detector: detect_ball_screen_coverage
+  reader_of: defense (ball-screen coverage event classes; ownership.yaml concepts.ball_screen_coverage)
 - id: off_ball_screen_coverage
   level: action
   name: Off-ball screen coverage (chase, top-lock, under, switch, bump, pre-switch)
@@ -1819,7 +1836,7 @@ items:
   research_ids: [SCR-O03]
   actors: {screener: s, user: u, defender: D_u}
   t0: t_s
-  rule: Off-ball screen (passed and close) where angle(d_u, u->ball) >= flare_deg with |d_u| >= disp_m over [t_s - 0.3, t_s + 1.2], the user ends at r >= end_r_m or |x| grows by >= dx_m, and n . unit(ball - P_s) >= n_ball_min (D_u not on the far side of the screener from the ball) and n_r > n_r_min (not a down-screen orientation; loop 1, SCR-T05). A user who fades straight away from the screener counts as passed (screen_frame away use). Needs the ball tracked. Ghost flare (no SET) is not detected in 0.1.0.
+  rule: Off-ball screen (passed and close) where angle(d_u, u->ball) >= flare_deg with |d_u| >= disp_m over [t_s - 0.3, t_s + 1.2], the user ends at r >= end_r_m or |x| grows by >= dx_m, and n . unit(ball - P_s) >= n_ball_min (D_u not on the far side of the screener from the ball) and n_r > n_r_min (not a down-screen orientation; loop 1, SCR-T05). A user who fades straight away from the screener counts as passed (screen_geometry_frame away use). Needs the ball tracked. Ghost flare (no SET) is not detected in 0.1.0.
   params:
     flare_deg: {value: 100.0, unit: deg, note: 'loop 1 SCR-T05: was 120; a slot-to-corner flare with the ball on the opposite wing makes about 116 deg to u->ball'}
     disp_m: {value: 2.0, unit: m}
@@ -2444,3 +2461,51 @@ items:
   status: proposal
   detector: detect_screen_pose_legality
   needs_data: [pose keypoints (shoulders, hips, feet)]
+changes_audit_nov11:
+  # Foundation audit of 11 Nov 2026, batch "one owner per event kind across the eight families" (findings MB-04, MO-06,
+  # MD-01, MD-03 touch this file). The cross-family table is config/movement_grammar/ownership.yaml.
+  - id: MB-04-OWNED-KINDS
+    severity: major
+    what: 'This family owns the kinds drag_screen, double_drag, screen_set and ball_screen (owns_kind on each item; no rule or number changed). The transition family''s copies are now trn_drag_screen / trn_double_drag (its double-drag spacing reads the band of double_drag here), the bigs set-state event is screener_set_state, the defense rule item that shared the id ball_screen is ball_screen_coverage_rule, and this family''s notation item screen_frame is renamed screen_geometry_frame (screen_frame is the bigs post-action frame; prm() reads the new id, no number changed). stagger_screen, elevator_screen, spain_pnr, handoff_chain and drag_screen are the owners of the components that composition names stagger, elevator, spain, dho_chain and drag (ownership.yaml concepts; composition locks the shared numbers to this file).'
+    why: 'R-ST-17 asks for one canonical screen detector; two families emitted drag_screen, double_drag and screen_set with different rules and 15 item ids were defined twice across the eight files.'
+    evidence: 'tests/movement/test_ownership.py; test_audit_owned_kinds_and_quick_view. Screens outputs for these four kinds are unchanged.'
+  - id: MO-06-QUICK-POST-ACTION
+    severity: minor
+    what: 'Item and kind screener_post_action renamed scr_post_action (variant_of bigs.screener_post_action); its flag deep_roll (r <= 2.0 m within 1.5 s, F5.4) renamed deep_roll_f54. roll_r_m, roll_vr_mps and roll_ctg_r_m are locked to the bigs values (same_as; unchanged 2.5 m, 1.5 m/s, 4.27 m). ball_screen.post_action keeps its base values (owner decision D3, 25 Oct).'
+    why: 'Two detectors emitted screener_post_action with different thresholds, and deep_roll meant 2.0 m here and 1.27 m in bigs. The bigs item owns the label (this file already said so; bigs V0 evidence: at r_s0 8.5 m the fixed 2.0 s rule scores 0.00, the distance-scaled rule 0.95-1.00).'
+    evidence: 'test_audit_owned_kinds_and_quick_view (fails on 0.6.3); CASES rows and test_d3_post_action_values_are_in_the_enum updated to the new kind. Real data (3 SportVU games, 194 chunks, 6855 s, clean, sigma told 0.15, team_ends; before = the previous commit, after = this change): 28 kinds, every rate identical; screener_post_action 16.0 -> scr_post_action 16.0 per 48.'
+  - id: MD-01-COVERAGE-IS-A-DICTIONARY-READ
+    severity: major
+    what: 'ball_screen_coverage is the dictionary read, not the owner of coverage: status canonical -> proposal, reader_of defense. Its depth values keep the named_spots id (pnr_big_blitz, pnr_big_hedge, pnr_big_at_level, pnr_big_high_drop, pnr_big_deep_drop) in attrs big, coverage_coarse, ball_screen.coverage and spain_pnr.D_s1_depth; contain, deep_drop_high, screener_far and the CTG mapping outputs are unchanged.'
+    why: 'Coverage was classified twice with different depth bands and no precedence. Owner decision 11 Nov (keeper P4): R-DF-16 bands are event classes (defense family), dictionary bands are per-frame labels, with distinct names; before this change at_level and blitz named two different bands.'
+    evidence: 'test_audit_coverage_values_are_dictionary_ids (fails on 0.6.3: big was high_drop); defense.yaml changes_audit_nov11 MD-01 (corrected ranges). Real data (same run): ball_screen_coverage rate identical; only the values of big / coverage_coarse changed name.'
+  - id: version-0.6.4
+    severity: info
+    what: 'version 0.6.3 -> 0.6.4, date 2026-11-11; top-level key ownership.'
+    why: 'One kind, one attribute name and the depth-label values changed.'
+    evidence: 'test_audit_nov11_changes_recorded.'
+  # Batch "screens, cuts, bigs" of the same audit (findings MO-01, MO-02, MO-07 touch this file).
+  - id: MO-01-SCREEN-EVENT-IS-THE-BIGS-INPUT
+    severity: major
+    what: 'No detector change. The screen item states the reader contract: bigs reads actors screener, user, defender (D_u), attrs kind and screener_defender (D_s) and t0 = t_s from this family''s screen event. outputs lists screener_defender and t_su_min, which the event already carried.'
+    why: 'bigs looked for D_s under actors screener_defender, which this family never wrote (it writes attrs screener_defender), fell back to the nearest defender and took the handler''s defender as D_s on 8 of 10 simulated ball screens (auditor probe, 5 scenes x 2 seeds).'
+    evidence: 'After the bigs change: D_s and D_h read from the event on 19 of 19 screens (high_pnr, high_pnr_under, pnr_switch, side_step_up, drag; seeds 7, 1, 2, 3). tests/movement/test_bigs.py::test_audit_mo01_bigs_reads_the_screens_event; test_audit_mo01_screen_event_keys here.'
+  - id: MO-02-SPAIN-NAMES-ITS-SCREENS
+    severity: major
+    what: 'spain_pnr events carry screen_t0, back_screen_t0 (the t_s of the two screen rows, frames), p_ball_screen and p_back_screen. Rule, thresholds and the set of events are unchanged.'
+    why: 'bigs.spain_pop waited for a screen event with attrs screen_type = spain, which no detector here writes, so the back-screener''s pop was never labelled from this family''s output (auditor: 0 of 3 seeds, post-action none with p 1.0). The set event is the record of the Spain action; it now points at its back screen, and bigs reads that.'
+    evidence: 'Scene spain, seeds 7, 1, 2, 3, 4, 5: bigs.spain_pop on (screen + spain_pnr) events 6 of 6 (0 of 6 before), back-screener row pop_arc with spain_pop true. test_audit_mo02_spain_pnr_names_its_screens (fails on 0.6.4); tests/movement/test_bigs.py::test_audit_mo02_spain_pop_from_the_screens_output. Real data (3 SportVU games, 194 chunks, 6855 s, clean, sigma told 0.15, team_ends; before = the files at the start of this batch, after = this change): all 1750 screens events identical, 28 kinds with identical rates; no spain_pnr event in these games.'
+  - id: MO-07-ENUM-VALUES-WITHOUT-A-WRITER
+    severity: minor
+    what: 'screen_record_schema.screener_action_after loses touch and fake_other: 13 values (the 9 of schema/tables/screens.yaml + the 4 sub-labels of D3). The rule text says where the two live: touch is a flag on a slip row, fake_other is the event fake_screen.'
+    why: 'No detector could write either value (bigs writes 13 labels, scr_post_action 4), so a report cell or acceptance row for them could never be filled; a slip with touch and a value touch would also be two labels for one action. The D3 decision (four sub-labels with a base parent) is unchanged.'
+    evidence: 'grep: no writer of fake_other or of a label touch in screens.py / bigs.py. test_d3_post_action_values_are_in_the_enum updated (it listed the two values); test_audit_mo07_every_enum_value_has_a_writer (fails on 0.6.4). Detector outputs unchanged.'
+  - id: version-0.6.5
+    severity: info
+    what: 'version 0.6.4 -> 0.6.5, date 2026-11-11.'
+    why: 'Four new attributes on spain_pnr events; two enum values removed.'
+    evidence: 'test_audit_nov11_changes_recorded.'
+open_audit_nov11:
+  - 'Owner question (also in bigs.yaml): the Spain back-screener''s pop is written on its screen row as pop_arc with the flag spain_pop. Should it be a fifth sub-label spain_pop (parent pop_arc) of screener_action_after? Recommendation: keep pop_arc + flag; the D3 set of four sub-labels stays as decided and base counts need no new roll-up.'
+  - 'Tracked, not changed: bigs still takes its own reading of the set (t_set, dwell, never_set), P_s and t_use at a screen of this family, next to stop / dwell_s / P_s / t_h on the row. They become one reading with the event lattice (audit MD-02); the measured differences are in bigs.yaml changes_audit_nov11.'
+  - 'Owner question (also in ownership.yaml): route, ice and switch are still computed here as proxies next to the defense family''s xball_path / ice / switch. Recommendation: at freeze exit make this item a reader of the defense events through the event lattice (audit MD-02) and keep only the dictionary depth label here.'

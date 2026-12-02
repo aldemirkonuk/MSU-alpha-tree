@@ -1,6 +1,7 @@
 family: composition
-version: 0.8.2
-date: '2026-10-25'
+version: 0.8.3
+date: '2026-11-11'
+ownership: config/movement_grammar/ownership.yaml (one owner per event kind and item id across the eight families)
 owner: Mac session (msu-colab) for Aldemir
 status: proposal under the build freeze
 scope: >-
@@ -1602,7 +1603,8 @@ items:
   outputs: [primary_name, primary_name_kind]
   confidence: contract
   noise_notes: n/a
-  conflicts_resolved: []
+  conflicts_resolved:
+  - 'Audit MD-03 (0.8.3): several set components are defined both here (tokens stagger, elevator, drag, spain, dho_chain, hammer, iverson, zipper, ucla, flex, ram, iso) and in the family that owns the component event (ownership.yaml, concepts). Precedence: the name on the possession comes from this family (set name, else the compositional name built from these tokens); the component record (kind, actors, thresholds, attributes) is the owner family''s event. Where an owner event of the same component overlaps a token, the owner event is the record of the component and the token only names it; a token without an owner event is a composition-only component (proxy evidence).'
   sources: []
   status: proposal
   detector: null
@@ -1727,10 +1729,12 @@ items:
   noise_notes: 'Fixed skeptic CE-R17: a stationary screener next to the handler blocks ISO through either the screen evidence or the 3 m clearance; strict screens are not required.'
   conflicts_resolved:
   - ISO exclusion (strict screen rule vs loose) - any screen evidence weighted by p, plus the clearance test.
+  - 'Audit MD-03 (0.8.3): ball_actions.isolation owns the isolation ACTION (holder with a defender within 2.5 m and no teammate within 4.0 m for >= 2.0 s, with an attack). The token iso of this family names a WINDOW (special_class): hold >= 3.0 s with no teammate within 3.0 m, three spacers and at most one off-ball action. The two are different levels, so the numbers are not merged; an iso window without an isolation action inside it is possible and is the composition name only.'
   sources:
   - {url: https://fansided.com/2017/09/08/nylon-calculus-understanding-synergy-play-type-data/, supports: Synergy logs broken-down actions (long delay after a ball screen, jabs after a catch) as isolation}
   status: proposal
   detector: detect_iso
+  component_of: ball_actions.isolation
 
 - id: scramble
   research_id: CE-R17
@@ -2093,7 +2097,9 @@ items:
   actors: defenders by matchup
   t0: step t_ref
   rule: >-
-    Per matched step: coverage at the screen (screens family enum), reaction delay (pass release until the
+    Per matched step: coverage at the screen (the defense family's coverage event class, R-DF-16 bands; the
+    screens family's ball_screen_coverage row is the dictionary read and is used only when no defense event exists,
+    marked as such; ownership.yaml concepts.ball_screen_coverage, audit MD-01), reaction delay (pass release until the
     on-ball defender's speed toward the receiver first exceeds 1.5 m/s, capped at 1.5 s), switch within 1.0 s.
     Feeds departure causes. Needs the defensive matchup HMM (defense_full 0.3), not yet specified numerically.
   params:
@@ -2542,8 +2548,8 @@ items:
     missed).
   params:
     pre_window_s: {value: 0.5, unit: s}
-    g0_m: {value: [0.9, 3.0], unit: m}
-    standard_g0_max_m: {value: 1.6, unit: m}
+    g0_m: {value: [0.9, 3.0], unit: m, same_as: [screens.elevator_screen.pre_lo_m, screens.elevator_screen.wide_hi_m]}
+    standard_g0_max_m: {value: 1.6, unit: m, same_as: screens.elevator_screen.pre_hi_m}
     close_window_s: {value: 0.5, unit: s}
     close_window_wide_s: {value: 0.6, unit: s}
     end_median_frames: {value: 5, unit: frames}
@@ -2558,10 +2564,12 @@ items:
   noise_notes: 'Fixed skeptic CE-C05: a static pair rarely shows a significant 40 % drop at sigma_p 0.3 m (sim: 2/30 false), but recall is only about 50 % for a 1.2 -> 0.5 m close, because the AR(1) noise wanders the measured gap by 0.2-0.3 m; looser settings (30-35 % drop, 0.8 s window) raise recall to 80 % and false alarms to 13 %. Kept strict until real noise is measured (noise_acceptance).'
   conflicts_resolved:
   - ELEVATOR (motion_starts DOUBLE <= 1.2 m to < 0.6 m in 0.5 s vs offense A11.18 0.9-1.6 m to < 0.6 m in 0.5 s, wide 1.6-3.0 m to < 1.0 m in 0.6 s) - A11.18 bands, with the drop test as the decision and the targets as soft evidence.
+  - 'Audit MD-03 (0.8.3): screens.elevator_screen owns the component; the gap bands are read from it (same_as). The decision test still differs and is recorded, not changed: here the gap must close by >= 40 % of the start gap and by >= 2 sigma, in the owner by >= 0.5 m with a cross speed >= 3.0 m/s and each screener moving. Example: 1.0 m closing to 0.55 m is an elevator here and not in the owner. The owner test cannot pass for a start gap under about 0.95 m (0.5 m of closing would end below the 0.45 m body floor the owner states), so neither test is adopted from the other without labels (open question).'
   sources:
   - {url: docs/taxonomy/offense_full.md, supports: F3.1 Elevator start (gate closes after the cutter passes) and A11.18}
   status: proposal
   detector: detect_elevator
+  component_of: screens.elevator_screen
 
 - id: floppy
   research_id: CE-C06
@@ -2688,11 +2696,11 @@ items:
     min_drop_m: {value: 6.0, unit: m}
     min_rel_mps: {value: 1.5, unit: m/s}
     pair_merge_s: {value: 2.5, unit: s}
-    screen_r_m: {value: [6.0, 9.0], unit: m}
+    screen_r_m: {value: [6.0, 9.0], unit: m, same_as: [screens.drag_screen.ps_r_lo_m, null], note: 'lower edge = the owner''s; the upper edge stays 9.0 (owner 9.5): audit MD-03 tried 9.5 and two loop-7 regression tests failed (test_c7_drag_uses_the_ball_screen_contact_rule, test_c7_loop7_widened_drag_band_is_the_physical_contact_width): this proxy has no stationarity test, so with the wider band an earlier approach frame at r 9.0-9.5 m passes the contact gate and the no-widening negatives fire a drag'}
     read_window_s: {value: 1.5, unit: s}
     roll_r_m: {value: 3.0, unit: m}
-    double_within_s: {value: 1.5, unit: s}
-    double_gap_m: {value: [0.7, 1.5], unit: m}
+    double_within_s: {value: 1.5, unit: s, same_as: screens.double_drag.dt_hi_s}
+    double_gap_m: {value: [0.7, 1.5], unit: m, same_as: [screens.double_drag.sep_lo_m, screens.double_drag.sep_hi_m]}
     holder_window_s: {value: 1.0, unit: 's (loop 2 R3: +- window in which the handler must hold the ball in more frames than the screener; 0.5 s let a 0.7 s holder flicker to the trailer through at sigma_p 0.5)'}
     split_rise_min_m: {value: 0.2, unit: 'm (loop 2 R4: floor of the rise that separates two approaches inside one contact interval)'}
     split_rise_k: {value: 1.0, unit: 'x median sigma_dist over the interval (loop 2 R4: noise-scaled rise; the larger of the two applies)'}
@@ -2704,11 +2712,13 @@ items:
   noise_notes: Moving screens fail stationarity tests by design; contact distance and the trailer's run from the backcourt decide. Loop 1 F2 (tester) - the old mean v_y <= -3.0 m/s rule only passed a screener still sprinting through the handler (legal drag -0.4 m/s, rolling drag -2.1 m/s; both 0/10); the 7.5 m r bound missed drags set 0.5-1.5 m above the arc.
   conflicts_resolved:
   - Drag (research <= 8 s, 1.0 s v_y window, d3 >= -0.5, double 1.5-5.0 m) vs docs/research/transition_full.md drag row (v_y <= -3.0 m/s in the 1.5 s before contact, r 6.0-7.5 m, within 8 s, double 0.7-1.5 m apart) - transition_full double-drag spacing and the single 12 s early window kept; the v_y run-in test and r <= 7.5 m are replaced (loop 1 F2) by the trailer-run drop and r <= 9.0 m, because the v_y test describes an illegal moving screen.
+  - 'Audit MD-03 (0.8.3): screens.drag_screen owns the component (double: screens.double_drag). Same quantities are read from the owner: the lower screen radius, the double-drag spacing and timing. Kept on purpose and now stated as differences: the upper screen radius 9.0 m (owner 9.5 m; with 9.5 here an approach frame at r 9.0-9.5 m passed the contact gate in the no-widening negatives, because this proxy has no stationarity test: two loop-6 / loop-7 regression tests failed), the 12 s early window (named_spots rule_early_offense_phase; the 8 s transition window belongs to the transition view trn_drag_screen) and the trailer-run drop test (loop 1 F2: the owner tests v_y before the stop onset, this proxy the drop in y, because the lattice here has no stop onset).'
   sources:
   - {url: docs/research/transition_full.md, supports: drag and double drag signature}
   - {url: config/named_spots.yaml, supports: rule_early_offense_phase 12.0 s cap}
   status: proposal
   detector: detect_drag
+  component_of: screens.drag_screen
 
 - id: pnr_location
   research_id: CE-C10
@@ -2760,8 +2770,8 @@ items:
     opposite the ball's side at the first screen. exit = curl (r < curl_end_r_m exit_after_s after the last screen),
     flare (the last screen classed SCR.flare by geometry), or straight.
   params:
-    second_within_s: {value: 1.5, unit: s}
-    gap_m: {value: [2.0, 5.0], unit: m}
+    second_within_s: {value: 1.5, unit: s, same_as: screens.stagger_screen.dt_hi_s}
+    gap_m: {value: [2.0, 5.0], unit: m, same_as: [screens.stagger_screen.tight_m, screens.stagger_screen.gap_hi_m]}
     curl_end_r_m: {value: 4.0, unit: m}
     exit_after_s: {value: 1.0, unit: s}
   min_duration_s: 0.5
@@ -2770,10 +2780,12 @@ items:
   noise_notes: A 4.0 m upper bound clips real staggers at 0.3-0.5 m noise; 5.0 m keeps them.
   conflicts_resolved:
   - Stagger spacing (offense F8.1 2-4 m vs motion_starts 2-5 m) - 2-5 m (R-ST-21 canonical shared-set signature).
+  - 'Audit MD-03 (0.8.3): screens.stagger_screen owns the component (gap 1.2-5.0 m with the sub-flags tight <= 2.0, standard <= 4.0, wide). The set-component token stagger of this family is the R-ST-21 band, which is exactly the owner''s not-tight range: gap_m = [stagger_screen.tight_m, stagger_screen.gap_hi_m] and the 1.5 s timing are read from the owner (same_as). Two screens 1.5 m apart are a tight stagger_screen and not a stagger token; that difference is now stated, not accidental.'
   sources:
   - {url: docs/taxonomy/motion_starts.md, supports: 'STAGGER: two SCR on the same user, screeners 2-5 m apart, second contact <= 1.5 s'}
   status: proposal
   detector: detect_stagger
+  component_of: screens.stagger_screen
 
 - id: get_dho_chain
   research_id: CE-C12
@@ -2898,3 +2910,49 @@ items:
   status: proposal
   detector: detect_ram
 
+changes_audit_nov11:
+# Foundation audit of 11 Nov 2026, batch "one owner per event kind across the eight families" (findings MD-03 and MD-01
+# touch this file). The cross-family table is config/movement_grammar/ownership.yaml.
+- id: MD-03-set-components-have-owners
+  what: >-
+    stagger, drag, elevator and iso carry component_of (screens.stagger_screen, screens.drag_screen,
+    screens.elevator_screen, ball_actions.isolation); ownership.yaml concepts lists every token of this family that
+    another family owns as a component event (also spain, dho_chain, hammer, iverson, zipper, ucla, flex, ram,
+    pnr_location). Numbers that are the same quantity are read from the owner (same_as): stagger second_within_s
+    and gap_m (= the owner's not-tight band 2.0-5.0 m), drag double_within_s, double_gap_m and the lower edge of
+    screen_r_m, elevator g0_m and standard_g0_max_m. No value changed. name_precedence states which family names the
+    possession and which holds the component record.
+  why: >-
+    The same action could be a stagger, drag, elevator or isolation in one family and not in another in the same
+    run, with no stated precedence; templates were meant never to restate primitive thresholds.
+  evidence: >-
+    test_audit_set_components_point_at_their_owners (fails on 0.8.2: no component_of, no locks);
+    tests/movement/test_ownership.py::test_same_as_locks_hold and test_concepts_have_one_owner. Outputs of this
+    family are unchanged.
+- id: MD-03-kept-differences
+  what: >-
+    Not changed, recorded in conflicts_resolved: the elevator decision test (40 % closing here, 0.5 m and a cross
+    speed in the owner), the drag upper radius (9.0 m here, 9.5 m in the owner), early window (12 s here, 8 s in the
+    transition view) and trailer-run test, the iso window (3.0 s / 3.0 m) against the isolation action (2.0 s /
+    4.0 m).
+  why: >-
+    These are different tests or different levels, not two values of one quantity; choosing one needs labels
+    (elevator) or would undo a measured loop fix (drag F2, C7). The owner's elevator test is unreachable for a start
+    gap under about 0.95 m, the relative test here is not, so neither is copied. The owner's 9.5 m drag radius was
+    tried here: test_c7_drag_uses_the_ball_screen_contact_rule and
+    test_c7_loop7_widened_drag_band_is_the_physical_contact_width failed (an approach frame at r 9.0-9.5 m became a
+    drag with the contact widening switched off), so 9.0 m stays for this proxy.
+  evidence: open_questions; conflicts_resolved of elevator, drag and iso; test_audit_drag_radius_difference_is_recorded.
+- id: MD-01-defensive-context
+  what: >-
+    defensive_context reads the defense family's coverage event class; the screens-family row is the dictionary
+    read and a marked fallback. No detector reads it yet (needs_data).
+  why: The rule said 'screens family enum' while the defense family classifies coverage with other bands.
+  evidence: test_audit_set_components_point_at_their_owners; defense.yaml and screens.yaml changes_audit_nov11.
+- id: version
+  what: version 0.8.2 -> 0.8.3, date 2026-11-11; top-level key ownership.
+  why: Several rule texts and the owner references changed; no parameter value changed.
+  evidence: test_yaml_contract.
+open_questions:
+- 'Audit batch of 11 Nov (owner question, also in ownership.yaml): the set-component tokens are still detected by this family''s own proxies. Recommendation: at freeze exit read the owner events through the event lattice (audit MD-02) and keep the proxies only as marked fallbacks.'
+- 'Audit batch of 11 Nov: elevator decision test. Relative closing (>= 40 % of the start gap) here, absolute closing (>= 0.5 m) in screens.elevator_screen; the absolute test cannot pass for a start gap under about 0.95 m. Settle on gold labels (R-ST-10), then keep one test in the owner.'

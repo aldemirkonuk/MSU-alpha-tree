@@ -35,6 +35,8 @@ import mvlib as mv  # noqa: E402
 import spotlib  # noqa: E402
 from mvlib import DT, K_CAL, Event, edge_factor, frames, gap_factor, p_above, p_below, phi, window_conf  # noqa: E402
 
+Event = mv.family_event("transition")  # one owner per kind: config/movement_grammar/ownership.yaml
+
 GRAMMAR = ROOT / "config" / "movement_grammar" / "transition.yaml"
 CFG = yaml.safe_load(GRAMMAR.read_text())
 PARAMS = {it["id"]: {k: v["value"] for k, v in (it.get("params") or {}).items()} for it in CFG["items"]}
@@ -53,6 +55,17 @@ CHI2 = FAM["stationary_chi2"]
 
 
 VS, VL = FAM["vbar_short_s"], FAM["vbar_long_s"]  # window-speed lengths (fix TRN-T14: no literal 0.5 / 1.0)
+# Audit MB-02: the frame counts that were literals in this module, as seconds of family_kinematics (counts at 29.97 fps)
+W_SHORT = frames(FAM["short_window_s"])  # 3 frames
+W_HALF = frames(FAM["half_window_s"])  # 2 frames each side
+W_SNAP = frames(FAM["snapshot_half_s"])  # 5 frames each side
+W_POS = frames(FAM["pos_mean_s"])  # 4 intervals (5 frames)
+W_RMEAN = frames(FAM["r_mean_s"]) + 1  # 7 frames
+# Audit MB-09: thresholds that were literals in comparisons, as params of family_kinematics
+P_MAJ = FAM["majority_p"]  # a probability or a share above this decides a class
+STILL_SHARE = FAM["still_share_min"]  # share of frames with stationary_s2 < CHI2 that makes a player still
+PAIR = FAM["pair_n"]  # two players (a trap, a loose press, a lane pair)
+N_OTHERS = FAM["throw_in_others_n"]  # in-bounds teammates of a thrower
 
 
 def _prm(item_id: str, over: dict | None = None) -> dict:
@@ -206,7 +219,7 @@ def _qobj(scene, oids, t, a, b) -> float:
         ef = edge_factor(k, t_)
         if o != "ball":
             se = int(_swap_edge(scene, o)[t_])
-            if se < 5:
+            if se < mv.EDGE_ZERO_FRAMES:
                 ef = 0.0
             elif se < mv.EDGE_FRAMES:
                 ef = min(ef, 1.0 / mv.K_EDGE.get(se, 1.0))
@@ -248,7 +261,7 @@ def _pb_count(p: np.ndarray, k_min: float) -> float:
     """P(count >= k_min) for independent Bernoulli p (normal approximation of the Poisson-binomial)."""
     p = np.asarray(p, dtype=float)
     e, v = p.sum(), (p * (1 - p)).sum()
-    return float(phi((e - (k_min - 0.5)) / math.sqrt(v + 0.02)))
+    return float(phi((e - (k_min - 0.5)) / math.sqrt(v + FAM["count_var_floor"])))
 
 
 def _assign(cost: np.ndarray):
@@ -282,14 +295,14 @@ def _hold_state(scene, pc=None):
     closing speed <= hold_settle_v_mps; loop 2 dropped the bare moving-ball branch, TRN-T12); so a player walking up
     to a RESTING ball holds it only from hold_enter_r_m, and
     stays while it is within hold_r_m + hold_stay_hyst_m with relative speed <= hold_rel_v_mps. Another player (within
-    hold_r_m) takes over only after hold_min_frames consecutive frames on which he is >= hold_switch_m nearer, or
+    hold_r_m) takes over only after hold_min_s of consecutive frames on which he is >= hold_switch_m nearer, or
     nearer while the ball moves with him (relative speed <= hold_core_v_mps) and not with the current holder; so a
     screener at contact distance, a trapper or a stationary on-ball defender no longer steals the hold on noise,
     while a catcher still takes the ball from a player it brushed past. A switch is backdated to the start of the
     unbroken run on which the new holder was nearer with the ball moving with him (loop 2, TRN-T02). A fresh hold
     (no holder before) is backdated to the ball's arrival at the catcher (catch_onset, loop 3). Control ends at the
     last frame the ball is still with the player (within hold_enter_r_m, or within hold_r_m moving with him). Runs
-    shorter than hold_min_frames are dropped (debounce).
+    shorter than hold_min_s are dropped (debounce).
     """
     pc = _pc(pc)
 
@@ -337,7 +350,7 @@ def _hold_state(scene, pc=None):
         core = V <= pc["hold_core_v_mps"]
         # 'with the player' for the release: within the onset radius, or within hold_r_m while moving with him
         held = ((D <= pc["hold_enter_r_m"]) | ((D <= pc["hold_r_m"]) & core)) & ok_v
-        minf = int(pc["hold_min_frames"])
+        minf = frames(pc["hold_min_s"])
         sig_d = {}
 
         def sd_(j):
@@ -438,7 +451,7 @@ def _hold_state(scene, pc=None):
             # t_ft) is not delayed by the wider stay radius or by a pass that is already flying
             ok = np.flatnonzero(held[j, t : u + 1])
             u2 = t + int(ok[-1]) if len(ok) else t - 1
-            if u2 - t + 1 >= minf:  # debounce: keep only runs of >= hold_min_frames
+            if u2 - t + 1 >= minf:  # debounce: keep only runs of >= hold_min_s
                 out[t : u2 + 1] = ids[j]
                 relv[t : u2 + 1] = V[j, t : u2 + 1]
             t = u + 1
@@ -460,7 +473,7 @@ def _attacked_rim_y(team):
 def _shot_gap(scene, team, e, hi, pc=None):
     """Shot proxy test on the unheld gap [e + 1, hi] after a hold of `team` ending at e (fix TRN-T04): the observed
     ball comes within shot_rim_r_m of the rim that team ATTACKS and, right after the release, closes on it (min
-    distance over the next shot_closing_frames frames < distance at release). Returns (rim, t_rim) or None."""
+    distance over the next shot_closing_s < distance at release). Returns (rim, t_rim) or None."""
     pc = _pc(pc)
     b = scene.ball
     if b is None or hi < e + 1:
@@ -475,7 +488,7 @@ def _shot_gap(scene, team, e, hi, pc=None):
         return None
     bx, by, _ = _ball_filled(scene, pc)
     df = np.hypot(bx, by - ry)
-    k = int(pc["shot_closing_frames"])
+    k = frames(pc["shot_closing_s"])
     k3 = min(hi, e + k)
     if not np.nanmin(df[e + 1 : k3 + 1]) < df[e]:
         # fix TRN-T04 (loop 2): a release AT the rim (layup, dunk, put-back) carried in toward it is a shot even
@@ -495,7 +508,7 @@ def _hold_runs(scene, pc=None):
 
     Holds of the same player split by <= hold_merge_gap_s are merged. Touch length is measured on core-control frames
     (relative speed <= hold_core_v_mps, fix TRN-T02). Dropped (never a change of control):
-      - pass-through: a short touch by the other team with fewer than hold_min_frames core frames while the ball keeps
+      - pass-through: a short touch by the other team with less than hold_min_s of core frames while the ball keeps
         closing on the rim the previous holder's team attacks (a free throw flying over a player near the rim, fix
         TRN-T04; a teammate catching a pass ahead on the run is never a pass-through);
       - deflection: shorter than control_min_s, by the other team, between two holds of the same team;
@@ -524,7 +537,7 @@ def _hold_runs(scene, pc=None):
                 runs.append([h[t], t, u])
             t = u + 1
         cmin = frames(pc["control_min_s"])
-        minf = int(pc["hold_min_frames"])
+        minf = frames(pc["hold_min_s"])
         bx, by, _ = _ball_filled(scene, pc)
 
         def core_n(r):
@@ -769,8 +782,8 @@ def _oob_start(scene, oid, a, e, tol, pc=None, z=None):
     """First frame of the out-of-bounds part of a hold that ENDS out of bounds (fix TRN-T01), else None.
 
     The last run of frames with the holder's boundary distance below tol (sideline: tol + oob_side_noise_z sigma_p;
-    >= hold_min_frames long) must reach the
-    end of the hold within oob_release_slack_frames: an inbounder who catches the ball under the net (in bounds) and
+    >= hold_min_s long) must reach the
+    end of the hold within oob_release_slack_s: an inbounder who catches the ball under the net (in bounds) and
     then steps out is a throw-in from the frame he is out; a player who steps back in before releasing is not."""
     pc = _pc(pc)
     k = scene.k(oid)
@@ -784,8 +797,8 @@ def _oob_start(scene, oid, a, e, tol, pc=None, z=None):
     # loop 3 (TRN-T11 contract): z comes from the caller's merged throw_in params, the YAML default otherwise
     z = PARAMS["throw_in"]["oob_side_noise_z"] if z is None else z
     mask = (dend < tol) | (dside < tol + z * _sig_p(k)[a : e + 1])
-    rr = _runs_of(mask, min(int(pc["hold_min_frames"]), e - a + 1))
-    if rr and rr[-1][1] >= (e - a) - int(PARAMS["throw_in"]["oob_release_slack_frames"]):
+    rr = _runs_of(mask, min(frames(pc["hold_min_s"]), e - a + 1))
+    if rr and rr[-1][1] >= (e - a) - frames(PARAMS["throw_in"]["oob_release_slack_s"]):
         return a + rr[-1][0]
     return None
 
@@ -826,7 +839,7 @@ def _throw_ins(scene, pc=None, **over):
                 continue
             rcv, t_ft = runs[j][0], runs[j][1]
             k = scene.k(oid)
-            x0, y0 = float(np.nanmean(k.x[s0 : min(e, s0 + 4) + 1])), float(np.nanmean(k.y[s0 : min(e, s0 + 4) + 1]))
+            x0, y0 = float(np.nanmean(k.x[s0 : min(e, s0 + W_POS) + 1])), float(np.nanmean(k.y[s0 : min(e, s0 + W_POS) + 1]))
             if y0 <= END_Y + p["oob_tol_m"]:
                 rtype = "blob"
             elif y0 >= FAR_END_Y - p["oob_tol_m"]:
@@ -912,7 +925,7 @@ def _possessions(scene, pc=None):
                     cosang = (vx * tx + vy * ty) / max(1e-6, math.hypot(vx, vy) * math.hypot(tx, ty))
                     if (
                         math.hypot(ks.x[e], ks.y[e] - FAR_RIM_Y) <= pc["block_shooter_r_m"]
-                        and cosang >= 0.7
+                        and cosang >= pc["block_heading_cos_min"]
                         and math.hypot(kg.x[ga] - ks.x[e], kg.y[ga] - ks.y[e]) <= pc["block_dist_m"]
                     ):
                         # fix TRN-T08: without a gather before the release it is more likely a steal of a forward
@@ -1134,7 +1147,7 @@ def _numbers_counts(scene, t0, tmax, margin, hyst):
             for i, t in enumerate(range(t0, tmax + 1)):
                 m = by[t] + margin - y[t]
                 inside = (m >= 0) if not inside else (m >= -hyst)
-                if team == "O" and y[t] > HALF_Y + 3.0:
+                if team == "O" and y[t] > HALF_Y + PARAMS["numbers_advantage"]["offense_past_half_m"]:
                     continue
                 arr[i] += int(inside)
     return A, D
@@ -1185,7 +1198,7 @@ def detect_numbers_advantage(scene, **params) -> list[Event]:
             for q, t in enumerate(range(a, b + 1)):
                 pa = [
                     phi((by[t] + p["margin_m"] - scene.k(o).y[t]) / math.hypot(_sig_p(scene.k(o))[t], sb[t]))
-                    * float(scene.k(o).y[t] <= HALF_Y + 3.0)
+                    * float(scene.k(o).y[t] <= HALF_Y + p["offense_past_half_m"])
                     for o in scene.offense
                 ]
                 pd = [
@@ -1195,7 +1208,7 @@ def detect_numbers_advantage(scene, **params) -> list[Event]:
                 pa, pd = np.asarray(pa), np.asarray(pd)
                 e = pa.sum() - pd.sum()
                 v = (pa * (1 - pa)).sum() + (pd * (1 - pd)).sum()
-                pr[q] = phi((e - 0.5) / math.sqrt(v + 0.02))
+                pr[q] = phi((e - 0.5) / math.sqrt(v + FAM["count_var_floor"]))
             conf = float(np.mean(pr)) * _qobj(scene, ["ball"], a, a, _last_ball(scene, a, b))
             typ = "prim_conte" if cfg in CONTE_PRIMARY else ("sec_conte" if cfg in CONTE_SECONDARY else "unlisted")
             alt = {}
@@ -1440,7 +1453,8 @@ def detect_rim_run(scene, **params) -> list[Event]:
 
 def _lane_samples(k, s, e):
     sl = np.arange(s, e + 1)
-    m = (k.y[sl] >= 6.0) & (k.y[sl] <= 22.0)
+    wl = PARAMS["wing_lane_run"]
+    m = (k.y[sl] >= wl["lane_y_lo_m"]) & (k.y[sl] <= wl["lane_y_hi_m"])
     return sl[m]
 
 
@@ -1449,11 +1463,11 @@ def detect_wing_lane_run(scene, **params) -> list[Event]:
     p = _prm("wing_lane_run", params)
     out = []
     for ps, o, s, e, uconf in _upcourt_runs(scene):
-        if _holds_share(scene, o, s, e) >= 0.5:
+        if _holds_share(scene, o, s, e) >= FAM["handler_share_min"]:
             continue
         k = scene.k(o)
         sm = _lane_samples(k, s, e)
-        if len(sm) < p["min_lane_samples"]:
+        if len(sm) < frames(p["min_lane_s"]):
             continue
         med = float(np.median(np.abs(k.x[sm])))
         if med < LANE_X or (e - s) * DT < MIN_DUR["wing_lane_run"] - 1e-9:
@@ -1462,7 +1476,7 @@ def detect_wing_lane_run(scene, **params) -> list[Event]:
         # fix TRN-T13: the label confidence uses the wing-vs-middle edge (LANE_X); the sideline / lane-line split is
         # a sub-class stored with its own probability
         p_side = float(phi((med - p["sideline_x_m"]) / sx))
-        lane = "sideline" if p_side >= 0.5 else "laneline"
+        lane = "sideline" if p_side >= P_MAJ else "laneline"
         vx = _wvel(scene, o, VS)[0]
         back = sm[k.y[sm] > HALF_Y]
         stable = bool(len(back) and np.nanmedian(np.abs(vx[back])) < p["stable_vx_mps"])
@@ -1480,8 +1494,8 @@ def detect_wing_lane_run(scene, **params) -> list[Event]:
                 side=int(np.sign(np.median(k.x[sm]))),
                 median_abs_x=med,
                 stable=stable,
-                wing_lane_thirds=med >= 2.54,
-                msu_wing_lane_v2=med >= 6.0,
+                wing_lane_thirds=med >= p["thirds_x_m"],
+                msu_wing_lane_v2=med >= p["msu_v2_x_m"],
                 poss_t0=ps["t0"],
             )
         )
@@ -1519,7 +1533,7 @@ def detect_corner_fill(scene, **params) -> list[Event]:
             continue
         a, b = runs[0] if runs else (f, min(scene.n - 1, f + need))
         r = np.hypot(k.x, k.y)
-        margin = np.minimum(r - 6.6, 7.3 - r)
+        margin = np.minimum(r - p["zone_r_lo_m"], p["zone_r_hi_m"] - r)
         conf = window_conf(phi(margin / _sig_p(k)), a, b) * _qobj(scene, [o], f, f, b)
         out.append(
             _ev(
@@ -1543,11 +1557,11 @@ def detect_middle_lane_run(scene, **params) -> list[Event]:
     p = _prm("middle_lane_run", params)
     out = []
     for ps, o, s, e, uconf in _upcourt_runs(scene):
-        if _holds_share(scene, o, s, e) >= 0.5:
+        if _holds_share(scene, o, s, e) >= FAM["handler_share_min"]:
             continue
         k = scene.k(o)
         sm = _lane_samples(k, s, e)
-        if len(sm) < 10 or (e - s) * DT < MIN_DUR["middle_lane_run"] - 1e-9:
+        if len(sm) < frames(p["min_lane_s"]) or (e - s) * DT < MIN_DUR["middle_lane_run"] - 1e-9:
             continue
         inside = np.abs(k.x[sm]) < LANE_X
         share = float(np.mean(inside))
@@ -1555,7 +1569,8 @@ def detect_middle_lane_run(scene, **params) -> list[Event]:
             continue
         pin = phi((LANE_X - np.abs(k.x[sm])) / _sig_p(k)[sm])
         conf = uconf * _pb_count(pin, p["min_share"] * len(sm))
-        mts = bool(abs(k.x[s]) < LANE_X and k.y[s] >= 15 and abs(k.x[e]) >= 5.3 and k.y[e] <= 6)
+        mts = bool(abs(k.x[s]) < LANE_X and k.y[s] >= p["mts_start_y_m"] and abs(k.x[e]) >= p["mts_end_x_m"]
+                   and k.y[e] <= p["mts_end_y_m"])
         out.append(
             _ev("middle_lane_run", {"runner": o}, s, s, e, conf, share=share, middle_to_side=mts, poss_t0=ps["t0"])
         )
@@ -1650,7 +1665,7 @@ def _trailers(scene, p=None):
             cr.sort()
 
             def is_handler(c, o):
-                return any(x == o for x in h[max(0, c - 2) : c + 3])
+                return any(x == o for x in h[max(0, c - W_HALF) : c + W_HALF + 1])
 
             for rank, idx in ((1, 3), (2, 4)):
                 if idx < len(cr):
@@ -1988,8 +2003,10 @@ def detect_shot_rebound_decision(scene, **params) -> list[Event]:
     for s in _far_shots(scene):
         a = s["t_rel"]
         nxt = runs[s["next_run"]][1] if s["next_run"] is not None else None
-        b = nxt if nxt is not None and (nxt - s["t_rim"]) * DT <= 3.0 else min(scene.n - 1, s["t_rim"] + frames(1.0))
-        if (b - a) * DT < 0.5:
+        b = nxt if nxt is not None and (nxt - s["t_rim"]) * DT <= p["next_hold_max_s"] else min(
+            scene.n - 1, s["t_rim"] + frames(p["no_hold_window_s"])
+        )
+        if (b - a) * DT < p["min_window_s"]:
             continue
         rows = []
         for d in scene.defense:
@@ -1997,7 +2014,7 @@ def detect_shot_rebound_decision(scene, **params) -> list[Event]:
                 continue
             k = scene.k(d)
             rf = _r_far(k)
-            r0 = float(np.nanmean(rf[max(0, a - 2) : a + 3]))
+            r0 = float(np.nanmean(rf[max(0, a - W_HALF) : a + W_HALF + 1]))
             dr = float(rf[b] - r0)
             L = float(np.nansum(np.hypot(np.diff(k.x[a : b + 1]), np.diff(k.y[a : b + 1]))))
             sg = math.sqrt(2) * float(np.nanmedian(_sig_p(k)[a : b + 1]))
@@ -2043,7 +2060,7 @@ def detect_safety(scene, **params) -> list[Event]:
         t = s["t_rel"] + frames(p["at_s"])
         if t >= scene.n:
             continue
-        a, b = max(0, t - 5), min(scene.n - 1, t + 5)
+        a, b = max(0, t - W_SNAP), min(scene.n - 1, t + W_SNAP)
         for d in scene.defense:
             k = scene.k(d)
             rf = _r_far(k)
@@ -2100,7 +2117,7 @@ def detect_protect_rim(scene, **params) -> list[Event]:
         fb = min(scene.n - 1, f + frames(0.2))
         thr = p["from_r_m"] if already else p["arrive_r_m"]
         conf = window_conf(p_below(r, thr, _sig_p(k)), f, fb) * _qobj(scene, [d], f, f, fb)
-        f25 = np.flatnonzero(r[t0 : hi + 1] <= 2.5)
+        f25 = np.flatnonzero(r[t0 : hi + 1] <= p["flag_r_m"])
         c = ps["t_cross_half"]
         out.append(
             _ev(
@@ -2194,10 +2211,11 @@ def detect_run_endline(scene, **params) -> list[Event]:
 
 
 def _legs(k, a, b, move):
-    """Movement legs: runs of smoothed speed >= move (gaps <= 2 frames bridged) with chord >= 0.5 m."""
+    """Movement legs: runs of smoothed speed >= move (gaps <= half_window_s bridged) with chord >= leg_min_chord_m."""
     mask = np.zeros(len(k.x), dtype=bool)
     mask[a : b + 1] = np.nan_to_num(k.speed[a : b + 1], nan=0) >= move
-    return [(s, e) for s, e in _runs_of(mask, 3, 2) if math.hypot(k.x[e] - k.x[s], k.y[e] - k.y[s]) >= 0.5]
+    chord = PARAMS["inbound_get_open"]["leg_min_chord_m"]
+    return [(s, e) for s, e in _runs_of(mask, W_SHORT, W_HALF) if math.hypot(k.x[e] - k.x[s], k.y[e] - k.y[s]) >= chord]
 
 
 def detect_inbound_get_open(scene, **params) -> list[Event]:
@@ -2241,7 +2259,7 @@ def detect_inbound_get_open(scene, **params) -> list[Event]:
             r = np.hypot(k.x, k.y)
             if cls is None and d_fin <= -p["flash_m"] and peak >= p["flash_speed_mps"]:
                 cls, margin = "flash", -d_fin - p["flash_m"]
-            if cls is None and r[e] <= 2.0 and np.nanmax(k.v_r[s : e + 1]) >= 2.5:
+            if cls is None and r[e] <= p["basket_cut_r_m"] and np.nanmax(k.v_r[s : e + 1]) >= p["basket_cut_vr_mps"]:
                 cls, margin = "basket_cut", 2.0 - r[e]
             if cls is None and r[e] - r[s] >= p["pop_m"]:
                 cls, margin = "pop", r[e] - r[s] - p["pop_m"]
@@ -2302,14 +2320,14 @@ def _ft_releases(scene):
             if not _in_spot("ft_shooter", k.x[t], k.y[t]):
                 continue
             a = max(0, t - frames(0.5))
-            if np.mean(k.stationary_s2[a : t + 1] < CHI2) < 0.6:
+            if np.mean(k.stationary_s2[a : t + 1] < CHI2) < STILL_SHARE:
                 continue
             lane = [
                 o
                 for o in scene.players()
                 if any(_in_spot(f"ft_lane_space_{i}", scene.k(o).x[t], scene.k(o).y[t]) for i in (1, 2, 3))
             ]
-            if len(lane) < 2:
+            if len(lane) < PAIR:
                 continue
             out.append(dict(t_ft=t, t_rim=s["t_rim"], shooter=s["shooter"], team=s["team"]))
         return out
@@ -2352,12 +2370,12 @@ def detect_ft_lane_entry(scene, **params) -> list[Event]:
             # the entry must START before the release; its size is read over the entry's hold window, because the
             # smoothed track trails a 0.4 s step by about 0.2 m (V0, sigma_p 0.1), so a step that ends at the
             # release reads only about 0.5 m by then
-            early = bool(f < t and np.sum(move[f : f + _dwell(p["hold_s"]) + frames(p["ref_to_s"])] >= thr_early) >= 2)
+            early = bool(f < t and np.sum(move[f : f + _dwell(p["hold_s"]) + frames(p["ref_to_s"])] >= thr_early) >= W_HALF)
             fb = min(scene.n - 1, f + frames(0.2))
             conf = window_conf(p_above(move, p["enter_m"], sg), f, fb) * _qobj(scene, [o], f, f, fb)
             crash = (
                 _team(scene, o) == ft["team"]
-                and np.nanmin(np.hypot(k.x, k.y)[ft["t_rim"] : min(scene.n, ft["t_rim"] + frames(1.0) + 1)]) <= 1.5
+                and np.nanmin(np.hypot(k.x, k.y)[ft["t_rim"] : min(scene.n, ft["t_rim"] + frames(1.0) + 1)]) <= p["crash_r_m"]
             )
             out.append(
                 _ev(
@@ -2477,7 +2495,7 @@ def detect_sideline_release(scene, **params) -> list[Event]:
         if tw["restart_type"] != "backcourt_endline" or tw["team"] != "O":
             continue
         t = tw["t_first_touch"]
-        if sum(scene.k(d).y[t] > HALF_Y for d in scene.defense) < 2:
+        if sum(scene.k(d).y[t] > HALF_Y for d in scene.defense) < PAIR:
             continue
         for o in scene.offense:
             if o == tw["thrower"]:
@@ -2485,7 +2503,8 @@ def detect_sideline_release(scene, **params) -> list[Event]:
             k = scene.k(o)
             if not _in_spot("pb_sideline_halfcourt", k.x[t], k.y[t]):
                 continue
-            margin = min(abs(k.x[t]) - p["zone_min_abs_x"], SIDE_X - abs(k.x[t]) + 0.3, k.y[t] - 11.0, 16.0 - k.y[t])
+            margin = min(abs(k.x[t]) - p["zone_min_abs_x"], SIDE_X - abs(k.x[t]) + p["side_out_tol_m"],
+                     k.y[t] - p["zone_y_lo_m"], p["zone_y_hi_m"] - k.y[t])
             conf = float(phi(margin / _sig_p(k)[t])) * _qobj(scene, [o], t, t, t)
             out.append(
                 _ev(
@@ -2589,7 +2608,7 @@ def detect_sink_to_paint(scene, **params) -> list[Event]:
                 m = min(LANE_X - abs(k.x[t]), FT_Y - k.y[t], k.y[t] - END_Y)
                 ps_.append(phi(m / _sig_p(k)[t]))
             ps_ = np.array(ps_)
-            mask[t] = np.sum(ps_ > 0.5) >= p["min_defenders"]
+            mask[t] = np.sum(ps_ > P_MAJ) >= p["min_defenders"]
             prob[t] = _pb_count(ps_, p["min_defenders"])
         rr = _runs_of(mask, _dwell(MIN_DUR["sink_to_paint"]))
         if not rr:
@@ -2735,7 +2754,7 @@ def _roles(scene):
             b = min(scene.n - 1, t0 + frames(PARAMS["trailer"]["window_s"]))
             cr = sorted((c, o) for o in scene.offense if (c := _first_cross(scene, o, a, b)) is not None)
             for c, o in cr[2:]:
-                if not any(x == o for x in h[max(0, c - 2) : c + 3]):
+                if not any(x == o for x in h[max(0, c - W_HALF) : c + W_HALF + 1]):
                     roles.setdefault(t0, {}).setdefault(o, "late_runner")
         for ev in detect_rim_run(scene):
             roles.setdefault(ev.attrs["poss_t0"], {}).setdefault(ev.actors["runner"], "rim_runner")
@@ -2745,7 +2764,7 @@ def _roles(scene):
 
 
 def _drags(scene, **over):
-    p = _prm("drag_screen", over)
+    p = _prm("trn_drag_screen", over)
 
     def calc():
         hd = _handler(scene)
@@ -2756,7 +2775,7 @@ def _drags(scene, **over):
             t0 = ps["t0"]
             tr = trans.get(t0)
             te = tr.end if tr is not None else t0 + frames(8.0)
-            hi = min(scene.n - 6, t0 + frames(p["window_s"]), te + frames(p["after_phase_s"]))
+            hi = min(scene.n - 1 - W_SNAP, t0 + frames(p["window_s"]), te + frames(p["after_phase_s"]))
             done = set()
             for t in range(t0, hi + 1):
                 h = hd[t]
@@ -2773,8 +2792,8 @@ def _drags(scene, **over):
                     if math.hypot(ks.x[t] - kh.x[t], ks.y[t] - kh.y[t]) > p["contact_m"]:
                         continue
                     fw = slice(t, t + frames(0.3) + 1)  # the screener stays set for 0.3 s from contact
-                    if np.mean(ks.stationary_s2[fw] < CHI2) < 0.6 or np.any(
-                        mv.dist(kh, ks)[fw] > p["contact_m"] + 0.25
+                    if np.mean(ks.stationary_s2[fw] < CHI2) < STILL_SHARE or np.any(
+                        mv.dist(kh, ks)[fw] > p["contact_m"] + p["contact_hold_tol_m"]
                     ):
                         continue
                     vy = _wvel(scene, s, VS)[1]
@@ -2802,7 +2821,7 @@ def _drags(scene, **over):
                     )
                     out.append(
                         _ev(
-                            "drag_screen",
+                            "trn_drag_screen",
                             {"handler": h, "screener": s},
                             t,
                             t,
@@ -2810,7 +2829,7 @@ def _drags(scene, **over):
                             conf,
                             screener_role=role,
                             contact_r=float(math.hypot(ks.x[t], ks.y[t])),
-                            drag_at_arc=bool(6.0 <= r_s[t] <= 8.5),
+                            drag_at_arc=bool(p["arc_r_lo_m"] <= r_s[t] <= p["arc_r_hi_m"]),
                             screener_action=act,
                             side=int(np.sign(kh.x[t])),
                             poss_t0=t0,
@@ -2825,13 +2844,15 @@ def _drags(scene, **over):
 
 
 def detect_drag_screen(scene, **params) -> list[Event]:
-    """TRN-A03: transition ball screen by a trailer or returning rim runner on a handler beyond 7.5 m."""
+    """TRN-A03 (kind trn_drag_screen; the screens family owns drag_screen): drag contact in the transition window by a
+    trailer or returning rim runner on a handler beyond 7.5 m."""
     return list(_drags(scene, **params))
 
 
 def detect_double_drag(scene, **params) -> list[Event]:
-    """TRN-A04: two drag screens on the same handler <= 1.5 s apart with screeners 0.5-1.75 m apart."""
-    p = _prm("double_drag", params)
+    """TRN-A04 (kind trn_double_drag; the screens family owns double_drag): two drag contacts on the same handler
+    <= gap_s apart with the screeners in the owner's spacing band (sep_lo_m .. sep_hi_m + sep_tol_m)."""
+    p = _prm("trn_double_drag", params)
     ds = sorted(_drags(scene), key=lambda e: e.t0)
     out = []
     for e1, e2 in itertools.combinations(ds, 2):
@@ -2840,15 +2861,16 @@ def detect_double_drag(scene, **params) -> list[Event]:
         k1, k2 = scene.k(e1.actors["screener"]), scene.k(e2.actors["screener"])
         t = e2.t0  # both screeners are set at the second contact
         sep = float(math.hypot(k1.x[t] - k2.x[t], k1.y[t] - k2.y[t]))
-        if not (p["min_sep_m"] < sep <= p["max_sep_m"]):
+        sep_max = p["sep_hi_m"] + p["sep_tol_m"]  # soft gate of the owner (screens.double_drag)
+        if not (p["sep_lo_m"] <= sep <= sep_max):
             continue
         sd = float(mv.sigma_dist(k1, k2)[t])
-        conf = min(e1.conf, e2.conf) * float(phi((p["max_sep_m"] - sep) / sd))
+        conf = min(e1.conf, e2.conf) * float(phi((sep_max - sep) / sd))
         r2 = np.hypot(k2.x, k2.y)
         pops = bool(np.nanmax(r2[e2.t0 : min(scene.n, e2.t0 + frames(1.5) + 1)]) >= THREE_R)
         out.append(
             _ev(
-                "double_drag",
+                "trn_double_drag",
                 {
                     "handler": e1.actors["handler"],
                     "screener_1": e1.actors["screener"],
@@ -2860,6 +2882,7 @@ def detect_double_drag(scene, **params) -> list[Event]:
                 conf,
                 gap_s=(e2.t0 - e1.t0) * DT,
                 separation_m=sep,
+                spacing_in_band=bool(sep <= p["sep_hi_m"]),
                 second_pops=pops,
             )
         )
@@ -2881,7 +2904,7 @@ def detect_trailer_pitch_back(scene, **params) -> list[Event]:
             t = q["t_catch"]
             r = math.hypot(k.x[t], k.y[t])
             m_ = math.degrees(math.atan2(k.y[t], abs(k.x[t])))
-            if not (p["r_min_m"] <= r <= p["r_max_m"] and m_ >= 70.0 and q["y1"] >= q["y0"] - p["flat_tol_m"]):
+            if not (p["r_min_m"] <= r <= p["r_max_m"] and m_ >= p["top_min_deg"] and q["y1"] >= q["y0"] - p["flat_tol_m"]):
                 continue
             sr = float(_sig_p(k)[t])
             conf = (
@@ -2927,7 +2950,7 @@ def detect_rim_runner_hit(scene, **params) -> list[Event]:
             if r > p["catch_r_m"]:
                 continue
             a = max(0, t - frames(p["seal_s"]))
-            seal = math.hypot(k.x[t] - k.x[a], k.y[t] - k.y[a]) < p["seal_disp_m"] and r < 2.5
+            seal = math.hypot(k.x[t] - k.x[a], k.y[t] - k.y[a]) < p["seal_disp_m"] and r < p["seal_r_m"]
             sub = (
                 "seal_pass"
                 if seal
@@ -2995,7 +3018,7 @@ def detect_stop_ball(scene, **params) -> list[Event]:
             * float(np.nanmax(p_below(v05[t : sw + 1], p["slow_mps"], sg[t : sw + 1])))
             * _qobj(scene, [h, d], t, t, tb)
         )
-        turned = bool(np.nanmax(np.abs(kh.x[t : min(scene.n, t + frames(2.0) + 1)])) >= 3.0)
+        turned = bool(np.nanmax(np.abs(kh.x[t : min(scene.n, t + frames(2.0) + 1)])) >= p["turned_x_m"])
         out.append(
             _ev(
                 "stop_ball",
@@ -3051,8 +3074,9 @@ def detect_jam_rebounder(scene, **params) -> list[Event]:
 
 
 def detect_matchup(scene, **params) -> list[Event]:
-    """TRN-A09: first time every attacker is matched (2.5 / 1.5 m) for 1 s; cross-matches vs the pre-change pairs."""
-    p = _prm("matchup", params)
+    """TRN-A09 (kind transition_matched, owned here; 'matchup' is the defense HMM run): first time every attacker is
+    matched (2.5 / 1.5 m) for 1 s; cross-matches vs the pre-change pairs."""
+    p = _prm("transition_matched", params)
     out = []
     if len(scene.offense) != len(scene.defense) or not scene.offense:
         return out
@@ -3065,14 +3089,14 @@ def detect_matchup(scene, **params) -> list[Event]:
             pr = []
             for a in scene.offense:
                 ka = scene.k(a)
-                rad = p["near_m"] if math.hypot(ka.x[t], ka.y[t]) >= 3.0 else p["close_m"]
+                rad = p["near_m"] if math.hypot(ka.x[t], ka.y[t]) >= p["near_from_r_m"] else p["close_m"]
                 ds = [(math.hypot(scene.k(d).x[t] - ka.x[t], scene.k(d).y[t] - ka.y[t]), d) for d in scene.defense]
                 dm, dn = min(ds)
                 sd = float(mv.sigma_dist(ka, scene.k(dn))[t])
                 pr.append(float(phi((rad - dm) / sd)))
             pmin[t] = min(pr)
-            ok[t] = pmin[t] > 0.5
-        rr = _runs_of(ok, _dwell(MIN_DUR["matchup"]))
+            ok[t] = pmin[t] > P_MAJ
+        rr = _runs_of(ok, _dwell(MIN_DUR["transition_matched"]))
         if not rr:
             continue
         s, e = rr[0]
@@ -3096,7 +3120,7 @@ def detect_matchup(scene, **params) -> list[Event]:
         conf = window_conf(pmin, s, e) * _qobj(scene, scene.players(), s, s, e)
         out.append(
             _ev(
-                "matchup",
+                "transition_matched",
                 {"gainer": ps["gainer"]},
                 s,
                 s,
@@ -3167,7 +3191,7 @@ def detect_run_out(scene, **params) -> list[Event]:
             if h is None:
                 continue
             kh = scene.k(h)
-            if kh.y[t] <= 2.0:
+            if kh.y[t] <= p["min_y_m"]:
                 continue
             pr = [1.0]
             for d in scene.defense:
@@ -3177,7 +3201,7 @@ def detect_run_out(scene, **params) -> list[Event]:
                 sd = _seg_dist(kd.x[t], kd.y[t], kh.x[t], kh.y[t], 0.0, 0.0)
                 pr.append(float(phi((sd - p["seg_m"]) / float(mv.sigma_dist(kh, kd)[t]))))
             prob[t] = min(pr)
-            mask[t] = prob[t] > 0.5
+            mask[t] = prob[t] > P_MAJ
         for s, e in _runs_of(mask, _dwell(MIN_DUR["run_out"])):
             # one handler per open-lane run (a pass ahead hands the run-out to the receiver)
             for s2, e2 in _runs_of(np.array([mask[t] and hd[t] == hd[s] for t in range(scene.n)]), 1):
@@ -3231,7 +3255,7 @@ def detect_screen_the_inbounder(scene, **params) -> list[Event]:
             continue
         ko = scene.k(o)
         team = scene.offense if tw["team"] == "O" else scene.defense
-        hi = min(scene.n - 6, st.t0 + frames(p["contact_after_s"]))
+        hi = min(scene.n - 1 - W_SNAP, st.t0 + frames(p["contact_after_s"]))
         hit = None
         for t in range(st.t0, hi + 1):
             for s in team:
@@ -3240,7 +3264,7 @@ def detect_screen_the_inbounder(scene, **params) -> list[Event]:
                 ks = scene.k(s)
                 if (
                     math.hypot(ks.x[t] - ko.x[t], ks.y[t] - ko.y[t]) <= p["contact_m"]
-                    and np.mean(ks.stationary_s2[t - 5 : t + 6] < CHI2) >= 0.6
+                    and np.mean(ks.stationary_s2[t - W_SNAP : t + W_SNAP + 1] < CHI2) >= STILL_SHARE
                 ):
                     hit = (t, s)
                     break
@@ -3253,7 +3277,7 @@ def detect_screen_the_inbounder(scene, **params) -> list[Event]:
         ah = min(scene.n - 1, t + frames(p["catch_s"]))
         catch = any(r[0] == o and t <= r[1] <= ah for r in runs)
         ro = np.hypot(ko.x, ko.y)[t : ah + 1]
-        if not (catch or np.nanmin(ro) <= 2.0 or np.nanmax(ro) >= THREE_R):
+        if not (catch or np.nanmin(ro) <= p["rim_r_m"] or np.nanmax(ro) >= THREE_R):
             continue
         d = mv.dist(ko, ks)
         tb = min(scene.n - 1, t + frames(0.3))
@@ -3306,19 +3330,28 @@ def _traps(scene, p=None):
             return bool(np.nanmedian(dd) <= thr + kx * sd)
 
         rc = p["rim_clear_m"]
+        wide = p["territory"] == "press_or_frontcourt_zone"
+        zones = {}
 
         def press_zone(h, t):
-            """Loop 4 (TRN-L4-trapzone, real SportVU): a press trap is set where a press traps, i.e. the handler is in
-            the backcourt outside rim_clear_m of the far rim (a crowd around a rebounder is not a trap) or in one of
-            the frontcourt trap spots (TRAP_SPOTS: sideline/halfcourt corners, coffin corner, baseline corner). Two
-            defenders around a handler in the paint or at the arc are help, a post double or a ball-screen show/blitz
-            (defense family), not a press trap."""
+            """Territory of a trap entry: 'press_territory', 'frontcourt_zone' or None.
+            Loop 4 (TRN-L4-trapzone, real SportVU): press territory = the handler in the backcourt outside
+            rim_clear_m of the far rim (a crowd around a rebounder is not a trap) or in one of the frontcourt trap
+            spots (TRAP_SPOTS: sideline/halfcourt corners, coffin corner, baseline corner).
+            Owner decision 23 Oct 2026 (NCAA, audit MB-03): with territory = press_or_frontcourt_zone a trap is also
+            entered anywhere in the frontcourt at least frontcourt_zone_min_r_m from the attacked rim (zone traps on
+            the wing and at the arc). Two defenders around a handler nearer the rim are help or a post double
+            (defense family). The NBA narrowing is territory = press_territory_only."""
             x, y = X[h][t], Y[h][t]
             if not (np.isfinite(x) and np.isfinite(y)):
-                return False
+                return None
             if y > HALF_Y:
-                return math.hypot(x, y - FAR_RIM_Y) > rc
-            return any(_in_spot(sid, x, y) for sid in TRAP_SPOTS)
+                return "press_territory" if math.hypot(x, y - FAR_RIM_Y) > rc else None
+            if any(_in_spot(sid, x, y) for sid in TRAP_SPOTS):
+                return "press_territory"
+            if wide and math.hypot(x, y) >= p["frontcourt_zone_min_r_m"]:
+                return "frontcourt_zone"
+            return None
 
         out, cur, gap = [], None, frames(p["gap_s"])
         for t in range(scene.n):
@@ -3338,9 +3371,10 @@ def _traps(scene, p=None):
                     continue
                 out.append(tuple(cur))
                 cur = None
-            if h is not None and _team(scene, h) == "O" and press_zone(h, t):
+            zone = press_zone(h, t) if h is not None and _team(scene, h) == "O" else None
+            if zone:
                 ds = sorted((d(h, q, t), q) for q in scene.defense)
-                if len(ds) < 2 or not np.isfinite(ds[1][0]):
+                if len(ds) < PAIR or not np.isfinite(ds[1][0]):
                     continue
                 q1, q2 = ds[0][1], ds[1][1]
                 ta = t - W + 1
@@ -3352,11 +3386,18 @@ def _traps(scene, p=None):
                     and within(q1, q2, ta, t, p["pair_m"])
                 ):
                     cur = [(h, tuple(sorted((q1, q2)))), t - (W - 1) // 2, t]
+                    zones[(cur[0], cur[1])] = zone
         if cur is not None:
             out.append(tuple(cur))
+        _cache(scene)[("trap_zones", _pkey("traps", p, "press_trap"))] = zones
         return [(pr, a, b) for pr, a, b in out if (b - a) * DT >= MIN_DUR["press_trap"] - 1e-9]
 
     return _memo(scene, _pkey("traps", p, "press_trap"), calc)
+
+
+def _trap_zone(scene, p, pr, a):
+    """Territory in which the trap (pair, start) was entered: 'press_territory' or 'frontcourt_zone'."""
+    return _cache(scene).get(("trap_zones", _pkey("traps", p, "press_trap")), {}).get((pr, a), "press_territory")
 
 
 def detect_press_trap(scene, **params) -> list[Event]:
@@ -3365,6 +3406,7 @@ def detect_press_trap(scene, **params) -> list[Event]:
     bx, by, _ = _ball_filled(scene)
     out = []
     for (h, (d1, d2)), a, b in _traps(scene, p):
+        zone = _trap_zone(scene, p, (h, (d1, d2)), a)
         kh, k1, k2 = scene.k(h), scene.k(d1), scene.k(d2)
         pr = np.minimum(
             p_below(mv.dist(kh, k1), p["trap_m"], mv.sigma_dist(kh, k1)),
@@ -3381,6 +3423,9 @@ def detect_press_trap(scene, **params) -> list[Event]:
                 b,
                 window_conf(pr, a, b) * _qobj(scene, [h, d1, d2], a, a, b),
                 locations=locs,
+                territory=zone,
+                nba_narrow=zone == "press_territory",
+                validation="nba_sportvu" if zone == "press_territory" else "open",
                 duration_s=(b - a) * DT,
                 p_enter=float(
                     p_below(mv.dist(kh, k1)[a], p["trap_m"], mv.sigma_dist(kh, k1)[a])
@@ -3408,13 +3453,13 @@ def detect_trap_breaker_pass(scene, **params) -> list[Event]:
             dy = q["y1"] - q["y0"]
             tgt = (
                 "over_the_top"
-                if dy <= -8.0
+                if dy <= p["over_top_dy_m"]
                 else "middle"
-                if abs(q["x1"]) < 3.0
+                if abs(q["x1"]) < p["middle_x_m"]
                 else "reversal"
-                if dy >= 1.0
+                if dy >= p["reversal_dy_m"]
                 else "sideline"
-                if abs(q["x1"]) >= 5.0
+                if abs(q["x1"]) >= p["sideline_x_m"]
                 else "other"
             )
             conf = (
@@ -3518,7 +3563,7 @@ def detect_ft_box_out(scene, **params) -> list[Event]:
             if o == ft["shooter"]:
                 continue
             ko = scene.k(o)
-            rs = np.convolve(np.hypot(ko.x, ko.y), np.ones(7) / 7, mode="same")  # 7-frame mean r
+            rs = np.convolve(np.hypot(ko.x, ko.y), np.ones(W_RMEAN) / W_RMEAN, mode="same")  # r_mean_s mean of r (7 frames)
             if rs[a] - np.nanmin(rs[a : b + 1]) < p["attacker_move_m"]:
                 continue  # nobody is boxed out if the attacker does not go for the rim
             ro = np.hypot(ko.x, ko.y)
@@ -3528,7 +3573,7 @@ def detect_ft_box_out(scene, **params) -> list[Event]:
                 sep = mv.dist(ko, kd)
                 lat = _seg_dist(kd.x, kd.y, ko.x, ko.y, 0.0, 0.0)
                 mask = (lat <= p["lateral_m"]) & (rd < ro) & (sep >= p["sep_min_m"]) & (sep <= p["sep_max_m"])
-                mask[: a + 2] = False
+                mask[: a + W_HALF] = False
                 mask[b + 1 :] = False
                 rr = _runs_of(mask, _dwell(MIN_DUR["ft_box_out"]))
                 if not rr:
@@ -3651,8 +3696,8 @@ def detect_primary_break(scene, **params) -> list[Event]:
                 shot["t_rel"],
                 min(ps["conf"], src.conf),
                 config=cfg,
-                prim_time_2_3s=dt <= 3.0,
-                prim_time_3_9s=3.0 < dt <= 9.0,
+                prim_time_2_3s=dt <= p["fast_s"],
+                prim_time_3_9s=p["fast_s"] < dt <= p["slow_s"],
                 name=f"{ps['start_type']} -> {mode} -> {cfg} -> shot",
                 shot_rel_t0_s=dt,
             )
@@ -3682,7 +3727,7 @@ def detect_secondary_break(scene, **params) -> list[Event]:
         first = acts[0]
         a, b = first.t0, min(scene.n - 1, first.end + frames(3.0))
         need = frames(p["stall_s"])
-        stall = any(math.hypot(bx[t + need] - bx[t], by[t + need] - by[t]) < 0.5 for t in range(a, max(a, b - need)))
+        stall = any(math.hypot(bx[t + need] - bx[t], by[t + need] - by[t]) < p["stall_move_m"] for t in range(a, max(a, b - need)))
         out.append(
             _ev(
                 "secondary_break",
@@ -3712,8 +3757,8 @@ def detect_early_offense_sequence(scene, **params) -> list[Event]:
         "wing_lane_run",
         "corner_fill",
         "trailer",
-        "drag_screen",
-        "double_drag",
+        "trn_drag_screen",
+        "trn_double_drag",
         "trailer_pitch_back",
         "rim_runner_hit",
         "stop_ball",
@@ -3736,10 +3781,10 @@ def detect_early_offense_sequence(scene, **params) -> list[Event]:
             slots.append("inbound")
         slots.append("push" if "push" in kinds else ("pass_ahead" if "hit_ahead" in kinds else "walk"))
         slots.append("primary" if t0 in prim else ("secondary" if t0 in sec else "none"))
-        first_act = next((e for e in mine if e.kind in ("double_drag", "drag_screen", "trailer_pitch_back")), None)
+        first_act = next((e for e in mine if e.kind in ("trn_double_drag", "trn_drag_screen", "trailer_pitch_back")), None)
         if first_act is not None:
-            nm = {"double_drag": "77", "drag_screen": "drag", "trailer_pitch_back": "pitch_back"}[first_act.kind]
-            if first_act.kind == "drag_screen":
+            nm = {"trn_double_drag": "77", "trn_drag_screen": "drag", "trailer_pitch_back": "pitch_back"}[first_act.kind]
+            if first_act.kind == "trn_drag_screen":
                 nm += f"({first_act.attrs['screener_action']})"
             slots.append(nm)
         seq = [dict(kind=e.kind, t_rel_t0_s=round((e.t0 - t0) * DT, 3), actors=e.actors) for e in mine]
@@ -3775,7 +3820,7 @@ def detect_push_after_make(scene, **params) -> list[Event]:
         if delay > p["quick_s"] or cross > p["cross_s"]:
             continue
         rel = tw.attrs["t_release"]
-        press = sum(scene.k(d).y[rel] > HALF_Y for d in scene.defense) >= 2
+        press = sum(scene.k(d).y[rel] > HALF_Y for d in scene.defense) >= PAIR
         out.append(
             _ev(
                 "push_after_make",
@@ -3825,7 +3870,7 @@ def detect_passed_up_break(scene, **params) -> list[Event]:
             run = run + 1 if (h is not None and v < p["held_mps"]) else 0
             if run >= need:
                 v05, sg = _vbar(scene, h, VS)
-                cand = ("held_ball", t - need + 1, window_conf(p_below(v05, p["held_mps"], sg), t - need + 1, t))
+                cand = ("handler_stalled", t - need + 1, window_conf(p_below(v05, p["held_mps"], sg), t - need + 1, t))
                 if fired is None or cand[1] < fired[1]:
                     fired = cand
                 break
@@ -3860,7 +3905,7 @@ def detect_passed_up_break(scene, **params) -> list[Event]:
 
 def detect_defensive_transition_scheme(scene, **params) -> list[Event]:
     """TRN-S06: one back / two back / shooter back / send the house per missed shot of the losing team."""
-    _prm("defensive_transition_scheme", params)
+    p = _prm("defensive_transition_scheme", params)
     dec = detect_shot_rebound_decision(scene)
     saf = detect_safety(scene)
     bx, by, _ = _ball_filled(scene)
@@ -3873,15 +3918,15 @@ def detect_defensive_transition_scheme(scene, **params) -> list[Event]:
         ci = mine[0].attrs["CI"]
         n_s = len(sf)
         shooter_safe = any(e.attrs["shooter_back"] for e in sf)
-        if shooter_safe and ci >= 3:
+        if shooter_safe and ci >= p["crash_min"]:
             label = "shooter_back"
-        elif n_s == 1 and ci >= 3:
+        elif n_s == 1 and ci >= p["crash_min"]:
             label = "one_back"
-        elif n_s == 2:
+        elif n_s == p["two_back_n"]:
             label = "two_back"
-        elif ci >= 4 and n_s == 0:
+        elif ci >= p["send_house_min"] and n_s == 0:
             label = "send_house"
-        elif ci <= 1:
+        elif ci <= p["everyone_back_max"]:
             label = "everyone_back"
         else:
             label = "balanced"
@@ -3929,22 +3974,49 @@ def _press_context(scene):
     return _memo(scene, "press_ctx", calc)
 
 
+def _press_context_live(scene):
+    """Owner decision 23 Oct 2026 (NCAA presses, audit MB-03): frames of an offense possession that started with a
+    live-ball change (press_active.live_start_types: defensive rebound, steal, block), from t0 until the next defense
+    hold. A possession whose start is not in the clip has no context."""
+
+    def calc():
+        m = np.zeros(scene.n, dtype=bool)
+        runs = _hold_runs(scene)
+        live = set(PARAMS["press_active"]["live_start_types"])
+        for ps in _possessions(scene):
+            if ps["start_type"] not in live:
+                continue
+            end = scene.n - 1
+            for oid, a, _ in runs[ps["run"] :]:
+                if _team(scene, oid) == "D":
+                    end = a - 1
+                    break
+            m[ps["t0"] : end + 1] = True
+        return m
+
+    return _memo(scene, "press_ctx_live", calc)
+
+
 def detect_press_active(scene, **params) -> list[Event]:
-    """TRN-S07a: >= 3 non-retreating defenders in the backcourt with the ball there after an offense throw-in and its
-    nearest defender within 2.0 m."""
+    """TRN-S07a: >= 3 non-retreating defenders in the backcourt with the ball there and its nearest defender within
+    engage_m, in an offense possession that started with a throw-in (attrs.context throw_in) or, with context =
+    throw_in_or_live_ball (owner decision 23 Oct 2026, NCAA), with a live-ball change (attrs.context live_ball, held
+    for live_ball_min_s). context = throw_in_only is the NBA narrowing of loop 4."""
     p = _prm("press_active", params)
     bx, by, _ = _ball_filled(scene)
     if not scene.defense:
         return []
     hd = _handler(scene)
-    cond = np.zeros(scene.n, dtype=bool)
+    cond = {"throw_in": np.zeros(scene.n, dtype=bool), "live_ball": np.zeros(scene.n, dtype=bool)}
     dmin = np.full(scene.n, np.inf)
-    smin = np.full(scene.n, 0.3)
+    smin = np.full(scene.n, FAM["sigma_dist_fill_m"])
     ctx = _press_context(scene)
+    wide = p["context"] == "throw_in_or_live_ball"
+    live = _press_context_live(scene) & ~ctx if wide else np.zeros(scene.n, dtype=bool)
     vback = {d: np.nan_to_num(_v_back(scene, d)[0], nan=0.0) for d in scene.defense}
     for t in range(scene.n):
-        if by[t] <= HALF_Y or hd[t] is None or not ctx[t]:
-            continue  # the ball must be in the backcourt and in the offense's control after a throw-in (loop 4)
+        if by[t] <= HALF_Y or hd[t] is None or not (ctx[t] or live[t]):
+            continue  # the ball must be in the backcourt and in the offense's control, in a press context
         # loop 4: a defender retreating (window speed toward his own rim >= max_back_mps = retreat.onset_mps) is
         # getting back, not pressing
         nb = sum(scene.k(d).y[t] > HALF_Y and vback[d][t] < p["max_back_mps"] for d in scene.defense)
@@ -3953,15 +4025,30 @@ def detect_press_active(scene, **params) -> list[Event]:
         dm, dn = min(ds)
         dmin[t] = dm
         smin[t] = float(mv.sigma_dist(kh, scene.k(dn))[t])
-        cond[t] = nb >= p["min_defenders"] and dm <= p["engage_m"]
+        cond["throw_in" if ctx[t] else "live_ball"][t] = nb >= p["min_defenders"] and dm <= p["engage_m"]
     out = []
-    for a, b in mv.hysteresis(cond, cond, MIN_DUR["press_active"], frames(p["exit_s"])):
-        depth = "full" if by[a] >= 21.2598 else ("three_quarter" if by[a] > HALF_Y else "half_court")
-        conf = window_conf(np.where(cond, p_below(dmin, p["engage_m"], smin), 0.0), a, b) * _qobj(
-            scene, [hd[a]], a, a, b
-        )
-        out.append(_ev("press_active", {"defense": tuple(scene.defense)}, a, a, b, conf, depth=depth))
-    return out
+    mins = {"throw_in": MIN_DUR["press_active"], "live_ball": max(MIN_DUR["press_active"], p["live_ball_min_s"])}
+    for context, c in cond.items():
+        for a, b in mv.hysteresis(c, c, mins[context], frames(p["exit_s"])):
+            depth = "full" if by[a] >= p["full_depth_y_m"] else ("three_quarter" if by[a] > HALF_Y else "half_court")
+            conf = window_conf(np.where(c, p_below(dmin, p["engage_m"], smin), 0.0), a, b) * _qobj(
+                scene, [hd[a]], a, a, b
+            )
+            out.append(
+                _ev(
+                    "press_active",
+                    {"defense": tuple(scene.defense)},
+                    a,
+                    a,
+                    b,
+                    conf,
+                    depth=depth,
+                    context=context,
+                    nba_narrow=context == "throw_in",
+                    validation="nba_sportvu" if context == "throw_in" else "open",
+                )
+            )
+    return sorted(out, key=lambda e: e.t0)
 
 
 def detect_press_fall_back(scene, **params) -> list[Event]:
@@ -3974,7 +4061,7 @@ def detect_press_fall_back(scene, **params) -> list[Event]:
         prob = np.zeros(scene.n)
         for t in range(lo, hi + 1):
             ps_ = np.array([phi((p["fall_y_m"] - scene.k(d).y[t]) / _sig_p(scene.k(d))[t]) for d in scene.defense])
-            mask[t] = np.sum(ps_ > 0.5) >= p["min_defenders"]
+            mask[t] = np.sum(ps_ > P_MAJ) >= p["min_defenders"]
             prob[t] = _pb_count(ps_, p["min_defenders"])
         rr = _runs_of(mask, _dwell(MIN_DUR["press_fall_back"]))
         if not rr:
@@ -4027,11 +4114,11 @@ def detect_press_break_alignment(scene, **params) -> list[Event]:
         b = min(scene.n - 1, a + frames(p["snap_s"]))
         team = scene.offense if tw["team"] == "O" else scene.defense
         opp = scene.defense if tw["team"] == "O" else scene.offense
-        loose = sum(scene.k(d).y[a] > HALF_Y for d in opp) >= 2
+        loose = sum(scene.k(d).y[a] > HALF_Y for d in opp) >= PAIR
         if not loose:
             continue
-        ids = [o for o in team if o != tw["thrower"]][:4]
-        if len(ids) < 4:
+        ids = [o for o in team if o != tw["thrower"]][:N_OTHERS]
+        if len(ids) < N_OTHERS:
             continue
         pts = _snapshot(scene, ids, a, b)
         fits = sorted((_template_fit(pts, tpl), name) for name, tpl in PRESS_TEMPLATES.items())
@@ -4069,11 +4156,11 @@ def _box_margin(x, y, x0, x1, y0, y1):
 
 
 def _alignment_window(scene, ids, a, rel, snap_s, move_mps):
-    """Snapshot window: the snap_s before the first cut (an in-bounds attacker moving >= move_mps for >= 3 frames)
+    """Snapshot window: the snap_s before the first cut (an in-bounds attacker moving >= move_mps for short_window_s)
     after disposal, else the last snap_s before the release."""
     w = frames(snap_s)
     for t in range(a + w, rel + 1):
-        if any(np.all(np.nan_to_num(scene.k(o).speed[t : t + 3], nan=0) >= move_mps) for o in ids):
+        if any(np.all(np.nan_to_num(scene.k(o).speed[t : t + W_SHORT], nan=0) >= move_mps) for o in ids):
             return t - w, t - 1
     return max(a, rel - w), rel
 
@@ -4087,7 +4174,7 @@ def detect_blob_alignment(scene, **params) -> list[Event]:
             continue
         team = scene.offense if tw["team"] == "O" else scene.defense
         ids = [o for o in team if o != tw["thrower"]]
-        if len(ids) < 4:
+        if len(ids) < N_OTHERS:
             continue
         a, rel = _alignment_window(scene, ids, tw["t_disposal"], tw["t_release"], p["snap_s"], p["cut_mps"])
         pts = _snapshot(scene, ids, a, rel)
@@ -4103,11 +4190,11 @@ def detect_blob_alignment(scene, **params) -> list[Event]:
         near = np.abs(X - med) < p["line_dx_m"]
         if len(hiL) == len(hiR) == len(loL) == len(loR) == 1:
             align, margins = "box", hiL + hiR + loL + loR
-        elif np.sum(near) >= 4:
+        elif np.sum(near) >= p["line_n"]:
             align, margins = "line", list(p["line_dx_m"] - np.abs(X - med))
-        elif np.all(Y <= 1.5) and (X.max() - X.min()) >= p["spread_m"]:
-            align, margins = "4_low", list(1.5 - Y) + [X.max() - X.min() - p["spread_m"]]
-        elif np.sum(near) >= 3:
+        elif np.all(Y <= p["low_y_m"]) and (X.max() - X.min()) >= p["spread_m"]:
+            align, margins = "4_low", list(p["low_y_m"] - Y) + [X.max() - X.min() - p["spread_m"]]
+        elif np.sum(near) >= p["stack_n"]:
             align, margins = "stack", list(p["line_dx_m"] - np.abs(X[near] - med))
         else:
             align, margins = "other", [0.0]
@@ -4142,7 +4229,7 @@ def detect_slob_alignment(scene, **params) -> list[Event]:
             continue
         team = scene.offense if tw["team"] == "O" else scene.defense
         ids = [o for o in team if o != tw["thrower"]]
-        if len(ids) < 4:
+        if len(ids) < N_OTHERS:
             continue
         a, rel = _alignment_window(scene, ids, tw["t_disposal"], tw["t_release"], p["snap_s"], p["cut_mps"])
         pts = _snapshot(scene, ids, a, rel)
@@ -4155,12 +4242,12 @@ def detect_slob_alignment(scene, **params) -> list[Event]:
         top, bot = order[-2:], order[:2]
         if np.all(xs < L) or np.all(ys < L):
             align, margins = "line", list(L - (xs if np.all(xs < L) else ys))
-        elif n_stack >= 2:
+        elif n_stack >= p["stack_n"]:
             align, margins = "stack", [0.5]
         elif (
             abs(Y[top[0]] - Y[top[1]]) < 1.5 * L
             and abs(Y[bot[0]] - Y[bot[1]]) < 1.5 * L
-            and np.mean(Y[top]) - np.mean(Y[bot]) >= 2.5
+            and np.mean(Y[top]) - np.mean(Y[bot]) >= p["box_dy_m"]
         ):
             align, margins = "box", [1.5 * L - abs(Y[top[0]] - Y[top[1]]), 1.5 * L - abs(Y[bot[0]] - Y[bot[1]])]
         else:
@@ -4230,7 +4317,7 @@ def detect_ft_alignment(scene, **params) -> list[Event]:
             x, y = _mean_pos(k, a, t)
             # lane spaces are thin (0.91 m): the best space within the occupancy hysteresis counts (P_in stored)
             m_best = max(
-                ((_box_margin(abs(x), y, LANE_X, LANE_X + 0.9144, y0, y1), i) for i, (y0, y1) in spaces.items())
+                ((_box_margin(abs(x), y, LANE_X, LANE_X + p["lane_space_depth_m"], y0, y1), i) for i, (y0, y1) in spaces.items())
             )
             z = (
                 f"ft_lane_space_{m_best[1]}"
@@ -4297,13 +4384,13 @@ DETECTORS = {
     "sink_to_paint": detect_sink_to_paint,
     "outlet_pass": detect_outlet_pass,
     "hit_ahead": detect_hit_ahead,
-    "drag_screen": detect_drag_screen,
-    "double_drag": detect_double_drag,
+    "trn_drag_screen": detect_drag_screen,
+    "trn_double_drag": detect_double_drag,
     "trailer_pitch_back": detect_trailer_pitch_back,
     "rim_runner_hit": detect_rim_runner_hit,
     "stop_ball": detect_stop_ball,
     "jam_rebounder": detect_jam_rebounder,
-    "matchup": detect_matchup,
+    "transition_matched": detect_matchup,
     "tandem_stack": detect_tandem_stack,
     "run_out": detect_run_out,
     "screen_the_inbounder": detect_screen_the_inbounder,

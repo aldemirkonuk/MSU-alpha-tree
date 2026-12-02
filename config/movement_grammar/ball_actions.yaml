@@ -1,14 +1,19 @@
 family: ball_actions
 research_family: BALL ACTIONS
-version: 0.1.7
-date: '2026-10-25'
+version: 0.1.9
+date: '2026-11-11'
+ownership: config/movement_grammar/ownership.yaml (one owner per event kind and item id across the eight families)
 owner: Mac session (msu-colab) for Aldemir
 status: proposal under the build freeze
 detectors: tools/specgen/movement/detectors/ball_actions.py
 tests: tests/movement/test_ball_actions.py
 frame: >-
-  Attacked-rim frame of config/named_spots.yaml 0.3.2 (metres, rim at the origin, +y toward half court).
-  29.97 fps, DT = 1001/30000 s; elapsed durations are (n_frames - 1) * DT. Positions are CA-RTS smoothed
+  Attacked-rim frame of config/named_spots.yaml (metres, rim at the origin, +y toward half court; ids read through
+  spotlib at run time, no version pin: the pin 0.3.2 was stale, audit MB-14; every id used here exists in 0.3.4,
+  checked 11 Nov 2026).
+  Time base MP-02 (config/movement_grammar/measurement.yaml): every duration is in seconds and becomes a frame count
+  with mvlib.frames() at the input frame interval DT (reference 29.97 fps, DT = 1001/30000 s; validated at that rate
+  only). Elapsed durations are (n_frames - 1) * DT. Positions are CA-RTS smoothed
   stance centres (MP-04, mvlib.smooth); the ball is one smoothed track. Every spot label, zone and continuous
   coordinate (d3, sd_paint_out) comes from named_spots.yaml through spotlib; this file never redefines a spot.
 conventions:
@@ -87,7 +92,7 @@ items:
     4. Ball sigma is tracked separately from player sigma (ball_sigma_tiers); the ball is small, blurred and
        occluded, so its tier is usually one step worse than the players'.
   params:
-    k_cal: {value: 1.8, unit: '1', note: MP-09 default until measured}
+    k_cal: {value: 1.8, unit: '1', same_as: 'config/movement_grammar/measurement.yaml#params.k_cal.value', note: 'MP-09 default until measured; the number is decided in measurement.yaml (audit MB-05)'}
     ball_sigma_tiers: {value: [0.15, 0.30, 0.50, 1.0], unit: m, note: named_spots rule_position_sigma_model tiers, applied to the ball separately}
     sigma_vw_upper_w04: {value: 1.06, unit: m/s, note: white-noise bound at W 0.4 s, sigma 0.3 m}
   min_duration_s: null
@@ -118,11 +123,13 @@ items:
       for duration criteria, class frequency under position sampling for label items. Min, not product:
       criteria share the same noisy positions (r and v_r of one track), and a product of 5 criteria at a
       1-sigma margin is 0.42, which the checker showed cuts recall.
-    - c_edge = mvlib.edge_factor at t0 (0 within 5 frames of a segment edge), c_gap = mvlib.gap_factor
+    - c_edge = mvlib.edge_factor at t0 (0 closer than edge_zero_s to a segment edge, MP-06), c_gap = mvlib.gap_factor
       over [start, end] (0.8 with short interpolation, 0 with long gaps).
     - Composite items take the min of their constituents (MP-16 actions).
     - Emission: an instance is emitted when its point-estimate rule holds; conf is attached and is NOT a gate
-      before calibration. Review queue: conf < 0.6 (requirements.md:587).
+      before calibration. Review queue: conf < review_below (0.6). The number is this grammar's choice (proposal,
+      audit MB-13): the requirement (docs/requirements.md, section "Defensive structure": "a confidence score; low
+      confidence goes to review") asks for the flag and gives no threshold. To be set with the calibration.
     - Calibration: isotonic regression per item, conf -> p_cal, on >= 50 labels per class from >= 5 games
       (R-ST-10); until then conf is a raw score.
     - PBP anchoring (ba_pbp_anchor) enters as a likelihood ratio in log-odds, never as a multiplier.
@@ -130,7 +137,7 @@ items:
     - Every event carries the criteria margins it was decided on (attrs.criteria where computed).
   params:
     unresolved_margin: {value: 0.15, unit: probability}
-    review_below: {value: 0.6, unit: probability}
+    review_below: {value: 0.6, unit: probability, status: proposal, same_as: 'config/movement_grammar/kinematics.yaml#common.params.review_below.value', note: 'audit MB-13: a choice of the grammar, not a requirement number; one value across the families that flag for review'}
   min_duration_s: null
   outputs: Event.conf, attrs.criteria, attrs.status, attrs.alternatives
   confidence: n/a
@@ -253,17 +260,17 @@ items:
   detectable: xy
   rule: |
     d_bp(t) = |ball_xy - player_xy| (smoothed). Decode per frame, all ten players:
-    - Enter control by p: d_bp <= enter_radius_m for enter_frames consecutive frames, p nearest to the ball by
+    - Enter control by p: d_bp <= enter_radius_m for enter_s of consecutive frames, p nearest to the ball by
       >= nearest_margin_m over every other player, and the minimum |v_ball - v_p| over the frames of the
       rel_speed_window_s after the run start on which p is the nearest player and the ball is within
       enter_radius_m of him is <= rel_speed_max_mps (a pass flying past a defender in the lane is his only
       while fast; once it sits with the receiver it is the receiver's; a catch, even a 0.2 s
       one-touch that the smoother smears to ~4 m/s, matches his velocity at some frame; a failed gate
       restarts the run on the next frame).
-    - Stay while d_bp <= exit_radius_m; exit after exit_frames consecutive frames beyond it (segment ends at
+    - Stay while d_bp <= exit_radius_m; exit after exit_s of consecutive frames beyond it (segment ends at
       the last frame inside). Ball unobserved: hold the state for occlusion_hold_s, then close.
     - Takeover (handoff, strip): another player within enter_radius_m and nearer than the holder by
-      nearest_margin_m for takeover_frames frames (same velocity gate) takes control at the run start.
+      nearest_margin_m for takeover_s (same velocity gate) takes control at the run start.
     - Entry team prior: when the nearest player belongs to the team that last controlled the ball and
       every rival within nearest_margin_m is an opponent, the margin is waived (pass-completion prior; a
       defender in contact with the receiver must not take the catch).
@@ -274,7 +281,7 @@ items:
       are merged when <= contact_merge_max_s apart.
     - Segments shorter than min_touch_s are taps (not touches); flights pass through them.
     Free-ball interval between two segments: 'exchange' (adjacent, no free frame), 'flight' (mean smoothed
-    ball speed over the first 3 free frames >= flight_min_speed_mps and the ball moving away from the
+    ball speed over the first short_window_s of free frames >= flight_min_speed_mps and the ball moving away from the
     releaser), 'loose' otherwise, 'unknown' when it contains a segment edge (cut) or unobserved ball.
     Refine: release = the later of (a) the last frame within refine_window_s before the control end with
     d_bp <= refine_radius_m and (b) the control end minus (exit_radius - refine_radius) / v, with v = ball
@@ -292,9 +299,10 @@ items:
   params:
     enter_radius_m: {value: 1.0, unit: m, note: proposal (2.4 sigma_rel at 0.3 m)}
     exit_radius_m: {value: 1.5, unit: m, note: R-IV-13}
-    enter_frames: {value: 3, unit: frames}
-    takeover_frames: {value: 9, unit: frames, note: 0.3 s; a takeover from a current holder must persist (tie-ups, contact)}
-    exit_frames: {value: 2, unit: frames}
+    enter_s: {value: 0.1, unit: s, note: 'consecutive time on the ball before control starts (3 frames at 29.97 fps, 6 at 59.94). Was enter_frames 3 (audit MB-02)'}
+    takeover_s: {value: 0.3, unit: s, note: 'a takeover from a current holder must persist this long (tie-ups, contact); 9 frames at 29.97 fps. Was takeover_frames 9 (audit MB-02)'}
+    exit_s: {value: 0.067, unit: s, note: 'consecutive time beyond exit_radius_m that ends control (2 frames at 29.97 fps, 4 at 59.94). Was exit_frames 2 (audit MB-02)'}
+    short_window_s: {value: 0.1, unit: s, note: 'the short window of the decode: the first free frames of the flight test, the step back at a rim-finish cut, the pads of the tip-heading window, the slack after a drive end in paint_touch (3 frames at 29.97 fps). Was the literal 3 in six places (audit MB-02)'}
     nearest_margin_m: {value: 0.3, unit: m}
     rel_speed_max_mps: {value: 4.0, unit: m/s}
     rel_speed_window_s: {value: 0.4, unit: s, note: checker BA-00 (>= 0.4 s)}
@@ -316,7 +324,7 @@ items:
     rim_finish_releaser_r_max_m: {value: 2.5, unit: m, note: 'BA-T1: a free interval reaching the rim from a releaser this close is a flight even when slow'}
     deflect_recede_m: {value: 0.6, unit: m, note: 'changes_loop1 BA-T3: ball recedes from the deflector by this much over his segment'}
     deflect_max_s: {value: 1.5, unit: s, note: 'BA-T3: longest segment that can still be a deflection contact'}
-    deflect_slow_frames: {value: 9, unit: frames, note: 'BA-T3: window after the segment over which the mean ball speed is < flight_min_speed_mps'}
+    deflect_slow_s: {value: 0.3, unit: s, note: 'BA-T3: window after the segment over which the mean ball speed is < flight_min_speed_mps. Was deflect_slow_frames 9 (audit MB-02)'}
     clip_start_s: {value: 0.5, unit: s, note: 'changes_loop1 BA-T18: a touch starting this close to the clip start is start_kind clip_start'}
     possession_prior_frac: {value: 0.8, unit: fraction, note: 'changes_loop2 BA-T10b: a defence segment with one offensive player within exit_radius_m of the ball on >= this fraction of its frames is that player''s control (offence possession prior)'}
     possession_prior_frontcourt_r_m: {value: 7.5, unit: m, note: 'changes_loop4 BA-R4h: the possession prior favours the defence list (its players absorb an offence-list segment) when the ball at the segment start is within this distance of the defence list''s basket (its half-court offence, about the 3-point distance); otherwise it favours the offence list as before. On real SportVU clips the fixed offence-list prior handed passes of the far-basket team to a nearby offence-list defender (false live-ball turnovers)'}
@@ -429,7 +437,7 @@ items:
   rule: |
     Ball slower than ball_max_speed_mps, the moving means (mean_window_s) of the nearest offensive and
     the nearest defensive player's distances to the ball both <= radius_m and within margin_m of each
-    other (both on the ball, no unique controller), for >= min_frames frames (gaps <= max_gap_frames).
+    other (both on the ball, no unique controller), for >= min_run_s (gaps <= max_gap_s).
     held_ball_candidate when it lasts >= held_ball_min_s. The research form (both within 1.0 m) fires on
     ordinary on-ball defence: with AR tracking noise a defender 1.0 m from the ball is measured at
     0.55-0.6 m for 0.3 s stretches, so the symmetric margin is what separates a tie-up (proposal). The
@@ -442,9 +450,9 @@ items:
     radius_m: {value: 0.7, unit: m, note: proposal (research 1.0 m)}
     mean_window_s: {value: 0.3, unit: s, note: moving mean of each distance against per-frame ball noise}
     margin_m: {value: 0.45, unit: m}
-    max_gap_frames: {value: 9, unit: frames}
+    max_gap_s: {value: 0.3, unit: s, note: 'gaps bridged inside a contested run. Was max_gap_frames 9 (audit MB-02)'}
     ball_max_speed_mps: {value: 3.0, unit: m/s}
-    min_frames: {value: 9, unit: frames, note: 0.3 s (research 3 frames fires on noise next to an on-ball defender)}
+    min_run_s: {value: 0.3, unit: s, note: 'elapsed length of a free-ball contested run (research 3 frames fires on noise next to an on-ball defender). Was min_frames 9 (audit MB-02)'}
     held_ball_min_s: {value: 0.5, unit: s}
     between_proj_lo: {value: 0.35, unit: '1', note: 'changes_loop1 BA-T4: ball projection onto the O-D segment (0 = offence, 1 = defence) lower bound; the ball must be displaced toward the defender (a ball at the holder is guarded, not contested)'}
     between_proj_hi: {value: 1.5, unit: '1', note: 'BA-T4: upper bound (> 1: the defender''s measured position is often on the ball at 0.3-0.6 m pair distances)'}
@@ -455,7 +463,7 @@ items:
     onset_lookback_s: {value: 0.3, unit: s, note: 'BA-T4: a confirmed free-ball run (and a ball-between run with no rest onset)  is extended over the enclosing distance run, back by at most this (the stillness test lags the arrival)'}
     onset_still_mps: {value: 1.5, unit: m/s, note: 'changes_loop2 BA-T4b: a ball-between (tie-up) run starts where both players come to rest: the faster of their smoothed speeds below this ...'}
     onset_still_s: {value: 0.3, unit: s, note: 'changes_loop2 BA-T4b: ... for this long ...'}
-    onset_still_gap_frames: {value: 2, unit: frames, note: 'changes_loop2 BA-T4b: gaps bridged inside the rest stretch'}
+    onset_still_gap_s: {value: 0.067, unit: s, note: 'changes_loop2 BA-T4b: gaps bridged inside the rest stretch (2 frames at 29.97 fps). Was onset_still_gap_frames 2 (audit MB-02)'}
     onset_search_s: {value: 1.0, unit: s, note: 'changes_loop2 BA-T4b: ... the rest stretch containing the confirmed run start, back by at most this (S20b onset within 0.3 s: 20 / 20 / 18 of 20 at sigma 0.2 / 0.3 / 0.5, against 7 / 6 / 5 for the distance-run start)'}
     noise_limited_pair_sigma_m: {value: 0.24, unit: m, note: 'changes_loop3 BA-T4c: attrs.noise_status = noise_limited when the calibrated ball-player pair sigma at t0 exceeds this (sigma_p 0.2 / 0.3 / 0.5 tiers read 0.13 / 0.19 / 0.27-0.28 m on the harness); P/R at the 0.5 tier is 0.30 / 0.30, at the 0.2 / 0.3 tiers 0.86 / 0.90 and 0.62 / 0.75'}
   min_duration_s: 0.1
@@ -650,7 +658,7 @@ items:
   detectable: xy
   rule: |
     Inside one offensive touch (the holder controls the ball; travelling that far implies dribbling):
-    (a) a sustained run vr <= vr_max_mps for >= sustain_s (gaps <= run_max_gap_frames bridged);
+    (a) a sustained run vr <= vr_max_mps for >= sustain_s (gaps <= run_max_gap_s bridged);
     (b) t0 = onset (above); search end = the first frame after the run where vr > 0 for >= retreat_s (or
         the touch end: pickup / release / loss); r_min = minimum r on [t0, search end]; t1 = end of the
         approach = first frame after the run with vr >= end_vr_mps, capped at the r-minimum frame (a
@@ -676,7 +684,7 @@ items:
     gain_min_m: {value: 3.0, unit: m, note: R-EV-06}
     vr_max_mps: {value: -1.5, unit: m/s}
     sustain_s: {value: 0.3, unit: s}
-    run_max_gap_frames: {value: 6, unit: frames}
+    run_max_gap_s: {value: 0.2, unit: s, note: 'gaps bridged inside the sustained run (6 frames at 29.97 fps). Was run_max_gap_frames 6 (audit MB-02)'}
     onset_vr_mps: {value: -0.5, unit: m/s}
     end_vr_mps: {value: -1.0, unit: m/s}
     retreat_s: {value: 0.3, unit: s}
@@ -779,13 +787,13 @@ items:
   rule: |
     Offensive touch with the holder's stance centre in the paint, P_in = Phi(-sd_paint_out / sigma) (named
     spots continuous coordinate, half-plane case), >= p_in_min on one consecutive run of >= min_dwell_s
-    (gaps <= max_gap_frames) whose window confidence is also >= p_in_min (changes_loop1 BA-T15; 0.1.0 counted
+    (gaps <= max_gap_s) whose window confidence is also >= p_in_min (changes_loop1 BA-T15; 0.1.0 counted
     cumulative frames, so noise flicker of a post on the block added up). One per touch. via = catch (caught in the lane), drive (a drive active), other. nba_paint_touch flag = caught
     inside the lane (NBA glossary definition, comparability).
   params:
     min_dwell_s: {value: 0.2, unit: s}
     p_in_min: {value: 0.5, unit: probability, note: 'changes_loop1 BA-T15: 0.7 was tried (early fires on a block post 2/5/10 -> 2/2/5 of 20 at sigma 0.2/0.3/0.5) but cut harness recall 0.97 -> 0.92 at sigma 0.3; kept at 0.5'}
-    max_gap_frames: {value: 2, unit: frames, note: 'changes_loop1 BA-T15: gaps bridged inside the consecutive in-paint run'}
+    max_gap_s: {value: 0.067, unit: s, note: 'changes_loop1 BA-T15: gaps bridged inside the consecutive in-paint run (2 frames at 29.97 fps). Was max_gap_frames 2 (audit MB-02)'}
   min_duration_s: 0.2
   outputs: holder, via, dwell_s, nba_paint_touch
   confidence: window_conf of P_in over the qualifying run x c_edge x c_gap
@@ -923,7 +931,7 @@ items:
     intended_max_angle_deg. Deflections need a changepoint test (open question).
   params:
     intended_max_angle_deg: {value: 20, unit: deg}
-    heading_frames: {value: 4, unit: frames, note: 'changes_loop1 BA-T18: release heading measured over this many frames (was hard-coded)'}
+    heading_window_s: {value: 0.133, unit: s, note: 'changes_loop1 BA-T18: release heading measured over this long (4 frames at 29.97 fps). Was heading_frames 4 (audit MB-02)'}
   min_duration_s: null
   outputs: label, intended, intended_angle_deg
   confidence: passer conf (and interceptor conf) x c_edge(ball) x c_gap(ball)
@@ -943,7 +951,8 @@ items:
   status: proposal
   detectable: xy
   rule: |
-    With z: apex >= 3.5 m (R-ST-26); not implemented here. Without z, a completed pass is a lob when
+    With z: apex >= apex_min_m (3.5 m, R-ST-26; the one lob apex number of the grammar, read by bigs.lob_ball_height
+    and cuts.cut_lob_finish); not implemented here. Without z, a completed pass is a lob when
     (tof) air >= tof_min_s, distance <= tof_max_dist_m and a lob target (checker): catch r < target_r_max_m
     or receiver vr (mean 0.4 s before catch) <= target_vr_max_mps; or
     (proxy) catch r < proxy_catch_r_m with receiver vr <= proxy_vr_mps and air >= proxy_min_air_s.
@@ -951,6 +960,7 @@ items:
     g T^2 / 8 above release (equal release / catch heights). lob_to_rim flag = catch r < 1.5 m.
     changes_loop1 BA-T13: air time corrected by refine_radius / speed at both ends (closing speed at the catch) before the tof test.
   params:
+    apex_min_m: {value: 3.5, unit: m, note: 'R-ST-26 lob apex with ball height; not read by the XY detector (audit MO-08: one number for the three families)'}
     tof_min_s: {value: 1.03, unit: s, note: g T^2 / 8 = 1.30 m above a ~2.2 m release}
     tof_max_dist_m: {value: 12.0, unit: m}
     target_r_max_m: {value: 3.0, unit: m}
@@ -958,7 +968,7 @@ items:
     proxy_catch_r_m: {value: 1.5, unit: m}
     proxy_vr_mps: {value: -3.0, unit: m/s}
     proxy_min_air_s: {value: 0.7, unit: s}
-    catch_jitter_frames: {value: 2, unit: frames}
+    catch_jitter_s: {value: 0.067, unit: s, note: 'timing jitter of a catch frame (2 frames at 29.97 fps). Stated in seconds by MP-02; whether it halves at 59.94 fps is not measured. Was catch_jitter_frames 2 (audit MB-02)'}
     max_conf_xy: {value: 0.8, unit: probability, note: 'multiplier on the lob conf without z (changes_loop1 BA-T18: it was described as a cap but is applied as a factor)'}
     receiver_vr_window_s: {value: 0.4, unit: s, note: 'changes_loop1 BA-T18: receiver v_r averaged over this window before the catch (was hard-coded)'}
     lob_to_rim_r_m: {value: 1.5, unit: m, note: 'BA-T18: lob_to_rim flag radius (was hard-coded)'}
@@ -1261,32 +1271,35 @@ items:
     - {url: 'https://www.nba.com/stats/help/glossary', supports: secondary assist within 1 s without dribbling}
   validation: NBA-flag subset vs NBA definition on SportVU.
 
-- id: outlet_pass
+- id: ba_outlet_pass
   research_id: BA-50
   level: primitive
-  name: Outlet pass
+  name: Outlet pass-type label from this family's rebound control (variant of transition.outlet_pass)
   aliases: [outlet]
   actors: {passer: defensive rebounder, receiver: teammate}
   t0: refined release frame
-  status: canonical
+  status: proposal
   detectable: xy
   rule: |
     The defensive rebounder's completed pass from the rebound touch <= max_after_rebound_s after rebound
     control. outlet_quick flag: <= quick_s and length in [quick_min_len_m, quick_max_len_m] (offense_full).
   params:
     max_after_rebound_s: {value: 3.0, unit: s}
-    quick_s: {value: 1.5, unit: s}
+    quick_s: {value: 1.5, unit: s, same_as: transition.outlet_pass.quick_s}
     quick_min_len_m: {value: 6.0, unit: m}
-    quick_max_len_m: {value: 15.0, unit: m}
+    quick_max_len_m: {value: 15.0, unit: m, same_as: transition.outlet_pass.long_len_m}
   min_duration_s: null
   outputs: after_rebound_s, outlet_quick
   confidence: min(pass conf, rebound conf) x c_edge x c_gap (ball)
   noise: Depends on the shot proxy for the rebound.
   conflicts_resolved:
     - research 3.0 s vs offense_full 1.5 s and 6-15 m -> 3.0 s label + outlet_quick flag (checker BA-50).
+    - 'Audit MB-04 (0.1.8): outlet_pass was emitted here and by the transition family with different rules (a rebounder who held 4.5 s and passed 7.6 m was an outlet there and nothing here; a 3.2 m pass 1.0 s after the rebound was quick there and not here). transition.outlet_pass owns the kind (transition_full: first PASS after a DREB by the rebounder, delay stored, no cap). This item keeps its rule under the kind ba_outlet_pass; outlet_quick here means quick AND 6-15 m (the offense_full ball-side outlet signature), the owner''s quick is the delay alone.'
   sources:
     - {url: 'file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/docs/taxonomy/offense_full.md', supports: outlet <= 1.5 s after the DREB, 6-15 m}
   validation: Labelled transitions.
+  variant_of: transition.outlet_pass
+  differs: 'Kind ba_outlet_pass (was outlet_pass until 0.1.7). Rebound from this family''s rebound_control (shot proxy), not from the transition family''s possession change; capped at max_after_rebound_s 3.0 s; outlet_quick also needs the 6-15 m length. quick_s and the 15 m length are the owner numbers (same_as).'
 
 - id: throw_in_pass
   research_id: BA-52
@@ -1315,10 +1328,10 @@ items:
 # ======================================================================================
 # L2: post play and isolation
 # ======================================================================================
-- id: post_seal
+- id: ba_post_seal
   research_id: BA-60
   level: primitive
-  name: Post seal
+  name: Post seal, behind-only (variant of bigs.post_seal)
   aliases: [SEAL, deep seal]
   actors: {post: offensive non-holder, defender: nearest defender (mode over the run)}
   t0: first frame of the qualifying run
@@ -1329,7 +1342,7 @@ items:
     (a) P in post_area_rule or r <= gate_r_m; (b) still: stationary_s2 < s2_max; (c) nearest defender D within
     contact_radius_m; (d) phi = angle at P between (D - P) and (ball - P) >= phi_min_deg (D on the far side
     from the ball; aligned with 'behind', checker BA-60/62); (e) ball at r >= ball_min_r_m. Run >= min_s
-    with gaps <= max_gap_frames, and displacement over the first min_s <= max_disp_m.
+    with gaps <= max_gap_s, and displacement over the first min_s <= max_disp_m.
     deep_seal flag (named_spots deep_seal); seal_strict flag = old motion_starts r < 2.5.
   params:
     min_s: {value: 0.8, unit: s}
@@ -1339,7 +1352,7 @@ items:
     contact_radius_m: {value: 1.2, unit: m, note: one contact radius key for seal and post-up}
     phi_min_deg: {value: 135, unit: deg}
     ball_min_r_m: {value: 4.5, unit: m}
-    max_gap_frames: {value: 3, unit: frames}
+    max_gap_s: {value: 0.1, unit: s, note: 'gaps bridged in the qualifying run (3 frames at 29.97 fps). Was max_gap_frames 3 (audit MB-02)'}
     seal_strict_r_m: {value: 2.5, unit: m, note: 'changes_loop1 BA-T18: seal_strict flag radius (was hard-coded)'}
   min_duration_s: 0.8
   outputs: post, defender, phi_median_deg, duration_s, deep_seal, spot, seal_strict
@@ -1348,10 +1361,13 @@ items:
   conflicts_resolved:
     - motion_starts r < 2.5 and speed < 0.5 m/s -> post_area_rule or r <= 3.25 with stationary_s2 and displacement.
     - geometry.py post_zone superseded by named_spots.
+    - 'Audit MB-04 (0.1.8): post_seal was defined here and in bigs with different gates. bigs.post_seal owns the kind (its P/R at sigma_p 0.2 / 0.3 / 0.5 is 1.00/1.00, 0.90/0.93, 0.71/0.68; recall here is 0.45 at 0.5, changes_loop2). This item keeps its rule under the kind ba_post_seal and stays the seal that entry_pass matches inside this family.'
   sources:
     - {url: 'file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/docs/taxonomy/motion_starts.md', supports: 'SEAL: post r < 2.5 m, speed < 0.5 m/s for >= 0.8 s, body between defender and ball'}
     - {url: 'file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/config/named_spots.yaml', supports: deep_seal, post_area_rule}
   validation: Labelled seals; phi class vs coach labels.
+  variant_of: bigs.post_seal
+  differs: 'Kind ba_post_seal (was post_seal until 0.1.7). Narrower than the owner: only the behind seal (phi >= phi_min_deg 135; the owner also labels the partial seal from 90 deg), gate post_area_rule or r <= 3.25 m, per-frame stationarity without the owner''s held-state bridging and walk-back.'
 
 - id: post_up
   research_id: BA-61 (+ BA-62 attribute)
@@ -1390,10 +1406,12 @@ items:
   noise: Perimeter defence also puts D rim-side; the contact and quiet gates plus the post gate separate wing catches.
   conflicts_resolved:
     - offense_full r < 4 vs named_spots post_depth_high 4.572 -> gate as above; depth is an attribute (checker BA-61).
+    - 'Audit MB-04 (0.1.8): this item owns the kind post_up (owner decision 23 Oct: the canonical post-up is the Synergy-style post touch, seal a separate label; real rate 23.9 per 48 on 11 Nov). The bigs post catch and hold, with its own gates, is big_post_up.'
   sources:
     - {url: 'https://fansided.com/2017/09/08/nylon-calculus-understanding-synergy-play-type-data/', supports: post-up includes back-to-the-basket and face-up}
     - {url: 'file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/config/named_spots.yaml', supports: post_area_rule, post_depth_*}
   validation: Post-up F1 >= 85% with wing catches (defender rim-side) as the hard negative set.
+  owns_kind: post_up
 
 - id: isolation
   research_id: BA-70
@@ -1426,7 +1444,7 @@ items:
     broken_lookback_s: {value: 2.0, unit: s}
     retreat_vr_mps: {value: 1.0, unit: m/s}
     retreat_s: {value: 0.5, unit: s}
-    max_gap_frames: {value: 2, unit: frames, note: 'changes_loop1 BA-T18: gaps bridged in the qualifying run (was hard-coded)'}
+    max_gap_s: {value: 0.067, unit: s, note: 'changes_loop1 BA-T18: gaps bridged in the qualifying run (2 frames at 29.97 fps). Was max_gap_frames 2 (audit MB-02)'}
     attack_before_s: {value: 0.5, unit: s, note: 'changes_loop1 BA-T5: the attack may start this long before the window ...'}
     attack_after_s: {value: 1.0, unit: s, note: 'BA-T5: ... or up to this long after it'}
     attack_def_m: {value: 1.5, unit: m, note: 'BA-T5: dribble attack = inferred dribble with the defender within this ...'}
@@ -1754,7 +1772,21 @@ items:
       the receiver into a charge -> passer (A.R.21) only when PBP or a labeller flags it (owner decision 25 Oct, OD-5);
       no steal (6 A.R.9). Needs the whistle: PBP only.
     TO-H1 held ball with player control, arrow to the defence = turnover + steal to the tying defender; arrow to the
-      controlling team = nothing (A.R.10); no prior control (rebound) = no turnover (3 Art.2 A.R.1).
+      controlling team = nothing (A.R.10); no prior control (rebound) = no turnover (3 Art.2 A.R.1). It is a
+      dead-ball turnover, never a live-ball one.
+    TO-H1b (audit MB-01, 0.1.9) a held-ball row whose tie-up tracking did not see is never dropped as 'not a
+      turnover' for that reason. The whistle is a fact of the play-by-play; tracking is asked only who controlled
+      the ball before it: the last control segment that starts before the row and reaches to within match_window_s
+      + held_prior_max_gap_s of it. (a) It lasted >= held_prior_min_s before the whistle and did not begin out of a
+      rebound: player control (doubt = control, B.I.4); arrow to the other team = the dead-ball turnover, charged to
+      that player (or the row's player), steal to the row's tying_player or else the nearest opponent to the ball,
+      source pbp+control, needs_review tie_up_not_tracked. (b) No segment, or one shorter than held_prior_min_s:
+      tracking shows no established control: held_ball_without_control. (c) Ball unobserved before the whistle, or a
+      control that began out of a rebound (shot rim frame or XY rim visit within rebound_control.scramble_window_s)
+      less than held_whistle_max_s + held_prior_min_s before the whistle: unresolved (reason
+      held_ball_tracking_missed), unless the play-by-play itself lists the turnover of the team that lost the arrow
+      within match_window_s, which then is the dead-ball held-ball record. A tie-up that WAS tracked and failed the
+      prior-control test stays held_ball_without_control (a rules fact).
     TO-R1 follow the final ruling after a replay review (RB 11-1.1; derived): an overturned call is not counted.
     TO-M1 duplicates merge (Aldemir R7).
     reconcile_turnovers(scene, rows): PBP rows aligned to the clip (t seconds from the clip start; type turnover |
@@ -1763,10 +1795,14 @@ items:
     of one team within dup_window_s), TO-F1 (a turnover row of type offensive_foul or an offensive foul row within
     foul_link_s: charged to the fouler; forced_by_pass -> the passer, from the row or the tracking pass caught
     <= pass_forced_charge_s before the whistle; a catch in that window without the flag is reported as
-    needs_review), TO-H1 (held_ball rows with arrow_team against a held_ball_arrow abstention), TO-E1 (a PBP-only
+    needs_review), TO-H1 (held_ball rows with arrow_team against a held_ball_arrow abstention; TO-H1b when no
+    abstention matches; a turnover already listed for the same loss within match_window_s is merged, TO-M1), TO-E1 (a PBP-only
     turnover row within period_end_eps_s of the period_end row is dropped), and matches tracking turnovers and
     abstentions to PBP turnover rows within match_window_s (same losing team). Output records: t, team,
-    charged_to, steal_to, deflector, recoverer, live, fouler, source (tracking | pbp | both | abstention+pbp), rule.
+    charged_to, steal_to, deflector, recoverer, live, fouler, source (tracking | pbp | both | abstention+pbp |
+    pbp+control, with +pbp_row when a listed PBP turnover was merged), rule. The result has three lists: turnovers,
+    dropped (record or row, rule) and unresolved (abstentions the rows could not decide: t, type, reason,
+    resolve_with). A held-ball row lands in exactly one of them.
   params:
     match_window_s: {value: 2.0, unit: s, note: '= ba_pbp_anchor turnover_window_s (after the caller''s clock alignment)'}
     review_window_s: {value: 60.0, unit: s, note: 'TO-R1: a review row this soon after an event can overturn it (reviews follow the next dead ball)'}
@@ -1774,6 +1810,7 @@ items:
     foul_link_s: {value: 1.0, unit: s, note: 'TO-F1: an offensive-foul row this close to a turnover row explains it'}
     pass_forced_charge_s: {value: 0.7, unit: s, note: 'TO-F1: a pass caught by the fouler this soon before the whistle may have forced the charge'}
     period_end_eps_s: {value: 0.5, unit: s, note: 'TO-E1: a PBP-only turnover row this close to the period end is the expired clock'}
+    held_whistle_max_s: {value: 2.0, unit: s, status: proposal, note: 'TO-H1b (audit MB-01): longest time from the start of a tie-up to the held-ball whistle. A control that began out of a rebound less than this + live_ball_turnover.held_prior_min_s before the whistle cannot be told from the tie-up itself when tracking missed the tie-up: the row is reported unresolved. No source for the value; to be measured on labelled held balls'}
   min_duration_s: null
   outputs: n/a
   confidence: n/a
@@ -2553,6 +2590,41 @@ changes_decisions_oct25:
     evidence: test_od_decisions_recorded.
 v0_sweep:
   description: >-
+    Every positive / negative case of tests/movement/test_ball_actions.py (POSITIVE 50, NEGATIVE 48) re-run on
+    seeds 1-30 (sigma_p 0.3 m, white + AR(1) noise). Counts are failures out of 30; cases not listed failed 0 / 30.
+    Total 49 failures in 2940 runs. A positive fails when no event matches the kind, the actors, t0 within 0.3 s,
+    the conf range and the attrs of the case; a negative fails when the kind fires.
+  version: 0.1.9
+  date: '2026-11-11'
+  note: 'audit MB-14: the sweep of 20 Oct (version 0.1.0, before six change loops) is kept below as v0_sweep_0_1_0.'
+  failures_of_30:
+    contested_ball (positive, tie_up): 13
+    dribble_inferred (positive, drive_pullup): 3
+    drive_direction (positive, drive_kick): 3
+    drive_depth (positive, drive_pullup): 3
+    pass (positive, hockey): 3
+    post_up (positive, post): 3
+    live_ball_turnover (positive, strip): 3
+    drive_outcome (positive, drive_pullup): 2
+    kick_out (positive, post): 2
+    ba_post_seal (positive, post): 2
+    drive_depth (positive, drive_kick): 1
+    paint_touch (positive, drive_pullup): 1
+    drive_defender_reaction (positive, drive_kick): 1
+    hockey_assist (positive, hockey): 1
+    catch_and_shoot (positive, pass_cs): 1
+    turnover_abstention (positive, l5_pass_over_rim): 1
+    contested_ball (negative, hold): 1
+    drive / drive_direction / drive_depth / drive_outcome (negative, walk_in): 1 each
+    live_ball_turnover (negative, l5_pass_over_rim): 1
+  reading: >-
+    contested_ball on the tie-up is the weak item (13 of 30: the BA-T4 restatement cut the false runs next to an
+    on-ball defender from 4 to 1 of 30 and made the tie-up itself harder to confirm; the item says noise_limited at
+    the 0.5 tier). Since 0.1.9 a missed tie-up no longer loses the official turnover: reconcile_turnovers decides a
+    PBP held-ball row from the control before the whistle (TO-H1b).
+v0_sweep_0_1_0:
+  status: superseded (version 0.1.0, 20 Oct 2026, before changes_loop1 .. changes_loop6; history only)
+  description: >-
     Every positive / negative case of tests/movement/test_ball_actions.py re-run on 30 seeds (sigma_p
     0.3 m, white + AR(1) noise). Counts are failures out of 30; cases not listed failed 0 / 30. Most are
     attribute flips at a boundary or late control starts when a defender is in contact.
@@ -2569,11 +2641,135 @@ v0_sweep:
     drive_depth, paint_touch, drive_defender_reaction, hockey_assist, catch_and_shoot (cs_set): 1 each
     drive and children (walk-in negative): 1
 open_questions:
-  - How does the CV pipeline produce ball XY (floor homography of the ball pixel vs 3D)? It decides dribble_bounce method B, the shot rim-reach test and paint-touch ball bias.
-  - Ball sigma tier and tracker error autocorrelation must be measured (variogram) before any sigma_v figure is final.
-  - Deflection / tap detection needs a changepoint test on the ball track (piecewise-linear fits >= 6 frames each side, likelihood ratio) calibrated on labelled passes; not in 0.1.0.
-  - Matchup assignment (defensive_matchups) should replace the nearest-defender proxy in drive_defender_reaction, post_up, post_seal and isolation, carrying its probability.
-  - Post moves (BA-63 back-down with median contact <= 0.9 m and dr <= -0.5 m over >= 1.0 s, BA-64 drop step, BA-65 spin) and post double teams (BA-67) are deferred to 0.2.0.
+  # Rewritten against 0.1.9 on 11 Nov 2026 (audit MB-14). Closed since 0.1.0: the matchup source (answered below) and
+  # deflection detection (in live_ball_turnover since changes_loop5).
+  - How does the CV pipeline produce ball XY (floor homography of the ball pixel vs 3D)? It decides dribble_bounce method B, the shot rim-reach test and paint-touch ball bias. Still open.
+  - Ball sigma tier and tracker error autocorrelation must be measured (variogram) before any sigma_v figure is final (MP-18). Still open.
+  - 'Deflections: answered for touches. Since changes_loop5 a deflection is read from the control decode (touch deflect_* params, taps, the slight-tip test of live_ball_turnover, TO-S1). Still open: a tip that bends a pass with no touch segment at all needs a changepoint test on the ball track (piecewise-linear fits >= 0.2 s each side, likelihood ratio) calibrated on labelled passes.'
+  - 'Matchup source: answered. The defender of an attacker is defense.matchup (the HMM top-1 run, owner of the kind matchup, ownership.yaml P4). drive_defender_reaction, post_up, ba_post_seal and isolation still use the nearest-defender proxy because reference families do not read each other until the event lattice (audit MD-02); at freeze exit the four items read defense.matchup with its probability. Not wired in this batch on purpose.'
+  - Post moves (BA-63 back-down with median contact <= 0.9 m and dr <= -0.5 m over >= 1.0 s, BA-64 drop step, BA-65 spin) and post double teams (BA-67) are deferred to 0.2.0. Still open.
+  - Shot-family finishes (floater, layup, dunk, hook, step-back, fadeaway) need the shot family or z / pose; the floater range is resolved in drive_depth only. Still open.
+  - The hidden-dribble priors of held_jumper and the potential-assist dribble prior were not measurable on 3 SportVU games (changes_loop6 BA-L6-01; the catch_and_shoot priors are confirmed). Still open.
+  - 'Audit batch of 11 Nov (owner question, also in ownership.yaml): ba_outlet_pass and ba_post_seal repeat, with narrower rules, what transition.outlet_pass and bigs.post_seal own. Recommendation: at freeze exit make the pass-type label a reader of the transition family''s outlet_pass and entry_pass a reader of bigs.post_seal through the event lattice (audit MD-02), then drop the two variants.'
+  - 'TO-H1b (audit MB-01): held_whistle_max_s 2.0 s (the longest tie-up before the whistle) has no source. Measure it on labelled held balls from MSU video; until then a held ball after a rebound whose tie-up tracking missed is reported unresolved for up to 2.5 s of control.'
+  - 'TO-H1b (owner question): when tracking missed the tie-up and the play-by-play gives only the held-ball row, the turnover is charged to the last controller tracking saw and the steal goes to the nearest opponent, flagged needs_review. Recommendation: keep counting it (the team turnover is certain, SM 4 A.R.10) and send the two player credits to the review queue; the official play-by-play names both players when it lists the turnover itself.'
+  - 'MB-02: catch_jitter_s (0.067 s) and the other former frame counts are stated in seconds. Whether a detection-timing jitter is a time or a frame count at 59.94 fps is not measured (measurement.yaml time_base).'
+notes:
   - Handoff family items (BA-75..BA-77) are owned by the SCREENS family; the pass detector only excludes the exchanges.
-  - Shot-family finishes (floater, layup, dunk, hook, step-back, fadeaway) need the shot family or z / pose; the floater range is resolved in drive_depth only.
-  - The hidden-dribble priors of catch_and_shoot / held_jumper and the potential-assist dribble prior must be measured on SportVU (z) before use. (changes_loop6 BA-L6-01: measured; C&S priors confirmed, held_jumper and potential-assist priors not measurable on 3 games.)
+changes_audit_nov11:
+  # Foundation audit of 11 Nov 2026, batch "one owner per event kind across the eight families" (findings MB-04, MB-15,
+  # MO-08 touch this file). The cross-family table is config/movement_grammar/ownership.yaml.
+  - id: MB-04 outlet pass, post seal and post-up have one owner each
+    what: >-
+      Items and kinds renamed: outlet_pass -> ba_outlet_pass (variant_of transition.outlet_pass, status proposal),
+      post_seal -> ba_post_seal (variant_of bigs.post_seal). post_up stays here and owns the kind (owns_kind); the
+      bigs copy is big_post_up. Rules and numbers are unchanged; quick_s and the 15 m length of ba_outlet_pass are
+      locked to the owner (same_as). entry_pass still matches this family's seal.
+    why: >-
+      The same kind came from two families with different rules and nothing said which one a consumer reads.
+      Owners by evidence: transition_full defines the outlet as the first pass after a DREB by the rebounder with
+      the delay stored (the transition rule; that family owns the possession-change anchor); bigs post_seal P/R at
+      sigma_p 0.2 / 0.3 / 0.5 is 1.00/1.00, 0.90/0.93, 0.71/0.68 against a recall of 0.45 at 0.5 here; owner decision
+      23 Oct makes the Synergy-style post touch the canonical post-up, which is this item. Real data, 11 Nov, 3
+      games, per 48: post_up 23.9 here against 5.5 for the bigs item; post_seal 28.6 in bigs against 1.7 here;
+      outlet_pass 23.5 in transition against 45.4 here (this family's rebound proxy fires more often than the
+      transition family's possession change).
+    evidence: >-
+      Auditor's scripted rebound scenes, 3 seeds, before: a 7.6 m pass 4.6 s after the rebound gave outlet_pass from
+      transition and nothing here; a 3 m pass 1.0 s after gave outlet_pass from both, quick true / outlet_quick false.
+      After: one outlet_pass (transition) in both scenes; this family emits ba_outlet_pass only in the second
+      (tests/movement/test_ownership.py::test_outlet_pass_has_one_emitter). CASES and NEGATIVES rows updated to the
+      new kinds. Real data (3 SportVU games, 194 chunks, 6855 s, clean, sigma told 0.15, team_ends; before = the previous
+      commit, after = this change): 37 kinds, every rate identical; outlet_pass 45.4 -> ba_outlet_pass 45.4 and
+      post_seal 1.7 -> ba_post_seal 1.7 per 48.
+  - id: MB-15 held_ball keeps the rules meaning
+    what: >-
+      No change here. held_ball (turnover_abstention label, reconcile_turnovers row type) is the NCAA Rule 6-4
+      tie-up and is recorded in ownership.yaml reserved_tokens; the transition family's passed-up-break condition
+      of the same name is now handler_stalled.
+    why: A consumer filtering on held_ball mixed a declined fast break with an alternating-possession stoppage.
+    evidence: tests/movement/test_ownership.py::test_reserved_tokens_have_one_meaning.
+  - id: MO-08 one lob apex
+    what: >-
+      lob_pass gets the param apex_min_m 3.5 m (R-ST-26; it was a number in the rule text). bigs.lob_ball_height
+      and cuts.cut_lob_finish read it (same_as). The XY detector does not use it.
+    why: The apex threshold was 3.6 m in cuts and 3.5 m here, in bigs and in R-ST-26.
+    evidence: test_audit_owned_and_variant_kinds; tests/movement/test_ownership.py::test_same_as_locks_hold.
+  - id: version
+    what: version 0.1.7 -> 0.1.8, date 2026-11-11; top-level key ownership.
+    why: Two item ids and kinds changed, one param added.
+    evidence: test_audit_nov11_changes_recorded.
+  # Foundation audit of 11 Nov 2026, batch "kinematics, ball actions, transition" (findings MB-01, MB-02, MB-05, MB-12,
+  # MB-13, MB-14 touch this file). The shared measurement rules are config/movement_grammar/measurement.yaml.
+  - id: MB-01 a held ball won by the defence is decided when tracking misses the tie-up (TO-H1b)
+    what: >-
+      reconcile_turnovers no longer drops a PBP held-ball row as held_ball_without_control because no held_ball_arrow
+      abstention matches. New rule TO-H1b (ba_turnover_rules): the control before the whistle decides. Player control
+      (a segment that reaches the whistle window, >= held_prior_min_s, not out of a rebound) + arrow to the other
+      team = the dead-ball turnover (live false, rule held_ball_arrow_to_defence, source pbp+control, needs_review
+      tie_up_not_tracked or tie_up_onset_uncertain; charged to the row's player or the last controller, steal to the
+      row's tying_player or the nearest opponent). No established control = held_ball_without_control (a tracked
+      tie-up that starts with the control, a control shorter than held_prior_min_s, a try before the whistle). Ball
+      unobserved, a rim visit before the whistle, or a control out of a rebound less than held_whistle_max_s +
+      held_prior_min_s old = a new third list, unresolved (reason held_ball_tracking_missed), unless the
+      play-by-play lists the turnover itself. A turnover already listed for the same loss is merged (TO-M1): before,
+      a PBP turnover row plus the held-ball row gave two turnovers. New param ba_turnover_rules.held_whistle_max_s
+      2.0 s (proposal). The tracking detectors (contested_ball, turnover_abstention, live_ball_turnover) are unchanged.
+    why: >-
+      Settled rule TO-H1 (owner, 23 Oct; SM 4 A.R.10): held ball with prior player control and the arrow to the
+      defence is an official turnover, dead-ball kind, with the steal to the tying defender; arrow to the offence or
+      no prior control is no turnover. 'Not a turnover' was also the output for a pure detection miss, labelled as a
+      rules fact, so official turnovers and steals were undercounted on noisy video, against 'abstain, but report'.
+    evidence: >-
+      Auditor's script (PBP row arrow to the defence, seeds 1-10 at sigma_p 0.2 / 0.3 / 0.5), turnover + steal:
+      tie_up 9 / 10 / 4 -> 10 / 10 / 10, l2_drive_tieup 10 / 8 / 3 -> 10 / 10 / 10 (60 of 60, A charged, steal D).
+      l5_rebound_tieup (no control), whistle at 2.0 / 3.0 / 3.9 s, both arrows, 180 rows: 0 turnovers; 60 / 44 / 18
+      dropped as held_ball_without_control, the rest unresolved. PBP turnover row + held-ball row on tie_up: 2
+      records -> 1. Tests test_audit_mb01_* (fail on 0.1.8); test_loop5_reconcile_held_ball_arrow unchanged and
+      green. Real data: reconcile_turnovers needs PBP rows; no detector output changes, so the SportVU harness was
+      not re-run.
+  - id: MB-02 durations in seconds, frame counts from the input rate
+    what: >-
+      The 13 params with unit frames are seconds: touch enter_s 0.1, takeover_s 0.3, exit_s 0.067, deflect_slow_s 0.3;
+      contested_ball max_gap_s 0.3, min_run_s 0.3, onset_still_gap_s 0.067; drive run_max_gap_s 0.2; paint_touch
+      max_gap_s 0.067; pass_incomplete heading_window_s 0.133; pass_window catch_jitter_s 0.067; ba_post_seal
+      max_gap_s 0.1; isolation max_gap_s 0.067. Seven literal frame counts in the detector (3 frames in six places,
+      2 in one) read touch.short_window_s 0.1 / exit_s. The detector converts with mvlib.frames() at the input frame
+      interval. The frame header states the time base (MP-02) and what was validated.
+    why: >-
+      The recording standard for player-level numbers is 59.94 fps (OD-9); at that rate a frame-count parameter
+      keeps its count and halves in seconds (takeover 0.3 s would have been 0.15 s).
+    evidence: >-
+      At 29.97 fps every count is unchanged (the 611 earlier tests give the same events). Noise-free cross-rate
+      check on the 87 test scenes of this family: 785 of 785 events at 59.94 fps match 29.97 fps within 0.1 s
+      (tests/movement/test_measurement.py::test_rate_59_94_same_events_at_the_same_times_without_noise);
+      test_audit_mb02_no_frame_count_parameter. With 59.94 fps noise nothing is validated (measurement.yaml).
+  - id: MB-05 k_cal is decided in the measurement file
+    what: ba_kinematics_noise.k_cal carries same_as measurement.yaml params.k_cal.value. No value changed.
+    why: The MP rules this file cites were written nowhere; they are config/movement_grammar/measurement.yaml now.
+    evidence: tests/movement/test_measurement.py::test_locks_to_and_from_the_measurement_file_hold, test_every_cited_mp_rule_is_defined.
+  - id: MB-12 quoted turnover-rule rates are asserted
+    what: >-
+      test_audit_mb12_turnover_rule_rates_hold_on_ten_seeds runs every changes_loop5 scene on seeds 1-10 at the
+      three tiers and requires at least the L5_RATES count; the three hand-picked seeds per tier stay as the fast
+      per-rule checks.
+    why: The table of pass counts was defined and never used; a scene could fall from 9 / 10 to 3 / 10 unnoticed.
+    evidence: All 20 scenes meet their quoted counts on 0.1.9 (no detector change).
+  - id: MB-13 the review threshold is a choice of the grammar
+    what: >-
+      ba_confidence: review_below 0.6 is marked proposal and locked to kinematics common.review_below; the text
+      cites the requirement by section and wording, not by line number, and says the requirement gives no number.
+    why: docs/requirements.md line 587 reads 'low confidence goes to review' and holds no threshold; the line number breaks when the document is restructured.
+    evidence: test_audit_mb13_mb14_statements_are_current.
+  - id: MB-14 stale statements
+    what: >-
+      The named-spots version pin (0.3.2) is removed from the frame header (ids are read through spotlib; all exist
+      in 0.3.4). v0_sweep is re-run on 0.1.9 (30 seeds, 98 cases: 49 failures in 2940 runs; the 20 Oct sweep is kept
+      as v0_sweep_0_1_0, superseded). open_questions is rewritten: deflection and matchup are answered, the handoff
+      note moved to notes, three questions of this batch added.
+    why: A reader could not tell which open items were still open.
+    evidence: Sweep script in the private work folder (movement_fix/fix-A/sweep30.py); test_audit_mb13_mb14_statements_are_current.
+  - id: version-0.1.9
+    what: version 0.1.8 -> 0.1.9, date 2026-11-11.
+    why: Param names and units (MB-02), one new param and a new result list of reconcile_turnovers (MB-01).
+    evidence: test_audit_nov11_changes_recorded.

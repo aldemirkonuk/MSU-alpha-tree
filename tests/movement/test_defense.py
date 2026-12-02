@@ -1090,7 +1090,7 @@ def test_show_classes(cov):
     dep = (truth["XBIG"][0] - sx) * er[0] + (truth["XBIG"][1] - sy) * er[1]
     lat = (truth["XBIG"][0] - sx) * er[1] * -1 + (truth["XBIG"][1] - sy) * er[0]  # u = er rotated toward S (rim frame)
     a, b = k - F(0.2), k + F(0.8)
-    pb = DF.params_of("ball_screen")
+    pb = DF.params_of("ball_screen_coverage_rule")
     t0 = a + (
         first(dep[a : b + 1] <= pb["hard_depth_max"])
         if cov == "hard_hedge"
@@ -1281,12 +1281,13 @@ def test_protect_rim_positive():
     truth, sc = build(gb_spec(True), 4.0)
     x, y = truth["D1"]
     t0 = first((np.hypot(x, y) <= 1.8) & (y >= -0.381))
-    assert_hit(DF.detect_protect_rim(sc, anchors=anchors(cop=[dict(t=F(0.3))])), "protect_rim", t0, defender="D1")
+    # audit MD-04 (0.3.3): kind def_protect_rim; transition.protect_rim owns protect_rim
+    assert_hit(DF.detect_def_protect_rim(sc, anchors=anchors(cop=[dict(t=F(0.3))])), "def_protect_rim", t0, defender="D1")
 
 
 def test_protect_rim_negative():
     _, sc = build(gb_spec(True, d1_end=(-0.5, 4.5)), 4.0)
-    assert DF.detect_protect_rim(sc, anchors=anchors(cop=[dict(t=F(0.3))])) == []
+    assert DF.detect_def_protect_rim(sc, anchors=anchors(cop=[dict(t=F(0.3))])) == []
 
 
 def stop_spec(stop=True):
@@ -1300,8 +1301,8 @@ def stop_spec(stop=True):
 def test_stop_ball_positive():
     truth, sc = build(stop_spec(True), 3.5)
     e = assert_hit(
-        DF.detect_stop_ball(sc, anchors=anchors(cop=[dict(t=F(0.3))])),
-        "stop_ball",
+        DF.detect_def_stop_ball(sc, anchors=anchors(cop=[dict(t=F(0.3))])),
+        "def_stop_ball",  # audit MD-04 (0.3.3): transition.stop_ball owns stop_ball
         first(tdist(truth, "D", "H") <= 2.0),
         defender="D",
         handler="H",
@@ -1311,7 +1312,7 @@ def test_stop_ball_positive():
 
 def test_stop_ball_negative():
     _, sc = build(stop_spec(False), 3.5)
-    assert DF.detect_stop_ball(sc, anchors=anchors(cop=[dict(t=F(0.3))])) == []
+    assert DF.detect_def_stop_ball(sc, anchors=anchors(cop=[dict(t=F(0.3))])) == []
 
 
 def tm_spec(matched=True):
@@ -1333,13 +1334,15 @@ def test_transition_matched_positive():
         thr = np.where(r < 3.0, 1.5, 2.5)
         ok &= np.min([tdist(truth, d, a) for d in ("X1", "X2", "X3")], axis=0) <= thr
     assert_hit(
-        DF.detect_transition_matched(sc, anchors=anchors(cop=[dict(t=F(0.3))])), "transition_matched", first(ok, F(0.3))
+        DF.detect_def_transition_matched(sc, anchors=anchors(cop=[dict(t=F(0.3))])),
+        "def_transition_matched",  # audit MD-04 (0.3.3): transition.transition_matched owns transition_matched
+        first(ok, F(0.3)),
     )
 
 
 def test_transition_matched_negative():
     _, sc = build(tm_spec(False), 4.5)
-    assert DF.detect_transition_matched(sc, anchors=anchors(cop=[dict(t=F(0.3))])) == []
+    assert DF.detect_def_transition_matched(sc, anchors=anchors(cop=[dict(t=F(0.3))])) == []
 
 
 def test_set_def_positive():
@@ -1662,7 +1665,7 @@ def test_t09_shooting_the_gap_under_is_not_top_lock():
     def check(truth, sc):
         A, _ = ob_anchors(truth)
         ev = DF.detect_offball_screen_coverage(sc, anchors=A)
-        return not find(ev, "top_lock") and find(ev, "under", defender="DC")
+        return not find(ev, "top_lock") and find(ev, "offball_under", defender="DC")  # audit MD-08: off-ball kind
 
     assert hits_over_seeds(make, check) == 6  # baseline 3/20 under -> top_lock
 
@@ -2088,7 +2091,7 @@ def test_l2_show_ambiguous_class_abstains():
     assert find(DF.detect_show(sc, anchors=A, class_margin_min=0.0), "hard_hedge") or find(
         DF.detect_show(sc, anchors=A, class_margin_min=0.0), "soft_show"
     )
-    assert DF.params_of("ball_screen")["class_margin_min"] == 0.2
+    assert DF.params_of("ball_screen_coverage_rule")["class_margin_min"] == 0.2
 
 
 def test_l2_high_noise_tier_abstains_listed_kinds():
@@ -2406,9 +2409,9 @@ COVERED = {
     "post_position",
     "lob_protection",
     "post_double",
-    "protect_rim",
-    "stop_ball",
-    "transition_matched",
+    "def_protect_rim",
+    "def_stop_ball",
+    "def_transition_matched",
     "set_def",
     "press_pickup",
 }
@@ -2429,7 +2432,7 @@ def test_changes_loop5_recorded():
     """L5-DEF-T22: shared BLAS setup (tests/movement/conftest.py) and the batched RTS inverse are journalled."""
     ch = DF.SPEC["changes_loop5"]
     assert [c["id"].split()[0] for c in ch] == ["L5-DEF-T22"] and all(ch[0][k] for k in ("what", "why", "evidence"))
-    assert str(DF.SPEC["version"]) in ("0.3.1", "0.3.2")  # 0.3.2: changes_decisions_oct25 (OD-6)
+    assert str(DF.SPEC["version"]) in ("0.3.1", "0.3.2", "0.3.3")  # 0.3.2: changes_decisions_oct25 (OD-6); 0.3.3: changes_audit_nov11
 
 
 def test_od6_switch_definition_pending_recorded():
@@ -2437,10 +2440,105 @@ def test_od6_switch_definition_pending_recorded():
     the owner); no behaviour change - the switch intensity params are the 0.3.1 values."""
     ch = {c["id"].split()[0]: c for c in DF.SPEC["changes_decisions_oct25"]}
     assert set(ch) == {"OD-6", "version"} and all(ch["OD-6"][k] for k in ("what", "why", "evidence"))
-    assert "25 Oct" in ch["OD-6"]["why"] and str(DF.SPEC["version"]) == "0.3.2"
+    assert "25 Oct" in ch["OD-6"]["why"] and str(DF.SPEC["version"]) in ("0.3.2", "0.3.3")
     sw = next(it for it in DF.SPEC["items"] if it["id"] == "switch")
     assert {k: sw["params"][k]["value"] for k in ("hard_window_s", "hard_from_min", "hard_to_max", "soft_hold_s",
                                                   "soft_cushion_min", "soft_lambda_min")} == \
         {"hard_window_s": 0.8, "hard_from_min": 1.5, "hard_to_max": 0.8, "soft_hold_s": 1.0, "soft_cushion_min": 1.2,
          "soft_lambda_min": 0.5}
     assert any("OD-6" in c for c in sw["conflicts_resolved"]) and any("OD-6" in q for q in DF.SPEC["open_questions"])
+
+
+# --------------------------------------------------------------------------------------
+# Foundation audit 11 Nov 2026 (changes_audit_nov11): one owner per event kind
+# --------------------------------------------------------------------------------------
+def _grammar(family):
+    import yaml as _yaml
+
+    doc = _yaml.safe_load((ROOT / "config" / "movement_grammar" / f"{family}.yaml").read_text())
+    return {it["id"]: it for it in doc["items"]}
+
+
+def test_audit_transition_defence_variants():
+    """MD-04: protect_rim / stop_ball / transition_matched are the transition family's kinds; the detectors here emit
+    def_* variants on a supplied anchor, with the owner's window and numbers. Fails on 0.3.2 (old kinds, 6.0 s window)."""
+    items = {it["id"]: it for it in DF.SPEC["items"]}
+    trn = _grammar("transition")
+    for old, new, of in (("protect_rim", "def_protect_rim", "transition.protect_rim"),
+                         ("stop_ball", "def_stop_ball", "transition.stop_ball"),
+                         ("transition_matched", "def_transition_matched", "transition.transition_matched")):
+        assert old not in items and old not in DF.DETECTORS and new in DF.DETECTORS
+        assert items[new]["variant_of"] == of and items[new]["kinds"] == [new] and items[new]["differs"]
+        assert mvlib.kind_owner(old) == "transition" and mvlib.kind_owner(new) == "defense"
+    assert DF.params_of("def_protect_rim")["window_s"] == trn["protect_rim"]["params"]["window_s"]["value"] == 8.0
+    assert DF.params_of("def_stop_ball")["window_s"] == trn["stop_ball"]["params"]["window_s"]["value"] == 8.0
+    assert DF.params_of("def_stop_ball")["stop_speed"] == trn["stop_ball"]["params"]["slow_mps"]["value"]
+    assert DF.params_of("def_transition_matched")["match_r"] == trn["transition_matched"]["params"]["near_m"]["value"]
+    assert "1.5 dropped" not in " ".join(items["def_protect_rim"]["conflicts_resolved"][:1])
+    # a first-back who enters the rim zone about 6.9 s after the change of possession: inside the owner's 8.0 s window
+    spec = gb_spec(True)
+    spec["actors"]["D1"]["wp"] = mv(5.0, (-1.0, 12.0), (-0.5, 1.5))
+    spec["ball"] = {"held": [(0, 9, "O1")]}
+    truth, sc = build(spec, 9.0)
+    x, y = truth["D1"]
+    t0 = first((np.hypot(x, y) <= 1.8) & (y >= -0.381))
+    assert 6.0 < (t0 - F(0.3)) * DT <= 8.0
+    cop = anchors(cop=[dict(t=F(0.3))])
+    e = assert_hit(DF.detect_def_protect_rim(sc, anchors=cop), "def_protect_rim", t0, defender="D1")
+    assert e.family == "defense" and not find(DF.detect_def_protect_rim(sc, anchors=cop), "protect_rim")
+    assert DF.detect_def_protect_rim(sc, anchors=cop, window_s=6.0) == []  # the 0.3.2 window lost this arrival
+    # without a supplied change of possession none of the three emits (the anchor is never derived from XY)
+    for det in ("def_protect_rim", "def_stop_ball", "def_transition_matched"):
+        assert DF.DETECTORS[det](sc) == []
+
+
+def test_audit_offball_kinds_are_their_own():
+    """MD-08: under / no_cross are the X-ball path on a ball screen; the off-ball classes are offball_under /
+    offball_no_cross. Fails on 0.3.2 (both items emitted under)."""
+    items = {it["id"]: it for it in DF.SPEC["items"]}
+    kinds = [k for it in DF.SPEC["items"] for k in (it.get("kinds") or [])]
+    assert sorted(k for k in set(kinds) if kinds.count(k) > 1) == []  # no kind is listed by two items of this file
+    assert items["offball_screen_coverage"]["kinds"] == ["top_lock", "trail", "offball_under", "offball_no_cross"]
+    assert items["xball_path"]["kinds"] == ["over", "through", "under", "no_cross"]
+    truth, sc = build(offball_spec("under"), 4.0)
+    ev = DF.detect_offball_screen_coverage(sc, anchors=offball_anchor(int(np.argmin(tdist(truth, "C", "S")))))
+    assert ev and not find(ev, "under") and not find(ev, "no_cross")
+    assert {e.kind for e in ev} <= {"top_lock", "trail", "offball_under", "offball_no_cross"}
+    assert find(ev, "offball_under", defender="DC") and "offball_under" in find(ev, "offball_under")[0].attrs["alternatives"]
+    _, sc2 = sc_screen("under")
+    assert find(DF.detect_xball_path(sc2, anchors=screen_anchor()), "under", xball="XB")
+
+
+def test_audit_coverage_rule_and_band_text():
+    """MD-01: the defense family owns the coverage event classes; its rule item no longer shares the id of the screens
+    family's ball screen, and the ranges where event classes and dictionary labels differ are the measured ones."""
+    items = {it["id"]: it for it in DF.SPEC["items"]}
+    assert "ball_screen" not in items and items["ball_screen_coverage_rule"]["level"] == "rule"
+    p = DF.params_of("ball_screen_coverage_rule")
+    lv, hi, sd = p["level_max"], p["high_max"], p["standard_max"]
+    assert (lv, hi, sd) == (0.6, 1.83, 3.05)  # R-DF-16 event bands, unchanged
+
+    def event_class(d):
+        return "at_level" if abs(d) <= lv else "drop_high" if d <= hi else "drop_standard" if d <= sd else "drop_deep"
+
+    def dict_label(d):  # config/named_spots.yaml pnr_big_* depth bounds (-0.6 / 1.0 / 3.5)
+        return "at_level" if -0.6 < d < 1.0 else "drop_high" if d < 3.5 else "drop_deep"
+
+    grid = np.arange(-0.5, 4.5, 0.05) + 0.02  # off the band edges
+    differ = [round(float(d), 2) for d in grid if event_class(d) != dict_label(d)]
+    assert differ and all(0.6 < d < 1.0 or 1.83 < d < 3.5 for d in differ)
+    assert {0.62, 0.97, 1.87, 3.02, 3.07, 3.47} <= set(differ)  # 0.6-1.0, 1.83-3.05 and 3.05-3.5 m all differ
+    assert not any(1.0 <= d <= 1.83 for d in differ)  # the 0.3.2 text named this range; the layers agree in it
+    txt = " ".join(items["ball_screen_coverage_rule"]["conflicts_resolved"])
+    for needle in ("0.6..1.0", "1.83..3.05", "3.05..3.5", "owner decision 11 Nov", "owns the ball-screen coverage EVENT classes"):
+        assert needle in txt, needle
+    own = mvlib.load_ownership(refresh=True)["doc"]["concepts"]["ball_screen_coverage"]
+    assert own["owner"] == "defense" and "screens.ball_screen_coverage" in own["readers"]
+
+
+def test_audit_nov11_changes_recorded():
+    assert str(DF.SPEC["version"]) == "0.3.3" and str(DF.SPEC["date"]) == "2026-11-11"
+    assert DF.SPEC["ownership"].startswith("config/movement_grammar/ownership.yaml")
+    ch = {c["id"].split()[0]: c for c in DF.SPEC["changes_audit_nov11"]}
+    assert set(ch) == {"MD-04", "MD-08", "MD-01", "MB-04", "version"}
+    assert all(c[k] for c in ch.values() for k in ("what", "why", "evidence"))

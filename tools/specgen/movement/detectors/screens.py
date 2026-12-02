@@ -35,6 +35,8 @@ import spotlib  # noqa: E402
 from mvlib import (DT, K_CAL, Event, edge_factor, frames, gap_factor, hysteresis, p_above,  # noqa: E402
                    p_below, sigma_dist, window_conf)
 
+Event = mvlib.family_event("screens")  # one owner per kind: config/movement_grammar/ownership.yaml
+
 # --------------------------------------------------------------------------------------
 # Parameters (single source of truth: config/movement_grammar/screens.yaml)
 # --------------------------------------------------------------------------------------
@@ -1236,7 +1238,7 @@ def _role_reversal(scene, s, u, ts, tf, Pset) -> bool:
 
 def _build(scene, s, u, D, st, ts, half, tf, probs, Pset, Pscr, force_on_ball=False) -> Rec | None:
     """Measure one (s, u, D) candidate around its screen moment (force_on_ball: a contact candidate, SCR-M1-02)."""
-    Pf, Ptd, Pr, Pi = prm("screen_frame"), prm("screen_target_defender"), prm("screen_read"), prm("screen_interaction")
+    Pf, Ptd, Pr, Pi = prm("screen_geometry_frame"), prm("screen_target_defender"), prm("screen_read"), prm("screen_interaction")
     Pa, Pb = prm("screen_angle"), prm("ball_screen_model")
     # screen point: mean of the standing screener within +-ps_avg_s of t_s (s(t_s) outside the stop)
     pa_, pb_ = max(st.a, _win(scene, ts, -Pf["ps_avg_s"], 0)[0]), min(st.b, _win(scene, ts, 0, Pf["ps_avg_s"])[1])
@@ -1861,8 +1863,9 @@ def _scr_window(r: Rec):
 # Screener post-action, ball-screen location, coverage
 # --------------------------------------------------------------------------------------
 def _post_action(scene, s, ts, t_h, Ps, h=None) -> dict:
-    """screener_post_action: roll > short_roll > pop_arc > pop_mid (first match), else None."""
-    P = prm("screener_post_action")
+    """scr_post_action (quick base-value view; bigs.screener_post_action owns the canonical label): roll > short_roll >
+    pop_arc > pop_mid (first match), else None."""
+    P = prm("scr_post_action")
     r = _kv(scene, s)["r"]
     vr = _kv(scene, s)["vr"]
     nv, ns = frames(P["roll_vr_window_s"]), int(P["stand_frames"])
@@ -1876,7 +1879,7 @@ def _post_action(scene, s, ts, t_h, Ps, h=None) -> dict:
             roll_start = t0
             break
     da, db = _win(scene, ts, 0, 1.5)
-    out = dict(action=None, min_r=min_r, deep_roll=bool(np.nanmin(r[da:db + 1]) <= P["deep_r_m"]),
+    out = dict(action=None, min_r=min_r, deep_roll_f54=bool(np.nanmin(r[da:db + 1]) <= P["deep_r_m"]),
                roll_ctg=bool(min_r <= P["roll_ctg_r_m"]), t_start=roll_start)
     if roll_start is not None and min_r <= P["roll_r_m"] and min_r - r_ps <= -P["roll_dr_m"]:
         out["action"] = "roll"
@@ -1956,7 +1959,7 @@ def _coverage_on(scene, r: Rec) -> dict:
         a, b = _win(scene, ts, -0.3, P["route_post_s"])
         tx = None
         for t in range(a, b + 1):
-            if (_pos(scene, Dh, t) - Ps) @ d_hat >= prm("screen_frame")["pass_margin_m"]:
+            if (_pos(scene, Dh, t) - Ps) @ d_hat >= prm("screen_geometry_frame")["pass_margin_m"]:
                 tx = t
                 break
         if tx is not None:
@@ -1991,14 +1994,15 @@ def _coverage_on(scene, r: Rec) -> dict:
         near_h = math.hypot(xd - hx, yd - hy) <= P["near_h_m"]
         ba, bb = _win(scene, ts, 0, P["blitz_window_s"])
         dh_near = float(np.sum(_dist(scene, Dh, h)[ba:bb + 1] <= P["near_h_m"]) * DT)
+        # audit MD-01: dictionary labels keep their named_spots id (the defense family owns the R-DF-16 event classes)
         if "pnr_big_blitz" in labs and dh_near >= P["blitz_dh_s"]:
-            big = "blitz"
+            big = "pnr_big_blitz"
         elif near_h and _med(_kv(scene, Ds)["speed"], t2) >= P["contain_speed_mps"] and _dist(scene, Dh, h)[t2] > P["near_h_m"]:
             big = "contain"
         else:
             rest = [i for i in labs if i != "pnr_big_blitz"]
             if rest:
-                big = rest[0].replace("pnr_big_", "")
+                big = rest[0]
             elif math.hypot(sx - hx, sy - hy) > P["screener_far_m"]:
                 big = "screener_far"
             elif depth >= P["deep_drop_high_m"]:
@@ -2006,13 +2010,15 @@ def _coverage_on(scene, r: Rec) -> dict:
     out.update(big=big, drop_depth_m=depth)
     out.update(_switch(scene, Dh, s, Ds, h, ts, P) if Ds is not None else dict(switch="none", t_switch=None,
                                                                                 switch_held_2s=False))
-    order = ["switch", "blitz", "ice", "hedge", "contain", "at_level", "high_drop", "deep_drop", "deep_drop_high"]
+    order = ["switch", "pnr_big_blitz", "ice", "pnr_big_hedge", "contain", "pnr_big_at_level", "pnr_big_high_drop",
+             "pnr_big_deep_drop", "deep_drop_high"]
     cands = (["switch"] if out["switch"] != "none" else []) + ([big] if big else []) + (
         ["ice"] if out["route"] == "ice" else [])
     valid = [c for c in cands if c in order]  # 'screener_far' has no coarse class (SCR-T01: it crashed order.index)
     out["coverage_coarse"] = min(valid, key=order.index) if valid else "none"
-    ctg_cov = {"blitz": "blitz", "hedge": "hedge", "contain": "contain", "at_level": "drop_contest", "high_drop": "drop",
-               "deep_drop": "drop", "deep_drop_high": "drop", "screener_far": "none", None: "none"}
+    ctg_cov = {"pnr_big_blitz": "blitz", "pnr_big_hedge": "hedge", "contain": "contain", "pnr_big_at_level": "drop_contest",
+               "pnr_big_high_drop": "drop", "pnr_big_deep_drop": "drop", "deep_drop_high": "drop", "screener_far": "none",
+               None: "none"}
     out["ctg_route"] = {"over": "over", "under": "under", "through": "under", "ice": "ice"}.get(out["route"], "none")
     out["ctg_coverage"] = "switch" if out["switch"] != "none" else ctg_cov.get(big, "none")
     return out
@@ -2158,20 +2164,21 @@ def detect_screen_interaction(scene, **params) -> list:
     return out
 
 
-def detect_screener_post_action(scene, **params) -> list:
-    """screener_post_action: roll / short roll / pop after on-ball screens and DHOs; t0 = t_h."""
+def detect_scr_post_action(scene, **params) -> list:
+    """scr_post_action (kind; the bigs family owns screener_post_action): roll / short roll / pop after on-ball screens
+    and DHOs; t0 = t_h."""
     out = []
     for r in _screens(scene, "on_ball"):
         pa = _post_action(scene, r.s, r.ts, r.m["t_h"], r.m["P_s"], r.u)
         if pa["action"] is None:
             continue
         t0 = r.m["t_h"] if r.m["t_h"] is not None else r.ts
-        b = _win(scene, r.ts, 0, prm("screener_post_action")["roll_window_s"])[1]
+        b = _win(scene, r.ts, 0, prm("scr_post_action")["roll_window_s"])[1]
         sp = _sig_pos(scene, r.s, t0)
-        extra = (_pb(pa["min_r"], prm("screener_post_action")["roll_r_m"], sp) if pa["action"] == "roll"
-                 else _pa(_kv(scene, r.s)["r"][b], prm("screener_post_action")["pop_arc_r_m"], sp)
+        extra = (_pb(pa["min_r"], prm("scr_post_action")["roll_r_m"], sp) if pa["action"] == "roll"
+                 else _pa(_kv(scene, r.s)["r"][b], prm("scr_post_action")["pop_arc_r_m"], sp)
                  if pa["action"] == "pop_arc" else 1.0)
-        e = _event(scene, "screener_post_action", {"screener": r.s, "user": r.u}, t0, r.ts, b, r.p * extra,
+        e = _event(scene, "scr_post_action", {"screener": r.s, "user": r.u}, t0, r.ts, b, r.p * extra,
                    dict(pa, source="ball_screen"))
         if e:
             out.append(e)
@@ -2623,7 +2630,10 @@ def detect_spain_pnr(scene, **params) -> list:
             cov = _coverage_on(scene, r1)
             e = _event(scene, "spain_pnr", {"screener": r1.s, "back_screener": r2.s, "handler": r1.u,
                                             "defender": r2.D}, r1.ts, min(r1.stop.a, r1.ts), kb, r1.p * r2.p,
-                       dict(stack=stack, s2_pops=True, D_s1_depth=cov["big"], dt_s=dt))
+                       # audit MO-02: the set names its two screen rows (screener, user, t_s), so a reader of the
+                       # 'screen' events (bigs.spain_pop) finds the back screen without a second rule
+                       dict(stack=stack, s2_pops=True, D_s1_depth=cov["big"], dt_s=dt, screen_t0=int(r1.ts),
+                            back_screen_t0=int(r2.ts), p_ball_screen=float(r1.p), p_back_screen=float(r2.p)))
             if e:
                 out.append(e)
     return out
@@ -3650,7 +3660,7 @@ DETECTORS = {
     "screen_moment": detect_screen_moment,
     "screen_read": detect_screen_read,
     "screen_interaction": detect_screen_interaction,
-    "screener_post_action": detect_screener_post_action,
+    "scr_post_action": detect_scr_post_action,
     "ball_screen": detect_ball_screen,
     "high_ball_screen": detect_high_ball_screen,
     "side_ball_screen": detect_side_ball_screen,

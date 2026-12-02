@@ -60,6 +60,8 @@ import mvlib  # noqa: E402
 import spotlib  # noqa: E402
 from mvlib import DT, K_CAL, Event, edge_factor, gap_factor, p_above, p_below, window_conf  # noqa: E402
 
+Event = mvlib.family_event("cuts")  # one owner per kind: config/movement_grammar/ownership.yaml
+
 CONFIG = _HERE.parents[4] / "config" / "movement_grammar" / "cuts.yaml"
 DOC = yaml.safe_load(CONFIG.read_text())
 ITEMS = {it["id"]: it for it in DOC["items"]}
@@ -921,7 +923,9 @@ def _basket(c, rec, p):
     """Shared basket-cut evaluation -> (Tests, attrs) or None when a hard precondition fails."""
     o, on, end = rec["o"], rec["on"], rec["end"]
     fe = c.f[o]
-    if _was_screener(c, o, on, p["screener_precedence_s"]):
+    # audit MO-03: the window is the one in which bigs.roll still accepts a roll onset (its 0.5 s onset window starts up to
+    # onset_after_s after the screen), so a late roll is not also a basket / dive cut
+    if _was_screener(c, o, on, p["screener_precedence_s"] + p["screener_onset_window_s"]):
         return None  # ROLL / SLIP belong to the screen family (CU.R3 item 1)
     # fix F06: a teammate standing near the path does not suppress the label; when a screen-cut class also
     # fires, resolve() ranks it above the basket cut (CU.R3 item 2). The contacts are stored for audit.
@@ -1206,6 +1210,10 @@ def detect_cut_flash(scene, **params):
             on = rec["on"]
             hi = min(c.n - 1, on + F(p["end_within_s"]))
             if c.contacts(o, on, hi):
+                continue
+            # audit MO-11: cu_precedence rule 1 named flash, but only basket / dive / 45 / front and lift tested it. A ball
+            # screener who steps up toward the ball is the bigs family's pop (pop_mid stops within window_s of the screen)
+            if _was_screener(c, o, on, p["screener_precedence_s"]):
                 continue
             if not np.isfinite(c.bx[on]):
                 continue
@@ -3021,8 +3029,9 @@ def detect_sprint_to_corner(scene, **params):
 
 
 def detect_rim_run(scene, **params):
-    """Rim run (CU.P20): own rim area to the attacked rim, >= 20 m down the middle, fast."""
-    p = _p("rim_run", params)
+    """cut_rim_run (CU.P20; the transition family owns the kind rim_run): own rim area to the attacked rim, >= 18 m
+    from the departure down the middle, fast."""
+    p = _p("cut_rim_run", params)
     c = _ctx(scene)
     out = []
     pt0 = getattr(scene, "possession_t0", None)
@@ -3044,10 +3053,13 @@ def detect_rim_run(scene, **params):
             if pt0 is not None and not (pt0 - F(p["start_before_s"]) <= t_s <= pt0 + F(p["start_within_s"])):
                 continue
             L = _resampled_length(fe.x, fe.y, t_s, ta)
+            # audit MO-05: the path test is the owner's (transition.rim_run): departure = last frame within
+            # start_r_own_m of the own rim, to the arrival (the straight-line minimum is 18.95 m)
+            L_dep = _resampled_length(fe.x, fe.y, dep[-1], ta)
             T = (ta - t_s) * DT
             v5, sv, _ = _best_window_speed(fe, t_s, ta, p["speed_window_s"])
             ts = Tests()
-            ts.ge("path_length", L, p["length_m"], 0.5)
+            ts.ge("path_length", L_dep, p["length_m"], 0.5)
             ts.le("mean_abs_x", float(np.nanmean(np.abs(fe.x[t_s:ta + 1]))), p["mean_abs_x_m"], 0.1)
             ts.ge("mean_speed", L / T, p["mean_mps"], 0.15)
             ts.ge("best_0p5s_speed", v5, p["peak_mps"], sv)
@@ -3061,8 +3073,9 @@ def detect_rim_run(scene, **params):
             sp = np.nan_to_num(fe.speed[t_s:ta + 1], nan=0) >= p["repo_mps"]
             repo = any((i1 - i0) * DT >= p["repo_s"] for i0, i1 in _intervals(sp))
             t0 = pt0 if pt0 is not None else t_s
-            ev = _emit("rim_run", {"runner": o}, t0, min(t0, t_s), ta, ts, [scene.k(o)], min_conf=p["min_conf"],
-                       attrs=dict(t_start=t_s, t_arrival=ta, path_length=round(L, 1), mean_speed=round(L / T, 2),
+            ev = _emit("cut_rim_run", {"runner": o}, t0, min(t0, t_s), ta, ts, [scene.k(o)], min_conf=p["min_conf"],
+                       attrs=dict(t_start=t_s, t_departure=dep[-1], t_arrival=ta, path_length=round(L_dep, 1),
+                                  run_length=round(L, 1), mean_speed=round(L / T, 2),
                                   best_0p5s_speed=round(v5, 2), t0_proxy=pt0 is None,
                                   arrival_vs_ball_s=None if tb is None else round((ta - tb) * DT, 2),
                                   rim_run_repo=repo, first_big_down=None))
@@ -3183,7 +3196,7 @@ DETECTORS = {
     "cut_circle": detect_cut_circle, "cut_laker": detect_cut_laker, "cut_veer": detect_cut_veer,
     "cut_hammer": detect_cut_hammer, "relocate": detect_relocate, "lift": detect_lift, "drift": detect_drift,
     "shake": detect_shake, "dunker_slide": detect_dunker_slide, "fill": detect_fill,
-    "sprint_to_corner": detect_sprint_to_corner, "rim_run": detect_rim_run, "give_and_go": detect_give_and_go,
+    "sprint_to_corner": detect_sprint_to_corner, "cut_rim_run": detect_rim_run, "give_and_go": detect_give_and_go,
     "blind_pig": detect_blind_pig, "wiper": detect_wiper,
     "cut_lob_finish": detect_cut_lob_finish,
 }

@@ -42,6 +42,8 @@ import mvlib  # noqa: E402
 import spotlib  # noqa: E402
 from mvlib import DT, Event, edge_factor, frames, gap_factor, hysteresis, p_above, p_below, window_conf  # noqa: E402
 
+Event = mvlib.family_event("composition")  # one owner per kind: config/movement_grammar/ownership.yaml
+
 CONFIG = HERE.parents[3] / "config" / "movement_grammar" / "composition.yaml"
 DOC = yaml.safe_load(CONFIG.read_text())
 ITEMS = {it["id"]: it for it in DOC["items"]}
@@ -2346,8 +2348,8 @@ def match_template(scene, T, lattice, align_ev=None, sign=1, swaps=None, **param
             if len(swp) > 3 and swp[3] is not None and swp[3] > PRM["role_binding"]["swap_window_s"]:
                 continue
             sw = {a: b, b: a}
-            lat2 = [Event(e.kind, {k: (sw.get(v, v) if e.t0 >= t_f else v) for k, v in e.actors.items()}, e.t0, e.start,
-                          e.end, e.conf, e.attrs) for e in lattice]
+            lat2 = [mvlib.copy_event(e, actors={k: (sw.get(v, v) if e.t0 >= t_f else v) for k, v in e.actors.items()})
+                    for e in lattice]
             r = match_template(scene, T, lat2, align_ev, sign, None, **params)
             r["C"] += cost
             r["c_hat"] = r["C"] / r["W"]
@@ -3132,7 +3134,9 @@ def shift_event(e, a):
 
 def _cuts_in(cuts, a, b):
     """Copies of the cuts-family events with t0 in [a, b], moved to frame numbers of sub_scene(scene, a, b)."""
-    return [Event(e.kind, dict(e.actors), e.t0 - a, max(0, e.start - a), min(b - a, e.end - a), e.conf, dict(e.attrs))
+    # copies of the INPUT events of the cuts family (they keep their kind and family: mvlib.copy_event)
+    return [mvlib.copy_event(e, actors=dict(e.actors), t0=e.t0 - a, start=max(0, e.start - a), end=min(b - a, e.end - a),
+                             attrs=dict(e.attrs))
             for e in cuts if a <= e.t0 <= b]
 
 

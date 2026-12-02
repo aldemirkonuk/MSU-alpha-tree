@@ -3,8 +3,9 @@
 # Tests: tests/movement/test_defense.py (synthetic scenarios, validation tier V0).
 family: DEFENSIVE MOVEMENT
 id: defense
-version: 0.3.2
-date: 2026-10-25
+version: 0.3.3
+date: 2026-11-11
+ownership: config/movement_grammar/ownership.yaml (one owner per event kind and item id across the eight families)
 owner: Mac session
 status: proposal
 frame: >-
@@ -437,6 +438,7 @@ items:
     detectability: xy
     detector: detect_matchup
     kinds: [matchup]
+    owns_kind: matchup
 
   - id: confidence_model
     research_id: DM-RULE-03
@@ -513,7 +515,7 @@ items:
     detectability: rule
     detector: null
 
-  - id: ball_screen
+  - id: ball_screen_coverage_rule
     research_id: DM-RULE-05
     level: rule
     name: Ball-screen measurement frame and coverage classifier
@@ -596,8 +598,17 @@ items:
       - "Research crossing bands left THROUGH empty under a drop; replaced by the S -> X-big axis test (BS-3 segment
         test made continuous)."
       - "Depth bands R-DF-16 (0.6/1.83/3.05) vs named_spots pnr_big_* (-0.6/1.0/3.5, r <= 5.5): event classes use
-        R-DF-16 (the live requirement); the per-frame named_spots labels may disagree in 1.0-1.83 and 3.05-3.5 m
-        (open question for named_spots 0.3.3)."
+        R-DF-16; the per-frame named_spots labels are a separate layer with their own names (owner decision 11 Nov,
+        keeper P4: R-DF-16 bands are event classes, the dictionary bands are per-frame labels, with distinct
+        names). Audit MD-01 (0.3.3) corrected the ranges: the two layers agree for depth -0.6..0.6, 1.0..1.83 and
+        > 3.5 m; they differ for 0.6..1.0 (dictionary pnr_big_at_level, event drop_high), 1.83..3.05 (dictionary
+        pnr_big_high_drop, event drop_standard: the dictionary has no standard class) and 3.05..3.5 m (dictionary
+        pnr_big_high_drop, event drop_deep). The earlier text said 1.0-1.83 and 3.05-3.5 m."
+      - "Audit MD-01 (0.3.3): item id was ball_screen until 0.3.2 (the id of the screens family's ball screen). The
+        defense family owns the ball-screen coverage EVENT classes (xball_path, drop_coverage, show, blitz, ice,
+        switch; R-DF-16). screens.ball_screen_coverage is the per-frame dictionary read at t_s + 0.3 s; where the
+        two disagree the event class of this family is the coverage (config/movement_grammar/ownership.yaml,
+        concepts.ball_screen_coverage)."
     sources:
       - {url: "repo:docs/taxonomy/defense_full.md F3.0, F3.1, F3.2, BS-1, BS-3, BS-4, BS-9", supports: "screen geometry and coverage signatures"}
       - {url: "repo:config/named_spots.yaml pnr_big_hedge, pnr_big_at_level, pnr_big_high_drop, pnr_big_deep_drop, pnr_big_blitz", supports: "rim-direction depth axis"}
@@ -1324,6 +1335,7 @@ items:
     detectability: xy
     detector: detect_box_out
     kinds: [box_out]
+    owns_kind: box_out
 
   - id: hit_find_fetch
     research_id: DM-P19
@@ -1682,7 +1694,7 @@ items:
     aliases: [over, under, through, go over, chase, slide through]
     actors: X-ball, H, S, X-big
     t0: X-ball crossing frame (screen t0 for no_cross)
-    rule: ball_screen crossing classifier; over is split hip (min dist to S <= hip_max while crossing) vs wide.
+    rule: ball_screen_coverage_rule crossing classifier; over is split hip (min dist to S <= hip_max while crossing) vs wide.
     params: {}
     min_duration_s: null
     outputs: [class, alternatives, crossing_q_m, over_hip]
@@ -1695,6 +1707,7 @@ items:
     detectability: xy
     detector: detect_xball_path
     kinds: [over, through, under, no_cross]
+    owns_kind: [over, through, under, no_cross]
 
   - id: drop_coverage
     research_id: DM-A10
@@ -1703,13 +1716,13 @@ items:
     aliases: [drop, deep drop, high drop, level, up to touch, flat, catch drop]
     actors: X-big, S, H
     t0: screen t0
-    rule: ball_screen coverage classifier, classes at_level / drop_high / drop_standard / drop_deep / flat; no_man_behind_share stored.
+    rule: ball_screen_coverage_rule coverage classifier, classes at_level / drop_high / drop_standard / drop_deep / flat; no_man_behind_share stored.
     params: {}
     min_duration_s: null
     outputs: [class, alternatives, depth_m, no_man_behind_share]
     confidence: "P(class) from the depth bands (sigma_rel) x (1 - P(show classes))"
     noise: sigma_rel blurs 0.6 / 1.83 edges; side screens rotate the rim axis meaning
-    conflicts_resolved: ["See ball_screen (bands, frame)."]
+    conflicts_resolved: ["See ball_screen_coverage_rule (bands, frame)."]
     sources:
       - {url: "repo:docs/requirements_review/proposals_consolidated.yaml R-DF-16", supports: "bands at t0 + 0.3 s"}
       - {url: "repo:docs/taxonomy/defense_full.md F3.1, BS-4, BS-9", supports: "level, flat, no man behind"}
@@ -1725,7 +1738,7 @@ items:
     aliases: [hedge, hard hedge, soft show, show and recover]
     actors: X-big, X-ball, H, S
     t0: "entry into the show position in [t0 - show_back_s, t0 + show_fwd_s]: hard_hedge = first frame with depth <= hard_depth_max; soft_show = first frame with lateral >= soft_lat_min"
-    rule: ball_screen coverage classifier, classes hard_hedge / soft_show; when |P(hard | show) - P(soft | show)| < ball_screen.class_margin_min the show is show_unclassified (abstain, loop 2); both kinds abstain in the q = 10 tier (globals.high_noise_abstain_kinds). Hedge-and-plug and hedge-to-switch are compositions with recover / switch.
+    rule: ball_screen_coverage_rule coverage classifier, classes hard_hedge / soft_show; when |P(hard | show) - P(soft | show)| < ball_screen_coverage_rule.class_margin_min the show is show_unclassified (abstain, loop 2); both kinds abstain in the q = 10 tier (globals.high_noise_abstain_kinds). Hedge-and-plug and hedge-to-switch are compositions with recover / switch.
     params: {}
     min_duration_s: null
     outputs: [class, alternatives, depth_m]
@@ -1802,7 +1815,7 @@ items:
     actors: X-ball, X-big, H
     t0: trap start
     rule: >-
-      ball_screen coverage class blitz: TRAP by X-ball and X-big starting in [t0 - blitz_back_s, t0 + blitz_fwd_s] with
+      ball_screen_coverage_rule coverage class blitz: TRAP by X-ball and X-big starting in [t0 - blitz_back_s, t0 + blitz_fwd_s] with
       the shallowest 5-frame-mean X-big depth during the trap <= blitz_depth_max (a big coming up from a drop is still
       arriving at trap entry; depth_at_entry_m reported, loop 1 DEF-T08); when H still holds the ball after the trap,
       a retreat >= soft_retreat_min within blitz_retreat_s means the big showed (loop 1 DEF-T02b).
@@ -1902,7 +1915,7 @@ items:
       cutter but sits on the screener's side).
       Otherwise the research lambda/s crossing (DM-RULE-05) with U = C: lambda = (p - P_s).u along C's travel, n
       toward the side C crosses on; at the defender's first crossing s_X = (X - S).n >= -class_margin -> trail,
-      else under; no_cross. (The ball-screen S -> X-big axis is not used: on curls it runs parallel to the cut.) Jam and step-under need body
+      else offball_under; offball_no_cross without a crossing (kinds under / no_cross until 0.3.2, audit MD-08). (The ball-screen S -> X-big axis is not used: on curls it runs parallel to the cut.) Jam and step-under need body
       contact / sub-noise moves and are not emitted.
     params:
       lock_lat_tol: {value: 0.5, unit: m, note: "loop 1 DEF-T09: mean offset toward the screener's side of the cutter's path must be <= this. Harness pin-down truth over [t0 - 1 s, t0]: top-lock 0.0 m, under 0.99 m (min 0.72); 0.5 m is the midpoint (0.3 m cut top-lock recall to 14/20 at sigma 0.3)"}
@@ -1916,14 +1929,17 @@ items:
     outputs: [class, alternatives, lock_s]
     confidence: "P(class)"
     noise: the 0.3 m lead is sub-noise; soft output
-    conflicts_resolved: ["named_spots offball_top_lock / offball_trail / offball_under_gap are deferred to this event layer."]
+    conflicts_resolved:
+      - "named_spots offball_top_lock / offball_trail / offball_under_gap are deferred to this event layer."
+      - "Audit MD-08 (0.3.3): the classes under and no_cross were also the kinds of xball_path (X-ball on a ball screen). The off-ball classes are now the kinds offball_under and offball_no_cross; under and no_cross belong to xball_path only."
     sources:
       - {url: "repo:docs/taxonomy/defense_full.md F5, OB-3", supports: "thresholds"}
       - {url: "repo:config/named_spots.yaml offball_top_lock", supports: "deferred definition"}
     status: proposal
     detectability: xy
     detector: detect_offball_screen_coverage
-    kinds: [top_lock, trail, under, no_cross]
+    kinds: [top_lock, trail, offball_under, offball_no_cross]
+    owns_kind: [top_lock, trail, offball_under, offball_no_cross]
 
   - id: screener_defender_technique
     research_id: DM-A16
@@ -2031,68 +2047,75 @@ items:
     detector: detect_post_double
     kinds: [post_double]
 
-  - id: protect_rim
+  - id: def_protect_rim
     research_id: DM-A20
     level: action
-    name: Transition protect the rim (first back)
+    name: Transition protect the rim, zone-entry clock on a supplied anchor (variant of transition.protect_rim)
     aliases: [first back, basket]
     actors: retreating defender
     t0: arrival frame
     rule: First defender (r > start_r_min at the change of possession) inside named_spots transition_protect_rim (r <= 1.8 m, y >= BOARD_Y) within window_s; loose clock r <= loose_r stored.
     params:
-      window_s: {value: 6.0, unit: s}
+      window_s: {value: 8.0, unit: s, same_as: transition.protect_rim.window_s, note: "6.0 until 0.3.2 (no source); the transition window of the owner (audit MD-04)"}
       start_r_min: {value: 1.8, unit: m}
       loose_r: {value: 2.5, unit: m}
     min_duration_s: null
     outputs: [t_protect_s, t_protect_loose_s]
     confidence: "P(r <= 1.8) after arrival"
     noise: off-screen starts imputed
-    conflicts_resolved: ["r <= 1.5 (A0) vs 1.8 (named_spots) vs 2.5 (transition_full): 1.8 canonical, 2.5 loose, 1.5 dropped."]
+    conflicts_resolved:
+      - "r <= 1.5 (A0) vs 1.8 (named_spots) vs 2.5 (transition_full): this variant keeps the 1.8 zone entry and the 2.5 loose clock."
+      - "Audit MD-04 (0.3.3): the line above used to say '1.8 canonical, 1.5 dropped'. That was wrong: named_spots transition_protect_rim gives the zone r <= 1.8 and says the arrival clock uses r <= 1.5. The arrival clock is the kind protect_rim, owned by transition.protect_rim; this item is the zone-entry clock on a supplied change-of-possession anchor and emits def_protect_rim."
     sources:
       - {url: "repo:config/named_spots.yaml transition_protect_rim", supports: "r <= 1.8"}
-    status: canonical
+    status: proposal
     detectability: xy
-    detector: detect_protect_rim
-    kinds: [protect_rim]
+    detector: detect_def_protect_rim
+    kinds: [def_protect_rim]
+    variant_of: transition.protect_rim
+    differs: "Kind def_protect_rim (was protect_rim until 0.3.2). Zone entry (named_spots transition_protect_rim, r <= 1.8, by a defender who started at r > 1.8) on a supplied change-of-possession anchor; the owner is the arrival clock (r <= 1.5 after r > 3.0) on a possession change it derives from tracking. Without a supplied anchor this detector emits nothing."
 
-  - id: stop_ball
+  - id: def_stop_ball
     research_id: DM-A21
     level: action
-    name: Transition stop the ball
+    name: Transition ball pickup on a supplied anchor (variant of transition.stop_ball)
     aliases: [stop ball, ball stopper]
     actors: stopper D, handler H
     t0: pickup frame
     rule: First frame after the change of possession with a defender in named_spots transition_stop_ball (<= 2.0 m of H) and closer to the defended rim; stopped if H's speed < stop_speed within stop_window_s; turned if |x_H| >= turned_abs_x.
     params:
-      window_s: {value: 6.0, unit: s}
-      stop_window_s: {value: 1.5, unit: s}
-      stop_speed: {value: 3.0, unit: m/s}
+      window_s: {value: 8.0, unit: s, same_as: transition.stop_ball.window_s, note: "6.0 until 0.3.2 (no source); the transition window of the owner (audit MD-04)"}
+      stop_window_s: {value: 1.5, unit: s, same_as: transition.stop_ball.slow_within_s}
+      stop_speed: {value: 3.0, unit: m/s, same_as: transition.stop_ball.slow_mps}
       turned_abs_x: {value: 3.0, unit: m}
     min_duration_s: null
     outputs: [stopped, alternatives, pickup_y, turned]
     confidence: "P(pickup) ; stopped / not_stopped as alternatives"
     noise: as protect_rim
-    conflicts_resolved: []
+    conflicts_resolved:
+      - "Audit MD-04 (0.3.3): the kind stop_ball is owned by transition.stop_ball (pickup AND handler slowed, open-court gate, 8.0 s window; named_spots says t_stop also needs handler speed < 3.0 m/s). This item is the pickup on a supplied anchor: the event exists at the pickup and stopped is a probability."
     sources:
       - {url: "repo:docs/research/transition_full.md 2.3", supports: "2.0 m, 3.0 m/s, 1.5 s"}
       - {url: "repo:config/named_spots.yaml transition_stop_ball", supports: "2.0 m"}
-    status: canonical
+    status: proposal
     detectability: xy
-    detector: detect_stop_ball
-    kinds: [stop_ball]
+    detector: detect_def_stop_ball
+    kinds: [def_stop_ball]
+    variant_of: transition.stop_ball
+    differs: "Kind def_stop_ball (was stop_ball until 0.3.2). The pickup by the first defender inside named_spots transition_stop_ball and nearer the rim, on a supplied change-of-possession anchor; emitted whether or not the handler slows (stopped / not_stopped alternatives), no open-court gate. The owner needs the slow-down and derives the possession change. Window and stop numbers are the owner numbers (same_as)."
 
-  - id: transition_matched
+  - id: def_transition_matched
     research_id: DM-A22
     level: action
-    name: Transition match-up on the fly
+    name: Transition match-up on the fly on a supplied anchor (variant of transition.transition_matched)
     aliases: [match up, find shooters]
     actors: team
     t0: first matched frame
     rule: First time after the change of possession that every attacker has a defender within match_r (match_r_paint when r < 3 m) for >= hold_s. Cover-two = guard_two; jam-the-rebounder needs t_reb (needs_data).
     params:
-      match_r: {value: 2.5, unit: m}
-      match_r_paint: {value: 1.5, unit: m}
-      hold_s: {value: 1.0, unit: s}
+      match_r: {value: 2.5, unit: m, same_as: transition.transition_matched.near_m}
+      match_r_paint: {value: 1.5, unit: m, same_as: transition.transition_matched.close_m}
+      hold_s: {value: 1.0, unit: s, same_as: transition.transition_matched.min_duration_s}
     min_duration_s: 1.0
     outputs: [t_matched_s]
     confidence: "window mean of the product over attackers of max over defenders P(dist <= r)"
@@ -2102,8 +2125,10 @@ items:
       - {url: "repo:docs/research/transition_full.md 2.3", supports: "2.5 / 1.5 m, 1.0 s"}
     status: proposal
     detectability: xy
-    detector: detect_transition_matched
-    kinds: [transition_matched]
+    detector: detect_def_transition_matched
+    kinds: [def_transition_matched]
+    variant_of: transition.transition_matched
+    differs: "Kind def_transition_matched (was transition_matched until 0.3.2). Same matched test, radii and hold as the owner (same_as), on a supplied change-of-possession anchor and without the assignment / cross-match outputs."
 
   - id: set_def
     research_id: DM-A23
@@ -2362,7 +2387,7 @@ items:
     aliases: [get back sequence]
     actors: team
     t0: change of possession
-    rule: "[safety_back] -> [get_back onsets] -> [protect_rim] -> [stop_ball] -> [transition_matched, guard_two] -> [set_def]."
+    rule: "[safety_back] -> [get_back onsets] -> [protect_rim] -> [stop_ball] -> [transition_matched, guard_two] -> [set_def]. protect_rim, stop_ball and transition_matched are the transition family's events (owner, config/movement_grammar/ownership.yaml); the def_* variants of this file are used only when a change-of-possession anchor is supplied and no transition-family event exists."
     params: {}
     min_duration_s: null
     outputs: [name, sequence, clocks]
@@ -2440,9 +2465,34 @@ items:
     detector: detect_scheme_fingerprint
 
 open_questions:
-  - "named_spots 0.3.3: re-band pnr_big_* to R-DF-16 or keep separate per-frame bands? Add a 'deep_on_line' label for the tau hole (perp <= 0.6, tau 0.35-0.75)?"
+  - "named_spots: add a 'deep_on_line' label for the tau hole (perp <= 0.6, tau 0.35-0.75)? (The first half of this question, re-band pnr_big_* to R-DF-16 or keep separate per-frame bands, is closed: owner decision 11 Nov, keeper P4: separate layers with distinct names; see ball_screen_coverage_rule conflicts_resolved and changes_audit_nov11.)"
   - "Measure a_first_step and t_react on MSU film / LPS; both currently set every physics-adjusted window."
   - "Measure sigma_p and AR(1) rho of our tracker (noise_model) and refit k_floor, K_CAL, the *_q10 tier values and the sub-noise abstain policy."
   - "Refit the matchup HMM (weights, sigma_fit, rho) by EM on MSU half-court data; decide the transition emission."
   - "Hard vs soft switch needs a coach-agreed definition (MSU staff vocabulary). Owner decision 25 Oct (OD-6): open item owned by Aldemir, pending agreement with MSU staff; no behaviour change until then (changes_decisions_oct25)."
   - "Second Spectrum / Synergy coverage definitions are not public; benchmarking needs licensed access."
+  - "Audit batch of 11 Nov (owner question, also in ownership.yaml): def_protect_rim, def_stop_ball and def_transition_matched only run on a supplied change-of-possession anchor and repeat what the transition family owns. Recommendation: drop the three detectors at freeze exit, when transition_defense_chain reads the transition family's events through the event lattice (audit MD-02); kept until then so the chain can be exercised on supplied anchors."
+  - "Audit batch of 11 Nov: screens.ball_screen_coverage still carries its own route / ice / switch proxies next to xball_path / ice / switch of this file. Ownership is settled (this family owns the event classes); merging the two rule sets into one reader needs the event lattice (audit MD-02). Hard vs soft switch stays excluded for now, still tracked (OD-6, MSU staff)."
+changes_audit_nov11:
+  # Foundation audit of 11 Nov 2026, batch "one owner per event kind across the eight families" (findings MD-01, MD-04,
+  # MD-08 and the id scan of MB-04 touch this file). The cross-family table is config/movement_grammar/ownership.yaml.
+  - id: MD-04 transition-defence kinds have one owner
+    what: "protect_rim, stop_ball and transition_matched are owned by the transition family. The three detectors here are renamed, item id and kind: def_protect_rim, def_stop_ball, def_transition_matched (variant_of / differs on each item, status proposal). window_s of def_protect_rim and def_stop_ball 6.0 -> 8.0 s; stop_window_s, stop_speed, match_r, match_r_paint and hold_s are locked to the owner by same_as (values unchanged). The conflict note of the old protect_rim ('1.8 canonical, 1.5 dropped') is corrected. matchup (the HMM run) stays here and is now the only matchup kind (the transition family's match-up item took the kind transition_matched). transition_defense_chain names the owner events."
+    why: "Kind is the only type key of an event; three kinds had two rule sets each and the two conflict notes contradicted each other. Evidence for the owner: named_spots transition_protect_rim says the arrival clock uses r <= 1.5 (the transition rule) and transition_stop_ball says t_stop also needs handler speed < 3.0 m/s (the transition rule); the 8.0 s window is the transition family's transition window (the 6.0 s here had no source); these detectors need a supplied change-of-possession anchor, so on tracking alone they emit nothing."
+    evidence: "test_audit_transition_defence_variants (fails on 0.3.2: the kinds were protect_rim / stop_ball / transition_matched and a first-back entering the rim zone 6.9 s after the change gave no event); test_protect_rim_*, test_stop_ball_*, test_transition_matched_* updated to the new kinds. Real data (3 SportVU games, 194 chunks, 6855 s, clean, sigma told 0.15, team_ends; before = the previous commit, after = this change): 92 kinds, every rate identical; realdata.py supplies no change-of-possession anchor, so the three detectors emitted nothing before and after."
+  - id: MD-08 off-ball coverage kinds
+    what: "offball_screen_coverage emits offball_under and offball_no_cross instead of under and no_cross (kinds list, alternatives keys, rule text). under and no_cross are the kinds of xball_path only."
+    why: "Two items emitted the kinds under and no_cross, so the per-kind rates and any later gold-label precision mixed going under a ball screen with going under an off-ball screen."
+    evidence: "test_audit_offball_kinds_are_their_own (fails on 0.3.2); test_t09_shooting_the_gap_under_is_not_top_lock updated to offball_under. Real data (same run as MD-04): identical rates; the off-ball classifier needs a supplied off-ball screen anchor and did not fire, so under / no_cross on real data were already the X-ball path only."
+  - id: MD-01 coverage has one owner and the band text is corrected
+    what: "Item ball_screen renamed ball_screen_coverage_rule (ball_screen is the screens family's ball screen; code and tests read the new id; no parameter changed). conflicts_resolved states that this family owns the ball-screen coverage event classes (R-DF-16 bands, owner decision 11 Nov, keeper P4) and that screens.ball_screen_coverage is the per-frame dictionary read. The ranges where the two layers differ are corrected to 0.6-1.0, 1.83-3.05 and 3.05-3.5 m (the text said 1.0-1.83 and 3.05-3.5 m). The open question on re-banding pnr_big_* is closed."
+    why: "One screen got two fine coverage labels with no stated precedence, and the stated disagreement ranges were wrong (the layers agree in 1.0-1.83 m)."
+    evidence: "test_audit_coverage_rule_and_band_text; tests/movement/test_ownership.py::test_concepts_have_one_owner; screens.yaml changes_audit_nov11 (distinct pnr_big_* names on the dictionary read)."
+  - id: MB-04 item ids defined in two families
+    what: "box_out and matchup carry owns_kind (owner here; the bigs stub is big_box_out). confidence_model and noise_model stay as family rule items; ownership.yaml lists them under family_rule_ids (they emit nothing)."
+    why: "Fifteen item ids were defined twice across the eight files with no owner."
+    evidence: "tests/movement/test_ownership.py::test_no_item_id_is_defined_twice_without_an_entry."
+  - id: version
+    what: "version 0.3.2 -> 0.3.3, date 2026-11-11; top-level key ownership."
+    why: "Kinds, item ids and two window params changed."
+    evidence: "test_audit_nov11_changes_recorded."

@@ -552,7 +552,7 @@ def test_yaml_items_have_required_fields_and_units():
         "sources",
         "status",
     }
-    assert T.CFG["family"] == "transition" and T.CFG["version"] == "0.1.4" and str(T.CFG["date"]) == "2026-10-22"
+    assert T.CFG["family"] == "transition" and T.CFG["version"] == "0.1.6" and str(T.CFG["date"]) == "2026-11-11"
     for it in T.CFG["items"]:
         assert req <= set(it), (it["id"], req - set(it))
         assert it["level"] in ("primitive", "action", "set_component", "rule")
@@ -789,13 +789,17 @@ def test_hit_ahead():
 
 
 def test_drag_screen():
-    check("drag_screen", "drag1", "drag_screen", {"handler": "o1", "screener": "o5"}, screener_action="roll")
-    absent("drag_screen", "break")
+    # audit MB-04 (0.1.5): the kind is trn_drag_screen; the screens family owns drag_screen
+    check("trn_drag_screen", "drag1", "trn_drag_screen", {"handler": "o1", "screener": "o5"}, screener_action="roll")
+    absent("trn_drag_screen", "break")
 
 
 def test_double_drag():
-    check("double_drag", "drag", "double_drag", {"handler": "o1"})
-    absent("double_drag", "drag1")
+    # audit MB-04 (0.1.5): kind trn_double_drag, owner band. The set spots are 1.08 m apart, but the spacing is read at
+    # the second contact while o5 still arrives (1.70 m at sigma 0.3), so the pair sits in the owner's soft tolerance
+    ev = check("trn_double_drag", "drag", "trn_double_drag", {"handler": "o1"})
+    assert ev.attrs["separation_m"] <= T.PARAMS["trn_double_drag"]["sep_hi_m"] + T.PARAMS["trn_double_drag"]["sep_tol_m"]
+    absent("trn_double_drag", "drag1")
 
 
 def test_trailer_pitch_back():
@@ -819,8 +823,9 @@ def test_jam_rebounder():
 
 
 def test_matchup():
-    check("matchup", "wall", "matchup", {"gainer": "o1"})
-    absent("matchup", "break")
+    # audit MD-04 (0.1.5): the kind is transition_matched (owned here); matchup is the defense HMM run
+    check("transition_matched", "wall", "transition_matched", {"gainer": "o1"})
+    absent("transition_matched", "break")
 
 
 def test_tandem_stack():
@@ -882,7 +887,7 @@ def test_primary_break():
 
 def test_secondary_break():
     ev = check("secondary_break", "drag1", "secondary_break", {"gainer": "o5"})
-    assert "drag_screen" in ev.attrs["actions"]
+    assert "trn_drag_screen" in ev.attrs["actions"]
     absent("secondary_break", "break")
 
 
@@ -902,7 +907,7 @@ def test_push_after_make():
 
 
 def test_passed_up_break():
-    check("passed_up_break", "held", "passed_up_break", {"gainer": "o1"}, condition="held_ball", category="declined")
+    check("passed_up_break", "held", "passed_up_break", {"gainer": "o1"}, condition="handler_stalled", category="declined")
     absent("passed_up_break", "leak")
 
 
@@ -1294,12 +1299,12 @@ def test_loop1_t01_throw_in_after_a_catch_under_the_net():
 
 def test_loop1_t02_deflection_and_close_players_do_not_take_the_hold():
     absent("possession_change", "deflect")
-    for det in ("protect_rim", "early_offense_sequence", "numbers_advantage", "matchup", "transition_phase"):
+    for det in ("protect_rim", "early_offense_sequence", "numbers_advantage", "transition_matched", "transition_phase"):
         absent(det, "deflect")
     assert any(tc[0] == "d2" for tc in T._touches(scene("deflect")))  # the touch is kept as a dropped touch
     # the drag screener standing 0.6 m from the handler never becomes a handler
-    absent("drag_screen", "drag", handler="o4")
-    absent("drag_screen", "drag", handler="o5")
+    absent("trn_drag_screen", "drag", handler="o4")
+    absent("trn_drag_screen", "drag", handler="o5")
     # holder hysteresis: the trapped handler keeps the ball at sigma_p 0.5
     a, b, d, s = SCENARIOS["press"]
     sc5 = build(a, b, d, s, sigma=0.5)
@@ -1433,7 +1438,7 @@ def test_loop1_t16_spec_and_code_agree():
     assert tw_made.attrs["after_make"] and not tw_blob.attrs["after_make"]
     bl = match(run("blob_alignment", "blob"), "blob_alignment", {"thrower": "o5"})[0]
     assert bl.conf <= tw_blob.conf + 1e-9
-    ev = check("passed_up_break", "failed", "passed_up_break", {"gainer": "o1"}, condition="held_ball")
+    ev = check("passed_up_break", "failed", "passed_up_break", {"gainer": "o1"}, condition="handler_stalled")
     assert ev.attrs["category"] == "failed"
     assert check("passed_up_break", "held", "passed_up_break", {"gainer": "o1"}).attrs["category"] == "declined"
 
@@ -1833,21 +1838,39 @@ def test_loop4_trap_only_in_press_territory():
         assert all(g == want for g in got), (y0, got)
 
 
-def test_loop4_live_ball_backcourt_crowd_is_not_a_press():
-    # TRN-L4-press: after a live-ball steal three defenders stand within 1-2 m of the new handler in his backcourt;
-    # that is transition defense, not a press (press_active ran at 54 per 48 min on real tracks)
+def _live_crowd(leave=None):
+    """After a live-ball steal (1.6 s) three defenders stand within 1-2 m of the new handler in his backcourt. With
+    `leave` they run back from that time (the shooter and the crashers getting back); without it they stay 4.4 s."""
+
+    def wp(x, y, y_back):
+        return [(0, x, y), (6, x, y)] if leave is None else [(0, x, y), (leave, x, y), (leave + 1.6, x, y_back), (6, x, y_back)]
+
     a = {
         **BREAKAWAY_ACTORS,
-        "d1": ("D", [(0, 1.0, 19.5), (6, 1.0, 19.5)]),
-        "d2": ("D", [(0, -1.0, 21.5), (6, -1.0, 21.5)]),
-        "d3": ("D", [(0, 2.5, 21.0), (6, 2.5, 21.0)]),
+        "d1": ("D", wp(1.0, 19.5, 9.0)),
+        "d2": ("D", wp(-1.0, 21.5, 10.0)),
+        "d3": ("D", wp(2.5, 21.0, 10.0)),
         "o1": ("O", [(0, -0.6, 19.0), (6, -0.6, 19.0)]),
     }
-    b = [("hold", 0, 1.4, "d1"), ("fly", 1.4, 1.6, "d1", "o1"), ("hold", 1.6, 6.0, "o1")]
+    return a, [("hold", 0, 1.4, "d1"), ("fly", 1.4, 1.6, "d1", "o1"), ("hold", 1.6, 6.0, "o1")]
+
+
+def test_loop4_live_ball_backcourt_crowd_is_not_a_press():
+    # TRN-L4-press (the NBA narrowing): after a live-ball steal three defenders stand within 1-2 m of the new handler
+    # in his backcourt; under context = throw_in_only that is transition defense, not a press (press_active ran at 54
+    # per 48 min on real NBA tracks).
+    # Updated 11 Nov 2026 (audit MB-03, owner decision OD-TRN-1 of 23 Oct): the narrowing is a named variant now. The
+    # NCAA rule of record counts a press after a live ball when it holds for live_ball_min_s; the assertion that this
+    # scene gives nothing is kept for the variant and for a crowd that gets back (the next test covers the NCAA rule).
+    a, b = _live_crowd()
     for s in range(101, 106):
         sc = build(a, b, 6.0, s, sigma=0.2)
         assert [e for e in T.detect_possession_change(sc) if e.actors["gainer"] == "o1"]
-        assert T.detect_press_active(sc) == [], s
+        assert T.detect_press_active(sc, context="throw_in_only") == [], s
+    a, b = _live_crowd(leave=2.6)  # the crowd runs back 1.0 s after the steal: not a press under either rule
+    for s in range(101, 106):
+        sc = build(a, b, 6.0, s, sigma=0.2)
+        assert T.detect_press_active(sc) == [] and T.detect_press_active(sc, context="throw_in_only") == [], s
     check("press_active", "press", "press_active", {})  # the inbound press is still found
 
 
@@ -2014,3 +2037,437 @@ def test_loop4_rim_catch_rebound_backdate_stops_at_the_rim():
         dreb += bool(ev) and ev[0].attrs["start_type"] == "dreb"
         outlet += any(abs(e.t0 * DT - 2.8) <= TOL for e in T.detect_outlet_pass(sc))
     assert dreb >= 9 and outlet >= 9, (dreb, outlet)
+
+
+# --------------------------------------------------------------------------------------
+# Foundation audit 11 Nov 2026 (changes_audit_nov11): one owner per event kind
+# --------------------------------------------------------------------------------------
+def yaml_items(family):
+    import yaml as _yaml
+
+    doc = _yaml.safe_load((ROOT / "config" / "movement_grammar" / f"{family}.yaml").read_text())
+    return {it["id"]: it for it in doc["items"]}
+
+
+def test_audit_owned_and_variant_kinds_of_this_family():
+    """MB-04 / MD-04 / MO-05: outlet_pass, rim_run, protect_rim and stop_ball are owned here; the drag, double-drag and
+    match-up detectors emit their own variant kinds, never a kind another family owns."""
+    own = mv.load_ownership(refresh=True)
+    ids = {it["id"]: it for it in T.CFG["items"]}
+    for kind in ("outlet_pass", "rim_run", "protect_rim", "stop_ball", "transition_matched"):
+        assert own["kinds"][kind] == "transition" and ids[kind]["owns_kind"] == kind, kind
+    assert own["kinds"]["drag_screen"] == "screens" and own["kinds"]["double_drag"] == "screens"
+    assert own["kinds"]["matchup"] == "defense" and "matchup" not in ids and "matchup" not in T.DETECTORS
+    for old, new, of in (("drag_screen", "trn_drag_screen", "screens.drag_screen"),
+                         ("double_drag", "trn_double_drag", "screens.double_drag")):
+        assert old not in ids and old not in T.DETECTORS and ids[new]["variant_of"] == of and ids[new]["differs"]
+    for det, name in (("trn_drag_screen", "drag1"), ("trn_double_drag", "drag"), ("transition_matched", "wall")):
+        evs = run(det, name)
+        assert evs and {e.kind for e in evs} == {det} and {e.family for e in evs} == {"transition"}
+    for det in T.DETECTORS:  # nothing this family emits on the standard scenes belongs to another family
+        for name in ("break", "drag", "wall"):
+            for e in run(det, name):
+                assert mv.kind_owner(e.kind) == "transition", (det, e.kind)
+
+
+def test_audit_double_drag_uses_the_owner_band():
+    """MB-04: one spacing band for a double drag, the owner's (screens.double_drag 0.7-1.5 m, soft tolerance 1.0 m).
+    Fails on 0.1.4: its own band (0.5, 1.75] m dropped a pair 2.0 m apart."""
+    p, s = T.PARAMS["trn_double_drag"], yaml_items("screens")["double_drag"]["params"]
+    assert (p["sep_lo_m"], p["sep_hi_m"], p["sep_tol_m"]) == (s["sep_lo_m"]["value"], s["sep_hi_m"]["value"], s["sep_tol_m"]["value"]) == (0.7, 1.5, 1.0)
+    actors = _drag_actors(True)
+    # second screener set 2.06 m from the first (o5 at (2.0, 10.0)) and 1.28 m from the handler's spot (2.0, 9.0)
+    actors["o4"] = ("O", [(0, -0.5, 22.0), (2.2, -0.5, 22.0), (6.2, 3.0, 8.2), (7.0, 3.0, 8.2), (8.6, -6.5, 7.5)])
+    sc = build(actors, DRAG_BALL, 10.0, 6, sigma=0.1)
+    evs = [e for e in T.detect_double_drag(sc) if e.actors["handler"] == "o1"]
+    assert evs, [(e.kind, e.actors) for e in T.detect_drag_screen(sc)]
+    e = evs[0]
+    assert e.kind == "trn_double_drag" and 1.75 < e.attrs["separation_m"] <= 2.5 and e.attrs["spacing_in_band"] is False
+    # outside the soft gate nothing is emitted (override: no tolerance)
+    assert not [x for x in T.detect_double_drag(sc, sep_tol_m=0.0) if x.actors["handler"] == "o1"]
+
+
+def test_audit_passed_up_condition_is_not_the_rules_token():
+    """MB-15: held_ball is the Rule 6-4 tie-up of ball_actions; the passed-up condition is handler_stalled."""
+    src = (ROOT / "tools" / "specgen" / "movement" / "detectors" / "transition.py").read_text()
+    assert '"held_ball"' not in src and '"handler_stalled"' in src
+    ev = check("passed_up_break", "held", "passed_up_break", {"gainer": "o1"}, condition="handler_stalled")
+    assert ev.attrs["condition"] != "held_ball"
+
+
+def test_audit_two_for_one_window_is_the_invariants_constant():
+    """MB-10: one two-for-one window in the repo, the constant of config/invariants.yaml (R-SR-11)."""
+    import yaml as _yaml
+
+    inv = _yaml.safe_load((ROOT / "config" / "invariants.yaml").read_text())["constants"]["two_for_one_window_s"]
+    it = yaml_items("transition")["clock_buckets"]
+    assert it["params"]["two_for_one_window_s"]["value"] == inv == [33, 45]
+    assert "40-60" not in it["rule"] and "two_for_one_window_s" in it["rule"]
+    assert it["params"]["late_clock_sub_s"]["value"] == 5.0 and it["params"]["end_game_margin_pts"]["value"] == 8
+
+
+def test_audit_nov11_changes_recorded():
+    # id set extended for the second audit batch (kinematics, ball actions, transition), version 0.1.6
+    assert T.CFG["ownership"].startswith("config/movement_grammar/ownership.yaml")
+    ch = {c["id"]: c for c in T.CFG["changes_audit_nov11"]}
+    assert {"MB-04-MD-04-owned-kinds", "MB-04-double-drag-band", "MD-04-transition-defence-owner", "MB-15-held-ball-token",
+            "MB-10-two-for-one-window", "version", "MB-03-ncaa-press-and-trap-rules", "MB-02-time-base",
+            "MB-05-measurement-rules", "MB-08-one-band-scheme", "MB-09-literals-to-params", "MB-11-onsets-against-truth",
+            "MB-14-stale-pin", "version-0.1.6"} == set(ch)
+    assert all(c[k] for c in ch.values() for k in ("what", "why", "evidence"))
+
+
+# --------------------------------------------------------------------------------------
+# Foundation audit 11 Nov 2026, batch "kinematics, ball actions, transition" (MB-02, MB-03, MB-08, MB-09, MB-11)
+# --------------------------------------------------------------------------------------
+@pytest.mark.parametrize("sigma", [0.2, 0.3, 0.5])
+def test_audit_mb03_press_after_a_live_ball_is_a_press_under_the_ncaa_rule(sigma):
+    """MB-03 / OD-TRN-1 (owner, 23 Oct 2026): NCAA presses also follow live balls. A crowd of three non-retreating
+    defenders on the new handler in his backcourt that holds for live_ball_min_s is press_active with context
+    live_ball, flagged as outside the NBA narrowing and unvalidated. Fails on 0.1.5 (no event)."""
+    a, b = _live_crowd()
+    for s in range(101, 111):
+        sc = build(a, b, 6.0, s, sigma=sigma)
+        evs = T.detect_press_active(sc)
+        assert len(evs) == 1, (s, evs)
+        e = evs[0]
+        assert e.kind == "press_active" and e.attrs["context"] == "live_ball" and e.attrs["nba_narrow"] is False
+        assert e.attrs["validation"] == "open" and e.duration_s >= T.PARAMS["press_active"]["live_ball_min_s"]
+        assert 1.3 <= e.t0 * DT <= 3.2 and e.conf >= 0.5  # it starts with the gain (1.6 s) or up to 1.6 s later
+        # a longer required duration than the crowd lasts removes it: the gate is the parameter
+        assert T.detect_press_active(sc, live_ball_min_s=5.0) == []
+    e = check("press_active", "press", "press_active", {})  # the validated part is unchanged and says so
+    assert e.attrs["context"] == "throw_in" and e.attrs["nba_narrow"] is True and e.attrs["validation"] == "nba_sportvu"
+
+
+@pytest.mark.parametrize("y0,ncaa,nba", [(2.0, None, None), (8.0, "frontcourt_zone", None), (9.5, "frontcourt_zone", None),
+                                         (20.0, "press_territory", "press_territory"), (23.5, None, None)])
+def test_audit_mb03_frontcourt_zone_trap_is_a_trap_under_the_ncaa_rule(y0, ncaa, nba):
+    """MB-03 / OD-TRN-1: the same double team is a press trap in the backcourt (both rules), at the arc and above it
+    in the frontcourt under the NCAA rule only (territory frontcourt_zone, unvalidated), and never in the paint or
+    around a rebounder at the far rim. Fails on 0.1.5 for y0 8.0 and 9.5 (no event)."""
+    a, b = _l4_double(y0)
+    for s in range(101, 106):
+        sc = build(a, b, 6.0, s, sigma=0.2)
+        wide = [e for e in T.detect_press_trap(sc) if e.conf >= 0.5]
+        narrow = [e for e in T.detect_press_trap(sc, territory="press_territory_only") if e.conf >= 0.5]
+        assert [e.attrs["territory"] for e in wide] == ([ncaa] if ncaa else []), (y0, s)
+        assert [e.attrs["territory"] for e in narrow] == ([nba] if nba else []), (y0, s)
+        for e in wide:
+            assert e.attrs["nba_narrow"] is (ncaa == "press_territory")
+            assert e.attrs["validation"] == ("nba_sportvu" if ncaa == "press_territory" else "open")
+
+
+def test_audit_mb03_owner_decision_recorded():
+    dec = {d["id"]: d for d in T.CFG["changes_decisions_oct23"]}
+    od = dec["OD-TRN-1"]
+    assert "23 Oct 2026" in od["decided_by"] and "validation open" in od["status"] and od["validation"].startswith("OPEN")
+    assert "frontcourt zone traps" in od["decision"] and "live" in od["decision"]
+    items = yaml_items("transition")
+    pa, pt = items["press_active"], items["press_trap"]
+    assert pa["status"] == pt["status"] == "proposal"
+    assert pa["params"]["context"]["value"] == "throw_in_or_live_ball" and "throw_in_only" in pa["params"]["context"]["allowed"]
+    assert pt["params"]["territory"]["value"] == "press_or_frontcourt_zone"
+    assert pt["params"]["frontcourt_zone_min_r_m"]["value"] == items["family_kinematics"]["params"]["three_r"]["value"]
+    assert "OD-TRN-1" in pa["rule"] and "OD-TRN-1" in pt["rule"]
+    assert any("OD-TRN-1" in q and "validat" in q for q in T.CFG["open_questions"])
+
+
+def test_audit_mb02_durations_are_seconds():
+    """MB-02: no frame-count parameter; hold, shot-closing, release-slack and lane-sample counts come from seconds."""
+    for it in T.CFG["items"]:
+        for nm, pv in (it.get("params") or {}).items():
+            assert not str(pv.get("unit", "")).startswith("frames") and not nm.endswith("_frames"), (it["id"], nm)
+    pc = T.PARAMS["possession_change"]
+    if DT == 1001 / 30000:
+        assert (mv.frames(pc["hold_min_s"]), mv.frames(pc["shot_closing_s"]), mv.frames(T.PARAMS["throw_in"]["oob_release_slack_s"]),
+                mv.frames(T.PARAMS["wing_lane_run"]["min_lane_s"])) == (3, 3, 2, 10)
+        assert (T.W_SHORT, T.W_HALF, T.W_SNAP, T.W_POS, T.W_RMEAN) == (3, 2, 5, 4, 7)
+    assert T.PARAMS["middle_lane_run"]["min_lane_s"] == T.PARAMS["wing_lane_run"]["min_lane_s"]
+    head = (ROOT / "config" / "movement_grammar" / "transition.yaml").read_text().split("\nitems:")[0]
+    assert "MP-02" in head and "named_spots 0.3.2" not in head  # MB-14: no stale dictionary pin
+
+
+def test_audit_mb08_no_second_band_scheme():
+    """MB-08: speed bands are the kinematics family's; this family defines none and names its reference speed."""
+    fk = yaml_items("transition")["family_kinematics"]
+    assert "v_rel, speed_band" not in fk["outputs"] and "dwell >= 0.33 s." not in fk["rule"]
+    assert "kinematics.kin_speed_bands" in fk["rule"] and "kin_vref" in fk["rule"] and "v_peak" in fk["rule"]
+    src = (ROOT / "tools" / "specgen" / "movement" / "detectors" / "transition.py").read_text()
+    assert "speed_band" not in src
+    concepts = mv.load_ownership(refresh=True)["doc"]["concepts"]
+    assert concepts["speed_bands"]["owner"] == "kinematics.kin_speed_bands"
+    assert "v_peak" in concepts["reference_speed"]["precedence"] and "v_ref" in concepts["reference_speed"]["precedence"]
+
+
+# MB-11: expected onsets that do not come from the detector. (a) SCRIPTED_ONSETS: computed in the test from the
+# noise-free scripted path and the item's own YAML numbers. (b) T0_TABLE: every positive of this file with its
+# expected t0 as a number ('scripted' = written from the scenario script; 'oracle' = the sigma_p 0.1 run of 11 Nov
+# 2026, frozen here so that a later change of an onset definition fails instead of moving the expectation with it) and
+# the number of seeds (base, +100, +200) on which the event is found within TOL at conf >= 0.5, at sigma_p 0.3 and 0.5.
+def _truth(name):
+    a, b_, d, s = SCENARIOS[name]
+    truth, _ = sim.scenario({"actors": {k: {"team": tm, "wp": wp} for k, (tm, wp) in a.items()}}, d, SIGMA, s)
+    return truth
+
+
+def _wvel(x, w_s):
+    """Window velocity of a true coordinate: (x(t + W/2) - x(t - W/2)) / W (conventions.window_speed)."""
+    h = mv.frames(w_s) // 2
+    out = np.full(len(x), np.nan)
+    out[h : len(x) - h] = (x[2 * h :] - x[: len(x) - 2 * h]) / (2 * h * DT)
+    return out
+
+
+def _first(mask, after_s=0.0):
+    lo = mv.frames(after_s)
+    idx = np.flatnonzero(mask[lo:])
+    assert len(idx), "the scripted path never meets the onset condition"
+    return (lo + int(idx[0])) * DT
+
+
+def _onset_vy(name, actor, thr, after_s=0.5, sign=-1):
+    vy = _wvel(_truth(name)[actor][1], T.VS)
+    return _first(sign * vy >= sign * thr, after_s)
+
+
+def _onset_retreat(name, actor):
+    x, y = _truth(name)[actor]
+    return _first(-_wvel(np.hypot(x, y), T.VS) >= T.PARAMS["retreat"]["onset_mps"], 1.0)
+
+
+def _onset_cross_half(name, actor):
+    return _first(_truth(name)[actor][1] <= T.HALF_Y, 0.5)
+
+
+def _onset_protect_rim(name, actor, t0_poss=2.0):
+    x, y = _truth(name)[actor]
+    r, p = np.hypot(x, y), T.PARAMS["protect_rim"]
+    far = np.maximum.accumulate((np.arange(len(r)) >= mv.frames(t0_poss)) & (r > p["from_r_m"]))
+    return _first((r <= p["arrive_r_m"]) & far, t0_poss)
+
+
+UP = T.PARAMS["upcourt_run"]["enter_vy_mps"]
+SCRIPTED_ONSETS = [
+    ("upcourt_run", "break", "upcourt_run", {"runner": "o4"}, lambda: _onset_vy("break", "o4", UP)),
+    ("upcourt_run", "break", "upcourt_run", {"runner": "o2"}, lambda: _onset_vy("break", "o2", UP)),
+    ("rim_run", "break", "rim_run", {"runner": "o4"}, lambda: _onset_vy("break", "o4", UP)),
+    ("middle_lane_run", "break", "middle_lane_run", {"runner": "o4"}, lambda: _onset_vy("break", "o4", UP)),
+    ("wing_lane_run", "break", "wing_lane_run", {"runner": "o2"}, lambda: _onset_vy("break", "o2", UP)),
+    ("wing_lane_run", "break", "wing_lane_run", {"runner": "o3"}, lambda: _onset_vy("break", "o3", UP)),
+    ("leak_out", "leak", "leak_out", {"runner": "o3"},
+     lambda: _onset_vy("leak", "o3", T.PARAMS["leak_out"]["enter_vy_mps"], 0.0)),
+    ("ft_release_runner", "ft", "ft_release_runner", {"runner": "d5"},
+     lambda: _onset_vy("ft", "d5", T.PARAMS["ft_release_runner"]["run_vy_mps"], 0.0, sign=1)),
+    ("retreat", "break", "retreat", {"player": "d3"}, lambda: _onset_retreat("break", "d3")),
+    ("retreat", "break", "retreat", {"player": "d1"}, lambda: _onset_retreat("break", "d1")),
+    ("protect_rim", "break", "protect_rim", {"defender": "d2"}, lambda: _onset_protect_rim("break", "d2")),
+    ("trailer", "break", "trailer", {"trailer": "o5"}, lambda: _onset_cross_half("break", "o5")),
+    ("trailer", "dragpop", "trailer", {"trailer": "o5"}, lambda: _onset_cross_half("dragpop", "o5")),
+    ("trailer", "drag", "trailer", {"trailer": "o4"}, lambda: _onset_cross_half("drag", "o4")),
+]
+
+
+@functools.lru_cache(maxsize=None)
+def _mb11_scene(name, seed, sigma):
+    a, b_, d, _ = SCENARIOS[name]
+    return build(a, b_, d, seed, sigma=sigma)
+
+
+@functools.lru_cache(maxsize=None)
+def _mb11_run(det, name, seed, sigma):
+    return tuple(T.DETECTORS[det](_mb11_scene(name, seed, sigma)))
+
+
+def _hits(det, name, kind, actors, t0, sigma):
+    s = SCENARIOS[name][3]
+    return sum(any(abs(e.t0 * DT - t0) <= TOL and e.conf >= 0.5 for e in match(_mb11_run(det, name, seed, sigma), kind, actors))
+               for seed in (s, s + 100, s + 200))
+
+
+@pytest.mark.parametrize("row", SCRIPTED_ONSETS, ids=lambda r: f"{r[0]}-{r[1]}-{'-'.join(r[3].values())}")
+def test_audit_mb11_onset_against_the_scripted_path(row):
+    """MB-11: the expected onset comes from the scripted, noise-free path and the item's YAML numbers (window velocity
+    crossing, half-court crossing, arrival radius), not from a run of the detector. The detector must find the event
+    within TOL of it on at least two of three seeds at sigma_p 0.3 and at 0.5 (13 of the 14 rows: three of three at
+    0.3; the exact floors are in T0_TABLE). A wrong onset definition, or a bias shared by every noisy run, fails
+    here; before, 61 of 102 checks compared the detector with itself."""
+    det, name, kind, actors, truth_t0 = row
+    t0 = truth_t0()
+    assert _hits(det, name, kind, actors, t0, 0.3) >= 2, (det, name, t0)
+    assert _hits(det, name, kind, actors, t0, 0.5) >= 2, (det, name, t0)
+    check(det, name, kind, actors, t0)  # and the base scenario of the family, against the same truth
+
+
+T0_TABLE = [
+    ('possession_change', 'break', 'possession_change', {'gainer': 'o5', 'loser': 'd1'}, 2.0, 'scripted', 3, 3),
+    ('possession_change', 'leak', 'possession_change', {'gainer': 'o1', 'loser': 'd1'}, 2.0, 'scripted', 3, 3),
+    ('possession_change', 'made', 'possession_change', {'gainer': 'o5'}, 3.5, 'scripted', 3, 3),
+    ('transition_phase', 'break', 'transition', {'gainer': 'o5'}, 2.0, 'scripted', 3, 3),
+    ('early_offense_window', 'break', 'early_offense', {'gainer': 'o5'}, 5.873, 'oracle', 3, 3),
+    ('numbers_advantage', 'tandem', 'numbers_advantage', {'gainer': 'o1'}, 3.27, 'oracle', 3, 3),
+    ('throw_in', 'made', 'throw_in', {'thrower': 'o5', 'receiver': 'o1'}, 3.1, 'scripted', 3, 2),
+    ('throw_in', 'blob', 'throw_in', {'thrower': 'o5', 'receiver': 'o1'}, 3.2, 'scripted', 3, 3),
+    ('upcourt_run', 'break', 'upcourt_run', {'runner': 'o4'}, 3.136, 'oracle', 3, 3),
+    ('upcourt_run', 'break', 'upcourt_run', {'runner': 'o2'}, 3.303, 'oracle', 3, 3),
+    ('rim_run', 'break', 'rim_run', {'runner': 'o4'}, 3.136, 'oracle', 3, 3),
+    ('wing_lane_run', 'break', 'wing_lane_run', {'runner': 'o2'}, 3.303, 'oracle', 3, 3),
+    ('wing_lane_run', 'break', 'wing_lane_run', {'runner': 'o3'}, 3.437, 'oracle', 3, 3),
+    ('corner_fill', 'break', 'corner_fill', {'runner': 'o2'}, 6.106, 'oracle', 3, 3),
+    ('middle_lane_run', 'break', 'middle_lane_run', {'runner': 'o4'}, 3.136, 'oracle', 3, 3),
+    ('leak_out', 'leak', 'leak_out', {'runner': 'o3'}, 1.668, 'oracle', 3, 3),
+    ('trailer', 'break', 'trailer', {'trailer': 'o5'}, 6.34, 'oracle', 3, 3),
+    ('outlet_release', 'break', 'outlet_release', {'receiver': 'o1', 'rebounder': 'o5'}, 1.535, 'oracle', 3, 3),
+    ('push', 'break', 'push', {'handler': 'o1'}, 3.67, 'oracle', 3, 3),
+    ('diagonal_dribble', 'pitch', 'diagonal_dribble', {'handler': 'o1'}, 3.303, 'oracle', 3, 3),
+    ('pull_back', 'pull', 'pull_back', {'handler': 'o1'}, 6.139, 'oracle', 3, 3),
+    ('retreat', 'break', 'retreat', {'player': 'd3'}, 1.668, 'oracle', 3, 3),
+    ('retreat', 'break', 'retreat', {'player': 'd1'}, 2.035, 'oracle', 3, 3),
+    ('shot_rebound_decision', 'break', 'shot_rebound_decision', {'player': 'd2', 'shooter': 'd1'}, 1.0, 'scripted', 3, 3),
+    ('shot_rebound_decision', 'break', 'shot_rebound_decision', {'player': 'd3'}, 1.0, 'scripted', 3, 3),
+    ('safety', 'break', 'safety', {'player': 'd3', 'shooter': 'd1'}, 2.0, 'scripted', 3, 3),
+    ('protect_rim', 'break', 'protect_rim', {'defender': 'd2'}, 6.306, 'oracle', 3, 3),
+    ('inbounder_step_in', 'made', 'inbounder_step_in', {'thrower': 'o5'}, 3.737, 'oracle', 3, 2),
+    ('inbounder_step_in', 'blob', 'inbounder_step_in', {'thrower': 'o5'}, 3.47, 'oracle', 3, 3),
+    ('run_endline', 'made', 'run_endline', {'thrower': 'o5'}, 2.035, 'oracle', 3, 2),
+    ('inbound_get_open', 'blob', 'inbound_get_open', {'player': 'o1', 'thrower': 'o5'}, 2.269, 'oracle', 3, 3),
+    ('inbound_get_open', 'slob', 'inbound_get_open', {'player': 'o2'}, 1.468, 'oracle', 3, 2),
+    ('ft_lane_entry', 'ft', 'ft_lane_entry', {'player': 'o2', 'shooter': 'o1'}, 2.436, 'oracle', 3, 3),
+    ('ft_release_runner', 'ft', 'ft_release_runner', {'runner': 'd5'}, 2.769, 'oracle', 3, 3),
+    ('press_flash_middle', 'press', 'press_flash_middle', {'player': 'o3'}, 4.338, 'oracle', 3, 3),
+    ('sideline_release', 'press', 'sideline_release', {'player': 'o4'}, 2.4, 'scripted', 3, 3),
+    ('press_safety', 'pressb', 'press_safety', {'player': 'o5'}, 2.369, 'oracle', 3, 2),
+    ('build_wall', 'wall', 'build_wall', {}, 4.972, 'oracle', 3, 3),
+    ('sink_to_paint', 'wall', 'sink_to_paint', {}, 1.201, 'oracle', 3, 3),
+    ('outlet_pass', 'break', 'outlet_pass', {'rebounder': 'o5', 'receiver': 'o1'}, 2.6, 'scripted', 3, 3),
+    ('outlet_pass', 'slow', 'dribble_out', {'rebounder': 'o5'}, 2.0, 'scripted', 3, 3),
+    ('hit_ahead', 'leak', 'hit_ahead', {'passer': 'o1', 'receiver': 'o3'}, 2.6, 'scripted', 3, 3),
+    ('trn_drag_screen', 'drag1', 'trn_drag_screen', {'handler': 'o1', 'screener': 'o5'}, 6.24, 'oracle', 3, 1),
+    ('trn_double_drag', 'drag', 'trn_double_drag', {'handler': 'o1'}, 5.739, 'oracle', 3, 1),
+    ('trailer_pitch_back', 'pitch', 'trailer_pitch_back', {'passer': 'o1', 'trailer': 'o5'}, 7.4, 'scripted', 3, 3),
+    ('rim_runner_hit', 'break', 'rim_runner_hit', {'passer': 'o1', 'runner': 'o4'}, 7.0, 'scripted', 3, 2),
+    ('stop_ball', 'wall', 'stop_ball', {'handler': 'o1', 'defender': 'd2'}, 6.874, 'oracle', 3, 3),
+    ('jam_rebounder', 'jam', 'jam_rebounder', {'rebounder': 'o5', 'defender': 'd2'}, 2.0, 'scripted', 1, 0),
+    ('transition_matched', 'wall', 'transition_matched', {'gainer': 'o1'}, 8.775, 'oracle', 3, 3),
+    ('tandem_stack', 'tandem', 'tandem_stack', {'top': 'd1', 'bottom': 'd2'}, 3.27, 'oracle', 3, 3),
+    ('run_out', 'leak', 'run_out', {'handler': 'o3'}, 3.103, 'oracle', 3, 2),
+    ('screen_the_inbounder', 'blob', 'screen_the_inbounder', {'inbounder': 'o5', 'screener': 'o3'}, 3.67, 'oracle', 3, 1),
+    ('press_trap', 'press', 'press_trap', {'handler': 'o1'}, 2.903, 'oracle', 2, 1),
+    ('trap_breaker_pass', 'press', 'trap_breaker_pass', {'passer': 'o1', 'receiver': 'o5'}, 4.6, 'scripted', 2, 0),
+    ('press_reversal', 'press', 'press_reversal', {'passer': 'o1', 'receiver': 'o5'}, 4.6, 'scripted', 3, 2),
+    ('home_run_inbound', 'homerun', 'home_run_inbound', {'thrower': 'o5', 'receiver': 'o3'}, 5.0, 'scripted', 3, 3),
+    ('ft_box_out', 'ft', 'ft_box_out', {'defender': 'd1', 'attacker': 'o2'}, 2.169, 'oracle', 3, 3),
+    ('tag_and_recover', 'leak', 'tag_and_recover', {'defender': 'd4', 'leaker': 'o3'}, 2.069, 'oracle', 3, 3),
+    ('primary_break', 'break', 'primary_break', {'gainer': 'o5', 'shooter': 'o4'}, 2.0, 'scripted', 3, 3),
+    ('secondary_break', 'drag1', 'secondary_break', {'gainer': 'o5'}, 6.24, 'oracle', 3, 1),
+    ('early_offense_sequence', 'break', 'early_offense_sequence', {'gainer': 'o5'}, 2.0, 'scripted', 3, 3),
+    ('push_after_make', 'made', 'push_after_make', {'inbounder': 'o5', 'receiver': 'o1'}, 1.5, 'scripted', 3, 3),
+    ('passed_up_break', 'held', 'passed_up_break', {'gainer': 'o1'}, 2.035, 'oracle', 3, 2),
+    ('defensive_transition_scheme', 'break', 'defensive_transition_scheme', {'shooter': 'd1'}, 1.0, 'scripted', 3, 3),
+    ('press_active', 'press', 'press_active', {}, 0.501, 'oracle', 3, 3),
+    ('press_fall_back', 'pressb', 'press_fall_back', {}, 6.106, 'oracle', 3, 3),
+    ('press_break_alignment', 'press', 'press_break_alignment', {'thrower': 'o5'}, 0.5, 'scripted', 3, 3),
+    ('blob_alignment', 'blob', 'blob_alignment', {'thrower': 'o5'}, 0.5, 'scripted', 3, 3),
+    ('blob_alignment', 'blobstack', 'blob_alignment', {'thrower': 'o5'}, 0.5, 'scripted', 3, 3),
+    ('slob_alignment', 'slob', 'slob_alignment', {'thrower': 'o5'}, 0.5, 'scripted', 3, 3),
+    ('ft_alignment', 'ft', 'ft_alignment', {'shooter': 'o1'}, 2.0, 'scripted', 3, 3),
+    ('possession_change', 'netcatch', 'possession_change', {'gainer': 'o5', 'loser': 'd1'}, 3.45, 'scripted', 3, 3),
+    ('throw_in', 'netcatch', 'throw_in', {'thrower': 'o5', 'receiver': 'o1'}, 3.0, 'scripted', 3, 2),
+    ('run_endline', 'netcatch', 'run_endline', {'thrower': 'o5'}, 1.668, 'oracle', 3, 2),
+    ('push_after_make', 'netcatch', 'push_after_make', {'inbounder': 'o5', 'receiver': 'o1'}, 1.368, 'oracle', 3, 3),
+    ('inbounder_step_in', 'netcatch', 'inbounder_step_in', {'thrower': 'o5'}, 3.47, 'oracle', 3, 3),
+    ('outlet_pass', 'dragpop', 'outlet_pass', {'rebounder': 'o5', 'receiver': 'o1'}, 2.6, 'scripted', 3, 2),
+    ('possession_change', 'rimreb', 'possession_change', {'gainer': 'o5', 'loser': 'd2'}, 1.85, 'scripted', 3, 3),
+    ('outlet_pass', 'rimreb', 'outlet_pass', {'rebounder': 'o5', 'receiver': 'o1'}, 2.3, 'scripted', 3, 3),
+    ('ft_alignment', 'ftearly', 'ft_alignment', {'shooter': 'o1'}, 2.0, 'scripted', 3, 3),
+    ('ft_box_out', 'ftearly', 'ft_box_out', {'defender': 'd1', 'attacker': 'o2'}, 2.135, 'oracle', 3, 3),
+    ('run_out', 'lateshot', 'run_out', {'handler': 'o1'}, 1.602, 'oracle', 3, 3),
+    ('pull_back', 'lateshot', 'pull_back', {'handler': 'o1'}, 7.708, 'oracle', 3, 3),
+    ('pull_back', 'passedup', 'pull_back', {'handler': 'o1'}, 7.274, 'oracle', 3, 3),
+    ('passed_up_break', 'passedup', 'passed_up_break', {'gainer': 'o5'}, 7.274, 'oracle', 3, 3),
+    ('trailer', 'dragpop', 'trailer', {'trailer': 'o5'}, 5.305, 'oracle', 3, 3),
+    ('trailer', 'drag', 'trailer', {'trailer': 'o4'}, 4.771, 'oracle', 2, 2),
+    ('possession_change', 'wallsink', 'possession_change', {'gainer': 'o1', 'loser': 'd5'}, 0.95, 'scripted', 3, 2),
+    ('run_endline', 'oobpick', 'run_endline', {'thrower': 'o5'}, 2.45, 'scripted', 3, 2),
+    ('throw_in', 'oobpick', 'throw_in', {'thrower': 'o5', 'receiver': 'o1'}, 3.25, 'scripted', 3, 2),
+    ('throw_in', 'made', 'throw_in', {'thrower': 'o5'}, 3.1, 'scripted', 3, 2),
+    ('throw_in', 'blob', 'throw_in', {'thrower': 'o5'}, 3.2, 'scripted', 3, 3),
+    ('passed_up_break', 'failed', 'passed_up_break', {'gainer': 'o1'}, 2.035, 'oracle', 3, 3),
+    ('ft_lane_entry', 'ftearly', 'ft_lane_entry', {'player': 'd1'}, 2.002, 'oracle', 3, 2),
+]
+
+
+@pytest.mark.parametrize("row", T0_TABLE, ids=lambda r: f"{r[0]}-{r[1]}-{'-'.join(map(str, r[3].values()))}")
+def test_audit_mb11_onsets_hold_on_three_seeds_at_two_noise_tiers(row):
+    """MB-11: every positive against a fixed expected t0 on three seeds at sigma_p 0.3 and 0.5; the measured hit counts
+    of 11 Nov 2026 are the floor (94 positives: 91 found on 3 of 3 seeds at 0.3; 69 on 3 of 3 at 0.5)."""
+    det, name, kind, actors, t0, _, need03, need05 = row
+    assert _hits(det, name, kind, actors, t0, 0.3) >= need03, (det, name)
+    assert _hits(det, name, kind, actors, t0, 0.5) >= need05, (det, name)
+
+
+def test_audit_mb11_table_covers_every_positive_and_scripted_rows_agree():
+    assert len(T0_TABLE) >= 90 and sum(r[6] == 3 for r in T0_TABLE) >= 85
+    frozen = {(r[0], r[1], tuple(sorted(r[3].items()))): r[4] for r in T0_TABLE}
+    for det, name, kind, actors, truth_t0 in SCRIPTED_ONSETS:
+        # the frozen sigma 0.1 onset and the independent scripted onset agree to 0.1 s (measured: at most 0.07 s)
+        assert abs(frozen[(det, name, tuple(sorted(actors.items())))] - truth_t0()) <= 0.1, (det, name)
+
+
+
+def _mb09_scan():
+    """AST scan of transition.py: numeric literals in comparisons (other than 0, 1, -1 and numeric guards), and
+    window lengths written as frames(<literal>) / _dwell(<literal>)."""
+    import ast
+
+    tree = ast.parse((ROOT / "tools" / "specgen" / "movement" / "detectors" / "transition.py").read_text())
+
+    def num(n):
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, ast.USub):
+            v = num(n.operand)
+            return None if v is None else -v
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool):
+            return n.value
+        return None
+
+    cmp, win = [], []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Compare):
+            for c in [node.left] + node.comparators:
+                v = num(c)
+                if v is not None and v not in (0, 1, -1) and abs(v) > 1e-5:
+                    cmp.append((node.lineno, v))
+        elif isinstance(node, ast.Call) and getattr(node.func, "id", "") in ("frames", "_dwell"):
+            win += [(node.lineno, num(a)) for a in node.args if num(a) is not None]
+    return cmp, win
+
+
+def test_audit_mb09_no_literal_in_a_comparison():
+    """MB-09: the header says every numeric parameter is read from the YAML. No label is decided on a numeric literal
+    any more (61 literals in comparisons at 0.1.5). Window lengths still written as frames(<seconds>) are counted and
+    may only go down (transition.yaml open_questions)."""
+    cmp, win = _mb09_scan()
+    assert cmp == [], cmp
+    assert len(win) <= 48, len(win)
+    assert all(isinstance(v, float) and 0 < v <= 12.0 for _, v in win)  # seconds, never a frame count
+
+
+def test_audit_mb09_params_reach_the_rules():
+    """The former literals are params of their items and overrides reach the rule."""
+    P = T.PARAMS
+    assert (P["shot_rebound_decision"]["next_hold_max_s"], P["shot_rebound_decision"]["no_hold_window_s"],
+            P["shot_rebound_decision"]["min_window_s"]) == (3.0, 1.0, 0.5)
+    assert (P["trap_breaker_pass"]["over_top_dy_m"], P["trap_breaker_pass"]["middle_x_m"],
+            P["trap_breaker_pass"]["sideline_x_m"]) == (-8.0, 3.0, 5.0)
+    assert (P["inbound_get_open"]["basket_cut_r_m"], P["inbound_get_open"]["basket_cut_vr_mps"]) == (2.0, 2.5)
+    assert P["trailer_pitch_back"]["top_min_deg"] == 70.0 and P["blob_alignment"]["low_y_m"] == 1.5
+    assert P["middle_lane_run"]["mts_end_x_m"] == P["wing_lane_run"]["sideline_x_m"]
+    rule = yaml_items("transition")["shot_rebound_decision"]["rule"]
+    assert "next_hold_max_s" in rule and "min_window_s" in rule
+    sc = scene("break")
+    assert T.detect_shot_rebound_decision(sc) and T.detect_shot_rebound_decision(sc, min_window_s=99.0) == []
+    base = {e.attrs["label"] for e in T.detect_defensive_transition_scheme(sc)}
+    moved = {e.attrs["label"] for e in T.detect_defensive_transition_scheme(sc, everyone_back_max=-1)}
+    assert base and moved and base != moved
+    lo = T.detect_middle_lane_run(sc)
+    assert lo and T.detect_middle_lane_run(sc, min_lane_s=99.0) == []

@@ -1,0 +1,587 @@
+# Movement grammar: one owner per event kind and per item id across the eight families.
+# Every family file (kinematics, screens, cuts, ball_actions, bigs, defense, transition, composition) references this
+# file by its top-level key `ownership`. Reference code: tools/specgen/movement/mvlib.py (load_ownership, kind_owner,
+# family_event). Lint: tests/movement/test_ownership.py and the autouse check in tests/movement/conftest.py.
+file: ownership
+version: 0.1.2
+date: '2026-11-11'
+owner: Mac session (msu-colab) for Aldemir
+status: proposal under the build freeze
+scope: >-
+  Names, for every event kind emitted by a movement-grammar detector, the one owning family and the item (rule) that
+  defines it; lists the narrower variants other families keep under their own kind; lists the item ids that may repeat
+  across files; names the owner of each concept two families describe under different names; lists reserved tokens.
+families: [kinematics, screens, cuts, ball_actions, bigs, defense, transition, composition]
+rules:
+  one_owner: >-
+    A kind has exactly one entry under kinds, with one owner family and one item of that family. Only the owner's
+    detector module may emit the kind. A consumer that reads a kind reads the owner's events.
+  variants: >-
+    A family that keeps its own detector of something another family owns emits it under its own kind: the item's
+    own name when it has one (screener_set_state), else the owner kind with the family prefix (ba_, big_, cut_, def_,
+    trn_, scr_). The entry carries variant_of (the owner's kind) and differs; the family item carries variant_of
+    (owner family.item) and differs. A variant never names the possession, the play or a table column; the owner does.
+  same_as: >-
+    When a variant, a reader or a set-component token uses the same quantity as the owner, its param carries
+    same_as: <family>.<item>.<param> (or <family>.shared_params.<name>, or <repo path>#<dotted key>; a list for a
+    list-valued param, null for an element that is not locked; same_as_scale for a sign change). The number is
+    decided in the owner's file; the lint fails when the copy differs.
+  item_ids: >-
+    An item id is defined in one family file. The only ids that repeat are listed under family_rule_ids: per-family
+    rule items that emit nothing (address them as <family>.<id>).
+  reading_order: >-
+    Reference detectors of different families do not call each other. Until the build wires the event lattice
+    (audit MD-02), a variant is a marked proxy of the owner's event; at freeze exit the variants become readers of
+    the owner events (open_questions).
+  lint: >-
+    tests/movement/test_ownership.py fails when two families emit the same kind, when a detector module names a kind
+    the table gives to another family or to nobody, when an item id is defined twice without an entry here, when a
+    same_as number drifts, or when a reserved token is used with a second meaning. tests/movement/conftest.py fails
+    any movement test in which a detector builds an event of a kind not registered to its family (mvlib.family_event
+    records it; it never raises on real data unless MOVEMENT_OWNERSHIP_STRICT=1).
+principles:
+- 'P1 possession-change anchor: an event defined from the change of possession (t0_poss) belongs to the transition family, which derives that anchor from tracking: outlet_pass, rim_run, protect_rim, stop_ball, transition_matched.'
+- 'P2 one canonical screen detector (R-ST-17): a screen and every screen subtype belong to the screens family: ball_screen, screen_set, drag_screen, double_drag, stagger_screen, elevator_screen, spain_pnr, handoff_chain.'
+- 'P3 what the screener does after the screen belongs to the bigs family (screens.yaml said so; owner decision D3 of 25 Oct): screener_post_action and its labels, screen_frame (the post-action frame), post_seal.'
+- 'P4 what defenders do belongs to the defense family: matchup (the HMM run), box_out, the ball-screen and off-ball-screen coverage event classes (R-DF-16 bands; owner decision 11 Nov, keeper P4: event classes and per-frame dictionary labels are separate layers with distinct names). Exception by P1: the three transition-defence clocks.'
+- 'P5 ball events belong to ball_actions: touches and passes, post_up (owner decision 23 Oct: the canonical post-up is the Synergy-style post touch), isolation, the lob apex number, the rules token held_ball.'
+- 'P6 composition names windows and sets. Its set-component tokens name a component; the component record is the owner family''s event (concepts).'
+decided:
+  # The kinds and ids that were defined in two or three families before 11 Nov 2026, the owner, and the evidence used.
+  outlet_pass: {owner: transition.outlet_pass, variants: [ball_actions.ba_outlet_pass], audit: [MB-04], basis: 'transition_full: the outlet is the first PASS after a DREB by the rebounder, delay stored, no cap (the transition rule); that family owns the possession-change anchor. The ball_actions rule (its own rebound_control, <= 3.0 s, quick also 6-15 m) is the narrower pass-type label.'}
+  rim_run: {owner: transition.rim_run, variants: [cuts.cut_rim_run, bigs.big_rim_run], audit: [MO-05, MB-04], basis: 'canonical in transition, proposal in cuts and bigs. Path 18 m (transition and bigs; geometric minimum 18.95 m from r_own 4.0 to r 2.5) over 20 m (cuts): cuts now tests the owner path.'}
+  protect_rim: {owner: transition.protect_rim, variants: [defense.def_protect_rim], audit: [MD-04, MB-04], basis: 'named_spots transition_protect_rim: zone r <= 1.8, "the arrival clock t_rim uses r <= 1.5" (the transition rule). The 8.0 s window is the transition window; the defense 6.0 s had no source. The defense detector needs a supplied anchor and emits nothing on tracking alone.'}
+  stop_ball: {owner: transition.stop_ball, variants: [defense.def_stop_ball], audit: [MD-04, MB-04], basis: 'named_spots transition_stop_ball: "t_stop also needs handler speed < 3.0 m/s" (the transition rule requires the slow-down; the defense rule emitted at the pickup). Window as protect_rim.'}
+  transition_matched: {owner: transition.transition_matched, variants: [defense.def_transition_matched], audit: [MD-04, MB-04], basis: 'both were proposals with the same radii (2.5 / 1.5 m, 1.0 s; transition_full 2.3). By P1 the transition item owns it; it was named matchup, which collided with the HMM run, and took the unambiguous name.'}
+  matchup: {owner: defense.matchup, variants: [], audit: [MD-04, MB-04], basis: 'the HMM top-1 run (R-DF-01, canonical). The transition item that shared the name is transition_matched now.'}
+  drag_screen: {owner: screens.drag_screen, variants: [transition.trn_drag_screen], audit: [MB-04, MD-03], basis: 'R-ST-17: one canonical screen detector. The transition item is a contact test in the transition window with the screener role.'}
+  double_drag: {owner: screens.double_drag, variants: [transition.trn_double_drag], audit: [MB-04], basis: 'canonical in screens, proposal in transition. Spacing band 0.7-1.5 m (transition_full) with a 1.0 m soft tolerance (spacing is below 2 sigma of a pair distance) over the transition band (0.5, 1.75] m, whose edges had no source: the variant now reads the owner band.'}
+  screen_set: {owner: screens.screen_set, variants: [bigs.screener_set_state], audit: [MB-04], basis: 'the SET row is the screens family''s; the bigs set-state event takes its item name as kind.'}
+  ball_screen: {owner: screens.ball_screen, variants: [], audit: [MB-04, MD-01], basis: 'the defense rule item that shared the id is ball_screen_coverage_rule (a rule, no events).'}
+  screener_post_action: {owner: bigs.screener_post_action, variants: [screens.scr_post_action], audit: [MO-06, MB-04], basis: 'screens.yaml: the big-actions family owns the canonical definition; owner decision D3 (25 Oct): bigs fills screener_action_after. bigs V0: at r_s0 8.5 m and 2.5-3.0 m/s the fixed 2.0 s rule scores 0.00, the distance-scaled rule 0.95-1.00. deep_roll is the bigs flag (1.27 m); the screens 2.0 m flag is deep_roll_f54.'}
+  screen_frame: {owner: bigs.screen_frame, variants: [], audit: [MB-04], basis: 'the emitted kind is the post-action frame of bigs. The screens notation item that shared the id is screen_geometry_frame (a rule, no events).'}
+  post_seal: {owner: bigs.post_seal, variants: [ball_actions.ba_post_seal], audit: [MB-04], basis: 'bigs P/R at sigma_p 0.2 / 0.3 / 0.5: 1.00/1.00, 0.90/0.93, 0.71/0.68 (changes_loop2 B13); ball_actions recall 0.45 at 0.5 (changes_loop2). The ball_actions rule is the behind-only seal.'}
+  post_up: {owner: ball_actions.post_up, variants: [bigs.big_post_up], audit: [MB-04], basis: 'owner decision 23 Oct: canonical post-up = Synergy-style post touch, seal a separate label; the ball_actions item is that post touch (catch, handoff, rebound or loose-ball touch in the post with contact). The bigs item needs a pass reception and a slow catch.'}
+  box_out: {owner: defense.box_out, variants: [bigs.big_box_out], audit: [MB-04], basis: 'canonical XY detector on named_spots box_out_position (dictionary rule, owner decision 11 Nov); the bigs item is a pose-based stub that emits nothing.'}
+  under_no_cross: {owner: defense.xball_path, variants: [], audit: [MD-08], basis: 'under and no_cross are the X-ball path on a ball screen; the off-ball classes of defense.offball_screen_coverage are the kinds offball_under and offball_no_cross.'}
+measured_11nov:
+  # Real-data rates per 48 minutes of the owner and of each variant, after this change (3 SportVU games, 194 chunks,
+  # 6855 s, clean, sigma told 0.15, team_ends; realdata.py). They show how far a variant is from its owner; before
+  # the change the two numbers of a row were reported under one kind.
+  outlet_pass: {transition.outlet_pass: 23.5, ball_actions.ba_outlet_pass: 45.4}
+  rim_run: {transition.rim_run: 4.6, cuts.cut_rim_run: 3.8, bigs.big_rim_run: 14.3}
+  drag_screen: {screens.drag_screen: 1.7, transition.trn_drag_screen: 0.0}
+  post_seal: {bigs.post_seal: 28.6, ball_actions.ba_post_seal: 1.7}
+  post_up: {ball_actions.post_up: 23.9, bigs.big_post_up: 5.5}
+  screener_post_action: {bigs.screener_post_action: 68.5, screens.scr_post_action: 16.0}
+  screen_set: {screens.screen_set: 121.4, bigs.screener_set_state: 60.5}
+  transition_defence: {transition.protect_rim: 29.0, transition.stop_ball: 44.5, transition.transition_matched: 8.8, defense.def_variants: 'none: they need a supplied change-of-possession anchor'}
+kinds:
+  # Every kind a detector module emits: owner family and the item (rule) of that family that defines it.
+  # variant_of marks a narrower kind kept beside a kind another family owns (rules.variants).
+  # ---- kinematics (26 kinds)
+  accel_effort: {owner: kinematics, item: accel_effort}
+  backpedal: {owner: kinematics, item: backpedal}
+  brake: {owner: kinematics, item: brake}
+  burst: {owner: kinematics, item: burst}
+  cod: {owner: kinematics, item: cod}
+  crossover_run: {owner: kinematics, item: crossover_run}
+  curved_run: {owner: kinematics, item: curved_run}
+  decel_effort: {owner: kinematics, item: decel_effort}
+  defensive_slide: {owner: kinematics, item: defensive_slide}
+  forward_run: {owner: kinematics, item: forward_run}
+  hesitation: {owner: kinematics, item: hesitation}
+  high_speed: {owner: kinematics, item: high_speed}
+  hsr_effort: {owner: kinematics, item: hsr_effort}
+  jog: {owner: kinematics, item: jog}
+  jump: {owner: kinematics, item: jump}
+  landing: {owner: kinematics, item: landing}
+  peak_speed: {owner: kinematics, item: peak_speed}
+  plant_step: {owner: kinematics, item: plant_step}
+  run: {owner: kinematics, item: run}
+  sprint: {owner: kinematics, item: sprint}
+  sprint_effort: {owner: kinematics, item: sprint_effort}
+  stand: {owner: kinematics, item: stand}
+  start: {owner: kinematics, item: start}
+  stop: {owner: kinematics, item: stop}
+  stop_and_go: {owner: kinematics, item: stop_and_go}
+  walk: {owner: kinematics, item: walk}
+  # ---- screens (47 kinds)
+  back_screen: {owner: screens, item: back_screen}
+  ball_screen: {owner: screens, item: ball_screen}
+  ball_screen_coverage: {owner: screens, item: ball_screen_coverage}
+  blind_screen_hint: {owner: screens, item: blind_screen_hint}
+  cross_screen: {owner: screens, item: cross_screen}
+  dho: {owner: screens, item: dho}
+  dho_keep: {owner: screens, item: dho_keep}
+  double_ball_screen: {owner: screens, item: double_ball_screen}
+  double_drag: {owner: screens, item: double_drag}
+  double_screen: {owner: screens, item: double_screen}
+  down_screen: {owner: screens, item: down_screen}
+  drag_screen: {owner: screens, item: drag_screen}
+  elevator_screen: {owner: screens, item: elevator_screen}
+  fake_dho: {owner: screens, item: fake_dho}
+  fake_screen: {owner: screens, item: fake_screen}
+  flare_screen: {owner: screens, item: flare_screen}
+  flex_screen: {owner: screens, item: flex_screen}
+  flip_screen: {owner: screens, item: flip_screen}
+  ghost_screen: {owner: screens, item: ghost_screen}
+  hammer_screen: {owner: screens, item: hammer_screen}
+  handoff_chain: {owner: screens, item: handoff_chain}
+  high_ball_screen: {owner: screens, item: high_ball_screen}
+  iverson_screen: {owner: screens, item: iverson_screen}
+  moving_screen_hint: {owner: screens, item: moving_screen_hint}
+  off_ball_screen_coverage: {owner: screens, item: off_ball_screen_coverage}
+  off_ball_screen_other: {owner: screens, item: off_ball_screen_other}
+  pin_down: {owner: screens, item: pin_down}
+  ram_screen: {owner: screens, item: ram_screen}
+  re_screen: {owner: screens, item: re_screen}
+  rip_screen: {owner: screens, item: rip_screen}
+  scr_post_action: {owner: screens, item: scr_post_action, variant_of: screener_post_action, differs: "quick base-value view (first match of roll, short_roll, pop_arc, pop_mid in a fixed window) that fills ball_screen.post_action"}
+  screen: {owner: screens, item: screen}
+  screen_interaction: {owner: screens, item: screen_interaction}
+  screen_moment: {owner: screens, item: screen_moment}
+  screen_read: {owner: screens, item: screen_read}
+  screen_set: {owner: screens, item: screen_set}
+  screen_the_screener: {owner: screens, item: screen_the_screener}
+  shuffle_screen: {owner: screens, item: shuffle_screen}
+  side_ball_screen: {owner: screens, item: side_ball_screen}
+  slip_screen: {owner: screens, item: slip_screen}
+  spain_pnr: {owner: screens, item: spain_pnr}
+  stagger_screen: {owner: screens, item: stagger_screen}
+  step_up_screen: {owner: screens, item: step_up_screen}
+  ucla_screen: {owner: screens, item: ucla_screen}
+  veer_screen: {owner: screens, item: veer_screen}
+  wedge_screen: {owner: screens, item: wedge_screen}
+  zipper_screen: {owner: screens, item: zipper_screen}
+  # ---- cuts (48 kinds)
+  blind_pig: {owner: cuts, item: blind_pig}
+  cut: {owner: cuts, item: cut}
+  cut_45: {owner: cuts, item: cut_45}
+  cut_backdoor: {owner: cuts, item: cut_backdoor}
+  cut_banana: {owner: cuts, item: cut_banana}
+  cut_baseline_exit: {owner: cuts, item: cut_baseline_exit}
+  cut_basket: {owner: cuts, item: cut_basket}
+  cut_blade: {owner: cuts, item: cut_blade}
+  cut_chin: {owner: cuts, item: cut_chin}
+  cut_circle: {owner: cuts, item: cut_circle}
+  cut_cross_screen: {owner: cuts, item: cut_cross_screen}
+  cut_curl: {owner: cuts, item: cut_curl}
+  cut_dive: {owner: cuts, item: cut_dive}
+  cut_fade: {owner: cuts, item: cut_fade}
+  cut_flare: {owner: cuts, item: cut_flare}
+  cut_flash: {owner: cuts, item: cut_flash}
+  cut_flex: {owner: cuts, item: cut_flex}
+  cut_front: {owner: cuts, item: cut_front}
+  cut_hammer: {owner: cuts, item: cut_hammer}
+  cut_i: {owner: cuts, item: cut_i}
+  cut_iverson: {owner: cuts, item: cut_iverson}
+  cut_l: {owner: cuts, item: cut_l}
+  cut_laker: {owner: cuts, item: cut_laker}
+  cut_loop: {owner: cuts, item: cut_loop}
+  cut_pin_down: {owner: cuts, item: cut_pin_down}
+  cut_pop_out: {owner: cuts, item: cut_pop_out}
+  cut_rim_run: {owner: cuts, item: cut_rim_run, variant_of: rim_run, differs: "cuts-family path label that takes part in cu_precedence; t0 = the supplied possession t0; absolute 0.5 s peak speed"}
+  cut_rub: {owner: cuts, item: cut_rub}
+  cut_shallow: {owner: cuts, item: cut_shallow}
+  cut_shuffle: {owner: cuts, item: cut_shuffle}
+  cut_straight: {owner: cuts, item: cut_straight}
+  cut_thru: {owner: cuts, item: cut_thru}
+  cut_turnout: {owner: cuts, item: cut_turnout}
+  cut_ucla: {owner: cuts, item: cut_ucla}
+  cut_v: {owner: cuts, item: cut_v}
+  cut_veer: {owner: cuts, item: cut_veer}
+  cut_weak_baseline: {owner: cuts, item: cut_weak_baseline}
+  cut_zipper: {owner: cuts, item: cut_zipper}
+  drift: {owner: cuts, item: drift}
+  dunker_slide: {owner: cuts, item: dunker_slide}
+  fill: {owner: cuts, item: fill}
+  give_and_go: {owner: cuts, item: give_and_go}
+  lift: {owner: cuts, item: lift}
+  move: {owner: cuts, item: move}
+  relocate: {owner: cuts, item: relocate}
+  shake: {owner: cuts, item: shake}
+  sprint_to_corner: {owner: cuts, item: sprint_to_corner}
+  wiper: {owner: cuts, item: wiper}
+  # ---- ball_actions (37 kinds)
+  ba_outlet_pass: {owner: ball_actions, item: ba_outlet_pass, variant_of: outlet_pass, differs: "pass-type label from the ball_actions rebound_control, <= 3.0 s after it; outlet_quick also needs 6-15 m"}
+  ba_post_seal: {owner: ball_actions, item: ba_post_seal, variant_of: post_seal, differs: "behind-only seal (phi >= 135 deg), gate r <= 3.25 m, no held-state bridging; the seal entry_pass matches"}
+  ball_flight: {owner: ball_actions, item: ball_flight}
+  ball_reversal: {owner: ball_actions, item: ball_reversal}
+  catch: {owner: ball_actions, item: catch}
+  catch_and_shoot: {owner: ball_actions, item: catch_and_shoot}
+  contested_ball: {owner: ball_actions, item: contested_ball}
+  dribble_inferred: {owner: ball_actions, item: dribble_inferred}
+  dribble_reversal: {owner: ball_actions, item: dribble_reversal}
+  drive: {owner: ball_actions, item: drive}
+  drive_defender_reaction: {owner: ball_actions, item: drive_defender_reaction}
+  drive_depth: {owner: ball_actions, item: drive_depth}
+  drive_direction: {owner: ball_actions, item: drive_direction}
+  drive_outcome: {owner: ball_actions, item: drive_outcome}
+  dump_off: {owner: ball_actions, item: dump_off}
+  entry_pass: {owner: ball_actions, item: entry_pass}
+  held_jumper: {owner: ball_actions, item: held_jumper}
+  hockey_assist: {owner: ball_actions, item: hockey_assist}
+  isolation: {owner: ball_actions, item: isolation}
+  kick_out: {owner: ball_actions, item: kick_out}
+  live_ball_turnover: {owner: ball_actions, item: live_ball_turnover}
+  lob_pass: {owner: ball_actions, item: lob_pass}
+  loose_ball: {owner: ball_actions, item: loose_ball}
+  paint_touch: {owner: ball_actions, item: paint_touch}
+  pass: {owner: ball_actions, item: pass}
+  pass_incomplete: {owner: ball_actions, item: pass_incomplete}
+  post_up: {owner: ball_actions, item: post_up}
+  potential_assist: {owner: ball_actions, item: potential_assist}
+  pull_up: {owner: ball_actions, item: pull_up}
+  rebound: {owner: ball_actions, item: rebound_control}
+  release: {owner: ball_actions, item: release}
+  shot_release: {owner: ball_actions, item: shot_release}
+  skip_pass: {owner: ball_actions, item: skip_pass}
+  swing_pass: {owner: ball_actions, item: swing_pass}
+  team_possession: {owner: ball_actions, item: team_possession}
+  touch: {owner: ball_actions, item: touch}
+  turnover_abstention: {owner: ball_actions, item: turnover_abstention}
+  # ---- bigs (29 kinds)
+  behind_def: {owner: bigs, item: behind_def}
+  big_post_up: {owner: bigs, item: big_post_up, variant_of: post_up, differs: "own gates: pass reception only, slow catch, no rim visit, r 1.27-4.5 m, defender within 1.5 m, hold >= 0.5 s; adds the subtype"}
+  big_rim_run: {owner: bigs, item: big_rim_run, variant_of: rim_run, differs: "first big down: listed bigs only, net -dy, best 1.5 s window against the player's own v_peak"}
+  crash: {owner: bigs, item: crash}
+  dive: {owner: bigs, item: dive}
+  duck_in: {owner: bigs, item: duck_in}
+  dunker_relocation: {owner: bigs, item: dunker_relocation}
+  ghost: {owner: bigs, item: ghost}
+  high_low: {owner: bigs, item: high_low}
+  id_swap_risk: {owner: bigs, item: id_swap_risk}
+  lob_catch_proxy: {owner: bigs, item: lob_catch_proxy}
+  move_to_screen: {owner: bigs, item: move_to_screen}
+  offensive_rebound_crash: {owner: bigs, item: offensive_rebound_crash}
+  pop_arc: {owner: bigs, item: pop_arc}
+  pop_mid: {owner: bigs, item: pop_mid}
+  post_seal: {owner: bigs, item: post_seal}
+  replace: {owner: bigs, item: replace}
+  roll: {owner: bigs, item: roll}
+  roll_and_replace: {owner: bigs, item: roll_and_replace}
+  roll_into_post: {owner: bigs, item: roll_into_post}
+  screen_frame: {owner: bigs, item: screen_frame}
+  screener_post_action: {owner: bigs, item: screener_post_action}
+  screener_set_state: {owner: bigs, item: screener_set_state, variant_of: screen_set, differs: "the screener's set run at an input screen (dwell, quick / slow set); the SET row itself is the screens family's"}
+  seal: {owner: bigs, item: seal}
+  short_roll: {owner: bigs, item: short_roll}
+  short_roll_playmaking: {owner: bigs, item: short_roll_playmaking}
+  slip: {owner: bigs, item: slip}
+  slip_to_arc: {owner: bigs, item: slip_to_arc}
+  spain_pop: {owner: bigs, item: spain_pop}
+  # ---- defense (63 kinds)
+  at_level: {owner: defense, item: drop_coverage}
+  back_pressure: {owner: defense, item: back_pressure}
+  beaten: {owner: defense, item: beaten}
+  blitz: {owner: defense, item: blitz}
+  box_out: {owner: defense, item: box_out}
+  closeout: {owner: defense, item: closeout}
+  closeout_choppy: {owner: defense, item: closeout_profile}
+  closeout_fly_by: {owner: defense, item: closeout_fly_by}
+  closeout_hard: {owner: defense, item: closeout_length}
+  closeout_mixed: {owner: defense, item: closeout_profile}
+  closeout_short: {owner: defense, item: closeout_length}
+  closeout_sprint_stop: {owner: defense, item: closeout_profile}
+  closeout_standard: {owner: defense, item: closeout_length}
+  contain: {owner: defense, item: contain}
+  def_backpedal: {owner: defense, item: def_locomotion}
+  def_forward: {owner: defense, item: def_locomotion}
+  def_lateral: {owner: defense, item: def_locomotion}
+  def_protect_rim: {owner: defense, item: def_protect_rim, variant_of: protect_rim, differs: "zone-entry clock (named_spots zone r <= 1.8) on a supplied change-of-possession anchor; the owner is the arrival clock (r <= 1.5)"}
+  def_stop_ball: {owner: defense, item: def_stop_ball, variant_of: stop_ball, differs: "the pickup on a supplied anchor, emitted whether or not the handler slows (stopped as a probability); no open-court gate"}
+  def_transition_matched: {owner: defense, item: def_transition_matched, variant_of: transition_matched, differs: "same matched test on a supplied anchor, without the assignment and cross-match outputs"}
+  deny: {owner: defense, item: deny}
+  dig: {owner: defense, item: dig}
+  drop_deep: {owner: defense, item: drop_coverage}
+  drop_high: {owner: defense, item: drop_coverage}
+  drop_standard: {owner: defense, item: drop_coverage}
+  face_guard: {owner: defense, item: face_guard}
+  flat: {owner: defense, item: drop_coverage}
+  get_back: {owner: defense, item: get_back}
+  guard_two: {owner: defense, item: guard_two}
+  hard_hedge: {owner: defense, item: show}
+  help_and_recover: {owner: defense, item: help_and_recover}
+  ice: {owner: defense, item: ice}
+  jump_to_ball: {owner: defense, item: jump_to_ball}
+  lob_protection: {owner: defense, item: lob_protection}
+  matchup: {owner: defense, item: matchup}
+  minor_excursion: {owner: defense, item: minor_excursion}
+  no_cross: {owner: defense, item: xball_path}
+  offball_no_cross: {owner: defense, item: offball_screen_coverage}
+  offball_under: {owner: defense, item: offball_screen_coverage}
+  over: {owner: defense, item: xball_path}
+  post_behind: {owner: defense, item: post_position}
+  post_double: {owner: defense, item: post_double}
+  post_front: {owner: defense, item: post_position}
+  post_three_quarter_high: {owner: defense, item: post_position}
+  post_three_quarter_low: {owner: defense, item: post_position}
+  press_pickup: {owner: defense, item: press_pickup}
+  recover: {owner: defense, item: recover}
+  rotate: {owner: defense, item: rotate}
+  safety_back: {owner: defense, item: safety_back}
+  set_def: {owner: defense, item: set_def}
+  sink: {owner: defense, item: sink}
+  sink_and_fill: {owner: defense, item: sink_and_fill}
+  soft_show: {owner: defense, item: show}
+  step_release: {owner: defense, item: step_release}
+  stunt: {owner: defense, item: stunt}
+  switch: {owner: defense, item: switch}
+  tag: {owner: defense, item: tag}
+  through: {owner: defense, item: xball_path}
+  top_lock: {owner: defense, item: offball_screen_coverage}
+  trail: {owner: defense, item: offball_screen_coverage}
+  trap: {owner: defense, item: trap}
+  under: {owner: defense, item: xball_path}
+  x_out: {owner: defense, item: x_out}
+  # ---- transition (61 kinds)
+  blob_alignment: {owner: transition, item: blob_alignment}
+  build_wall: {owner: transition, item: build_wall}
+  corner_fill: {owner: transition, item: corner_fill}
+  defensive_transition_scheme: {owner: transition, item: defensive_transition_scheme}
+  diagonal_dribble: {owner: transition, item: diagonal_dribble}
+  dribble_out: {owner: transition, item: outlet_pass}
+  early_offense: {owner: transition, item: early_offense_window}
+  early_offense_sequence: {owner: transition, item: early_offense_sequence}
+  ft_alignment: {owner: transition, item: ft_alignment}
+  ft_box_out: {owner: transition, item: ft_box_out}
+  ft_lane_entry: {owner: transition, item: ft_lane_entry}
+  ft_release_runner: {owner: transition, item: ft_release_runner}
+  hit_ahead: {owner: transition, item: hit_ahead}
+  home_run_inbound: {owner: transition, item: home_run_inbound}
+  inbound_get_open: {owner: transition, item: inbound_get_open}
+  inbounder_step_in: {owner: transition, item: inbounder_step_in}
+  jam_rebounder: {owner: transition, item: jam_rebounder}
+  leak_out: {owner: transition, item: leak_out}
+  middle_lane_run: {owner: transition, item: middle_lane_run}
+  numbers_advantage: {owner: transition, item: numbers_advantage}
+  outlet_pass: {owner: transition, item: outlet_pass}
+  outlet_release: {owner: transition, item: outlet_release}
+  passed_up_break: {owner: transition, item: passed_up_break}
+  possession_change: {owner: transition, item: possession_change}
+  press_active: {owner: transition, item: press_active}
+  press_break_alignment: {owner: transition, item: press_break_alignment}
+  press_fall_back: {owner: transition, item: press_fall_back}
+  press_flash_middle: {owner: transition, item: press_flash_middle}
+  press_reversal: {owner: transition, item: press_reversal}
+  press_safety: {owner: transition, item: press_safety}
+  press_trap: {owner: transition, item: press_trap}
+  primary_break: {owner: transition, item: primary_break}
+  protect_rim: {owner: transition, item: protect_rim}
+  pull_back: {owner: transition, item: pull_back}
+  push: {owner: transition, item: push}
+  push_after_make: {owner: transition, item: push_after_make}
+  retreat: {owner: transition, item: retreat}
+  rim_run: {owner: transition, item: rim_run}
+  rim_runner_hit: {owner: transition, item: rim_runner_hit}
+  run_endline: {owner: transition, item: run_endline}
+  run_out: {owner: transition, item: run_out}
+  safety: {owner: transition, item: safety}
+  screen_the_inbounder: {owner: transition, item: screen_the_inbounder}
+  secondary_break: {owner: transition, item: secondary_break}
+  shot_rebound_decision: {owner: transition, item: shot_rebound_decision}
+  sideline_release: {owner: transition, item: sideline_release}
+  sink_to_paint: {owner: transition, item: sink_to_paint}
+  slob_alignment: {owner: transition, item: slob_alignment}
+  stop_ball: {owner: transition, item: stop_ball}
+  tag_and_recover: {owner: transition, item: tag_and_recover}
+  tandem_stack: {owner: transition, item: tandem_stack}
+  throw_in: {owner: transition, item: throw_in}
+  trailer: {owner: transition, item: trailer}
+  trailer_pitch_back: {owner: transition, item: trailer_pitch_back}
+  transition: {owner: transition, item: transition_phase}
+  transition_matched: {owner: transition, item: transition_matched}
+  trap_breaker_pass: {owner: transition, item: trap_breaker_pass}
+  trn_double_drag: {owner: transition, item: trn_double_drag, variant_of: double_drag, differs: "two trn_drag_screen contacts; the spacing band and timing are the owner's"}
+  trn_drag_screen: {owner: transition, item: trn_drag_screen, variant_of: drag_screen, differs: "contact test inside the transition window with the screener role; no screen-moment or usage test"}
+  upcourt_run: {owner: transition, item: upcourt_run}
+  wing_lane_run: {owner: transition, item: wing_lane_run}
+  # ---- composition (39 kinds)
+  CUT: {owner: composition, item: event_lattice}
+  DHO: {owner: composition, item: event_lattice}
+  DRIVE: {owner: composition, item: event_lattice}
+  PASS: {owner: composition, item: event_lattice}
+  POP: {owner: composition, item: event_lattice}
+  ROLL: {owner: composition, item: event_lattice}
+  'SCR.back': {owner: composition, item: event_lattice}
+  'SCR.cross': {owner: composition, item: event_lattice}
+  'SCR.down': {owner: composition, item: event_lattice}
+  'SCR.flare': {owner: composition, item: event_lattice}
+  'SCR.on': {owner: composition, item: event_lattice}
+  align: {owner: composition, item: align_snapshot}
+  chicago: {owner: composition, item: chicago}
+  commit: {owner: composition, item: live_belief}
+  continuity: {owner: composition, item: continuity}
+  departure: {owner: composition, item: departure}
+  dho_chain: {owner: composition, item: get_dho_chain}
+  drag: {owner: composition, item: drag}
+  elevator: {owner: composition, item: elevator}
+  flex: {owner: composition, item: flex}
+  floppy: {owner: composition, item: floppy}
+  get: {owner: composition, item: get_dho_chain}
+  hammer: {owner: composition, item: hammer}
+  iso: {owner: composition, item: iso}
+  iverson: {owner: composition, item: iverson}
+  motion: {owner: composition, item: motion}
+  name: {owner: composition, item: compositional_name}
+  pistol: {owner: composition, item: pistol}
+  pnr_location: {owner: composition, item: pnr_location}
+  ram: {owner: composition, item: ram}
+  reset: {owner: composition, item: reset}
+  segment: {owner: composition, item: segmentation}
+  set: {owner: composition, item: set_match}
+  set_window: {owner: composition, item: set_window}
+  spain: {owner: composition, item: spain}
+  stagger: {owner: composition, item: stagger}
+  style: {owner: composition, item: style_measures}
+  ucla: {owner: composition, item: ucla}
+  zipper: {owner: composition, item: zipper}
+kind_patterns:
+  # Computed kinds: an abstention is reported as abstain_<reason>:<kind> by the family that abstained.
+  - {prefix: 'abstain_unresolvable:', owner: kinematics, item: high_speed, note: 'band unresolvable at this noise tier (owner decision 25 Oct, D1)'}
+  - {prefix: 'abstain_q10:', owner: defense, item: 'family:globals.high_noise_abstain_kinds', note: 'defense kinds that abstain in the q = 10 noise tier (owner decision 23 Oct: abstain but report)'}
+  - {prefix: 'abstain_dposs:', owner: defense, item: 'family:globals', note: 'the labelled defence had the ball at t0 (loop 4, L4-POSSESSION)'}
+family_rule_ids:
+  # Item ids that repeat across family files on purpose: per-family rule items. They emit nothing and are addressed as
+  # <family>.<id>. Any other repeated id fails the lint.
+  confidence_model: {families: [defense, transition], why: 'each family states its own confidence model (defense: globals.confidence_model, hysteresis and abstention; transition: conventions.confidence, q_anchor / q_context). Rule items, no events.'}
+  noise_model: {families: [composition, defense], why: 'composition: noise propagation into the matcher sigmas; defense: the measured noise model required before soft labels are released. Rule items, no events.'}
+concepts:
+  # One concept that two families describe under different kinds or ids: the owner, who else describes it, and what
+  # a consumer reads when both exist.
+  ball_screen_coverage:
+    owner: defense
+    items: [defense.ball_screen_coverage_rule, defense.xball_path, defense.drop_coverage, defense.show, defense.blitz, defense.ice, defense.switch]
+    readers: [screens.ball_screen_coverage]
+    precedence: 'The coverage of a ball screen is the defense family''s event class (xball_path route; drop_coverage / show / blitz / ice depth class on the R-DF-16 bands 0.6 / 1.83 / 3.05 m at t0 + 0.3 s; switch). screens.ball_screen_coverage is the dictionary read: the per-frame named_spots pnr_big_* label at t_s + 0.3 s (bands -0.6 / 1.0 / 3.5 m) under its dictionary id, plus route and switch proxies. The two layers differ for depth 0.6-1.0, 1.83-3.05 and 3.05-3.5 m; there the defense event class is the coverage and the dictionary label is stored beside it. composition.defensive_context reads the defense event class.'
+    basis: 'Owner decision 11 Nov 2026 (requirements keeper P4, "yes to all"): R-DF-16 bands are event classes, the dictionary bands are per-frame labels, with distinct names. The screens-table columns coverage_coarse / coverage_fine_code are R-DF-16 / R-DF-06 columns (schema/tables/screens.yaml).'
+    audit: [MD-01]
+  off_ball_screen_coverage:
+    owner: defense
+    items: [defense.offball_screen_coverage]
+    readers: [screens.off_ball_screen_coverage]
+    precedence: 'The coverage of an off-ball screen is the defense family''s event (kinds top_lock, trail, offball_under, offball_no_cross). The screens-family row (attribute offball_coverage: switch, pre_switch, top_lock, under, chase, bump, none) is a proxy on the screens family''s own matchup proxy and is stored beside it.'
+    basis: 'P4; both items are proposals with different rule sets, and the defense family holds the matchup HMM the coverage needs. Recorded with MD-01 / MD-08 (same split as the ball-screen coverage).'
+    audit: [MD-01, MD-08]
+  stagger:
+    owner: screens.stagger_screen
+    composition_token: stagger
+    precedence: 'The component record is the screens event (gap 1.2-5.0 m; sub-flags tight <= 2.0, standard <= 4.0, wide). The composition token is the R-ST-21 band, which is the owner''s not-tight range (2.0-5.0 m, same_as): a tight stagger is a stagger_screen and not a stagger token.'
+    basis: 'screens canonical; R-ST-21 (motion_starts 2-5 m) is the shared-set signature; no number changed.'
+    audit: [MD-03]
+  drag:
+    owner: screens.drag_screen
+    composition_token: drag
+    precedence: 'The component record is the screens event (double: screens.double_drag); trn_drag_screen is the transition-phase view. The composition token is a contact proxy without a stationarity test: lower radius, double spacing and timing are the owner''s (same_as); its upper radius 9.0 m (owner 9.5 m), its 12 s early window and its trailer-run drop test are kept differences.'
+    basis: 'screens canonical (R-ST-17). The owner''s 9.5 m was tried in the composition proxy on 11 Nov: two loop-6 / loop-7 regression tests failed (an approach frame at r 9.0-9.5 m passed the contact gate), so the proxy keeps 9.0 m.'
+    audit: [MD-03]
+  elevator:
+    owner: screens.elevator_screen
+    composition_token: elevator
+    precedence: 'The component record is the screens event. The composition token reads the gap bands from the owner (same_as) but decides on relative closing (>= 40 % of the start gap) where the owner needs >= 0.5 m of closing, a cross speed and both screeners moving; the two can disagree (1.0 m closing to 0.55 m: token yes, owner no).'
+    basis: 'Not merged: the owner test cannot pass for a start gap under about 0.95 m (it would end below the 0.45 m body floor the owner states), the relative test has no labels behind it. Open question; settle on gold labels.'
+    audit: [MD-03]
+  iso:
+    owner: ball_actions.isolation
+    composition_token: iso
+    precedence: 'The action is the ball_actions event (>= 2.0 s, no teammate within 4.0 m, an attack). The composition token names a window (special_class: hold >= 3.0 s, no teammate within 3.0 m, three spacers, at most one off-ball action). Different levels; the numbers are not merged.'
+    basis: 'both proposals; ball_actions rule tuned on real data (changes_loop1 BA-T5, changes_loop3 BA-I1).'
+    audit: [MD-03]
+  spain:
+    owner: screens.spain_pnr
+    composition_token: spain
+    readers: [bigs.spain_pop, bigs.screener_post_action]
+    precedence: 'Component record: the screens event (ball screen plus a back screen on the roller''s defender, pop to spain_pop_spot). The token is the composition proxy on its own lattice. The event names its two screen rows (screen_t0, back_screen_t0); bigs reads it from its input list to find the back screen and labels the back-screener''s pop (kind spain_pop; pop_arc with spain_pop on the row).'
+    basis: 'screens canonical.'
+    audit: [MD-03, MO-02]
+  screen_row:
+    owner: screens.screen
+    readers: [bigs.screen_frame]
+    precedence: 'The screener, the user, the user''s defender (actors defender), the screener''s defender (attrs screener_defender) and the screen moment (t0 = t_s, R-ST-20) of a screen are the screens event''s. bigs reads them and does not re-derive them; its nearest-defender proxy fills only a defender the event does not name and is flagged. bigs still takes its own reading of the set, P_s and t_use (open_questions).'
+    basis: 'R-ST-17 one canonical screen detector; bigs.yaml input_contract. Before 0.1.2 bigs looked for keys the screens event does not have and used its proxy: D_s was the handler''s defender on 8 of 10 simulated ball screens.'
+    audit: [MO-01, MO-09]
+  dho_chain:
+    owner: screens.handoff_chain
+    composition_token: dho_chain
+    precedence: 'Component record: the screens event (GET, HANDBACK, ZOOM, MIAMI, WEAVE). The tokens get and dho_chain are composition proxies.'
+    basis: 'handoffs belong to the screens family (ball_actions open question: the handoff items are owned by SCREENS).'
+    audit: [MD-03]
+  hammer:
+    owner: screens.hammer_screen
+    composition_token: hammer
+    precedence: 'Component record: the screens event; cuts.cut_hammer is the user''s path label. The token is the composition proxy.'
+    basis: 'P2.'
+    audit: [MD-03]
+  iverson:
+    owner: screens.iverson_screen
+    composition_token: iverson
+    precedence: 'Component record: the screens event; cuts.cut_iverson is the cutter''s path label. The token is the composition proxy.'
+    basis: 'P2.'
+    audit: [MD-03]
+  zipper:
+    owner: cuts.cut_zipper
+    composition_token: zipper
+    precedence: 'Component record: the cuts event (the path label of the cutter). The token is the composition proxy.'
+    basis: 'cuts owns off-ball paths; composition reads real cut events when they are supplied (loop 5 C5).'
+    audit: [MD-03]
+  ucla:
+    owner: cuts.cut_ucla
+    composition_token: ucla
+    precedence: 'Component record: the cuts event. The token is the composition proxy.'
+    basis: 'as zipper.'
+    audit: [MD-03]
+  flex:
+    owner: cuts.cut_flex
+    composition_token: flex
+    precedence: 'Component record: the cuts event. The token is the composition proxy.'
+    basis: 'as zipper.'
+    audit: [MD-03]
+  ram:
+    owner: screens.ram_screen
+    composition_token: ram
+    precedence: 'Component record: the screens event (screen for the screener into a ball screen). The token is the composition proxy.'
+    basis: 'P2; owner decision 24 Oct: combinations such as Ram and Spain are derived from the sequence of atomic screens.'
+    audit: [MD-03]
+  pnr_location:
+    owner: screens.ball_screen
+    composition_token: pnr_location
+    precedence: 'The location of a ball screen is the attribute location of the screens event (named_spots pnr_location partition). The token adds location probabilities and is the composition proxy.'
+    basis: 'P2.'
+    audit: [MD-03]
+  speed_bands:
+    owner: kinematics.kin_speed_bands
+    readers: [transition.family_kinematics]
+    precedence: 'The speed bands (walk, jog, run, high_speed, sprint), their edges and their segmentation (probability hysteresis, MP-10) are the kinematics family''s. No other family defines or segments a band; transition.family_kinematics computes window speeds and v_rel only.'
+    basis: 'kinematics.kin_speed_bands is canonical and owns the band kinds. The transition feature rule carried a second segmentation (hysteresis +-0.3 m/s, dwell 0.33 s) that no code ran.'
+    audit: [MB-08]
+  reference_speed:
+    owner: kinematics.kin_vref
+    readers: [transition.family_kinematics]
+    precedence: 'Two statistics, two names, never mixed. v_ref (kinematics.kin_vref: median of the top-3 game maxima of the 1 s rolling mean speed, provisional below 5 games) is the reference of sprint_rel and the relative band overlay. v_peak (transition.family_kinematics: per-game maximum of the 1 s window speed, median over games, shrunk to a position prior with k = 3 games) is the reference of v_rel, rim_run and trailer in the transition family. A threshold given as a share of one is not valid for the other.'
+    basis: 'Both are proposals with no multi-game measurement behind them. Which one becomes the single reference is an open question (open_questions).'
+    audit: [MB-08]
+reserved_tokens:
+  # Attribute or label values with one meaning in the whole grammar. No other family's detector may use the string.
+  - {token: held_ball, owner: ball_actions, meaning: 'NCAA Rule 6-4 held ball (tie-up, alternating possession): turnover_abstention label and reconcile_turnovers row type.', audit: [MB-15], note: 'the transition passed-up-break condition of the same name is handler_stalled since transition 0.1.5'}
+open_questions:
+- 'For the owner. Variants and proxies (ba_outlet_pass, ba_post_seal, big_rim_run, big_post_up, cut_rim_run, def_protect_rim, def_stop_ball, def_transition_matched, trn_drag_screen, trn_double_drag, scr_post_action, the composition tokens) still run their own detectors, because the reference families do not read each other. Recommendation: at freeze exit, when the event lattice exists (audit MD-02), make each a reader of the owner''s events and delete the def_* trio and scr_post_action outright. Until then they are kept, under their own kinds, so nothing a consumer reads by kind is ambiguous.'
+- 'For the owner. config/named_spots.yaml rim_run_lane still says "length >= 20 m, start r_own <= 4.0, end r <= 2.5", which no straight run can meet (18.95 m). The grammar uses 18 m from the departure in all three families now. Recommendation: correct the dictionary text to 18 m at its next version (named_spots is edited by another agent in this run; not touched here).'
+- 'For the owner. measured_11nov shows the variants are not small corrections of the owners: the ball_actions outlet fires about twice as often as the transition outlet (45.4 against 23.5 per 48), the bigs rim run three times as often as the transition rim run (14.3 against 4.6; without a supplied list of bigs it tests every attacker), the transition drag contact never fired in 3 NBA games while the screens drag screen did (1.7 per 48). Recommendation: treat every variant as provisional and report only the owner kinds in views and cards.'
+- 'Elevator decision test (relative 40 % closing vs absolute 0.5 m): settle on gold labels (R-ST-10); see concepts.elevator.'
+- 'Hard vs soft switch (OD-6) stays excluded for now, still tracked (MSU staff); it does not change ownership: switch belongs to the defense family.'
+- 'For the owner (audit MB-08). One reference speed or two? kinematics v_ref (median of the top-3 game maxima) and transition v_peak (median of all game maxima, shrunk to a position prior) are both proposals; concepts.reference_speed names which label uses which. Recommendation: at the first multi-game MSU tracking set measure both per player and keep one, the shrunk v_peak form (it is defined from the first game on and one glitch game cannot set it), then restate sprint_rel_frac against it.'
+- 'Tracked (audit MO-01, batch "screens, cuts, bigs"): bigs reads the screener, the user, both defenders and the screen moment from the screens event, but still measures the set (t_set, dwell, never_set), P_s and t_use itself, next to stop / dwell_s / P_s / t_h on the screens row. On 3 NBA games the two readings differ as recorded in bigs.yaml changes_audit_nov11 MO-01. One reading needs the event lattice (audit MD-02).'
+changes:
+- id: OWN-0.1.0
+  what: 'New file. kinds: every kind the eight detector modules emit, with its owner family and item (generated from a full run of tests/movement with a recorder on mvlib.family_event plus the string literals of the detector sources, then checked by hand). decided: the 16 kinds / ids that had two or three definitions, the owner and the evidence. Variants, family rule ids, concepts, reserved tokens.'
+  why: 'Foundation audit of 11 Nov 2026 (MB-04, MB-10, MB-15, MO-03, MO-05, MO-06, MO-08, MD-01, MD-03, MD-04, MD-08): two or three families defined the same item id or emitted the same kind with different rules and no precedence. 15 item ids were defined twice; 11 kinds had two or three emitters.'
+  evidence: 'tests/movement/test_ownership.py (lint on the repository and on doctored copies: the lint fails when cuts emits rim_run again, when an entry is removed, when a kind gets two owners, when bigs defines rim_run again, when a locked number drifts, when held_ball is reused). On the files before this change the same lint reports 15 duplicated ids and 11 multiply-emitted kinds (run on a copy of the previous commit, scratch).'
+- id: OWN-0.1.1
+  what: 'concepts.speed_bands (owner kinematics.kin_speed_bands) and concepts.reference_speed (v_ref and v_peak, which label uses which). One open question for the owner. A ninth file sits next to the eight family files: config/movement_grammar/measurement.yaml (the MP rules and the time base; it owns no kind).'
+  why: 'Foundation audit MB-08: transition.family_kinematics defined a second speed-band segmentation and a second per-player top-speed statistic. MB-05: the measurement rules every family cites were written nowhere.'
+  evidence: 'tests/movement/test_ownership.py::test_concepts_have_one_owner; tests/movement/test_transition.py::test_audit_mb08_no_second_band_scheme; tests/movement/test_measurement.py.'
+- id: OWN-0.1.2
+  what: 'concepts.screen_row (owner screens.screen, reader bigs.screen_frame) and readers of concepts.spain (bigs.spain_pop, bigs.screener_post_action). One tracked item in open_questions. No kind changed owner.'
+  why: 'Foundation audit MO-01 / MO-02 / MO-09: bigs is the first family that reads another family''s events as its input, and it read keys the owner does not write. The table now says which event keys a reader takes from the owner.'
+  evidence: 'tests/movement/test_ownership.py::test_concepts_have_one_owner; tests/movement/test_bigs.py::test_audit_mo01_bigs_reads_the_screens_event and test_audit_mo02_spain_pop_from_the_screens_output; tests/movement/test_screens.py::test_audit_mo01_screen_event_keys.'

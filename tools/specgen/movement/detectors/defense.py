@@ -62,6 +62,9 @@ from mvlib import (  # noqa: E402
     sigma_dist,
     window_conf,
 )
+import mvlib as _mvlib  # noqa: E402
+
+Event = _mvlib.family_event("defense")  # one owner per kind: config/movement_grammar/ownership.yaml
 
 CONFIG = _ROOT / "config" / "movement_grammar" / "defense.yaml"
 SPEC = yaml.safe_load(CONFIG.read_text())
@@ -87,7 +90,7 @@ def merged_params(*item_ids) -> dict:
 def _setup(item_ids, scene, params):
     """Merge YAML globals + item params + call overrides; resolve anchors. Unknown names are an error.
 
-    item_ids is one item id or a tuple of ids whose params the detector reads (e.g. ('show', 'ball_screen')), so
+    item_ids is one item id or a tuple of ids whose params the detector reads (e.g. ('show', 'ball_screen_coverage_rule')), so
     every parameter the detector uses can be overridden per call (DEF-T19)."""
     ids = (item_ids,) if isinstance(item_ids, str) else tuple(item_ids)
     params = dict(params)
@@ -2347,7 +2350,7 @@ def detect_switch(scene, **params):
                 timing = "very_late"
             else:
                 timing = "unclassified"
-            F = _screen_frame(scene, sc, merged_params("ball_screen"))
+            F = _screen_frame(scene, sc, merged_params("ball_screen_coverage_rule"))
             ball_att = sc["handler"]
         else:
             bx, by = ball_xy(scene)
@@ -2824,7 +2827,7 @@ def _screens(A, kind="ball"):
 def detect_xball_path(scene, **params):
     """X-ball path on a ball screen: over / through / under / no_cross (kind = class), t0 = crossing frame
     (screen t0 for no_cross); hip vs wide recorded for over."""
-    p, A = _setup(("xball_path", "ball_screen"), scene, params)
+    p, A = _setup(("xball_path", "ball_screen_coverage_rule"), scene, params)
     pb = p
     out = []
     for sc in _screens(A, "ball"):
@@ -3035,7 +3038,7 @@ def _coverage(scene, sc, p, A):
 
 
 def _coverage_events(scene, item_id, kinds, params):
-    p, A = _setup((item_id, "ball_screen"), scene, params)
+    p, A = _setup((item_id, "ball_screen_coverage_rule"), scene, params)
     out = []
     for sc in _screens(A, "ball"):
         cv = _coverage(scene, sc, p, A)
@@ -3089,7 +3092,7 @@ def detect_blitz(scene, **params):
 def detect_ice(scene, **params):
     """ICE: side screen; before t0 X-ball sits on the H->screen segment (perp <= perp_max, tau in band) for
     >= pre_hold_s; H then rejects away from the screen (|x| up or y down) and X-ball never crosses."""
-    p, A = _setup(("ice", "ball_screen"), scene, params)
+    p, A = _setup(("ice", "ball_screen_coverage_rule"), scene, params)
     pb = p
     out = []
     for sc in _screens(A, "ball"):
@@ -3147,7 +3150,7 @@ def detect_tag(scene, **params):
     """TAG: a defender other than X-big / X-ball reaches <= contact_max of the roller in [t0+0.5, t0+1.8 s] with
     r_roller <= roller_r_max and leaves (> leave_dist) within leave_s (t0 = first contact). Origin sub-class
     from named_spots (corner man, gap_occupancy, low man, tag_ready_spot)."""
-    p, A = _setup(("tag", "ball_screen"), scene, params)
+    p, A = _setup(("tag", "ball_screen_coverage_rule"), scene, params)
     pb = p
     mu = matchup_posterior(scene)
     out = []
@@ -3240,7 +3243,7 @@ def detect_tag(scene, **params):
 def detect_offball_screen_coverage(scene, **params):
     """Off-ball screen coverage of the cutter's defender: top_lock (pre-screen), else trail / under from the
     crossing classifier with U = cutter (t0 = screen t0)."""
-    p, A = _setup(("offball_screen_coverage", "xball_path", "ball_screen"), scene, params)
+    p, A = _setup(("offball_screen_coverage", "xball_path", "ball_screen_coverage_rule"), scene, params)
     pb = p
     out = []
     for sc in _screens(A, "offball"):
@@ -3276,9 +3279,12 @@ def detect_offball_screen_coverage(scene, **params):
             cls, probs = "top_lock", {"top_lock": p_lock}
         else:
             c2, pr, q, tc = _lambda_path(scene, F, pb, dc)
-            cls = {"over": "trail", "under": "under", "no_cross": "no_cross"}[c2]
+            # audit MD-08: the off-ball classes have their own kinds (under / no_cross are the X-ball path on a ball screen)
+            cls = {"over": "trail", "under": "offball_under", "no_cross": "offball_no_cross"}[c2]
             probs = (
-                {"trail": pr.get("over", 0.0), "under": pr.get("under", 0.0)} if c2 != "no_cross" else {"no_cross": 1.0}
+                {"trail": pr.get("over", 0.0), "offball_under": pr.get("under", 0.0)}
+                if c2 != "no_cross"
+                else {"offball_no_cross": 1.0}
             )
             pc_emit = probs[cls]  # the event exists when its crossing class does; top_lock competes only in conf
             pc = probs[cls] * (1 - p_lock if lock_s >= p["lock_min_s"] else 1.0)
@@ -3485,9 +3491,10 @@ def detect_post_double(scene, **params):
 # --------------------------------------------------------------------------------------
 # Transition (DM-A20..A23) and press pickup
 # --------------------------------------------------------------------------------------
-def detect_protect_rim(scene, **params):
-    """PROTECT_RIM: first defender to reach named_spots transition_protect_rim after a change of possession."""
-    p, A = _setup("protect_rim", scene, params)
+def detect_def_protect_rim(scene, **params):
+    """DEF_PROTECT_RIM (kind def_protect_rim; transition.protect_rim owns protect_rim): first defender to enter
+    named_spots transition_protect_rim after a supplied change of possession (zone-entry clock)."""
+    p, A = _setup("def_protect_rim", scene, params)
     out = []
     spot = SPOTS["transition_protect_rim"]
     for cp in A["cop"]:
@@ -3513,7 +3520,7 @@ def detect_protect_rim(scene, **params):
         ev = make_event(
             scene,
             p,
-            "protect_rim",
+            "def_protect_rim",
             {"defender": d},
             tt,
             t,
@@ -3531,10 +3538,11 @@ def detect_protect_rim(scene, **params):
     return out
 
 
-def detect_stop_ball(scene, **params):
-    """STOP_BALL: first defender within 2.0 m of the handler and between him and the rim after a change of
-    possession; stopped if the handler slows below stop_speed within stop_window_s."""
-    p, A = _setup("stop_ball", scene, params)
+def detect_def_stop_ball(scene, **params):
+    """DEF_STOP_BALL (kind def_stop_ball; transition.stop_ball owns stop_ball): first defender within 2.0 m of the
+    handler and between him and the rim after a supplied change of possession (the pickup); stopped if the handler
+    slows below stop_speed within stop_window_s."""
+    p, A = _setup("def_stop_ball", scene, params)
     out = []
     for cp in A["cop"]:
         t = cp["t"]
@@ -3566,7 +3574,7 @@ def detect_stop_ball(scene, **params):
             ev = make_event(
                 scene,
                 p,
-                "stop_ball",
+                "def_stop_ball",
                 {"defender": d, "handler": h},
                 tt,
                 t,
@@ -3624,10 +3632,11 @@ def detect_set_def(scene, **params):
     return out
 
 
-def detect_transition_matched(scene, **params):
-    """MATCHED: first time after a change of possession that every attacker has a defender within match_r
+def detect_def_transition_matched(scene, **params):
+    """DEF_TRANSITION_MATCHED (kind def_transition_matched; transition.transition_matched owns transition_matched):
+    first time after a supplied change of possession that every attacker has a defender within match_r
     (match_r_paint when r < 3 m) for >= hold_s."""
-    p, A = _setup("transition_matched", scene, params)
+    p, A = _setup("def_transition_matched", scene, params)
     out = []
     for cp in A["cop"]:
         t = cp["t"]
@@ -3664,7 +3673,7 @@ def detect_transition_matched(scene, **params):
         ev = make_event(
             scene,
             p,
-            "transition_matched",
+            "def_transition_matched",
             {"team": "D"},
             a,
             t,
@@ -3763,9 +3772,9 @@ DETECTORS = {
     "post_position": detect_post_position,
     "lob_protection": detect_lob_protection,
     "post_double": detect_post_double,
-    "protect_rim": detect_protect_rim,
-    "stop_ball": detect_stop_ball,
-    "transition_matched": detect_transition_matched,
+    "def_protect_rim": detect_def_protect_rim,
+    "def_stop_ball": detect_def_stop_ball,
+    "def_transition_matched": detect_def_transition_matched,
     "set_def": detect_set_def,
     "press_pickup": detect_press_pickup,
 }

@@ -113,7 +113,7 @@ def roll_scene(seed, extra=None, s_wp=None, dur=5.5):
 # --------------------------------------------------------------------------------------
 def test_yaml_is_single_source_and_items_complete():
     doc = bigs.DOC
-    assert doc["family"] == "bigs" and doc["version"] == "0.3.2" and str(doc["date"]) == "2026-10-25"
+    assert doc["family"] == "bigs" and doc["version"] == "0.3.4" and str(doc["date"]) == "2026-11-11"
     req = {"id", "level", "name", "aliases", "actors", "t0", "rule", "params", "min_duration_s", "outputs", "confidence",
            "noise", "conflicts_resolved", "sources", "status"}
     for it in doc["items"]:
@@ -162,7 +162,7 @@ def ghost_scene(seed, s_wp=None):
 @pytest.mark.parametrize("seed", SEEDS)
 def test_screener_set_state(seed):
     truth, sc, ev = roll_scene(seed)
-    check(bigs.detect_screener_set_state(sc, screens=[ev]), "screen_set", {"screener": "s"}, fr(1.0))
+    check(bigs.detect_screener_set_state(sc, screens=[ev]), "screener_set_state", {"screener": "s"}, fr(1.0))  # audit MB-04: kind = item id
     truth, sc, ev = ghost_scene(seed)
     assert bigs.detect_screener_set_state(sc, screens=[ev]) == []
 
@@ -459,10 +459,10 @@ def test_rim_run(seed):
     x, y, tr = cruise_track("b", "O", [(0.6, 24.5), (0.8, 12.0), (0.4, 1.0)], 5.4, seed)
     sc = M.build_scene([tr])
     dep = int(np.flatnonzero(np.hypot(x, y - bigs.OWN_RIM_Y) <= 4.0)[-1])  # last frame within 4 m of the own rim
-    e = check(bigs.detect_rim_run(sc), "rim_run", {"big": "b"}, dep)
+    e = check(bigs.detect_big_rim_run(sc), "big_rim_run", {"big": "b"}, dep)  # audit MO-05: transition owns rim_run
     assert e.attrs["v_peak_source"] == "prior"
     x, y, tr = cruise_track("b", "O", [(0.6, 24.5), (0.8, 12.0), (0.4, 1.0)], 3.4, seed, dur=9.0)  # jog
-    assert bigs.detect_rim_run(M.build_scene([tr])) == []
+    assert bigs.detect_big_rim_run(M.build_scene([tr])) == []
 
 
 def dunker_scene(seed, k_wp):
@@ -582,10 +582,10 @@ def postup_scene(seed, b_wp, d_wp):
 def test_post_up(seed):
     truth, sc = postup_scene(seed, [(0.0, 2.0, 1.4), (1.6, 2.0, 1.4), (3.2, 0.8, 0.5)],
                              [(0.0, 1.3, 0.8), (1.6, 1.3, 0.8), (3.2, 0.3, 0.1)])
-    e = check(bigs.detect_post_up(sc), "post_up", {"post": "b", "defender": "d"}, fr(1.3))
+    e = check(bigs.detect_big_post_up(sc), "big_post_up", {"post": "b", "defender": "d"}, fr(1.3))  # audit MB-04: ball_actions owns post_up
     assert e.attrs["subtype"] == "back_down"
     truth, sc = postup_scene(seed, [(0.0, 0.0, 8.0)], [(0.0, 0.0, 7.0)])
-    assert bigs.detect_post_up(sc) == []
+    assert bigs.detect_big_post_up(sc) == []
 
 
 # --------------------------------------------------------------------------------------
@@ -886,7 +886,7 @@ def test_b10_no_stationary_run_in_warmup_of_a_moving_track():
 def test_b10_set_onset_at_sigma_0p5():
     def one(seed):
         truth, sc, ev = wing_cv(seed, roll_legs(3.0), sigma=0.5)
-        return hit(bigs.detect_screener_set_state(sc, screens=[ev]), "screen_set", {"screener": "s"}, arrival_frame(truth, "s", 0.5))
+        return hit(bigs.detect_screener_set_state(sc, screens=[ev]), "screener_set_state", {"screener": "s"}, arrival_frame(truth, "s", 0.5))
     assert n_hits(range(1, 9), one) >= 7  # loop 0: 0.63 (t_set = 0 from the warm-up run)
 
 
@@ -1226,8 +1226,8 @@ def test_l4_2_post_up_real_failure_modes(case):
         for seed in SEEDS:
             truth, sc = l4_post_scene(seed, b_wp, d_wp, ball, sigma, dur)
             # loop 3 rule (gates off) fired on every one of these scenes
-            assert [e for e in bigs.detect_post_up(sc, **L4_PU_OFF) if e.actors["post"] == "b"], (case, sigma, seed)
-            assert [e for e in bigs.detect_post_up(sc) if e.actors["post"] == "b"] == [], (case, sigma, seed)
+            assert [e for e in bigs.detect_big_post_up(sc, **L4_PU_OFF) if e.actors["post"] == "b"], (case, sigma, seed)
+            assert [e for e in bigs.detect_big_post_up(sc) if e.actors["post"] == "b"] == [], (case, sigma, seed)
 
 
 def test_l4_2_post_up_low_post_entry_still_fires():
@@ -1235,8 +1235,8 @@ def test_l4_2_post_up_low_post_entry_still_fires():
         for seed in SEEDS:
             truth, sc = l4_post_scene(seed, [(0.0, 2.1, 1.1)], [(0.0, 1.4, 0.7)],
                                       {"held": [(0.0, 1.0, "a"), (1.3, 99, "b")], "flights": [(1.0, 1.3, "a", "b")]}, sigma)
-            e = check(bigs.detect_post_up(sc), "post_up", {"post": "b", "defender": "d"}, fr(1.3))
-            assert e.attrs["catch_speed"] <= bigs.params("post_up")["catch_speed_max_mps"]
+            e = check(bigs.detect_big_post_up(sc), "big_post_up", {"post": "b", "defender": "d"}, fr(1.3))  # audit MB-04: ball_actions owns post_up
+            assert e.attrs["catch_speed"] <= bigs.params("big_post_up")["catch_speed_max_mps"]
 
 
 # ---- L4-3: ghost only in the half court, and the SCREENER must run at the handler ----
@@ -1509,3 +1509,384 @@ def test_changes_decisions_oct25_recorded():
     assert {"D2-SLIP-TOUCH-UNKNOWN", "D3-SHORT-ROLL-STOP", "D3-GHOST-SLIP-TO-ARC", "D3-SCREENS-ENUM", "version"} <= {c["id"] for c in ch}
     assert all({"id", "what", "why", "evidence"} <= set(c) for c in ch)
     assert not any("enum" in q or "Ghost vs slip_to_arc" in q or "stop variant" in q for q in bigs.DOC["open_questions"])
+
+
+# --------------------------------------------------------------------------------------
+# Foundation audit 11 Nov 2026 (changes_audit_nov11): one owner per event kind
+# --------------------------------------------------------------------------------------
+def test_audit_variant_kinds_and_owners():
+    """MB-04 / MO-05 / MO-06 / MO-08: this family owns post_seal, screener_post_action and screen_frame; its rim run,
+    post-up, box-out and set-state events are variants with their own ids and kinds, locked to the owner numbers. Fails on 0.3.2 (kinds rim_run, post_up, screen_set; ids rim_run, post_up, box_out)."""
+    import yaml as _yaml
+
+    def grammar(family):
+        doc = _yaml.safe_load((Path(bigs.GRAMMAR).parent / f"{family}.yaml").read_text())
+        return {it["id"]: it for it in doc["items"]}
+
+    items = {it["id"]: it for it in bigs.DOC["items"]}
+    own = M.load_ownership(refresh=True)["kinds"]
+    for kind in ("post_seal", "screener_post_action", "screen_frame"):
+        assert own[kind] == "bigs" and items[kind]["owns_kind"] == kind
+    assert own["screener_set_state"] == "bigs" and items["screener_set_state"]["variant_of"] == "screens.screen_set"
+    assert own["rim_run"] == "transition" and own["post_up"] == "ball_actions" and own["box_out"] == "defense"
+    assert own["screen_set"] == "screens"
+    for old, new, of in (("rim_run", "big_rim_run", "transition.rim_run"), ("post_up", "big_post_up", "ball_actions.post_up"),
+                         ("box_out", "big_box_out", "defense.box_out")):
+        assert old not in items and old not in bigs.DETECTORS and new in bigs.DETECTORS
+        assert items[new]["variant_of"] == of and items[new]["differs"] and own.get(new, "bigs") == "bigs"
+    trn = grammar("transition")["rim_run"]["params"]
+    P = bigs.params("big_rim_run")
+    assert P["net_dy_m"] == trn["min_path_m"]["value"] == 18.0 and P["end_r"] == trn["end_r_m"]["value"]
+    assert P["start_r_own"] == trn["start_r_far_m"]["value"] and P["mean_abs_x_m"] == trn["max_mean_abs_x_m"]["value"]
+    assert items["lob_ball_height"]["params"]["apex_min_m"]["value"] == 3.5 \
+        == grammar("ball_actions")["lob_pass"]["params"]["apex_min_m"]["value"]
+    # what the detectors emit
+    truth, sc, ev = roll_scene(1)
+    kinds = {e.kind for e in bigs.detect_all(sc, screens=[ev])}
+    assert "screener_set_state" in kinds and not (kinds & {"screen_set", "rim_run", "post_up", "box_out"})
+    assert all(M.kind_owner(k) == "bigs" for k in kinds), sorted(k for k in kinds if M.kind_owner(k) != "bigs")
+    assert {e.family for e in bigs.detect_all(sc, screens=[ev])} == {"bigs"}
+    assert bigs.DETECTORS["big_box_out"](sc) == []
+
+
+def test_audit_nov11_changes_recorded():
+    assert bigs.DOC["ownership"].startswith("config/movement_grammar/ownership.yaml")
+    ch = {c["id"]: c for c in bigs.DOC["changes_audit_nov11"]}
+    assert set(ch) == {"MO-05-RIM-RUN", "MB-04-POST-AND-IDS", "MO-06-POST-ACTION-OWNER", "MO-08-LOB-APEX", "version",
+                       "MO-01-READ-THE-SCREENS-EVENT", "MO-02-SPAIN-POP-FROM-SPAIN-PNR", "MO-04-ONE-LABEL-PER-ACTION",
+                       "MO-04-NONE-HAS-A-REASON", "MO-07-ENUM-WRITERS", "MO-09-SCREEN-MOMENT-TEXT",
+                       "MO-10-TRAVEL-SPEED-TEXT", "version-0.3.4"}
+    assert all(c[k] for c in ch.values() for k in ("what", "why", "evidence"))
+
+
+# --------------------------------------------------------------------------------------
+# Foundation audit 11 Nov 2026, batch "screens, cuts, bigs" (MO-01, MO-02, MO-04, MO-09, MO-10)
+# --------------------------------------------------------------------------------------
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import test_screens as TS  # noqa: E402  (the screens family's scenario library: its events are this family's input)
+
+MO01_SCENES = ("high_pnr", "high_pnr_under", "pnr_switch", "side_step_up", "drag")
+
+
+def post_of(sc, screens, screener="s"):
+    return {e.actors["screener"]: e for e in bigs.detect_screener_post_action(sc, screens=screens)}[screener]
+
+
+def test_audit_mo01_bigs_reads_the_screens_event():
+    """MO-01: the screener's defender, the user's defender and the screen moment of an input screen are read from the
+    screens family's event (attrs screener_defender, actors defender, t0), not re-derived. Fails on 0.3.3: bigs looked
+    for actors screener_defender / user_defender, found neither and took the nearest defender; at a ball screen that
+    is the handler's defender, so D_s == D_h on 8 of these 10 screens and behind_def fired against the wrong man."""
+    n = wrong_behind = 0
+    for name in MO01_SCENES:
+        for seed in (7, 1):
+            truth, sc = TS.build(name, seed)
+            for e in TS.run(name, "screen", seed):
+                if e.attrs["kind"] != "on_ball":
+                    continue
+                assert e.family == "screens" and "screener_defender" not in e.actors  # the event as the owner emits it
+                f = bigs.screen_frame(sc, e)
+                n += 1
+                assert (f.D_s, f.D_h) == (e.attrs["screener_defender"], e.actors["defender"]), (name, seed, f.D_s, f.D_h)
+                assert f.D_s != f.D_h
+                assert f.attrs["screener_defender_source"] == f.attrs["user_defender_source"] == "screen_event"
+                assert f.t0 == e.t0 and f.attrs["t_su_min"] == e.attrs["t_su_min"]  # the screen moment is the event's t_s
+                fa = bigs.detect_screen_frame(sc, screens=[e])[0].attrs
+                assert (fa["screener_defender"], fa["user_defender"]) == (e.attrs["screener_defender"], e.actors["defender"])
+                for b in bigs.detect_behind_def(sc, screens=[e]):
+                    wrong_behind += b.actors["screener_defender"] != e.attrs["screener_defender"]
+    assert n == 10 and wrong_behind == 0
+
+
+def test_audit_mo01_proxy_only_for_a_missing_defender():
+    """MO-01: the nearest-defender proxy fills only what the input does not name, never gives one defender both roles
+    when two are on the floor, and is flagged. Hand labels with the older actor keys are still read."""
+    tot = agree = 0
+    for name in MO01_SCENES:
+        for seed in (7, 1, 2, 3):
+            truth, sc = TS.build(name, seed)
+            for e in TS.run(name, "screen", seed):
+                Ds, Du = e.attrs["screener_defender"], e.actors["defender"]
+                if Ds is None:
+                    continue
+                su = {"screener": e.actors["screener"], "user": e.actors["user"]}
+                bare = bigs.screen_frame(sc, Event("screen", su, e.t0, e.start, e.end, e.conf, {"kind": e.attrs["kind"]}))
+                assert bare.attrs["screener_defender_source"] == bare.attrs["user_defender_source"] == "nearest_proxy"
+                assert bare.D_s != bare.D_h
+                tot += 1
+                agree += (bare.D_s, bare.D_h) == (Ds, Du)
+                hand = bigs.screen_frame(sc, Event("screen", dict(su, screener_defender=Ds, user_defender=Du), e.t0, e.start,
+                                                   e.end, e.conf, {"screen_class": "ball"}))
+                assert (hand.D_s, hand.D_h) == (Ds, Du) and hand.attrs["screener_defender_source"] == "screen_event"
+                half = bigs.screen_frame(sc, Event("screen", dict(su, defender=Du), e.t0, e.start, e.end, e.conf,
+                                                   {"kind": e.attrs["kind"]}))
+                assert half.D_h == Du and half.D_s not in (None, Du)
+                assert (half.attrs["screener_defender_source"], half.attrs["user_defender_source"]) == ("nearest_proxy", "screen_event")
+    assert tot >= 15 and agree >= tot - 2, (tot, agree)  # measured 18 of 19; each proxy alone agreed on 2 of 10
+    assert bigs.nearest_defender(sc, "s", 0, 10, exclude=set(sc.defense)) == (None, np.inf)
+
+
+def test_audit_mo02_spain_pop_from_the_screens_output():
+    """MO-02: the Spain back-screener's pop is labelled from the screens family's own output: the spain_pnr event names
+    its back screen, bigs.spain_pop reads it, and the back screen's row is pop_arc with spain_pop. Fails on 0.3.3
+    (spain_pop waited for attrs screen_type = spain, which no screens detector writes: 0 of 6, row none with p 1.0)."""
+    for seed in (7, 1, 2, 3, 4, 5):
+        truth, sc = TS.build("spain", seed)
+        rows, sets = list(TS.run("spain", "screen", seed)), list(TS.run("spain", "spain_pnr", seed))
+        assert len(sets) == 1 and not any("screen_type" in e.attrs for e in rows)
+        sp = sets[0]
+        s1, s2 = sp.actors["screener"], sp.actors["back_screener"]
+        pops = bigs.detect_spain_pop(sc, screens=rows + sets)
+        assert len(pops) == 1 and pops[0].actors == {"screener": s2, "user": s1} and pops[0].family == "bigs"
+        assert pops[0].t0 == sp.attrs["back_screen_t0"] and pops[0].attrs["spain_source"] == "spain_pnr"
+        assert 0.0 < pops[0].conf <= sp.attrs["p_ball_screen"] + 1e-9  # the set's ball screen is part of the evidence
+        back, ball = post_of(sc, rows + sets, s2), post_of(sc, rows + sets, s1)
+        assert back.attrs["top1"] == "pop_arc" and back.attrs["spain_pop"] is True, (seed, back.attrs["label"])
+        assert back.attrs["screener_action_after"] == back.attrs["screener_action_parent"] == "pop_arc"
+        assert ball.attrs["top1"] == "roll" and ball.attrs["spain_pop"] is False
+        # the realdata context: detect_all gets the screen rows and the spain_pnr set
+        assert any(e.kind == "spain_pop" for e in bigs.detect_all(sc, screens=rows + sets))
+        # without the set event nothing names the back screen; the row is then 'none', and not with p 1.0: he left
+        assert bigs.detect_spain_pop(sc, screens=rows) == []
+        alone = post_of(sc, rows, s2)
+        assert alone.attrs["top1"] == "none" and alone.attrs["none_reason"] == "unlabelled_move"
+        assert alone.attrs["p_label"] == bigs.ITEMS["screener_post_action"]["unlabelled_move_p_none"] == 0.5
+    truth, sc = TS.build("high_pnr", 1)  # no back screen: no Spain event, no spain_pop
+    evs = list(TS.run("high_pnr", "screen", 1)) + list(TS.run("high_pnr", "spain_pnr", 1))
+    assert bigs.detect_spain_pop(sc, screens=evs) == []
+    assert bigs.spain_back_screens(evs) == {} and bigs.spain_factor(evs[0], {}) is None
+    src = (ROOT / "tools" / "specgen" / "movement" / "realdata.py").read_text()
+    assert '"spain_pnr"' in src  # the harness hands the set event to bigs with the screen rows
+
+
+# early releases (0.2 s hold; the handler uses the screen 0.5-0.7 s later). (a) and (b) are the auditor's two cases.
+MO04_EARLY_MID = [(0.0, 3.5, 1.0), (1.0, *LOW_SET), (1.2, *LOW_SET), (2.3, 4.0, 4.2)]
+MO04_EARLY_LAT_ARC = [(0.0, 3.5, 6.5), (1.0, *ELBOW_SET), (1.2, *ELBOW_SET), (1.7, 3.27, 3.75), (2.9, 6.2, 3.6)]
+MO04_EARLY_POCKET = [(0.0, 3.5, 6.5), (1.0, *ELBOW_SET), (1.2, *ELBOW_SET), (3.2, 1.1, 2.6)]  # walks to the pocket (peak ~1.9 m/s)
+
+
+@pytest.mark.parametrize("seed", (1, 2, 3))
+def test_audit_mo04_early_release_pops_have_a_label(seed):
+    """MO-04: a screener who leaves before the use and pops is labelled. Fails on 0.3.3: (a) early x mid-range and
+    (b) early x lateral first move x arc were 'none' with p 1.0 on 3 of 3 seeds each."""
+    truth, sc, ev = low_scene(seed, MO04_EARLY_MID)
+    f = bigs.screen_frame(sc, ev)
+    assert f.attrs["early"] and f.first_move == "outward"
+    e = check(bigs.detect_pop_mid(sc, screens=[ev]), "pop_mid", {"screener": "s", "handler": "h"}, ev.t0)
+    assert e.attrs["early_release"] is True and e.attrs["release_timing"] in ("early", "never_set")
+    pa = post_of(sc, [ev])
+    assert pa.attrs["label"] == "pop_mid" and pa.attrs["p_label"] > 0.9 and pa.attrs["none_reason"] is None
+    truth, sc, ev = low_scene(seed, POP_MID_WP)  # control: released after the use, the same label without the flag
+    assert check(bigs.detect_pop_mid(sc, screens=[ev]), "pop_mid", {"screener": "s"}, ev.t0).attrs["early_release"] is False
+
+    truth, sc, ev = elbow_scene(seed, MO04_EARLY_LAT_ARC)
+    f = bigs.screen_frame(sc, ev)
+    assert f.attrs["early"] and f.first_move == "lateral"
+    pa = post_of(sc, [ev])
+    # one arrival test, two shares (D3): set -> slip_to_arc, never set -> ghost
+    assert pa.attrs["top1"] == ("ghost" if f.never_set else "slip_to_arc"), (f.release, pa.attrs["label"])
+    assert pa.attrs["probs"]["none"] < 0.3 and pa.attrs["none_reason"] is None
+    assert pa.attrs["ghost_share_of"] == ("slip_to_arc" if f.never_set else None)
+    if not f.never_set:
+        assert check(bigs.detect_slip_to_arc(sc, screens=[ev]), "slip_to_arc", {"screener": "s"}, f.t_rel).attrs["first_move"] == "lateral"
+    assert bigs.detect_pop_arc(sc, screens=[ev]) == []  # before the use: never both
+
+
+def test_audit_mo04_set_and_never_set_shares_add_up():
+    """MO-04 / D3 (ghost = never set): an outward exit is split between its label (set share, 1 - p_never_set) and ghost
+    (never-set share, on the row); the two add up to the arrival test, and a screen with a stationary run gives ghost
+    nothing. Fails on 0.3.3 (no never-set share: it was lost unless the free-standing ghost detector fired)."""
+    for seed in (1, 2, 3):
+        truth, sc, ev = elbow_scene(seed, MO04_EARLY_LAT_ARC)
+        p_ns = bigs.screen_frame(sc, ev).attrs["p_never_set"]
+        a, b = bigs._slip_to_arc(sc, [ev], {}), bigs._slip_to_arc(sc, [ev], {}, never_set=True)
+        assert len(a) == len(b) == 1
+        whole = a[0].conf + b[0].conf
+        assert whole > 0.8 and abs(a[0].conf - whole * (1 - p_ns)) < 1e-9 and abs(b[0].conf - whole * p_ns) < 1e-9
+        assert [e.conf for e in bigs.detect_slip_to_arc(sc, screens=[ev])] == [e.conf for e in a if e.conf > 0]
+        truth, sc, ev = elbow_scene(seed, POP_ELBOW_WP)  # a held screen, released after the use: all of it is the pop
+        f = bigs.screen_frame(sc, ev)
+        assert f.attrs["p_never_set"] == 0.0 and f.release == "post_use"
+        assert [e.conf for e in bigs._pop_arc(sc, [ev], {}, never_set=True)] == [0.0]
+        pa = post_of(sc, [ev])
+        assert pa.attrs["top1"] == "pop_arc" and "ghost" not in pa.attrs["probs"] and pa.attrs["ghost_share_of"] is None
+        truth, sc, ev = low_scene(seed, POP_MID_WP)
+        assert [e.conf for e in bigs._pop_mid(sc, [ev], {}, never_set=True)] == [0.0]
+        assert "ghost" not in post_of(sc, [ev]).attrs["probs"]
+
+
+def test_audit_mo04_early_release_to_the_pocket_is_a_short_roll():
+    """MO-04: a release before the use that walks to the pocket below slip's 2.0 m/s gate is a short roll (the L4-6
+    rule of roll). Fails on 0.3.3 (short_roll needed post_use: every early reading was 'none')."""
+    early = lab = 0
+    for seed in (1, 2, 3, 4, 5, 6):
+        truth, sc, ev = elbow_scene(seed, MO04_EARLY_POCKET, dur=5.5)
+        f = bigs.screen_frame(sc, ev)
+        sr = [e for e in bigs.detect_short_roll(sc, screens=[ev]) if e.actors["screener"] == "s"]
+        pa = post_of(sc, [ev])
+        lab += pa.attrs["top1"] in ("short_roll", "slip")
+        if f.t_rel is not None and f.attrs["early"] and bigs.detect_slip(sc, screens=[ev]) == []:
+            early += 1
+            assert sr and sr[0].attrs["early_release"] is True and pa.attrs["top1"] == "short_roll", (seed, pa.attrs["label"])
+            assert bigs.detect_short_roll(sc, screens=[ev], early_without_slip_gate=False) == []  # the 0.3.3 rule
+    assert early >= 3 and lab >= 5, (early, lab)
+    assert bigs.ITEMS["short_roll"]["early_without_slip_gate"] is bigs.ITEMS["roll"]["early_without_slip_gate"] is True
+
+
+def speed_path(p0, p1, t_go, prof, n):
+    """Straight line p0 -> p1 from t_go with a piecewise-linear speed profile [(seconds after t_go, m/s)]."""
+    t = np.arange(n) * DT - t_go
+    v = np.interp(t, [q[0] for q in prof], [q[1] for q in prof], left=0.0)
+    v[t < 0] = 0.0
+    d = np.concatenate([[0.0], np.cumsum(0.5 * (v[1:] + v[:-1]) * DT)])
+    u = np.clip(d / math.hypot(p1[0] - p0[0], p1[1] - p0[1]), 0.0, 1.0)
+    return p0[0] + (p1[0] - p0[0]) * u, p0[1] + (p1[1] - p0[1]) * u
+
+
+def fast_then_slow_scene(seed, t_go=1.25, dur=6.0):
+    """Top ball screen; the screener leaves 0.6 s before the use at 2.9 m/s, then keeps going at 1.75 m/s: he is at
+    r 3.0 after slip's window (2.35 s) and at r 2.5 inside the roll window (3.27 s)."""
+    n = fr(dur) + 1
+    rng = np.random.default_rng(seed)
+    ax, ay = sim.path([(0.0, 2.5, 9.5), (1.0, *S_SET)], n)
+    gx, gy = speed_path(S_SET, (0.3, 1.0), t_go, [(0.0, 0.0), (0.3, 2.9), (0.9, 2.9), (1.3, 1.75), (9.0, 1.75)], n)
+    k = np.arange(n) < fr(t_go)
+    sx, sy = np.where(k, ax, gx), np.where(k, ay, gy)
+    hx, hy = sim.path(H_TOP, n)
+    truth = {"s": (sx, sy), "h": (hx, hy)}
+    tracks = [sim.observe(sx, sy, SIGMA, rng, oid="s", team="O"), sim.observe(hx, hy, SIGMA, rng, oid="h", team="O"),
+              sim.observe(hx, hy, SIGMA * 0.7, rng, oid="ball", role="ball")]
+    return truth, M.build_scene(tracks), screen_ev(truth, "s", "h", 1.0, 3.0)
+
+
+def test_audit_mo04_early_release_slip_does_not_take_is_a_roll():
+    """MO-04: a release before the use is a slip when slip takes it (onset gate and a slip destination in slip's
+    window), else it is judged as a roll: never without a label. Fails on 0.3.3 (roll took an early release only when
+    the slip onset gate failed, and never a never_set one: 'none' with p 1.0 on the seeds slip does not take)."""
+    left = 0
+    for seed in range(1, 9):
+        truth, sc, ev = fast_then_slow_scene(seed)
+        f = bigs.screen_frame(sc, ev)
+        assert f.attrs["early"] and f.first_move == "rimward"
+        slip, roll = bigs.detect_slip(sc, screens=[ev]), bigs.detect_roll(sc, screens=[ev])
+        assert bool(slip) != bool(roll), (seed, len(slip), len(roll))  # exactly one of the two siblings
+        pa = post_of(sc, [ev])
+        assert pa.attrs["top1"] == ("slip" if slip else "roll") and pa.attrs["p_label"] > 0.9
+        if roll:
+            left += 1
+            assert roll[0].attrs["early_release"] is True
+            assert bigs.detect_roll(sc, screens=[ev], early_without_slip_gate=False) == []
+    assert left >= 4  # measured 6 of 8 (slip takes the other two: noise reads the rim inside its window)
+
+
+# timing x destination x first move (the auditor's "no branch is unreachable" claim, as a grid)
+def _mo04_wp(app, P, hold_to, legs):
+    return [app, (1.0, *P), (hold_to, *P)] + [(hold_to + dt, x, y) for dt, x, y in legs]
+
+
+_TOP, _ELB, _LOW = (0.0, 2.5, 9.5), (0.0, 3.5, 6.5), (0.0, 3.5, 1.0)
+MO04_GRID = {  # name: (scene, approach, P_s, legs after the hold, labels after the use, labels before the use)
+    "top_rim": ("top", _TOP, S_SET, [(2.0, 0.3, 1.0)], {"roll"}, {"slip"}),
+    "top_pocket": ("top", _TOP, S_SET, [(1.2, 0.4, 4.5)], {"short_roll"}, {"slip"}),
+    "elbow_rim": ("elbow", _ELB, ELBOW_SET, [(1.2, 0.4, 0.8)], {"roll"}, {"slip"}),
+    "elbow_arc_out": ("elbow", _ELB, ELBOW_SET, [(1.6, 4.5, 6.3)], {"pop_arc"}, {"slip_to_arc", "ghost"}),
+    "elbow_arc_lat": ("elbow", _ELB, ELBOW_SET, [(0.5, 3.27, 3.75), (1.7, 6.2, 3.6)], {"pop_arc"}, {"slip_to_arc", "ghost"}),
+    "low_mid_out": ("low", _LOW, LOW_SET, [(1.1, 4.0, 4.2)], {"pop_mid"}, {"pop_mid"}),
+    "low_mid_lat": ("low", _LOW, LOW_SET, [(0.4, 3.5, 2.1), (1.1, 4.9, 2.2)], {"pop_mid"}, {"pop_mid"}),
+}
+
+
+def _mo04_scene(kind, seed, s_wp):
+    if kind == "top":
+        return roll_scene(seed, s_wp=s_wp)
+    return (elbow_scene if kind == "elbow" else low_scene)(seed, s_wp)
+
+
+@pytest.mark.parametrize("cell", sorted(MO04_GRID))
+def test_audit_mo04_every_destination_has_one_label_at_either_timing(cell):
+    """MO-04: the release timing and the first move choose between sibling labels; they never bar a destination.
+    Fails on 0.3.3 for elbow_arc_lat, low_mid_out and low_mid_lat (before the use: 'none' with p 1.0)."""
+    kind, app, P, legs, after, before = MO04_GRID[cell]
+    for hold_to, want_early in ((2.2, False), (1.2, True)):
+        for seed in (1, 2, 3):
+            truth, sc, ev = _mo04_scene(kind, seed, _mo04_wp(app, P, hold_to, legs))
+            f = bigs.screen_frame(sc, ev)
+            pa = post_of(sc, [ev])
+            assert f.t_rel is not None and bool(f.attrs["early"]) == want_early, (cell, hold_to, seed, f.release)
+            assert pa.attrs["top1"] in (before if want_early else after), (cell, hold_to, seed, f.release, f.first_move, pa.attrs["label"])
+            assert pa.attrs.get("none_reason") is None
+
+
+def test_audit_mo04_none_with_p_1_only_when_nothing_happened():
+    """MO-04 (lead's rule): 'none' with probability 1.0 is right only when nothing happened. none carries none_reason;
+    a screener who left the screen spot by >= first_move_m without a label is 'none' at unlabelled_move_p_none.
+    Fails on 0.3.3 (no none_reason; every unlabelled move was 'none' with p 1.0)."""
+    p_un = bigs.ITEMS["screener_post_action"]["unlabelled_move_p_none"]
+    seen = set()
+    for seed in (1, 2, 3):
+        truth, sc, ev = roll_scene(seed, s_wp=POP_TOP_HOLD_WP)  # holds all clip
+        pa = post_of(sc, [ev])
+        assert (pa.attrs["label"], pa.attrs["none_reason"], pa.attrs["p_label"]) == ("none", "held", 1.0) and pa.conf == 1.0
+        truth, sc, ev = roll_scene(seed, s_wp=LATE_DRIFT_WP, dur=7.0)  # holds 1.7 s after the use, then walks in at 1.2 m/s
+        f, pa = bigs.screen_frame(sc, ev), post_of(sc, [ev])
+        assert pa.attrs["label"] == "none"
+        if f.first_move != "hold":
+            assert (pa.attrs["none_reason"], pa.attrs["p_label"]) == ("unlabelled_move", p_un) and abs(pa.conf - p_un) < 1e-9
+            assert pa.attrs["probs"] == {"none": p_un, "unlabelled_move": 1 - p_un} and pa.attrs["label_2"] == "unlabelled_move"
+            assert pa.attrs["r_at_window_end"] < f.r0 and pa.attrs["screener_action_after"] == "none"
+        seen.add(pa.attrs["none_reason"])
+        truth, sc, ev = elbow_scene(seed, POP_ELBOW_WP)  # an off-ball screener who leaves for the arc: not named (L4-1)
+        off = Event("screen", ev.actors, ev.t0, ev.start, ev.end, 1.0, {"kind": "off_ball"})
+        pa = post_of(sc, [off])
+        assert (pa.attrs["label"], pa.attrs["none_reason"], pa.attrs["p_label"]) == ("none", "unlabelled_move", p_un)
+    assert "unlabelled_move" in seen
+    # the invariant, over every scene of the grid and three more: p(none) = 1.0 <=> held or short_move
+    extra = [("top", [(0.0, 2.5, 9.5), (1.0, *S_SET), (2.2, *S_SET), (2.9, 1.3, 8.5)]),  # a 0.7 m step
+             ("top", SHORT_WP), ("top", SEAL_WP), ("elbow", SLIP_ARC_WP), ("low", ROLL_LOW_WP)]
+    cells = [(k, _mo04_wp(a, P, h, legs)) for k, a, P, legs, _, _ in MO04_GRID.values() for h in (2.2, 1.2)] + extra
+    n_none = 0
+    for kind, s_wp in cells:
+        for seed in (1, 2):
+            truth, sc, ev = _mo04_scene(kind, seed, s_wp)
+            f, pa = bigs.screen_frame(sc, ev), post_of(sc, [ev])
+            if pa.attrs["top1"] != "none":
+                assert pa.attrs["none_reason"] is None
+                continue
+            n_none += 1
+            want = "held" if f.t_rel is None else ("short_move" if f.first_move == "hold" else "unlabelled_move")
+            assert pa.attrs["none_reason"] == want
+            assert (pa.attrs["p_label"] == 1.0) == (want in ("held", "short_move")), (kind, seed, want, pa.attrs["p_label"])
+    assert n_none >= 1
+    assert bigs.DOC["items"][[it["id"] for it in bigs.DOC["items"]].index("screener_post_action")]["params"]["unlabelled_move_p_none"]["status"] == "placeholder"
+
+
+def test_audit_mo09_mo10_contract_and_question_text():
+    """MO-09: the input contract names the screen moment the screens family supplies (t_s, R-ST-20), not the minimum
+    screener-user distance. MO-10: the travel speeds quoted in the open question are the parameters. Both fail on 0.3.3."""
+    import yaml as _yaml
+
+    items = {it["id"]: it for it in bigs.DOC["items"]}
+    con = bigs.DOC["input_contract"]["screen"]
+    assert "t_s of screens.screen_moment" in con and "R-ST-20" in con and "t_su_min" in con
+    assert "actors={'screener': s, 'user': u, 'defender': D_u}" in con and "'screener_defender': D_s" in con
+    for text in (con, items["screen_frame"]["t0"], "".join(items["screen_frame"]["conflicts_resolved"])):
+        assert "frame of the minimum smoothed screener-user distance (McQueen 2014, A3, R-ST-20)" not in text
+        assert "frame of minimum smoothed screener-user distance, supplied" not in text
+    assert "screens.screen_moment" in items["screen_frame"]["t0"]
+    assert "spain_pnr" in bigs.DOC["input_contract"]
+    scr = {it["id"]: it for it in _yaml.safe_load((Path(bigs.GRAMMAR).parent / "screens.yaml").read_text())["items"]}
+    assert any("R-ST-20 (min screener-defender distance)" in c and "t_su_min" in c for c in scr["screen_moment"]["conflicts_resolved"])
+    assert "Reader contract" in scr["screen"]["rule"]
+    # on the screens family's own output the two frames are the same on simulated ball screens (the windows hold)
+    d = [abs(e.t0 - e.attrs["t_su_min"]) for name in MO01_SCENES for seed in (7, 1) for e in TS.run(name, "screen", seed)
+         if e.attrs["kind"] == "on_ball"]
+    assert len(d) == 10 and max(d) == 0
+    # MO-10
+    qs = bigs.DOC["open_questions"]
+    q = [x for x in qs if "Travel speeds" in x]
+    assert len(q) == 1 and not any("(2.5 m/s) need fitting" in x for x in qs)
+    P = bigs.ITEMS
+    assert f"T_roll {P['roll']['travel_mps']} m/s" in q[0] and f"T_pop {P['pop_arc']['travel_mps']} m/s" in q[0]
+    assert f"slip {P['slip']['travel_mps']} m/s" in q[0]
+    assert (P["roll"]["travel_mps"], P["pop_arc"]["travel_mps"], P["slip"]["travel_mps"]) == (2.0, 2.5, 3.0)
+    assert all(P[i]["travel_mps"] == P["pop_arc"]["travel_mps"] for i in ("slip_to_arc", "spain_pop", "seal", "roll_into_post"))

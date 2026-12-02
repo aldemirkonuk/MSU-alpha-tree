@@ -1,22 +1,28 @@
 family: transition
 title: Transition, restarts and special situations (TRN)
-version: 0.1.4
-date: '2026-10-22'
+version: 0.1.6
+date: '2026-11-11'
+ownership: config/movement_grammar/ownership.yaml (one owner per event kind and item id across the eight families)
 owner: Mac session (msu-colab) for Aldemir
 status: proposal under the build freeze
 detectors: tools/specgen/movement/detectors/transition.py (reads every params block below at import; this file is the single source of truth)
 tests: tests/movement/test_transition.py (V0 synthetic scenarios, sigma_p 0.3, fixed seeds)
 frame: >-
-  Attacked-rim frame of the scene's offense, metres, 29.97 fps (DT = 1001/30000 s). A scene that contains a possession
+  Attacked-rim frame of the scene's offense, metres. Time base MP-02 (config/movement_grammar/measurement.yaml): the
+  input frame interval DT, reference 29.97 fps (DT = 1001/30000 s; validated at that rate only). A scene that contains a possession
   change is built in the frame of the team that GAINS the ball (scene.offense); before t0 that team defends, so the
   losing team (scene.defense) attacks the far rim at (0, FAR_RIM_Y = 25.4508) and defends the origin. Every transition
   run is therefore toward the origin (offense upcourt and defense retreat alike), which is the research's own_frame
   without a per-player flip. Restart scenes (BLOB, SLOB, press, FT) use the frame of the team in control. Spot ids are
-  named_spots 0.3.2 ids, evaluated with spotlib; no spot is redefined here.
+  config/named_spots.yaml ids, read through spotlib at run time (no version pin: the pin 0.3.2 was stale, audit MB-14;
+  every id used here exists in 0.3.4, checked 11 Nov 2026 by the detector import and the family tests); no spot is
+  redefined here.
 conventions:
   durations: >-
     elapsed time; n frames span (n - 1) * DT; every frame count is generated from seconds with mvlib.frames() (fix
-    TRN-R00/frame-rounding: 0.5 s = 15 intervals, 1.0 s = 30, 3 frames = 0.100 s).
+    TRN-R00/frame-rounding: at 29.97 fps 0.5 s = 15 intervals, 1.0 s = 30, 0.1 s = 3). Audit MB-02 (0.1.6): this was
+    not true until 0.1.5 (four params had unit frames and the detector held 14 literal frame counts); it is now, and
+    no parameter of this file has unit frames (MP-02).
   stationary: stationary_s2 < 5.99 (chi-square 2 dof, MP-09) or net displacement on the smoothed track, never raw
     speed below a small threshold (CA-RTS speed is biased upward at rest).
   window_speed: vbar(W) = |p(t + W/2) - p(t - W/2)| / W on the CA-RTS SMOOTHED track (fix TRN-R00/vbar-source);
@@ -221,16 +227,23 @@ items:
 - id: family_kinematics
   ref: TRN-R00
   level: rule
-  name: Family kinematics, frames, window speeds and speed bands
+  name: Family kinematics, frames, window speeds and the relative-speed reference
   aliases: []
   actors: every tracked object
   t0: n/a (per frame)
   rule: >-
     Positions and velocities are the mvlib CA-RTS smoothed state (MP-04, q 30 m^2/s^5, 10 at sigma_p >= 0.45), never
     smoothed across a camera cut or a gap longer than 2.0 s (MP-05). Window speeds vbar(0.5) and vbar(1.0) are
-    computed on the smoothed positions (see conventions). Speed bands (R-PL-11): stand_walk < 2.0, jog 2.0-4.0, run
-    4.0-5.0, high 5.0-5.83, sprint > 5.83 m/s, hysteresis +-0.3 m/s, dwell >= 0.33 s. Relative intensity v_rel =
-    vbar(1.0) / v_peak. v_peak is ONE statistic for prior and data (fix TRN-R00/v_peak-prior): the per-game maximum
+    computed on the smoothed positions (see conventions). Speed bands are NOT defined here (audit MB-08): the bands,
+    their edges and their segmentation (probability hysteresis, MP-10) belong to kinematics.kin_speed_bands, which
+    owns the band kinds; this family computes no band (until 0.1.5 this rule stated a second segmentation,
+    hysteresis +-0.3 m/s and dwell 0.33 s, that no code ran and that contradicted the kinematics canon). Relative
+    intensity v_rel = vbar(1.0) / v_peak. Two reference speeds exist in the grammar and are not the same number:
+    v_peak (this rule; used by rim_run, trailer and every v_rel of this family) and kinematics.kin_vref v_ref (median
+    of the player's top-3 game maxima of the 1 s rolling mean, provisional below 5 games; used by sprint_rel and the
+    relative band overlay). For a player with many games v_ref >= v_peak. A threshold stated as a share of one must
+    not be applied to the other (open_questions).
+    v_peak is ONE statistic for prior and data (fix TRN-R00/v_peak-prior): the per-game maximum
     of vbar(1.0) on the smoothed track, median over the player's tracked games, blended with the prior by shrinkage
     v_peak = (k_prior * prior + n * median_games) / (k_prior + n), k_prior = 3 games. Prior (Stone et al. 2022: NCAA
     D-I men, 20 Hz Kinexon IMU, small n of about 10 players, mean of game maxima of instantaneous speed, which is
@@ -239,7 +252,7 @@ items:
     explicit extra 'v_peak' is taken as already blended). Identity-swap gate (fix TRN-R00/identity-gate): implied
     speed > swap_speed_mps over swap_window_s of SMOOTHED displacement, or a re-ID / appearance discontinuity; no
     per-frame acceleration gate. In the spec tooling a swap frame acts as a segment edge for q_obj (edge_factor 0
-    within 5 frames, K_EDGE inside 15), as a split would. Coordinates are used only when the homography tier is <=
+    closer than measurement edge_zero_s, the MP-06 inflation inside edge_warmup_s), as a split would. Coordinates are used only when the homography tier is <=
     C; tier D suppresses every speed label. Ball noise is modelled separately (the ball Kin carries its own var_p;
     V0 simulates ball sigma = 0.7 sigma_p); real ball noise and occlusion must be measured before t_dreb and pass
     timing are frozen.
@@ -255,10 +268,22 @@ items:
     v_peak_prior_f_mps: {value: 6.63, unit: m/s}
     v_peak_shrink_games: {value: 3, unit: games}
     stationary_chi2: {value: 5.99, unit: chi2 2 dof}
+    sigma_dist_fill_m: {value: 0.3, unit: m, note: 'pair-distance sigma used for a frame with no pair (was a code literal; audit MB-09)'}
+    short_window_s: {value: 0.1, unit: s, note: 'audit MB-02: shortest movement run (a leg, the first cut of an alignment window); was the literal 3 frames'}
+    half_window_s: {value: 0.067, unit: s, note: 'audit MB-02: half width of a +-2-frame window (handler at the crossing frame, start radius of a defender, bridged gap of a leg, start pad of the ft box-out mask); was the literals 2 and 3'}
+    snapshot_half_s: {value: 0.167, unit: s, note: 'audit MB-02: half width of a +-5-frame snapshot (safety, screener stillness at contact); was the literals 5 and 6'}
+    pos_mean_s: {value: 0.133, unit: s, note: 'audit MB-02: a start position is the mean over this long (5 frames at 29.97 fps); was the literal 4'}
+    r_mean_s: {value: 0.2, unit: s, note: 'audit MB-02: moving mean of the attacker radius in ft_box_out (7 frames at 29.97 fps); was the literal 7'}
     swap_speed_mps: {value: 10.5, unit: m/s}
     swap_window_s: {value: 0.33, unit: s}
+    majority_p: {value: 0.5, unit: probability, note: 'audit MB-09: was a literal in transition.py (>= 0.5 / > 0.5): the class or the mask is decided by the larger probability or share'}
+    still_share_min: {value: 0.6, unit: ratio, note: 'audit MB-09: was a literal in transition.py (0.6): share of frames with stationary_s2 below stationary_chi2 that makes a shooter or a screener still'}
+    pair_n: {value: 2, unit: players, note: 'audit MB-09: was a literal in transition.py (2): two players make a trap, a loose press (press_present_loose) or the lane pair of a free throw'}
+    throw_in_others_n: {value: 4, unit: players, note: 'audit MB-09: was a literal in transition.py (4): the in-bounds teammates of a thrower'}
+    handler_share_min: {value: 0.5, unit: ratio, note: 'audit MB-09: was a literal in transition.py (0.5): a runner who holds the ball on at least this share of his run is the handler, not a lane runner'}
+    count_var_floor: {value: 0.02, unit: players^2, note: 'audit MB-09: was a literal in transition.py (0.02): variance floor of the normal approximation of a player count'}
   min_duration_s: null
-  outputs: per object per frame vbar05, vbar10, v_rel, speed_band, heading, sigma_vbar; flags estimated / predicted
+  outputs: per object per frame vbar05, vbar10, v_rel, heading, sigma_vbar; flags estimated / predicted (speed bands are kinematics.kin_speed_bands)
   confidence: n/a (feature layer); sigma_vbar feeds every rule below
   noise: >-
     The research's 0.29 / 0.43 / 0.72 m/s figures hold for white noise only; the skeptic simulation gives about 0.86
@@ -290,7 +315,7 @@ items:
     <= hold_core_v_mps and closing speed <= hold_settle_v_mps); a ball that merely moves (dropping from the rim,
     a pass still closing) no longer starts control inside hold_r_m. The
     current holder is kept while the ball stays within hold_r_m + hold_stay_hyst_m (TRN-T02); another player within
-    hold_r_m takes over only after hold_min_frames consecutive frames on which he is >= hold_switch_m nearer, or
+    hold_r_m takes over only after hold_min_s of consecutive frames on which he is >= hold_switch_m nearer, or
     nearer while the ball moves with him (relative speed <= hold_core_v_mps) and not with the current holder; his
     control is then backdated to the start of the unbroken run of frames on which he was nearer than the holder with
     the ball moving with him (loop 2, TRN-T02; not capped, loop 3). A FRESH hold (no holder on the frame before) is
@@ -302,9 +327,9 @@ items:
     both rims (a ball at the rim is at rim height, so XY proximity there is no catch).
     Control ends at the last frame the ball is still with the player (within hold_enter_r_m, or within hold_r_m
     while moving with him; the stay hysteresis keeps identity, it does not delay the release). Runs shorter than
-    hold_min_frames (3 frames = 0.100 s) are dropped; holds of one player split by <= hold_merge_gap_s are merged.
+    hold_min_s (0.1 s) are dropped; holds of one player split by <= hold_merge_gap_s are merged.
     Touch length is counted on core-control frames (relative speed <= hold_core_v_mps). Dropped as non-control: a
-    pass-through (a short touch by the other team with fewer than hold_min_frames core frames while the ball keeps
+    pass-through (a short touch by the other team with less than hold_min_s of core frames while the ball keeps
     closing on the rim the previous holder's team attacks, TRN-T04), a deflection (shorter than control_min_s, other
     team, between two holds of the same team), a scrum touch (shorter than control_min_s, after a shot proxy of the
     previous holder's team, followed by a hold of the other team, TRN-T03; stored as touched_by) and a brush
@@ -313,12 +338,12 @@ items:
     sustained hold by a scene.offense player after a sustained hold by a scene.defense player. Shot proxy (TRN-T04):
     after a hold, the observed ball comes within shot_rim_r_m of the rim the holder's team ATTACKS (offense the
     origin, defense the far rim (0, 25.4508)) before anyone holds it, and its distance to that rim drops within
-    shot_closing_frames of the release (a ball secured at the rim and moved out is not a shot), or the release is
+    shot_closing_s of the release (a ball secured at the rim and moved out is not a shot), or the release is
     within shot_at_rim_r_m of that rim after the ball was carried in toward it (layup / dunk, loop 2); t_rel = last frame
     of the shooter's hold, t_rim = first frame within rim_contact_r_m. A hold is out of bounds when it ENDS out of
-    bounds (TRN-T01): its last run of >= hold_min_frames frames with boundary distance < oob_tol_m (sideline: <
+    bounds (TRN-T01): its last run of >= hold_min_s with boundary distance < oob_tol_m (sideline: <
     oob_tol_m + throw_in.oob_side_noise_z x sigma_p, loop 2) reaches the
-    release within throw_in.oob_release_slack_frames; t_disposal = the first frame of that run (an inbounder who
+    release within throw_in.oob_release_slack_s; t_disposal = the first frame of that run (an inbounder who
     catches the ball under the net and steps out). Start type: made_fg when a shot proxy is followed by an
     out-of-bounds gainer hold, with t_net proxy = t_rim (ball z is needed for the true t_net,
     rule_ball_z_basket_cylinder); dreb when a shot proxy is followed by an in-bounds hold; block_to_break (TRN-T08)
@@ -340,9 +365,9 @@ items:
     hold_core_v_mps: {value: 3.0, unit: m/s, note: 'core-control relative speed (TRN-T02)'}
     hold_switch_m: {value: 0.3, unit: m, note: 'a new holder must be this much nearer (TRN-T02)'}
     hold_merge_gap_s: {value: 0.2, unit: s, note: 'holds of one player split by <= this are merged (TRN-T16)'}
-    hold_min_frames: {value: 3, unit: frames}
+    hold_min_s: {value: 0.1, unit: s, note: 'shortest hold and the persistence of a takeover (3 frames at 29.97 fps, 6 at 59.94). Was hold_min_frames 3 (audit MB-02)'}
     shot_rim_r_m: {value: 1.0, unit: m}
-    shot_closing_frames: {value: 3, unit: frames, note: 'the ball must close on the rim within this many frames of the release (TRN-T04)'}
+    shot_closing_s: {value: 0.1, unit: s, note: 'the ball must close on the rim within this of the release (TRN-T04; 3 frames at 29.97 fps). Was shot_closing_frames 3 (audit MB-02)'}
     shot_at_rim_r_m: {value: 0.9, unit: m, note: 'loop 2 TRN-T04: a release this close to the attacked rim, carried in toward it, is a shot without the closing test (layup, dunk, put-back)'}
     rim_contact_r_m: {value: 0.6, unit: m}
     catch_recede_sigma_k: {value: 0.5, unit: sigma_dist, note: 'loop 4 (confirm-3 NEW-T12-catch-loose-ball-early): catch_onset skips a closing minimum after which the ball recedes by more than hold_stay_hyst_m + this x sigma_dist before the hold (a loose ball rolling past the player who then chases it)'}
@@ -366,6 +391,7 @@ items:
     rim_touch_after_s: {value: 0.2, unit: s, note: 'loop 4: ... and whose ball is still within rim_touch_r_m this long after the hold ends (or when the next hold starts) ...'}
     rim_touch_max_s: {value: 2.0, unit: s, note: '... and that lasts at most this long is a rim touch, not control (ball at rim height in XY)'}
     rim_scrum_r_m: {value: 1.5, unit: m, note: 'loop 4 (TRN-L4-rimscrum, real SportVU): the same rim-touch test with this wider radius when the NEXT hold is by the other team (contested layup or rebound off the rim passing over the defender under the basket, the shooting team keeps the ball; restricted-area radius 1.22 m + ball radius and smoothing). Not applied when a teammate takes the ball next (rebound and outlet)'}
+    block_heading_cos_min: {value: 0.7, unit: cos, note: 'audit MB-09: was a literal in transition.py: block_to_break needs the ball leaving toward the far rim within about 45 deg (cosine of the angle between the ball heading and the rim direction)'}
   min_duration_s: 0.1
   outputs: t0, gainer, loser, start_type, alt_start_type, touched_by, t_rel, t_rim, t_net_proxy, t_cross_half, t_scoring_zone, t_three_zone, gain_xy, anchor_source
   confidence: 'window_conf(p_below(dist(ball, gainer), hold_r_m + hold_stay_hyst_m, sigma_dist)) over [t0, t0 + conf_window_s] x q_obj(gainer, ball); every hold probability in the family (receiver holds of passes and throw-ins) uses the same stay radius (loop 1)'
@@ -466,6 +492,7 @@ items:
     enter_s: {value: 0.3, unit: s}
     exit_s: {value: 0.5, unit: s}
     max_s: {value: 8.0, unit: s}
+    offense_past_half_m: {value: 3.0, unit: m, note: 'audit MB-09: was a literal in transition.py: an attacker more than this behind the half-court line is not counted in the numbers'}
   min_duration_s: 0.3
   outputs: interval, config at start, max advantage, conte typology, A_play / D_back series
   confidence: >-
@@ -515,7 +542,7 @@ items:
   rule: >-
     t_disposal = first frame of the out-of-bounds part of a sustained hold that ENDS out of bounds (|x| >= SIDE_X -
     oob_tol_m - oob_side_noise_z x sigma_p (loop 2: noise-aware sideline) or y <= END_Y + oob_tol_m or y >= FAR_END_Y - oob_tol_m; the part must reach the release within
-    oob_release_slack_frames, loop 1 TRN-T01: a pickup under the net in bounds followed by a step out counts from
+    oob_release_slack_s, loop 1 TRN-T01: a pickup under the net in bounds followed by a step out counts from
     the step out, t_pickup stored). t_release = last frame of that hold. t_first_touch = first sustained hold by an
     in-bounds player after t_release; a hold by a second out-of-bounds teammate first is endline_relay (Rule
     7-4.6.b) and the relay thrower's release is used. count_s = t_release - t_disposal (release is required within
@@ -532,7 +559,7 @@ items:
     long_m: {value: 15.0, unit: m}
     contested_m: {value: 1.0, unit: m}
     max_flight_s: {value: 3.0, unit: s}
-    oob_release_slack_frames: {value: 2, unit: frames, note: 'the out-of-bounds part must reach the release within this (TRN-T01)'}
+    oob_release_slack_s: {value: 0.067, unit: s, note: 'the out-of-bounds part must reach the release within this (TRN-T01; 2 frames at 29.97 fps). Was oob_release_slack_frames 2 (audit MB-02)'}
     oob_side_noise_z: {value: 1.28, unit: sigma_p, note: 'loop 2 TRN-T01: a holder counts as in bounds of a SIDELINE only beyond oob_tol_m + this x sigma_p (p_in >= 0.9); end lines keep oob_tol_m'}
     made_window_s: {value: 8.0, unit: s, note: 'after_make flag: a made-basket proxy this long before t_disposal (TRN-T16)'}
   min_duration_s: 0.1
@@ -555,22 +582,28 @@ items:
   t0: t0 / t_disposal
   rule: >-
     From game_clock_s and shot_clock_s (rule_shot_clock_sync): end_of_period game clock <= 60.0 s; end_of_game 2nd
-    half or OT, game clock <= 120.0 s, |margin| <= 8; inbound buckets on time left at t_disposal as half-open
+    half or OT, game clock <= 120.0 s, |margin| <= end_game_margin_pts; inbound buckets on time left at t_disposal as half-open
     intervals (0, 0.3], (0.3, 2.0], (2.0, 5.0], (5.0, 10.0], (10.0, 30.0], (30.0, 120.0] s (fix
     TRN-R06/bucket-gaps); tip_only when min(game_clock, shot_clock) <= 0.3 s at a throw-in or FT restart with tenths
-    displayed (Rule 5 art. 19; fix TRN-R06/tip-only-rule); late_clock shot clock <= 10.0 s (sub-flag <= 5.0);
-    two_for_one_window possession gained at game clock 40-60 s; hold_for_one_eligible game clock <= shot clock;
+    displayed (Rule 5 art. 19; fix TRN-R06/tip-only-rule); late_clock shot clock <= 10.0 s (sub-flag <= late_clock_sub_s);
+    two_for_one_window possession gained with the game clock inside two_for_one_window_s (the constant of
+    config/invariants.yaml, R-SR-11; the live game state reads the same constant); hold_for_one_eligible game clock <= shot clock;
     coach_live_ball_timeout_window = last 2:00 of the 2nd half or any OT (player live-ball timeouts are ungated).
   params:
     end_period_s: {value: 60.0, unit: s}
     end_game_s: {value: 120.0, unit: s}
     tip_only_s: {value: 0.3, unit: s}
     late_clock_s: {value: 10.0, unit: s}
+    late_clock_sub_s: {value: 5.0, unit: s, note: 'sub-flag of late_clock (was a number in the rule text until 0.1.4)'}
+    end_game_margin_pts: {value: 8, unit: points, note: 'was a number in the rule text until 0.1.4'}
+    two_for_one_window_s: {value: [33, 45], unit: s, same_as: 'config/invariants.yaml#constants.two_for_one_window_s', note: 'audit MB-10: the rule text said 40-60 s; R-SR-11 and the live game state use [33, 45] s'}
   min_duration_s: null
   outputs: buckets{}, clocks at t0, clock_conf
   confidence: clock OCR confidence
   noise: Tenths are shown only under 5 s; never infer clocks from frame counts across stoppages.
-  conflicts_resolved: ['Late clock 10.0 s with a 5.0 s sub-flag (offense F13.5 gives 7-12 s).']
+  conflicts_resolved:
+  - 'Late clock 10.0 s with a 5.0 s sub-flag (offense F13.5 gives 7-12 s).'
+  - 'Two-for-one window: 40-60 s (this file until 0.1.4, no source) vs [33, 45] s (config/invariants.yaml, R-SR-11, mirrored by config/live_state): the invariants constant wins and is read by same_as (audit MB-10).'
   sources:
   - {url: 'file://docs/rules/PRMBB_RulesBook.pdf (Rule 5 art. 19; art. 3, 14.1.a)', supports: tip-only and live-ball timeouts}
   - {url: 'repo:docs/taxonomy/offense_full.md F13.4-13.5', supports: 2-for-1 window and late clock}
@@ -695,12 +728,14 @@ items:
   conflicts_resolved:
   - 'Speed: relative test replaces 5.5 m/s for 2 s (NCAA centres max 6.23 m/s); repo flag kept.'
   - 'Path length 20 m -> 18 m on the smoothed track (geometry minimum 18.95 m from r_def 4.0 to r 2.5).'
+  - 'Audit MO-05 (0.1.5): this item owns the kind rim_run. The cuts path label is cut_rim_run and the bigs first-big-down label is big_rim_run; both read min_path_m, end_r_m, the start radius and the arrival margin from here (same_as).'
   sources:
   - {url: 'repo:config/named_spots.yaml#rim_run_lane', supports: path test}
   - {url: 'https://docs.cleaningtheglass.com/pro/data-sets/transition-opportunities-player', supports: rim runner ahead / trailer split}
   - {url: 'https://www.coachesclipboard.net/HoibergTransition-DragScreen.html', supports: non-rebounding post rim-runs}
   status: canonical
   detector: detect_rim_run
+  owns_kind: rim_run
 
 - id: wing_lane_run
   ref: TRN-P03a
@@ -718,7 +753,11 @@ items:
   params:
     sideline_x_m: {value: 5.3, unit: m}
     stable_vx_mps: {value: 1.0, unit: m/s}
-    min_lane_samples: {value: 10, unit: frames}
+    min_lane_s: {value: 0.334, unit: s, note: 'time the runner must spend in the lane-measure band of the court (10 frames at 29.97 fps). Was min_lane_samples 10 frames (audit MB-02)'}
+    lane_y_lo_m: {value: 6.0, unit: m, note: 'audit MB-09: was a literal in transition.py: lanes are classified on the samples with y in [lane_y_lo_m, lane_y_hi_m] (zone_scheme transition_lanes_5)'}
+    lane_y_hi_m: {value: 22.0, unit: m, note: 'audit MB-09: was a literal in transition.py'}
+    thirds_x_m: {value: 2.54, unit: m, note: 'audit MB-09: was a literal in transition.py: variant wing_lane_thirds (court thirds)'}
+    msu_v2_x_m: {value: 6.0, unit: m, note: 'audit MB-09: was a literal in transition.py: variant msu_wing_lane_v2'}
   min_duration_s: 1.5
   outputs: lane, side, median |x|, stable flag, variant flags
   confidence: 'upcourt_run conf x Phi((median |x| - LANE_X) / sigma_x); p_sideline = Phi((median |x| - sideline_x_m) / sigma_x) stored and lane = argmax (loop 1, TRN-T13)'
@@ -746,6 +785,8 @@ items:
     arrive_max_s: {value: 7.0, unit: s}
     after_ball_s: {value: 2.0, unit: s}
     dwell_s: {value: 0.5, unit: s}
+    zone_r_lo_m: {value: 6.6, unit: m, note: 'audit MB-09: was a literal in transition.py: radial band of transition_corner_arrival used for the confidence margin (named_spots: 6.60 <= r <= 7.3)'}
+    zone_r_hi_m: {value: 7.3, unit: m, note: 'audit MB-09: was a literal in transition.py'}
   min_duration_s: 0.5
   outputs: arrival frame, arrival - t0, side, caught flag
   confidence: 'window_conf(p_in corner region by the nearest r edge, sigma_r) over the dwell x q_obj(player)'
@@ -770,6 +811,10 @@ items:
     right runner). A handler meeting the test is a middle-lane push (push.lane).
   params:
     min_share: {value: 0.6, unit: ratio}
+    min_lane_s: {value: 0.334, unit: s, same_as: transition.wing_lane_run.min_lane_s, note: 'time in the lane-measure band (10 frames at 29.97 fps); was the literal 10 (audit MB-02)'}
+    mts_start_y_m: {value: 15.0, unit: m, note: 'audit MB-09: was a literal in transition.py: middle_to_side starts in the middle lane at least this far from the attacked rim'}
+    mts_end_x_m: {value: 5.3, unit: m, note: 'audit MB-09: was a literal in transition.py: ... and ends at least this far from the mid-line (= wing_lane_run.sideline_x_m)'}
+    mts_end_y_m: {value: 6.0, unit: m, note: 'audit MB-09: was a literal in transition.py: ... at most this far from the attacked rim'}
   min_duration_s: 1.5
   outputs: share, middle_to_side, side
   confidence: 'upcourt_run conf x share-weighted Phi(|LANE_X - |x|| / sigma_x)'
@@ -994,7 +1039,9 @@ items:
   t0: t_rel
   rule: >-
     For a shot proxy by scene.defense at the far rim: at t_rel PI when r_far <= pi_r_m, PO when r_far >= po_r_m;
-    otherwise the change in r_far from t_rel to the end of the window (rebound control, or t_rim + 1.0 s) classifies
+    otherwise the change in r_far from t_rel to the end of the window classifies (the window ends at the next hold
+    when that hold starts within next_hold_max_s of the rim frame, else at t_rim + no_hold_window_s; a window shorter
+    than min_window_s gives no decision; audit MB-09: these three numbers were code literals the rule never stated)
     crash (<= -delta_r_m), retreat (>= +delta_r_m), else hold; watch = hold with smoothed path length < watch_len_m.
     CI = PI + n_crash, RI = PO + n_retreat are stored on every event.
   params:
@@ -1002,6 +1049,9 @@ items:
     po_r_m: {value: 10.06, unit: m}
     delta_r_m: {value: 1.52, unit: m}
     watch_len_m: {value: 1.0, unit: m}
+    next_hold_max_s: {value: 3.0, unit: s, note: 'audit MB-09: was a literal in transition.py and stated nowhere: the decision window runs from the release to the next hold when that hold starts within this of the rim frame'}
+    no_hold_window_s: {value: 1.0, unit: s, note: 'audit MB-09: was a literal in transition.py and stated nowhere: otherwise the window ends this long after the rim frame'}
+    min_window_s: {value: 0.5, unit: s, note: 'audit MB-09: was a literal in transition.py and stated nowhere: a shorter window gives no decision'}
   min_duration_s: null
   outputs: class, delta_r, CI, RI
   confidence: 'Phi(|delta_r - edge| / sigma), sigma = sqrt(2) x K_CAL x sqrt(var_p) (fix TRN-P12/sigma-claim: 1.52 m is 3.6 sigma at sigma_p 0.3, 2.1 at 0.5) x q_obj(player)'
@@ -1054,15 +1104,19 @@ items:
     arrive_r_m: {value: 1.5, unit: m}
     from_r_m: {value: 3.0, unit: m}
     window_s: {value: 8.0, unit: s}
+    flag_r_m: {value: 2.5, unit: m, note: 'audit MB-09: was a literal in transition.py: flag_25 time = first defender at r <= this'}
   min_duration_s: null
   outputs: t - t0, before_cross flag, already_back, flag_25 frame
   confidence: 'window_conf(p_below(r, arrive_r_m, sigma_r)) over [t, t + 0.2 s] x q_obj(defender)'
   noise: After an offensive rebound the team is attacking; skipped (only D -> O changes are scanned).
-  conflicts_resolved: ['Rim radius: named_spots zone 1.8 / arrival 1.5 over 2.5 (kept as flag_25).']
+  conflicts_resolved:
+  - 'Rim radius: named_spots zone 1.8 / arrival 1.5 over 2.5 (kept as flag_25).'
+  - 'Audit MD-04 (0.1.5): this item owns the kind protect_rim. named_spots transition_protect_rim says the arrival clock uses r <= 1.5, and this family derives the change of possession from tracking. The defense family zone-entry clock (r <= 1.8 on a supplied anchor) is the variant def_protect_rim; its window is locked to window_s here.'
   sources:
   - {url: 'repo:config/named_spots.yaml#transition_protect_rim', supports: 'r <= 1.8 zone, arrival r <= 1.5'}
   status: canonical
   detector: detect_protect_rim
+  owns_kind: protect_rim
 
 - id: inbounder_step_in
   ref: TRN-P15
@@ -1144,6 +1198,9 @@ items:
     flash_m: {value: 2.0, unit: m}
     flash_speed_mps: {value: 2.5, unit: m/s}
     pop_m: {value: 1.5, unit: m}
+    leg_min_chord_m: {value: 0.5, unit: m, note: 'audit MB-09: was a literal in transition.py: a movement leg has at least this chord'}
+    basket_cut_r_m: {value: 2.0, unit: m, note: 'audit MB-09: was a literal in transition.py: class basket_cut = the leg ends within this of the rim ...'}
+    basket_cut_vr_mps: {value: 2.5, unit: m/s, note: 'audit MB-09: was a literal in transition.py: ... after a radial speed toward the rim of at least this'}
   min_duration_s: 0.3
   outputs: class, receives, angle, leg lengths
   confidence: 'window_conf(p_above(speed, move_mps, sigma_speed)) over the final leg x Phi(primary margin / sigma) x q_obj(player)'
@@ -1179,6 +1236,7 @@ items:
     early_m: {value: 0.6, unit: m}
     window_s: {value: 1.5, unit: s}
     corr_s: {value: 0.3, unit: s, note: 'smoothed-track correlation time for the reference-mean sigma (loop 1, TRN-T17)'}
+    crash_r_m: {value: 1.5, unit: m, note: 'audit MB-09: was a literal in transition.py: crash = the shooting team''s player within this of the rim in the second after the rim frame'}
   min_duration_s: null
   outputs: space id, entry - t_ft, early_entry_candidate, ft_crash
   confidence: 'window_conf(p_above(inward move, enter_m, sigma_move)) over [entry, entry + 0.2 s] x q_obj(player)'
@@ -1302,6 +1360,9 @@ items:
     (5.0 <= |x| <= 7.62, 11.0 <= y <= 16.0) at t_first_touch is sideline_receiver.
   params:
     zone_min_abs_x: {value: 5.0, unit: m}
+    side_out_tol_m: {value: 0.3, unit: m, note: 'audit MB-09: was a literal in transition.py: confidence margin: the player may read this far outside the sideline'}
+    zone_y_lo_m: {value: 11.0, unit: m, note: 'audit MB-09: was a literal in transition.py: confidence margin: y band of the release zone'}
+    zone_y_hi_m: {value: 16.0, unit: m, note: 'audit MB-09: was a literal in transition.py'}
   min_duration_s: null
   outputs: type (sideline_receiver), side
   confidence: 'Phi(distance inside pb_sideline_halfcourt / sigma_p) at t_first_touch x q_obj(player)'
@@ -1405,12 +1466,15 @@ items:
   outputs: delay, length, spot class, ballside, outlet_height_m, ctg_compatible, quick, long flags
   confidence: 'window_conf(p hold of the receiver) over [catch, catch + 0.2 s] x q_obj(rebounder, receiver, ball)'
   noise: A long outlet can leave the frame; catch-side continuity.
-  conflicts_resolved: ['Outlet delay <= 1.5 s (offense F1 and transition_full agree).']
+  conflicts_resolved:
+  - 'Outlet delay <= 1.5 s (offense F1 and transition_full agree).'
+  - 'Audit MB-04 (0.1.5): this item owns the kind outlet_pass (transition_full: first PASS after a DREB by the rebounder, delay stored, no cap). The ball_actions pass-type label (its own rebound_control, <= 3.0 s, outlet_quick also needs 6-15 m) is the variant ba_outlet_pass; quick_s is one number.'
   sources:
   - {url: 'repo:docs/taxonomy/offense_full.md:110', supports: ball-side outlet <= 1.5 s}
   - {url: 'https://docs.cleaningtheglass.com/pro/data-sets/transition-opportunities', supports: outlet_height}
   status: canonical
   detector: detect_outlet_pass
+  owns_kind: outlet_pass
 
 - id: hit_ahead
   ref: TRN-A02
@@ -1436,10 +1500,10 @@ items:
   status: canonical
   detector: detect_hit_ahead
 
-- id: drag_screen
+- id: trn_drag_screen
   ref: TRN-A03
   level: action
-  name: Drag screen (transition ball screen)
+  name: Drag contact in the transition window (phase-gated variant of the screens-family drag screen)
   aliases: [drag, '7', transition ball screen, drag flare, drag slip, inverted drag]
   actors: handler, screener
   t0: screen contact (first frame of the stationary screener within contact_m of the handler)
@@ -1458,13 +1522,16 @@ items:
   params:
     window_s: {value: 8.0, unit: s}
     after_phase_s: {value: 2.0, unit: s}
-    run_vy_mps: {value: -3.0, unit: m/s}
-    run_back_s: {value: 1.5, unit: s}
+    run_vy_mps: {value: -3.0, unit: m/s, same_as: screens.drag_screen.trail_vy_mps, same_as_scale: -1}
+    run_back_s: {value: 1.5, unit: s, same_as: screens.drag_screen.trail_s}
     contact_m: {value: 1.5, unit: m}
     handler_r_m: {value: 7.5, unit: m}
     action_s: {value: 1.5, unit: s}
     roll_r_m: {value: 3.0, unit: m}
     roll_dr_m: {value: 3.0, unit: m}
+    arc_r_lo_m: {value: 6.0, unit: m, note: 'audit MB-09: was a literal in transition.py: attrs.drag_at_arc = the screener between arc_r_lo_m and arc_r_hi_m from the rim at contact'}
+    arc_r_hi_m: {value: 8.5, unit: m, note: 'audit MB-09: was a literal in transition.py'}
+    contact_hold_tol_m: {value: 0.25, unit: m, note: 'audit MB-09: was a literal in transition.py: the pair stays within contact_m + this while the screener is set'}
   min_duration_s: null
   outputs: screener role, contact r / theta, drag_at_arc, screener action, side
   confidence: 'window_conf(p_below(dist, contact_m, sigma_dist)) over contact +- 0.15 s x q_obj(handler, screener)'
@@ -1473,34 +1540,42 @@ items:
   sources:
   - {url: 'https://www.coachesclipboard.net/HoibergTransition-DragScreen.html', supports: trailing rebounder sets the drag and rolls}
   - {url: 'repo:config/named_spots.yaml#drag_screen_spot', supports: handler region}
-  status: canonical
+  status: proposal
   detector: detect_drag_screen
+  variant_of: screens.drag_screen
+  differs: 'Kind trn_drag_screen (was drag_screen until 0.1.4). The screens family owns drag_screen (R-ST-17: one canonical screen detector). This item is the transition-phase view: a contact test (contact_m) inside the transition window with the screener role, no screen-moment or usage test. Shared numbers (trailing speed 3.0 m/s over 1.5 s) are locked to the owner by same_as.'
 
-- id: double_drag
+- id: trn_double_drag
   ref: TRN-A04
   level: action
-  name: Double drag ('77')
+  name: Double drag contact in the transition window (variant of the screens-family double drag)
   aliases: ['77', double stagger ball screen]
   actors: handler, 2 screeners
   t0: first contact
   rule: >-
-    Two drag_screen contacts on the same handler <= gap_s apart, with the screeners at the second contact (both set;
-    the second is still arriving at the first) separated by min_sep_m < separation <= max_sep_m (fix TRN-A04/gap:
-    bands contiguous; > max_sep_m is a stagger ball screen of the screen family). second_pops when the second
-    screener reaches r >= 6.75 within 1.5 s.
+    Two trn_drag_screen contacts on the same handler <= gap_s apart, with the screeners at the second contact (both
+    set; the second is still arriving at the first) separated by sep_lo_m <= separation <= sep_hi_m + sep_tol_m
+    (the owner's band, screens.double_drag: 0.7-1.5 m is the research band, the tolerance keeps pairs up to 2.5 m
+    with spacing_in_band = false because the spacing is below 2 sigma of a pair distance). second_pops when the
+    second screener reaches r >= 6.75 within 1.5 s.
   params:
-    gap_s: {value: 1.5, unit: s}
-    min_sep_m: {value: 0.5, unit: m}
-    max_sep_m: {value: 1.75, unit: m}
+    gap_s: {value: 1.5, unit: s, same_as: screens.double_drag.dt_hi_s}
+    sep_lo_m: {value: 0.7, unit: m, same_as: screens.double_drag.sep_lo_m, note: 'was min_sep_m 0.5 until 0.1.4 (audit MB-04)'}
+    sep_hi_m: {value: 1.5, unit: m, same_as: screens.double_drag.sep_hi_m, note: 'was max_sep_m 1.75 until 0.1.4 (audit MB-04)'}
+    sep_tol_m: {value: 1.0, unit: m, same_as: screens.double_drag.sep_tol_m, note: 'soft gate: pairs up to sep_hi_m + sep_tol_m are kept with spacing_in_band = false'}
   min_duration_s: null
-  outputs: gap_s, separation_m, screeners
-  confidence: 'min of the two drag confs x Phi((max_sep_m - sep) / sigma_dist)'
+  outputs: gap_s, separation_m, spacing_in_band, screeners
+  confidence: 'min of the two drag confs x Phi((sep_hi_m + sep_tol_m - sep) / sigma_dist)'
   noise: Two screeners close together can merge into one detection.
-  conflicts_resolved: ['0.7-1.5 m (double drag) vs 2-5 m (stagger) left a gap; contiguous at 1.75 m.']
+  conflicts_resolved:
+  - '0.7-1.5 m (double drag) vs 2-5 m (stagger) left a gap; 0.1.4 closed it at 1.75 m with its own band (0.5, 1.75].'
+  - 'Audit MB-04 (0.1.5): two bands for one spacing. The owner band wins (screens.double_drag 0.7-1.5 m from transition_full, soft tolerance 1.0 m); the 0.5 and 1.75 m edges had no source.'
   sources:
   - {url: 'repo:docs/research/transition_full.md §2.2', supports: double drag}
   status: proposal
   detector: detect_double_drag
+  variant_of: screens.double_drag
+  differs: 'Kind trn_double_drag (was double_drag until 0.1.4). Built from two trn_drag_screen contacts, not from two canonical ball screens. Timing and spacing numbers are the owner numbers (same_as).'
 
 - id: trailer_pitch_back
   ref: TRN-A05
@@ -1517,6 +1592,7 @@ items:
     r_max_m: {value: 8.5, unit: m}
     window_s: {value: 8.0, unit: s}
     flat_tol_m: {value: 0.5, unit: m}
+    top_min_deg: {value: 70.0, unit: deg, note: 'audit MB-09: was a literal in transition.py: the trailer catches at the top: polar angle from the baseline direction at least this (90 = straight above the rim)'}
   min_duration_s: null
   outputs: catch spot, delay after t0
   confidence: 'window_conf(p hold) x Phi(r margin / sigma_r) x q_obj(passer, trailer, ball)'
@@ -1544,6 +1620,7 @@ items:
     window_s: {value: 8.0, unit: s}
     seal_s: {value: 0.8, unit: s}
     seal_disp_m: {value: 0.4, unit: m}
+    seal_r_m: {value: 2.5, unit: m, note: 'audit MB-09: was a literal in transition.py: seal = the runner held his spot within this of the rim'}
   min_duration_s: null
   outputs: sub-type, catch r, delay after arrival
   confidence: 'window_conf(p hold) x Phi((catch_r_m - r) / sigma_r) x q_obj(passer, runner, ball)'
@@ -1573,15 +1650,19 @@ items:
     slow_within_s: {value: 1.5, unit: s}
     window_s: {value: 8.0, unit: s}
     open_court_dy_m: {value: 6.75, unit: m}
+    turned_x_m: {value: 3.0, unit: m, note: 'audit MB-09: was a literal in transition.py: attrs.turned = the handler at least this far from the mid-line within 2 s of the stop'}
   min_duration_s: null
   outputs: t_stop - t0, pickup y (backcourt flag), turned_to_side
   confidence: 'window_conf(p_below(dist, pickup_m, sigma_dist)) over [t, t + 0.3 s] x p_below(vbar05, slow_mps) x q_obj(handler, defender)'
   noise: 2.0 m radius sigma about 0.42 m at sigma_p 0.3 raw; smoothed tracks are better.
-  conflicts_resolved: ['Goal-side test kept (otherwise a trailing defender counts).']
+  conflicts_resolved:
+  - 'Goal-side test kept (otherwise a trailing defender counts).'
+  - 'Audit MD-04 (0.1.5): this item owns the kind stop_ball. named_spots transition_stop_ball says t_stop also needs handler speed < 3.0 m/s, which this rule requires; the 8.0 s window is the transition window of this family. The defense family pickup on a supplied anchor is the variant def_stop_ball (its window and stop numbers are locked to this item).'
   sources:
   - {url: 'repo:config/named_spots.yaml#transition_stop_ball', supports: 'within 2.0 m, handler < 3.0 m/s'}
   status: canonical
   detector: detect_stop_ball
+  owns_kind: stop_ball
 
 - id: jam_rebounder
   ref: TRN-A08
@@ -1606,7 +1687,7 @@ items:
   status: canonical
   detector: detect_jam_rebounder
 
-- id: matchup
+- id: transition_matched
   ref: TRN-A09
   level: action
   name: Match-up on the fly / cross-match / automatic pickup
@@ -1623,15 +1704,19 @@ items:
     close_m: {value: 1.5, unit: m}
     pre_s: {value: 1.0, unit: s}
     window_s: {value: 12.0, unit: s}
+    near_from_r_m: {value: 3.0, unit: m, note: 'audit MB-09: was a literal in transition.py: the wider radius near_m applies to an attacker at least this far from the rim, close_m inside'}
   min_duration_s: 1.0
   outputs: t_matched - t0, assignment, cross_matches, automatic_pickup
   confidence: 'window_conf(min over attackers of p_below(nearest defender distance, radius, sigma_dist)) x q_obj(all)'
   noise: Off-screen weak-side pairs are unknown.
-  conflicts_resolved: ['t_matched radii 2.5 / 1.5 m kept beside the defense-set test.']
+  conflicts_resolved:
+  - 't_matched radii 2.5 / 1.5 m kept beside the defense-set test.'
+  - 'Audit MD-04 (0.1.5): item id and kind were matchup until 0.1.4; matchup is the defense family HMM run. This item owns the kind transition_matched (it derives the change of possession and adds the assignment); the defense detector on a supplied anchor is the variant def_transition_matched with the same radii and hold (same_as).'
   sources:
   - {url: 'repo:docs/research/transition_full.md §2.3 Match up', supports: radii}
   status: proposal
   detector: detect_matchup
+  owns_kind: transition_matched
 
 - id: tandem_stack
   ref: TRN-A10
@@ -1675,6 +1760,7 @@ items:
     within_s: {value: 3.0, unit: s}
     seg_m: {value: 1.5, unit: m}
     move_mps: {value: 3.0, unit: m/s, note: 'handler window speed toward the rim (loop 1, TRN-T09)'}
+    min_y_m: {value: 2.0, unit: m, note: 'audit MB-09: was a literal in transition.py: no open-lane test once the handler is within this of the baseline level of the rim (he has arrived)'}
   min_duration_s: 0.3
   outputs: variant, t - t0, chase defender (nearest behind)
   confidence: 'window_conf(min of p_above(vbar_back, move_mps, sigma) and, over defenders ahead, p_above(segment distance, seg_m, sigma_dist)) x q_obj(handler)'
@@ -1700,6 +1786,7 @@ items:
     contact_after_s: {value: 2.0, unit: s}
     contact_m: {value: 1.2, unit: m}
     catch_s: {value: 1.5, unit: s}
+    rim_r_m: {value: 2.0, unit: m, note: 'audit MB-09: was a literal in transition.py: the inbounder uses the screen when he catches, reaches within this of the rim, or pops past the arc'}
   min_duration_s: null
   outputs: timings, catch flag
   confidence: 'window_conf(p_below(dist, contact_m, sigma_dist)) over contact +- 0.15 s x q_obj(inbounder, screener)'
@@ -1727,10 +1814,15 @@ items:
     = p_below(d1, trap_m) x p_below(d2, trap_m) x p_below(pair, pair_m) is stored, not gated on (a >= 0.5 gate would
     only remove entries, see changes_loop1 TRN-T10). Location (ball at the middle of the trap) from named_spots
     traps (backcourt_corner_trap, trap_backcourt_corner, backcourt_sideline_trap, trap_halfcourt_backcourt_corner,
-    trap_coffin_corner, frontcourt_halfcourt_corner_trap, baseline_corner_trap). Loop 4 (TRN-L4-trapzone): entry only
-    in press territory, i.e. the handler in the backcourt outside rim_clear_m of the far rim, or inside one of those
-    trap spots; two defenders around a handler in the paint or at the arc are help, a post double or a ball-screen
-    show (defense family), not a press trap.
+    trap_coffin_corner, frontcourt_halfcourt_corner_trap, baseline_corner_trap). Territory of the entry
+    (attrs.territory): press_territory = the handler in the backcourt outside rim_clear_m of the far rim, or inside
+    one of those trap spots (loop 4, TRN-L4-trapzone); frontcourt_zone (owner decision 23 Oct 2026, OD-TRN-1: NCAA
+    frontcourt zone traps) = the handler anywhere else in the frontcourt at least frontcourt_zone_min_r_m from the
+    attacked rim (a zone trap on the wing or at the arc). Two defenders around a handler nearer the rim are help or
+    a post double (defense family), not a press trap. territory = press_territory_only is the NBA narrowing of loop
+    4, kept as a named variant and as the only validated part (attrs.nba_narrow, attrs.validation). Tracking alone
+    cannot tell a frontcourt zone trap from a ball-screen blitz at the arc: that needs the screens family's event
+    (event lattice, audit MD-02) and is part of the open validation.
   params:
     trap_m: {value: 1.5, unit: m}
     pair_m: {value: 2.5, unit: m}
@@ -1740,6 +1832,8 @@ items:
     entry_sigma_k: {value: 2.0, unit: sigma_dist, note: 'loop 2 TRN-T10: thresholds widened by this x the median MP-19 pair sigma over the window (noise-tier aware: about 0.14 m at sigma_p 0.1, 0.48 m at sigma_p 0.5); loop 3: 1.0 -> 2.0'}
     stay_sigma_k: {value: 1.0, unit: sigma_dist, note: 'loop 4 (confirm-3 NEW-T10): the STAY test uses this margin instead of entry_sigma_k, so the window does not run past the defenders leaving trap_m and dilute conf below 0.5'}
     rim_clear_m: {value: 4.2, unit: m, note: 'loop 4 (TRN-L4-trapzone): entry only in press territory: handler in the backcourt farther than this from the far rim (NBA free-throw line: 19 ft from the baseline - 5.25 ft rim centre = 13.75 ft = 4.19 m), or inside a TRAP_SPOTS location'}
+    territory: {value: press_or_frontcourt_zone, unit: enum, allowed: [press_or_frontcourt_zone, press_territory_only], status: proposal, note: 'owner decision 23 Oct 2026 (OD-TRN-1): NCAA frontcourt zone traps count. press_territory_only = the NBA narrowing (0.1.4 behaviour, validated on 3 NBA games)'}
+    frontcourt_zone_min_r_m: {value: 6.75, unit: m, status: proposal, same_as: transition.family_kinematics.three_r, note: 'OD-TRN-1: a frontcourt zone trap is entered at least this far from the attacked rim (the three-point radius: on the 3 NBA games 153 of 199 unrestricted traps were within 5 m of the rim and are help or post doubles). Placeholder; validation open'}
   min_duration_s: 0.6
   outputs: location ids, duration, defenders, p_enter
   confidence: 'window_conf(min of the two p_below(dist, trap_m, sigma_dist)) over the trap x q_obj(handler, d1, d2)'
@@ -1748,7 +1842,8 @@ items:
   sources:
   - {url: 'repo:docs/taxonomy/defense_full.md:58 (TRAP)', supports: thresholds}
   - {url: 'repo:config/named_spots.yaml#backcourt_corner_trap', supports: locations}
-  status: canonical
+  - {url: 'owner decision 23 Oct 2026 (Aldemir; recorded in changes_decisions_oct23 OD-TRN-1)', supports: 'NCAA: frontcourt zone traps count as press traps; validate on MSU video and college play-by-play'}
+  status: proposal
   detector: detect_press_trap
 
 - id: trap_breaker_pass
@@ -1765,6 +1860,10 @@ items:
   params:
     lead_s: {value: 0.2, unit: s}
     hold_after_s: {value: 0.2, unit: s}
+    over_top_dy_m: {value: -8.0, unit: m, note: 'audit MB-09: was a literal in transition.py: target class over_the_top = the pass advances at least this far toward the attacked rim'}
+    middle_x_m: {value: 3.0, unit: m, note: 'audit MB-09: was a literal in transition.py: target class middle = caught within this of the mid-line'}
+    reversal_dy_m: {value: 1.0, unit: m, note: 'audit MB-09: was a literal in transition.py: target class reversal = the pass goes back at least this far'}
+    sideline_x_m: {value: 5.0, unit: m, note: 'audit MB-09: was a literal in transition.py: target class sideline = caught at least this far from the mid-line'}
   min_duration_s: null
   outputs: delay, target class
   confidence: 'press_trap conf x window_conf(p hold of the receiver) x q_obj(receiver, ball)'
@@ -1932,6 +2031,8 @@ items:
   params:
     grace_s: {value: 0.5, unit: s}
     runout_shot_s: {value: 3.0, unit: s, note: 'shot within this of the run-out end (loop 1, TRN-T05)'}
+    fast_s: {value: 3.0, unit: s, note: 'audit MB-09: was a literal in transition.py: attrs.prim_time_2_3s = shot within this of the possession start'}
+    slow_s: {value: 9.0, unit: s, note: 'audit MB-09: was a literal in transition.py: attrs.prim_time_3_9s = shot after fast_s and within this'}
   min_duration_s: null
   outputs: name, action_sequence, config, time flags
   confidence: 'min(possession_change conf, numbers_advantage conf)'
@@ -1950,11 +2051,12 @@ items:
   actors: team
   t0: first structured transition action
   rule: >-
-    No primary_break, and >= 1 structured transition action (drag_screen, double_drag, trailer_pitch_back) before
+    No primary_break, and >= 1 structured transition action (trn_drag_screen, trn_double_drag, trailer_pitch_back) before
     defense_set or t0 + 12.0 s. flow when no interval >= stall_s with ball speed < 0.5 m/s follows before the next
     action; otherwise pull_back -> half-court set.
   params:
     stall_s: {value: 1.0, unit: s}
+    stall_move_m: {value: 0.5, unit: m, note: 'audit MB-09: was a literal in transition.py: stall = the ball moves less than this over stall_s'}
   min_duration_s: null
   outputs: actions, flow flag
   confidence: max conf of the structured actions
@@ -2021,7 +2123,8 @@ items:
     Opportunity: a numbers_advantage episode starting no later than opp_s after the ball crosses half_y (t0 when it
     never crosses; loop 1, TRN-T06: after a far-rim rebound the attackers count only near the ball, 2-3 s after t0).
     Passed-up conditions: slow_crossing (t_cross_half > t0 +
-    slow_cross_s), held_ball (handler vbar(0.5) < held_mps for >= held_s before the crossing), pull_back with
+    slow_cross_s), handler_stalled (handler vbar(0.5) < held_mps for >= held_s before the crossing; named held_ball
+    until 0.1.4, a token that belongs to the rules meaning in ball_actions, audit MB-15), pull_back with
     advantage. Category: failed when the other team takes control (a hold >= control_min_s) after t0 and before the
     defense-set time (else the set timeout) (implemented loop 1, TRN-T16), denied when a jam_rebounder or press_trap
     occurred, declined otherwise.
@@ -2052,7 +2155,11 @@ items:
     1 and crash_n >= 3; two_back: safety count == 2; shooter_back: shooter is the safety and crash_n >= 3;
     send_house: crash_n >= 4 and no safety; everyone_back: crash_n <= 1; else balanced. no_mans_land = defenders at
     y > half_y when the ball first reaches r <= 6.75.
-  params: {}
+  params:
+    crash_min: {value: 3, unit: players, note: 'audit MB-09: was a literal in transition.py: shooter_back and one_back need a crash index of at least this'}
+    two_back_n: {value: 2, unit: players, note: 'audit MB-09: was a literal in transition.py: two_back = this many safeties'}
+    send_house_min: {value: 4, unit: players, note: 'audit MB-09: was a literal in transition.py: send_house = a crash index of at least this with no safety'}
+    everyone_back_max: {value: 1, unit: players, note: 'audit MB-09: was a literal in transition.py: everyone_back = a crash index of at most this'}
   min_duration_s: null
   outputs: label, crash_n, safety count, no_mans_land
   confidence: mean of the member confs
@@ -2072,25 +2179,41 @@ items:
   t0: first frame of the active interval
   rule: >-
     >= min_defenders defenders at y > half_y while the ball is at y > half_y AND the ball's nearest defender within
-    engage_m (F9.0); loop 4: only in an offense possession that started with a throw-in (t_disposal until the next
-    defense hold; a press is set against an inbound, after a live rebound or steal it is transition defense) and
-    counting only defenders that are not retreating (window speed toward their own rim < max_back_mps); enter after >= min_duration_s, exit after >= exit_s false. press_present_loose = >= 2 defenders
+    engage_m (F9.0), counting only defenders that are not retreating (window speed toward their own rim <
+    max_back_mps); enter after >= min_duration_s, exit after >= exit_s false.
+    Context (owner decision 23 Oct 2026, OD-TRN-1: widen the press rules for NCAA): the possession of the offense
+    started (a) with a throw-in, from t_disposal until the next defense hold (a press after a make or a dead ball;
+    attrs.context throw_in), or (b) with a live-ball change (live_start_types: defensive rebound, steal, block), from
+    t0 until the next defense hold (attrs.context live_ball); a live-ball press must hold for live_ball_min_s, because
+    right after a live-ball change the shooter and the crashers stand around the new handler for a moment without
+    pressing. A possession whose start is not in the clip has no context and gives no press. context =
+    throw_in_only is the NBA narrowing of loop 4 (TRN-L4-press: full-court pressure in the NBA is applied against an
+    inbound), kept as a named variant and as the only validated part: events carry attrs.nba_narrow and
+    attrs.validation (nba_sportvu for the throw-in context, open for the live-ball context). The live-ball numbers
+    are placeholders until validated on MSU video and college play-by-play (open_questions). press_present_loose = >= 2 defenders
     at y > half_y at a backcourt t_disposal (stored by press_break_alignment). Depth from the first engagement: full
-    (y >= 21.2598), three_quarter, half_court.
+    (y >= full_depth_y_m), three_quarter, half_court.
   params:
     min_defenders: {value: 3, unit: players}
     engage_m: {value: 2.0, unit: m}
     exit_s: {value: 1.0, unit: s}
+    context: {value: throw_in_or_live_ball, unit: enum, allowed: [throw_in_or_live_ball, throw_in_only], status: proposal, note: 'owner decision 23 Oct 2026 (OD-TRN-1): NCAA presses also follow live balls. throw_in_only = the NBA narrowing (0.1.4 behaviour, validated on 3 NBA games)'}
+    live_start_types: {value: [dreb, steal, block_to_break], unit: possession start types, note: 'OD-TRN-1: the live-ball changes after which a press counts (possession_change start_type)'}
+    live_ball_min_s: {value: 2.0, unit: s, status: proposal, note: 'OD-TRN-1: a press in a live-ball possession must hold this long (the throw-in context keeps min_duration_s 0.5). Placeholder: no NCAA label exists. Measured on 3 NBA games only as a count of what it lets through (changes_audit_nov11 MB-03); validation open'}
+    full_depth_y_m: {value: 21.2598, unit: m, note: 'depth = full when the first engagement is at least this far from the attacked rim (was a code literal; audit MB-09)'}
     max_back_mps: {value: 2.0, unit: m/s, note: 'loop 4: a backcourt defender counts only while his window speed toward his own rim is below this (= retreat.onset_mps: a retreating defender is getting back, not pressing)'}
   min_duration_s: 0.5
   outputs: interval, depth
   confidence: 'window_conf(p_below(nearest defender distance, engage_m, sigma_dist)) x q_obj(ball)'
   noise: Backcourt defenders before the inbound are often off-screen.
-  conflicts_resolved: ['Press presence F9.0 (>= 3 and an engaged handler defender) canonical; >= 2 loose stored.']
+  conflicts_resolved:
+  - 'Press presence F9.0 (>= 3 and an engaged handler defender) canonical; >= 2 loose stored.'
+  - 'NBA narrowing (loop 4, TRN-L4-press: press only after a throw-in; real NBA rate 53.8 -> 0.4 per 48) vs owner decision 23 Oct 2026 (NCAA: presses after makes and after live balls): the owner decision is the rule of record; the narrowing is the named variant context = throw_in_only. The item is a proposal until the NCAA rule is validated.'
   sources:
   - {url: 'repo:docs/taxonomy/defense_full.md F9.0, A0', supports: press detection}
   - {url: 'repo:config/named_spots.yaml#press_backcourt_zone', supports: region}
-  status: canonical
+  - {url: 'owner decision 23 Oct 2026 (Aldemir; recorded in changes_decisions_oct23 OD-TRN-1)', supports: 'NCAA: widen the press and trap rules (frontcourt zone traps, presses after makes and after live balls); validate on MSU video and college play-by-play'}
+  status: proposal
   detector: detect_press_active
 
 - id: press_fall_back
@@ -2160,6 +2283,9 @@ items:
     cut_mps: {value: 1.5, unit: m/s}
     line_dx_m: {value: 1.0, unit: m}
     spread_m: {value: 9.0, unit: m}
+    line_n: {value: 4, unit: players, note: 'audit MB-09: was a literal in transition.py: line = this many players within line_dx_m of the median x'}
+    stack_n: {value: 3, unit: players, note: 'audit MB-09: was a literal in transition.py: stack = this many'}
+    low_y_m: {value: 1.5, unit: m, note: 'audit MB-09: was a literal in transition.py: 4_low = every player within this of the baseline level of the rim'}
   min_duration_s: null
   outputs: alignment, slots, safety (blob_safety_top) id
   confidence: 'mean over the 4 of Phi(slot margin / sigma_p) x throw_in conf'
@@ -2186,6 +2312,8 @@ items:
     snap_s: {value: 0.5, unit: s}
     cut_mps: {value: 1.5, unit: m/s}
     line_m: {value: 1.0, unit: m}
+    stack_n: {value: 2, unit: players, note: 'audit MB-09: was a literal in transition.py: stack = at least this many players in slob_stack_region'}
+    box_dy_m: {value: 2.5, unit: m, note: 'audit MB-09: was a literal in transition.py: box = the top pair at least this far above the bottom pair'}
   min_duration_s: null
   outputs: alignment, backcourt flag
   confidence: 'mean slot margin probability x throw_in conf'
@@ -2299,6 +2427,7 @@ items:
   params:
     min_lane: {value: 3, unit: players}
     space_hyst_m: {value: 0.2, unit: m}
+    lane_space_depth_m: {value: 0.9144, unit: m, note: 'audit MB-09: was a literal in transition.py: a lane space is 3 ft deep from the lane line (Rule 8-5 marks)'}
   min_duration_s: null
   outputs: occupancy table, n_lane, leakers
   confidence: 'mean P_in of the lane occupants x q_obj(shooter, ball)'
@@ -2309,3 +2438,95 @@ items:
   - {url: 'repo:config/named_spots.yaml#ft_lane_space_1', supports: spaces}
   status: proposal
   detector: detect_ft_alignment
+changes_decisions_oct23:
+  # Owner decisions of 23 Oct 2026 (Aldemir) that touch this family. Recorded here on 11 Nov 2026: the foundation audit
+  # (MB-03) found that the decision had been taken and never applied or written into this file.
+- id: OD-TRN-1
+  decision: >-
+    NCAA presses: widen the press and trap rules for NCAA (frontcourt zone traps, presses after makes and after live
+    balls). Validate on MSU video and CollegeBasketballData play-by-play.
+  decided_by: Aldemir, 23 Oct 2026
+  status: decided; applied at spec level 11 Nov 2026 (0.1.6); validation open
+  applied_as: >-
+    press_active.context = throw_in_or_live_ball (a press also counts in a possession that began with a defensive
+    rebound, a steal or a block, when it holds for live_ball_min_s); press_trap.territory = press_or_frontcourt_zone
+    (a trap also counts in the frontcourt at least frontcourt_zone_min_r_m from the attacked rim). Both items are
+    proposals. Events of the widened part carry attrs.context live_ball / attrs.territory frontcourt_zone,
+    attrs.nba_narrow false and attrs.validation open. The NBA narrowing of loop 4 (TRN-L4-press, TRN-L4-trapzone) is
+    kept as the named variant context = throw_in_only, territory = press_territory_only: it is what was validated
+    (3 NBA games) and it is what a run on NBA data should be read with.
+  validation: >-
+    OPEN. Needed: labelled NCAA presses and frontcourt zone traps from MSU video, and college play-by-play as the
+    time truth. live_ball_min_s 2.0 s and frontcourt_zone_min_r_m 6.75 m are placeholders. On the 3 NBA SportVU games
+    (194 chunks, 6855 s) the widened rule gives press_active 0.4 -> 2.1 and press_trap 1.7 -> 9.2 per 48 min; presses
+    are rare in the NBA, so the added events are mostly not presses there and say nothing about NCAA recall.
+
+changes_audit_nov11:
+  # Foundation audit of 11 Nov 2026, batch "one owner per event kind across the eight families" (findings MB-04, MB-10,
+  # MB-15, MD-04, MO-05 touch this file). The cross-family table is config/movement_grammar/ownership.yaml.
+- id: MB-04-MD-04-owned-kinds
+  what: 'This family owns the kinds outlet_pass, rim_run, protect_rim, stop_ball and transition_matched (owns_kind on each item; no rule or number of those five changed). Its detectors of kinds owned elsewhere are renamed, item id and kind: drag_screen -> trn_drag_screen and double_drag -> trn_double_drag (owner screens, R-ST-17), matchup -> transition_matched (matchup is the defense HMM run; this family owns transition_matched, the defense detector on a supplied anchor becomes def_transition_matched). The two drag items carry variant_of and differs. early_offense_sequence and secondary_break list the new kinds in attrs.actions; the names drag / 77 are unchanged.'
+  why: 'Two or three families emitted the same kind with different rules and nothing said which one a consumer reads (15 item ids were defined twice across the eight files).'
+  evidence: 'tests/movement/test_ownership.py (table lint, one emitter per kind, id scan); test_drag_screen, test_double_drag, test_matchup updated to the new kinds; the autouse check in tests/movement/conftest.py fails any test whose detector emits a kind the table gives to another family. Real data (3 SportVU games, 194 chunks, 6855 s, clean, sigma told 0.15, team_ends, realdata.py --families transition; before = the previous commit, after = this change): 46 kinds, every rate identical; matchup 8.8 -> transition_matched 8.8 per 48; drag_screen / double_drag (now trn_drag_screen / trn_double_drag) did not fire in these games before or after.'
+- id: MB-04-double-drag-band
+  what: 'trn_double_drag spacing: min_sep_m 0.5 / max_sep_m 1.75 replaced by the owner band sep_lo_m 0.7, sep_hi_m 1.5, sep_tol_m 1.0 (same_as screens.double_drag); pairs between 1.5 and 2.5 m are kept with spacing_in_band = false; conf uses sep_hi_m + sep_tol_m. Behaviour change: a pair 0.5-0.7 m apart is no longer a double drag, a pair 1.75-2.5 m apart now is (flagged).'
+  why: 'One spacing had two bands. 0.7-1.5 m is the research band (transition_full) used by the owner, which treats it as a soft gate because the spacing is below 2 sigma of a pair distance; 0.5 and 1.75 m came from closing a gap to the stagger band and had no source.'
+  evidence: 'test_audit_double_drag_uses_the_owner_band (fails on 0.1.4: a pair 2.0 m apart gave no event). The standard scene (screeners 1.08 m apart) is unchanged.'
+- id: MD-04-transition-defence-owner
+  what: 'protect_rim, stop_ball and transition_matched are owned here; conflicts_resolved of each says why. The defense family copies become def_protect_rim, def_stop_ball and def_transition_matched and read window_s, the stop numbers and the matched radii from this file (same_as in defense.yaml).'
+  why: 'Evidence: named_spots transition_protect_rim says the arrival clock uses r <= 1.5 and transition_stop_ball says t_stop also needs handler speed < 3.0 m/s, which are the rules here; the 8.0 s window is the transition window of this family; the defense detectors need a supplied change-of-possession anchor (never derived from XY), so on tracking alone only this family emits.'
+  evidence: 'test_audit_owned_and_variant_kinds_of_this_family; tests/movement/test_defense.py::test_audit_transition_defence_variants.'
+- id: MB-15-held-ball-token
+  what: 'passed_up_break condition held_ball renamed handler_stalled (attrs.condition).'
+  why: 'held_ball is the NCAA Rule 6-4 tie-up in ball_actions (turnover_abstention, reconcile_turnovers); here it meant a handler who stands with the ball.'
+  evidence: 'test_passed_up_break and test_loop1_t16 (condition handler_stalled); test_ownership.py::test_reserved_tokens_have_one_meaning.'
+- id: MB-10-two-for-one-window
+  what: 'clock_buckets: two_for_one_window_s [33, 45] s as a param read from config/invariants.yaml (same_as); the rule text no longer says 40-60 s. late_clock_sub_s 5.0 and end_game_margin_pts 8 moved from the rule text to params. No detector reads them yet (the item needs the game and shot clock).'
+  why: 'The live game state reads the 33-45 s constant; the same named flag would have been true at different times in two baselines.'
+  evidence: 'test_audit_two_for_one_window_is_the_invariants_constant; test_ownership.py::test_same_as_locks_hold.'
+- id: version
+  what: 'version 0.1.4 -> 0.1.5, date 2026-11-11; top-level key ownership.'
+  why: 'Kinds, item ids, one parameter band and one attribute value changed.'
+  evidence: test_yaml_items_have_required_fields_and_units.
+  # Foundation audit of 11 Nov 2026, batch "kinematics, ball actions, transition" (findings MB-02, MB-03, MB-05, MB-08,
+  # MB-09, MB-11, MB-14 touch this file). The shared measurement rules are config/movement_grammar/measurement.yaml.
+- id: MB-03-ncaa-press-and-trap-rules
+  what: 'Owner decision OD-TRN-1 (23 Oct 2026) recorded in changes_decisions_oct23 and applied: press_active gets context (throw_in_or_live_ball | throw_in_only), live_start_types and live_ball_min_s 2.0 s; press_trap gets territory (press_or_frontcourt_zone | press_territory_only) and frontcourt_zone_min_r_m 6.75 m (locked to three_r). Both items canonical -> proposal. New attrs on both kinds: context / territory, nba_narrow, validation. The NBA narrowing is the named variant and gives exactly the 0.1.5 events.'
+  why: 'The owner decided on 23 Oct to widen the press and trap rules for NCAA (frontcourt zone traps, presses after makes and after live balls). The file still carried only the NBA narrowing of loop 4: on NCAA film a press picked up after a live-ball change and a zone trap outside the seven named trap spots gave no label.'
+  evidence: 'Synthetic: a 4.4 s live-ball backcourt crowd of three defenders is press_active (context live_ball) on 30 of 30 runs (10 seeds x sigma_p 0.2 / 0.3 / 0.5) and nothing under throw_in_only; a crowd that retreats within 1.0-1.4 s gives nothing (30 of 30); a double team on the handler at the top of the arc is press_trap (territory frontcourt_zone) on 10 / 9 / 2 of 10 seeds and nothing under press_territory_only; in the paint and at the far rim nothing under either. Tests test_audit_mb03_* and the updated test_loop4_live_ball_backcourt_crowd_is_not_a_press. Real data (3 SportVU games, 194 chunks, 6855 s, clean, sigma told 0.15, team_ends, realdata.py --families transition), per 48 min: with the named NBA variant all 46 kinds are identical to the run before this batch; with the NCAA default press_active 0.4 -> 2.1 (1 -> 5 events), press_trap 1.7 -> 9.2 (4 -> 22; 19 frontcourt_zone, 3 press_territory: one earlier corner trap now starts on the wing), press_fall_back 0.4 -> 1.7, trap_breaker_pass 1.3 -> 4.6, press_flash_middle 0 -> 0.4, press_safety 0 -> 0.4; every other kind identical. Live-ball candidates by required duration: 17.6 per 48 at 0.5 s, 11.8 at 1.0, 5.5 at 1.5, 1.7 at 2.0, 0 at 3.0. These are NBA games: the numbers bound the false alarms, they do not validate the NCAA rule.'
+- id: MB-02-time-base
+  what: 'Durations in seconds (MP-02): hold_min_frames 3 -> hold_min_s 0.1, shot_closing_frames 3 -> shot_closing_s 0.1, throw_in.oob_release_slack_frames 2 -> oob_release_slack_s 0.067, wing_lane_run.min_lane_samples 10 -> min_lane_s 0.334 (middle_lane_run reads the same number; it was a literal 10). Fourteen literal frame counts in the detector read five new family_kinematics params (short_window_s 0.1, half_window_s 0.067, snapshot_half_s 0.167, pos_mean_s 0.133, r_mean_s 0.2) or mvlib (edge zero). The frame header and conventions.durations state the time base and that 29.97 fps is the only validated rate.'
+  why: 'The header said every frame count was generated from seconds; four params had unit frames and the detector held literal counts. At 59.94 fps (recording standard OD-9) those windows would have halved.'
+  evidence: 'At 29.97 fps every count is unchanged: the 102 earlier tests and the real-data rates are identical. Noise-free cross-rate check on the 24 test scenes: 578 of 579 events at 59.94 fps match 29.97 fps within 0.1 s (tests/movement/test_measurement.py::test_rate_59_94_same_events_at_the_same_times_without_noise). test_audit_mb02_durations_are_seconds.'
+- id: MB-05-measurement-rules
+  what: 'The MP rules this file cites (17 citations) are config/movement_grammar/measurement.yaml. No value changed here.'
+  why: 'They were written nowhere.'
+  evidence: 'tests/movement/test_measurement.py::test_every_cited_mp_rule_is_defined.'
+- id: MB-08-one-band-scheme
+  what: 'family_kinematics no longer defines speed bands (hysteresis +-0.3 m/s, dwell 0.33 s) or outputs speed_band; it points to kinematics.kin_speed_bands (ownership.yaml concepts.speed_bands). The two reference speeds (v_peak here, kinematics v_ref) are named with the labels that use each (ownership.yaml concepts.reference_speed). No code change: transition.py never computed a band.'
+  why: 'One baseline held two band segmentations and two per-player top-speed statistics without saying so.'
+  evidence: 'test_audit_mb08_no_second_band_scheme; tests/movement/test_ownership.py::test_concepts_have_one_owner.'
+
+- id: MB-09-literals-to-params
+  what: 'Every numeric literal that took part in a comparison in transition.py is a YAML param read through _prm / PARAMS (61 literals on 55 lines at 0.1.5 -> 0): 6 family_kinematics params (majority_p, still_share_min, pair_n, throw_in_others_n, handler_share_min, count_var_floor) and 40 item params; 8 metre margins that sat in arithmetic are params too (numbers_advantage, corner_fill, sideline_release, trn_drag_screen, ft_alignment). Among the item params: among them the ones the rule text never mentioned (shot_rebound_decision next_hold_max_s 3.0 and min_window_s 0.5, plus no_hold_window_s 1.0), the trap_breaker_pass target classes, the basket_cut class of inbound_get_open, the trailer_pitch_back angle, the blob / slob alignment counts and the defensive_transition_scheme crash counts. press_active.full_depth_y_m and family_kinematics.sigma_dist_fill_m too. No value changed.'
+  why: 'The file header says every numeric parameter is read from the YAML; these thresholds could not be tuned, overridden in experiments or checked by the param tooling, and two were not documented at all.'
+  evidence: 'test_audit_mb09_no_literal_in_a_comparison (AST scan; fails on 0.1.5 with 61) and test_audit_mb09_params_reach_the_rules. All earlier tests and the real-data rates under the NBA variant are identical. Still open, tracked by the ratchet in the same test: window lengths written as frames(<seconds literal>) (48 calls); they are seconds, rate-safe, but not yet params.'
+- id: MB-11-onsets-against-truth
+  what: 'Tests only. 14 run-type positives (upcourt_run, rim_run, middle_lane_run, wing_lane_run, leak_out, ft_release_runner, retreat, protect_rim, trailer) take their expected onset from the scripted noise-free path and the item''s YAML numbers. All 94 positives are run on three seeds at sigma_p 0.3 and 0.5 against a fixed expected t0 (T0_TABLE: scripted values, or the sigma_p 0.1 onset of 11 Nov frozen as a number), with the measured hit counts as floors.'
+  why: '61 of 102 checks took the expected t0 from the same detector on a low-noise copy with the same seed: a wrong onset definition or a bias shared by both runs could not fail, and each base scenario ran on one seed at one noise level.'
+  evidence: 'The independent scripted onsets agree with the frozen sigma_p 0.1 onsets within 0.07 s on all 14 rows. Hits within 0.3 s at conf >= 0.5, of 94 positives: 91 on 3 of 3 seeds at sigma_p 0.3 (2 on 2, 1 on 1: jam_rebounder, trn_double_drag, trailer / drag); 69 on 3 of 3 at 0.5, 18 on 2, 5 on 1, 2 on 0 (jam_rebounder, trap_breaker_pass).'
+- id: MB-14-stale-pin
+  what: 'The frame header no longer pins named_spots 0.3.2 (ids are read through spotlib; every id used exists in 0.3.4).'
+  why: 'The dictionary is at 0.3.4; the pin was a label only (the one geometry change since, pack_line, is not used here).'
+  evidence: 'test_audit_mb02_durations_are_seconds (header check); the detector import resolves every spot id.'
+- id: version-0.1.6
+  what: 'version 0.1.5 -> 0.1.6, date 2026-11-11.'
+  why: 'Two items canonical -> proposal with new params and attrs (MB-03), param names and units (MB-02), 56 params added (MB-09).'
+  evidence: test_yaml_items_have_required_fields_and_units.
+open_questions:
+- 'OD-TRN-1 validation (owner decision 23 Oct 2026, open): the NCAA press and trap rules need labelled NCAA presses. live_ball_min_s 2.0 s and frontcourt_zone_min_r_m 6.75 m are placeholders. Plan: label presses and frontcourt zone traps on MSU video (review tool), use CollegeBasketballData play-by-play as the time truth, then set the two numbers and move press_active and press_trap back to canonical. Until then every widened event carries attrs.validation open.'
+- 'OD-TRN-1 (owner question): the reference detector runs the NCAA rule by default; the NBA narrowing is the variant context = throw_in_only, territory = press_territory_only. Recommendation: keep it so (the product is NCAA) and read NBA SportVU runs with the variant. A frontcourt zone trap cannot be told from a ball-screen blitz at the arc without the screens event (event lattice, audit MD-02): should a trap within 1 s of a ball screen on the same handler be excluded? Recommendation: yes, once the lattice exists.'
+- 'MB-08 (owner question, also in ownership.yaml): v_peak here and kinematics v_ref are two reference speeds. Recommendation: keep one, the shrunk v_peak form, after the first multi-game MSU tracking set.'
+- 'MB-09: 48 window lengths are still written as frames(<seconds>) in transition.py (for example the 0.2 s confidence window after an onset). Move them to params with the next change of each item (the ratchet test stops the count from growing).'
+- 'MB-02: nothing in this file is validated at 59.94 fps (measurement.yaml time_base).'
+- 'Audit batch of 11 Nov (owner question, recorded in ownership.yaml too): the variants trn_drag_screen / trn_double_drag keep their own detectors because the reference families do not read each other. In the build they should read the owner events through the event lattice (audit MD-02) and add only the transition context. Recommendation: yes, at freeze exit.'

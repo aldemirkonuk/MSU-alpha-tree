@@ -1009,9 +1009,10 @@ POS = [
     ("screen_read", "pnr_reject", {"screener": "s", "user": "h"}, ts_("s", "Dh", "h", 0.8, 4.1), {"read": "reject"}),
     ("screen_interaction", "high_pnr", {"defender": "Dh", "screener": "s", "user": "h"},
      ts_("s", "Dh", "h", 0.8, 3.4), {"interaction": True}),
-    ("screener_post_action", "high_pnr", {"screener": "s", "user": "h"},
+    # audit MO-06 (0.6.4): the quick view's kind is scr_post_action; bigs owns screener_post_action
+    ("scr_post_action", "high_pnr", {"screener": "s", "user": "h"},
      lambda tr: t_cross_line(tr, "h", P_S, _unit_disp(tr, "h", 2.0, 3.5), 1.5, 3.5), {"action": "roll"}),
-    ("screener_post_action", "high_pnr_pop", {"screener": "s", "user": "h"},
+    ("scr_post_action", "high_pnr_pop", {"screener": "s", "user": "h"},
      lambda tr: t_cross_line(tr, "h", P_S, _unit_disp(tr, "h", 2.0, 3.5), 1.5, 3.5), {"action": "pop_arc"}),
     # ball screens
     ("ball_screen", "high_pnr", {"screener": "s", "handler": "h", "defender": "Dh"}, ts_("s", "Dh", "h", 0.8, 3.4),
@@ -1040,7 +1041,7 @@ POS = [
     ("veer_screen", "veer", {"screener": "s", "handler": "h", "user_2": "o3"}, ts_("s", "Dh", "h", 0.8, 3.6), {}),
     # defender response
     ("ball_screen_coverage", "high_pnr", {"handler_defender": "Dh", "screener_defender": "Ds", "handler": "h"},
-     ts_("s", "Dh", "h", 0.8, 3.4), {"route": "over", "big": "high_drop", "switch": "none"}),
+     ts_("s", "Dh", "h", 0.8, 3.4), {"route": "over", "big": "pnr_big_high_drop", "switch": "none"}),  # audit MD-01: dictionary id
     ("ball_screen_coverage", "high_pnr_under", {"handler_defender": "Dh", "handler": "h"},
      ts_("s", "Dh", "h", 0.8, 3.4), {"route": "under"}),
     ("ball_screen_coverage", "pnr_switch", {"handler_defender": "Dh", "screener_defender": "Ds", "handler": "h"},
@@ -1146,7 +1147,7 @@ NEG = [
     ("ball_screen", "pin_down"),
     ("screen", "pnr_reject"),
     ("screen_interaction", "pnr_reject"),
-    ("screener_post_action", "pin_down"),
+    ("scr_post_action", "pin_down"),
     ("down_screen", "back_top"),
     ("down_screen", "flare"),
     ("pin_down", "back_top"),
@@ -2307,10 +2308,11 @@ def test_d5_rescreen_window_stays_ctg_3s():
 
 
 def test_d3_post_action_values_are_in_the_enum():
-    assert {"roll", "short_roll", "pop_arc", "pop_mid", "touch", "fake_other", "none"} <= set(S.SCREENER_ACTION_AFTER)
+    # audit MO-07 (0.6.5): touch and fake_other left the enum (no detector wrote them); this test listed them until then
+    assert {"roll", "short_roll", "pop_arc", "pop_mid", "none"} <= set(S.SCREENER_ACTION_AFTER)
     assert set(S.SCREENER_ACTION_SUB_LABELS) <= set(S.SCREENER_ACTION_AFTER)
     for sd in (1, 2, 3):
-        for e in run("high_pnr", "screener_post_action", sd):
+        for e in run("high_pnr", "scr_post_action", sd):
             assert e.attrs["action"] in S.SCREENER_ACTION_AFTER
 
 
@@ -2318,7 +2320,7 @@ def test_changes_decisions_oct25_recorded():
     ch = S.DOC["changes_decisions_oct25"]
     assert {"D3-SCREENS-ENUM", "D4-BLIND-HINT-RELABEL", "D5-RESCREEN-WINDOW", "version"} <= {c["id"] for c in ch}
     assert all(c["what"] and c["why"] and c["evidence"] for c in ch)
-    assert S.DOC["version"] in ("0.6.2", "0.6.3")  # 0.6.3: OD-7 (second 25 Oct set)
+    assert S.DOC["version"] in ("0.6.2", "0.6.3", "0.6.4", "0.6.5")  # 0.6.3: OD-7 (second 25 Oct set); 0.6.4 / 0.6.5: changes_audit_nov11
 
 
 # --------------------------------------------------------------------------------------
@@ -2351,4 +2353,132 @@ def test_od7_stagger_param():
     assert S.prm("double_ball_screen")["stagger_min_dy_m"] == 0.4
     ch = {c["id"]: c for c in S.DOC["changes_decisions_oct25"]}
     assert {"OD-7-DETROIT-STAGGER", "version-0.6.3"} <= set(ch) and "25 Oct" in ch["OD-7-DETROIT-STAGGER"]["why"]
-    assert S.DOC["version"] == "0.6.3"
+    assert S.DOC["version"] in ("0.6.3", "0.6.4", "0.6.5")
+
+
+# --------------------------------------------------------------------------------------
+# Foundation audit 11 Nov 2026 (changes_audit_nov11): one owner per event kind
+# --------------------------------------------------------------------------------------
+def _grammar(family):
+    import yaml as _yaml
+
+    doc = _yaml.safe_load((ROOT / "config" / "movement_grammar" / f"{family}.yaml").read_text())
+    return doc, {it["id"]: it for it in doc["items"]}
+
+
+def test_audit_owned_kinds_and_quick_view():
+    """MB-04 / MO-06: drag_screen, double_drag, screen_set, ball_screen are owned here; the quick post-action view
+    emits scr_post_action (bigs owns screener_post_action) and its deep flag is deep_roll_f54. Fails on 0.6.3."""
+    import mvlib
+
+    own = mvlib.load_ownership(refresh=True)
+    items = {it["id"]: it for it in S.DOC["items"]}
+    for kind in ("drag_screen", "double_drag", "screen_set", "ball_screen"):
+        assert own["kinds"][kind] == "screens" and items[kind]["owns_kind"] == kind
+    assert own["kinds"]["screener_post_action"] == "bigs" and own["kinds"]["scr_post_action"] == "screens"
+    assert "screener_post_action" not in items and "screener_post_action" not in S.DETECTORS
+    assert items["scr_post_action"]["variant_of"] == "bigs.screener_post_action"
+    evs = run("high_pnr", "scr_post_action")
+    assert evs and {e.kind for e in evs} == {"scr_post_action"} and {e.family for e in evs} == {"screens"}
+    assert all("deep_roll_f54" in e.attrs and "deep_roll" not in e.attrs for e in evs)
+    _, bigs = _grammar("bigs")
+    bdoc, _ = _grammar("bigs")
+    p = S.prm("scr_post_action")
+    assert p["roll_vr_mps"] == bigs["roll"]["params"]["v_r_gate_mps"]["value"]
+    assert p["roll_ctg_r_m"] == bigs["roll"]["params"]["ctg_roll_r"]["value"]
+    assert p["roll_r_m"] == bdoc["shared_params"]["rim_r"]["value"]
+    assert p["deep_r_m"] == 2.0 and bdoc["shared_params"]["ra_r"]["value"] == 1.27  # two flags, two names
+
+
+def test_audit_coverage_values_are_dictionary_ids():
+    """MD-01: the screens-family coverage row is the dictionary read; its depth values carry the named_spots ids, so
+    they cannot be read as the defense family's R-DF-16 event classes. Fails on 0.6.3 (big was 'high_drop')."""
+    import mvlib
+
+    event_classes = {"at_level", "drop_high", "drop_standard", "drop_deep", "flat", "hard_hedge", "soft_show", "blitz"}
+    seen = set()
+    for name in ("high_pnr", "high_pnr_under", "pnr_switch"):
+        for sd in (1, 2, 3):
+            for e in run(name, "ball_screen_coverage", sd):
+                seen |= {e.attrs["big"], e.attrs["coverage_coarse"]}
+    assert "pnr_big_high_drop" in seen
+    assert not (seen & event_classes) and not (seen & {"high_drop", "deep_drop", "hedge"})
+    allowed = set(S.PNR_BIG_ORDER) | {"contain", "deep_drop_high", "screener_far", "switch", "ice", "none", None}
+    assert seen <= allowed, seen - allowed
+    for sd in (1, 2, 3):
+        for e in run("high_pnr", "ball_screen", sd):
+            assert e.attrs["coverage"] in allowed
+    items = {it["id"]: it for it in S.DOC["items"]}
+    assert items["ball_screen_coverage"]["status"] == "proposal" and items["ball_screen_coverage"]["reader_of"].startswith("defense")
+    con = mvlib.load_ownership(refresh=True)["doc"]["concepts"]["ball_screen_coverage"]
+    assert con["owner"] == "defense" and "screens.ball_screen_coverage" in con["readers"]
+
+
+def test_audit_mo01_screen_event_keys():
+    """MO-01: the keys the bigs family reads from a screen event (bigs.yaml input_contract). The screen is set on the
+    user's defender (actors defender = D_u); the screener's own defender is attrs screener_defender (D_s)."""
+    seen = 0
+    for name in ("high_pnr", "pnr_switch", "side_step_up", "spain"):
+        for sd in (1, 2, 3):
+            truth, sc = build(name, sd)
+            for e in run(name, "screen", sd):
+                seen += 1
+                assert set(e.actors) == {"screener", "user", "defender"} and e.family == "screens"
+                assert e.attrs["kind"] in ("on_ball", "off_ball", "handoff")
+                assert "screener_defender" in e.attrs and "t_su_min" in e.attrs
+                assert e.actors["defender"] in sc.defense and e.attrs["screener_defender"] in set(sc.defense) | {None}
+                assert e.attrs["screener_defender"] != e.actors["defender"]
+    assert seen >= 12
+    assert "Reader contract" in S.ITEMS["screen"]["rule"]
+
+
+def test_audit_mo02_spain_pnr_names_its_screens():
+    """MO-02: a spain_pnr event points at its two screen rows (screener, user, t_s), so a reader of the screen events
+    finds the back screen. Fails on 0.6.4 (no back_screen_t0)."""
+    hits = 0
+    for sd in (1, 2, 3, 4, 5):
+        rows = {(e.actors["screener"], e.actors["user"], e.t0): e for e in run("spain", "screen", sd)}
+        for sp in run("spain", "spain_pnr", sd):
+            hits += 1
+            a = sp.attrs
+            assert a["screen_t0"] == sp.t0 and abs((a["back_screen_t0"] - a["screen_t0"]) * DT - a["dt_s"]) < 1e-9
+            ball = rows[(sp.actors["screener"], sp.actors["handler"], a["screen_t0"])]
+            back = rows[(sp.actors["back_screener"], sp.actors["screener"], a["back_screen_t0"])]
+            assert ball.attrs["kind"] == "on_ball" and back.attrs["kind"] == "off_ball"
+            assert back.actors["defender"] == sp.actors["defender"]  # the roller's defender is the one back-screened
+            assert 0.0 < a["p_ball_screen"] <= 1.0 and 0.0 < a["p_back_screen"] <= 1.0
+    assert hits >= 4
+    assert not run("high_pnr", "spain_pnr")  # no back screen: no Spain event, nothing for a reader to follow
+
+
+def test_audit_mo07_every_enum_value_has_a_writer():
+    """MO-07: screener_action_after holds only values a detector can write: the labels of bigs.screener_post_action
+    (which contain this family's four quick-view values). Fails on 0.6.4 (touch, fake_other)."""
+    import ast
+
+    enum = set(S.SCREENER_ACTION_AFTER)
+    assert len(S.SCREENER_ACTION_AFTER) == len(enum) == 13
+    assert not (enum & {"touch", "fake_other"})
+    src = (ROOT / "tools" / "specgen" / "movement" / "detectors" / "bigs.py").read_text()
+    prec = next(ast.literal_eval(n.value) for n in ast.walk(ast.parse(src))
+                if isinstance(n, ast.Assign) and getattr(n.targets[0], "id", "") == "PRECEDENCE")
+    assert enum == set(prec) | {"none"}
+    schema = ROOT / "schema" / "tables" / "screens.yaml"
+    base = enum - set(S.SCREENER_ACTION_SUB_LABELS)
+    assert base == {"roll", "short_roll", "pop_mid", "pop_arc", "slip", "ghost", "replace", "seal", "none"}
+    assert "enum[roll, short_roll, pop_mid, pop_arc, slip, ghost, replace, seal, none]" in schema.read_text()
+    quick = {e.attrs["action"] for name in ("high_pnr", "high_pnr_pop") for sd in (1, 2, 3) for e in run(name, "scr_post_action", sd)}
+    assert quick and quick <= base
+    # the two removed names still exist where they belong: a flag and an event
+    assert "touch" in S.ITEMS["slip_screen"]["name"] and "fake_other" in S.ITEMS["fake_screen"]["aliases"]
+
+
+def test_audit_nov11_changes_recorded():
+    assert S.DOC["version"] == "0.6.5" and S.DOC["date"] == "2026-11-11"
+    assert S.DOC["ownership"].startswith("config/movement_grammar/ownership.yaml")
+    ch = {c["id"]: c for c in S.DOC["changes_audit_nov11"]}
+    assert set(ch) == {"MB-04-OWNED-KINDS", "MO-06-QUICK-POST-ACTION", "MD-01-COVERAGE-IS-A-DICTIONARY-READ", "version-0.6.4",
+                       "MO-01-SCREEN-EVENT-IS-THE-BIGS-INPUT", "MO-02-SPAIN-NAMES-ITS-SCREENS",
+                       "MO-07-ENUM-VALUES-WITHOUT-A-WRITER", "version-0.6.5"}
+    assert all(c[k] for c in ch.values() for k in ("what", "why", "evidence", "severity"))
+    assert any("spain_pop" in q for q in S.DOC["open_audit_nov11"])
