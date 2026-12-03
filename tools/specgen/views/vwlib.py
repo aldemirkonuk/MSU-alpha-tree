@@ -274,6 +274,14 @@ class Refs:
                     new = {str(t.get("table") or t.get("name")): t for t in new if isinstance(t, dict)}
                 for table, spec in new.items():
                     got.setdefault(table, set()).update(_column_names((spec or {}).get("columns") if isinstance(spec, dict) else None))
+                # query-layer views of a sister baseline ({view: {columns: [names]}}): a view element may read them
+                qv = d.get("views") or {}
+                if isinstance(qv, dict):
+                    for view, spec in qv.items():
+                        cols = (spec or {}).get("columns") if isinstance(spec, dict) else None
+                        if isinstance(cols, list):
+                            got.setdefault(str(view), set()).update(str(c) for c in cols if isinstance(c, str))
+                            got[str(view)].update(_column_names([c for c in cols if isinstance(c, dict)]))
                 audit = (d.get("team_neutral") or {}).get("audit") if isinstance(d.get("team_neutral"), dict) else None
                 for table, cols in (audit or {}).items():
                     for spec in (cols or {}).values():

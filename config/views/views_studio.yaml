@@ -222,7 +222,7 @@ views:
         kind: table
         shows: 'Every stat and prediction that moves: metric id, old value, new value and the difference, each with its n and interval or its band, and whether the old value was ever published.'
         inputs:
-          tables: [metric_value_log.metric_id, metric_value_log.value, metric_value_log.n, metric_value_log.status, metric_value_log.snapshot_id, metric_value_log.registry_version, metric_value_log.lineage_handle, metric_value_log.consumer, stat_corrections.metric_id, stat_corrections.old_value, stat_corrections.new_value, stat_corrections.old_n, stat_corrections.new_n, stat_corrections.was_published, predictions.prediction_id, predictions.target, predictions.point_value, predictions.interval95, predictions.model_version]
+          tables: [metric_value_log.metric_id, metric_value_log.value, metric_value_log.n, metric_value_log.status, metric_value_log.snapshot_id, metric_value_log.registry_version, metric_value_log.lineage_handle, metric_value_log.consumer, stat_corrections.metric_id, stat_corrections.old_value, stat_corrections.new_value, stat_corrections.old_n, stat_corrections.new_n, v_stat_correction.was_published, predictions.prediction_id, predictions.target, predictions.point_value, predictions.interval95, predictions.model_version]
           metrics: [M-TEFF-001, M-SIT-055, M-IMP-063]
         requirements: [R-AS-04]
         number_rule:
@@ -304,7 +304,7 @@ views:
     decisions: [K09, K12, K15, K23, D19, OD-8]
     depends_on:
       baselines: [live_state, state_machine, named_spots, identity_pack, metrics]
-      tables: [state_corrections, change_sets, state_segments, state_transitions, metric_value_log, stat_corrections, predictions, stage_runs, video_files, frames, clock_map, player_positions, ball_states, current_pointers, registry_change_log, run_requirement_results, review_labels, run_records]
+      tables: [state_corrections, change_sets, state_segments, state_transitions, metric_value_log, stat_corrections, predictions, stage_runs, video_files, frames, clock_map, player_positions, ball_states, current_pointers, registry_change_log, run_requirement_results, review_labels, run_records, v_stat_correction]
     phase: P2
     acceptance: [ACC-VW-1, ACC-VW-R1, ACC-VW-R2, ACC-VW-E1, ACC-VW-N1, ACC-VW-N2, ACC-VW-N3, ACC-VW-G1, ACC-VW-G2, ACC-VW-L1, ACC-VW-P1]
     wireframe: null
@@ -1228,7 +1228,7 @@ views:
         kind: table
         shows: 'What reads the row: later stage outputs, metric values served (by metric id and consumer), predictions, and whether any of them was published.'
         inputs:
-          tables: [stage_outputs.output_key, stage_outputs.inputs, metric_value_log.metric_id, metric_value_log.lineage_handle, metric_value_log.consumer, metric_value_log.served_utc, metric_value_log.status, predictions.prediction_id, predictions.model_version, predictions.frozen_sha256, stat_corrections.metric_id, stat_corrections.was_published]
+          tables: [stage_outputs.output_key, stage_outputs.inputs, metric_value_log.metric_id, metric_value_log.lineage_handle, metric_value_log.consumer, metric_value_log.served_utc, metric_value_log.status, predictions.prediction_id, predictions.model_version, predictions.frozen_sha256, stat_corrections.metric_id, v_stat_correction.was_published]
         requirements: [R-EN-19]
         number_rule: {class: descriptive, n: dependents of the row, descriptive_mark: 'a count of dependents, not an estimate', link: rows}
         grade_rule: contract
@@ -1274,7 +1274,7 @@ views:
     decisions: [K09]
     depends_on:
       baselines: [live_state]
-      tables: [stage_outputs, current_pointers, stage_runs, raw_pulls, video_files, pbp_versions, metric_value_log, predictions, stat_corrections, change_sets, state_corrections, run_requirement_results, run_records]
+      tables: [stage_outputs, current_pointers, stage_runs, raw_pulls, video_files, pbp_versions, metric_value_log, predictions, stat_corrections, change_sets, state_corrections, run_requirement_results, run_records, v_stat_correction]
     phase: P0
     acceptance: [ACC-VW-1, ACC-VW-R1, ACC-VW-N1, ACC-VW-N3, ACC-VW-P1, ACC-VW-Q1]
     wireframe: null
@@ -1406,7 +1406,7 @@ views:
         kind: tile
         shows: 'The gate results of the game in words: play-by-play status, lineup status, final score equal to the official one or not, largest possession difference between passes, counts of segment breaks and untyped transitions, and whether the official record is reconciled.'
         inputs:
-          tables: [game_gate_results.pbp_status, game_gate_results.lineup_status, game_gate_results.final_score_equal, game_gate_results.possession_diff_max, game_gate_results.segment_breaks, game_gate_results.untyped_transitions, game_gate_results.unknown_floor_labels, game_gate_results.view_cells_differ, games.pbp_status, games.lineup_status, games.official_record_reconciled, games.footage_quality_score]
+          tables: [game_gate_results.pbp_status, game_gate_results.lineup_status, game_gate_results.final_score_equal, game_gate_results.possession_diff_max, game_gate_results.segment_breaks, game_gate_results.untyped_transitions, game_gate_results.unknown_floor_labels, game_gate_results.view_cells_differ, v_game.pbp_status, v_game.lineup_status, games.official_record_reconciled, games.footage_quality_score]
         number_rule:
           - {class: official, source: the official box score and play-by-play, as_of: the play-by-play version of the banner, link: rows}
           - {class: descriptive, n: breaks and differences counted over the whole game, descriptive_mark: 'counts of this game, not estimates', link: rows}
@@ -1505,7 +1505,7 @@ views:
         kind: tile
         shows: 'How many versions of the play-by-play and of the box score exist for the game, when the last one arrived, and how many of our numbers a revision moved.'
         inputs:
-          tables: [pbp_versions.pbp_version_id, pbp_versions.known_at_utc, pbp_versions.n_plays, stat_corrections.stat_correction_id, stat_corrections.was_published]
+          tables: [pbp_versions.pbp_version_id, pbp_versions.known_at_utc, pbp_versions.n_plays, stat_corrections.stat_correction_id, v_stat_correction.was_published]
         requirements: [R-SY-20]
         number_rule: {class: official, source: the official play-by-play and box score, as_of: the time each version became known, link: rows}
         grade_rule: contract
@@ -1535,7 +1535,7 @@ views:
     decisions: [K12, K17, K23]
     depends_on:
       baselines: [live_state, state_machine, metrics]
-      tables: [game_gate_results, games, video_files, clock_map, possessions, dq_reports, stage_outputs, team_box, source_definitions, run_requirement_results, shots, identity_possession_checks, state_second, state_frame, quarantine_rows, scoreboard_flags, frames, state_transitions, pbp_version_pulls, stage_runs, run_records, pbp_versions, stat_corrections]
+      tables: [game_gate_results, games, video_files, clock_map, possessions, dq_reports, stage_outputs, team_box, source_definitions, run_requirement_results, shots, identity_possession_checks, state_second, state_frame, quarantine_rows, scoreboard_flags, frames, state_transitions, pbp_version_pulls, stage_runs, run_records, pbp_versions, stat_corrections, v_game, v_stat_correction]
     phase: P0
     acceptance: [ACC-VW-1, ACC-VW-R1, ACC-VW-N1, ACC-VW-N2, ACC-VW-N3, ACC-VW-S1, ACC-VW-L1, ACC-VW-P1]
     wireframe: null
@@ -2185,7 +2185,7 @@ views:
         kind: table
         shows: 'Box statistics credited differently: the metric by id, the team or player, old and new value, old and new n, and whether the old value was ever published.'
         inputs:
-          tables: [stat_corrections.stat_correction_id, stat_corrections.metric_id, stat_corrections.grain, stat_corrections.team_id, stat_corrections.player_id, stat_corrections.old_value, stat_corrections.new_value, stat_corrections.old_n, stat_corrections.new_n, stat_corrections.was_published, stat_corrections.cause_diff_id]
+          tables: [stat_corrections.stat_correction_id, stat_corrections.metric_id, stat_corrections.grain, stat_corrections.team_id, stat_corrections.player_id, stat_corrections.old_value, stat_corrections.new_value, stat_corrections.old_n, stat_corrections.new_n, v_stat_correction.was_published, stat_corrections.cause_diff_id]
           metrics: [M-PASS-001, M-TOV-001, M-REB-001, M-FOUL-001]
         requirements: [R-SY-20]
         identity_rule: locked_or_hold
@@ -2233,7 +2233,7 @@ views:
     decisions: [K09]
     depends_on:
       baselines: [live_state, state_machine, identity_pack, metrics]
-      tables: [pbp_versions, pbp_version_pulls, pbp_diffs, stat_corrections, change_sets, metric_value_log, stage_outputs, run_records]
+      tables: [pbp_versions, pbp_version_pulls, pbp_diffs, stat_corrections, change_sets, metric_value_log, stage_outputs, run_records, v_stat_correction]
     phase: P0p
     acceptance: [ACC-VW-1, ACC-VW-R1, ACC-VW-N1, ACC-VW-N3, ACC-VW-S1, ACC-VW-P1]
     wireframe: null

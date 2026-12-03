@@ -1545,7 +1545,7 @@ views:
         kind: tile
         shows: 'The numbers of this report that changed after a stat correction: old value, new value, the play-by-play versions, and whether the old value had been published.'
         inputs:
-          tables: [stat_corrections.metric_id, stat_corrections.old_value, stat_corrections.new_value, stat_corrections.was_published, stat_corrections.cause_diff_id, pbp_versions.pbp_version_id, pbp_versions.known_at_utc, pbp_diffs.change_kind]
+          tables: [stat_corrections.metric_id, stat_corrections.old_value, stat_corrections.new_value, v_stat_correction.was_published, stat_corrections.cause_diff_id, pbp_versions.pbp_version_id, pbp_versions.known_at_utc, pbp_diffs.change_kind]
         requirements: [R-SY-20]
         number_rule: {class: official, source: the two play-by-play versions named in the row, as_of: the pull time of each version, link: rows}
         grade_rule: contract
@@ -1578,7 +1578,7 @@ views:
     decisions: [K04, K05, K12, K23, K28]
     depends_on:
       baselines: [movement_grammar, identity_pack, metrics, live_state]
-      tables: [possessions, chances, events, state_second, scoreboard_flags, run_requirement_results, team_box, player_box, set_instances, play_calls, transition_phases, transition_numbers, scheme_states, screens, scheme_changes, reaction_events, clip_index, stat_corrections, pbp_versions, pbp_diffs, run_records]
+      tables: [possessions, chances, events, state_second, scoreboard_flags, run_requirement_results, team_box, player_box, set_instances, play_calls, transition_phases, transition_numbers, scheme_states, screens, scheme_changes, reaction_events, clip_index, stat_corrections, pbp_versions, pbp_diffs, run_records, v_stat_correction]
     phase: P0p
     acceptance: [ACC-VW-1, ACC-VW-R1, ACC-VW-N1, ACC-VW-N2, ACC-VW-N3, ACC-VW-S1, ACC-VW-G1, ACC-VW-G2, ACC-VW-P1, ACC-VW-L1]
     wireframe: null
