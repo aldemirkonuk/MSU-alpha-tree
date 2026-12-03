@@ -1,0 +1,1305 @@
+"""Gold-v1 pack: loader and lint (config/gold_v1/*.yaml).
+
+Usage:
+  python tools/specgen/gold/gllib.py --check                                  # core and every sets file
+  python tools/specgen/gold/gllib.py --check config/gold_v1/sets_state.yaml   # one sets file on its own
+  python tools/specgen/gold/gllib.py --summary                                # counts: rows, sets, records, hours
+
+The pack is core.yaml (principles, statistics, game pool, protocol, quality control, versioning, budget, set_index,
+traceability, acceptance) plus three sets files. A set record is one label set: what is labelled, which rows it serves,
+the statistic of every row, the sample size with the power.py call that gives it, strata, pre-label decision, hours.
+
+What the lint checks (validate):
+  core    header; every param {value, unit, why, evidence} complete with a known evidence tag; the seven principles and
+          their acceptance ids; the statistics params; pack enums and their maps to the movement grammar; the game pool
+          (roles, codes, counts); tools per label unit; consistency-check ids; the set index (ids unique and gap-free
+          per area, orders 1..N, known gates and units); gates G1-G8 (every row that needs labels is served by a set of
+          the minimum schedule); acceptance; open questions; the examined round numbers re-run through power.py.
+  trace   every served id is a live requirement id (private index, when present) or a baseline reference whose file
+          holds its anchor text; every label-needing row of the research inventory (private, when present) is served by
+          a set, carried by a merged parent or listed out of scope; every other inventory row has its place; no set
+          without a row.
+  record  id, area, gate, unit, order and serves equal the index; required keys; every enum cited exists in its file;
+          every served row names its statistic; decision rules and interval methods exist; the design effect equals
+          1 + (m - 1) x icc; every n.part reproduces from its power.py call within 1 label; tolerances follow the
+          policy; strata sum to 1; the pre-label decision is complete; hours = items x seconds / 3600; the agreement
+          threshold is not below the policy; consistency checks exist; no set is reusable for training.
+  hygiene no clip path, video file name or game key in the pack; with the private pool file present, none of its keys
+          or game dates.
+
+The private research files are read from GOLD_RESEARCH_DIR (default ~/MSU-Alpha-3-private/work/gold_2026-11-11/research).
+Without them the trace checks that need them are skipped and named by research_skipped().
+"""
+from __future__ import annotations
+
+import argparse
+import csv
+import hashlib
+import json
+import os
+import re
+import sys
+from pathlib import Path
+
+import yaml
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import power  # noqa: E402
+
+REPO = Path(__file__).resolve().parents[3]
+PACK_DIR = REPO / "config" / "gold_v1"
+CORE = PACK_DIR / "core.yaml"
+GUIDE = PACK_DIR / "guide.yaml"   # the text of the labelling guide: general rules, anchor frames, one chapter per set
+SET_FILES = ["sets_vision", "sets_state", "sets_tactics"]
+AREA_OF_FILE = {"sets_vision": "VIS", "sets_state": "STA", "sets_tactics": "TAC"}
+RESEARCH_DIR = Path(os.environ.get("GOLD_RESEARCH_DIR",
+                                   Path.home() / "MSU-Alpha-3-private" / "work" / "gold_2026-11-11" / "research"))
+
+PARAM_KEYS = ("value", "unit", "why", "evidence")
+GATES = [f"G{i}" for i in range(1, 9)]
+GATE_VALUES = set(GATES) | {"P1", "P2", "P3", "P4", "P5", "baseline 1", "baseline 2", "baseline 3", "baseline 4",
+                           "baseline 5", "baseline 6"}
+PRINCIPLES = [f"P{i}" for i in range(1, 8)]
+ID_RE = re.compile(r"^GS-(VIS|STA|TAC)-(\d{2})$")
+REQ_RE = re.compile(r"^R-[A-Z]{2}-\d{2}[a-z]?$")
+CODE_RE = re.compile(r"^G\d{2}$")
+RECORD_KEYS = ["id", "name", "serves", "gate", "unit", "order", "what", "schema", "statistic", "n", "strata",
+               "sampling", "exclusions", "pre_label", "labeller", "second_labeller_share", "seconds_per_label",
+               "hours", "agreement", "consistency_checks", "existing", "training_use", "unlocks", "notes"]
+STAT_PARAMS = ["conf", "power", "tolerance_gate_cap", "tolerance_class", "icc_same_clip", "icc_same_frame",
+               "icc_same_possession", "icc_same_clock_run", "icc_game", "min_gap_same_track_s",
+               "label_error_share_of_allowed", "min_games_across", "bootstrap_resamples"]
+TIERS = ("gate", "class", "report")
+FORBIDDEN_TEXT = [(re.compile(r"\.(mp4|webm|mkv|mov)\b"), "a video file name"),
+                  (re.compile(r"/clips/|items\.js|data\.js"), "a clip or label path"),
+                  (re.compile(r"\b20\d\d-\d\d-\d\d_[A-Za-z]"), "a game key")]
+FORBIDDEN_KEYS = {"reusable_for_training", "train_on", "training_set"}
+
+
+# ------------------------------------------------------------------------------------------------------------- loading
+class _UniqueKeyLoader(yaml.SafeLoader):
+    """SafeLoader that refuses a mapping with the same key twice (plain YAML keeps the last one silently)."""
+
+
+def _unique_mapping(loader, node, deep=False):
+    seen = set()
+    for key_node, _ in node.value:
+        key = loader.construct_object(key_node, deep=deep)
+        if key in seen:
+            raise ValueError(f"key {key!r} is written twice (line {key_node.start_mark.line + 1})")
+        seen.add(key)
+    return yaml.SafeLoader.construct_mapping(loader, node, deep=deep)
+
+
+_UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, _unique_mapping)
+
+
+def load_yaml_strict(path):
+    try:
+        return yaml.load(Path(path).read_text(), Loader=_UniqueKeyLoader)
+    except ValueError as e:
+        raise ValueError(f"{Path(path).name}: {e}") from None
+
+
+def load_core(path=CORE):
+    return load_yaml_strict(path)
+
+
+def load_guide(path=GUIDE):
+    """The guide text, or None when the file is not written yet."""
+    return load_yaml_strict(path) if Path(path).exists() else None
+
+
+def author_questions(files=None):
+    """-> {question id: sets file stem} over the open_questions_proposed of the set files."""
+    out = {}
+    for stem in (files or SET_FILES):
+        p = _set_path(stem)
+        if not p.exists():
+            continue
+        for q in (load_yaml_strict(p) or {}).get("open_questions_proposed") or []:
+            out[q.get("id")] = p.stem
+    return out
+
+
+def _set_path(stem):
+    if str(stem).endswith(".yaml"):
+        p = Path(stem)
+        if not p.exists():
+            p = REPO / stem
+        if not p.exists():
+            raise FileNotFoundError(f"sets file not found: {stem}")
+        return p
+    return PACK_DIR / f"{stem}.yaml"
+
+
+def load_sets(files=None):
+    """-> {set_key: record}, each record tagged with _file (the stem of its sets file). A file not written yet is skipped."""
+    out = {}
+    for stem in (files or SET_FILES):
+        p = _set_path(stem)
+        if not p.exists():
+            continue
+        doc = load_yaml_strict(p) or {}
+        for key, rec in (doc.get("sets") or {}).items():
+            if key in out:
+                raise ValueError(f"set {key!r} is written in two files")
+            rec = dict(rec)
+            rec["_file"] = p.stem
+            out[key] = rec
+    return out
+
+
+def load_research(directory=None):
+    """The private research inventory, or None when it is not on this machine."""
+    d = Path(directory) if directory else RESEARCH_DIR
+    tests, ids = d / "label_tests.json", d / "requirement_ids.txt"
+    if not (tests.exists() and ids.exists()):
+        return None
+    pool = d / "pool_private.csv"
+    rows = list(csv.DictReader(pool.open())) if pool.exists() else []
+    return {"tests": json.loads(tests.read_text()),
+            "ids": {x.strip() for x in ids.read_text().splitlines() if x.strip()},
+            "sha256": hashlib.sha256(tests.read_bytes()).hexdigest(),
+            "ids_sha256": hashlib.sha256(ids.read_bytes()).hexdigest(),
+            "pool_keys": [r.get("key", "") for r in rows], "pool_dates": [r.get("date", "") for r in rows]}
+
+
+def research_skipped(research="auto"):
+    """Names of the checks that cannot run without the private research files ([] when they are present)."""
+    if research == "auto":
+        research = load_research()
+    return [] if research else ["served ids against the live requirement index", "coverage of the research inventory",
+                                "gate lists against the inventory", "pool keys and dates in the pack text"]
+
+
+# ------------------------------------------------------------------------------------------------------------- helpers
+def is_param(o):
+    return isinstance(o, dict) and "value" in o and ("evidence" in o or "why" in o)
+
+
+def walk_params(obj, path=""):
+    """Yield (dotted path, param) for every param dict anywhere in a document."""
+    if is_param(obj):
+        yield path, obj
+        return
+    if isinstance(obj, dict):
+        for k, v in obj.items():
+            if not str(k).startswith("_"):
+                yield from walk_params(v, f"{path}.{k}" if path else str(k))
+    elif isinstance(obj, list):
+        for i, v in enumerate(obj):
+            yield from walk_params(v, f"{path}[{i}]")
+
+
+def dig(obj, dotted):
+    cur = obj
+    for part in str(dotted).split("."):
+        if isinstance(cur, dict) and part in cur:
+            cur = cur[part]
+        else:
+            raise KeyError(dotted)
+    return cur
+
+
+def P(name, core=None):
+    """Value of a statistics param."""
+    core = core or load_core()
+    return core["statistics"]["params"][name]["value"]
+
+
+def evidence_ok(text, core):
+    return isinstance(text, str) and text.split(":", 1)[0] in core["conventions"]["evidence_tags"]["tags"] \
+        and ":" in text and text.split(":", 1)[1].strip() != ""
+
+
+def _norm(v):
+    """YAML 1.1 reads a bare off / on as a boolean (config/state_machine.yaml shot_clock_status has such a value)."""
+    if v is False:
+        return "off"
+    if v is True:
+        return "on"
+    return v
+
+
+def _collection(node):
+    """Names a config node offers: keys of a mapping, ids of a list of records, or the items of a plain list."""
+    if isinstance(node, dict):
+        return {_norm(k) for k in node}
+    if isinstance(node, list):
+        out = set()
+        for it in node:
+            if isinstance(it, dict):
+                out.add(it.get("id", it.get("name")))
+            else:
+                out.add(_norm(it))
+        return out
+    return {_norm(node)}
+
+
+_YAML_CACHE = {}
+
+
+def _repo_yaml(rel):
+    if rel not in _YAML_CACHE:
+        _YAML_CACHE[rel] = yaml.safe_load((REPO / rel).read_text())
+    return _YAML_CACHE[rel]
+
+
+def enum_values(spec, core):
+    """Resolve an enum spec of a schema field. -> (values, problem or None)."""
+    if not isinstance(spec, dict):
+        return [], "enum is not a mapping"
+    if "pack_enum" in spec:
+        e = (core.get("enums") or {}).get(spec["pack_enum"])
+        if not isinstance(e, dict) or not e.get("values"):
+            return [], f"pack enum {spec['pack_enum']!r} is not defined in core.enums"
+        return list(e["values"]), None
+    src = spec.get("source") or spec.get("all_of")
+    if not isinstance(src, dict) or "file" not in src or "path" not in src:
+        return [], "an enum needs pack_enum, or values with source {file, path}, or all_of {file, path}"
+    if not (REPO / src["file"]).exists():
+        return [], f"enum source file {src['file']} does not exist"
+    try:
+        have = _collection(dig(_repo_yaml(src["file"]), src["path"]))
+    except KeyError:
+        return [], f"enum source path {src['path']} is not in {src['file']}"
+    if "all_of" in spec:
+        return (sorted(map(str, have)), None) if have else ([], f"{src['file']} {src['path']} is empty")
+    vals = spec.get("values") or []
+    if not vals:
+        return [], "enum has no values"
+    missing = [v for v in vals if v not in have]
+    if missing:
+        return vals, f"enum values {missing} are not in {src['file']} {src['path']}"
+    return vals, None
+
+
+def served_ids(core):
+    """-> {id: [set keys]} over the whole index."""
+    out = {}
+    for key, e in core["set_index"]["sets"].items():
+        for i in e.get("serves") or []:
+            out.setdefault(i, []).append(key)
+    return out
+
+
+def tolerance_for(tier, target, core):
+    """The tolerance the policy gives a share target of a tier (gate, class)."""
+    if tier == "gate":
+        return round(min(1 - target, P("tolerance_gate_cap", core)), 6)
+    if tier == "class":
+        return P("tolerance_class", core)
+    return None
+
+
+def _close(a, b, tol):
+    try:
+        return abs(float(a) - float(b)) <= tol
+    except (TypeError, ValueError):
+        return False
+
+
+def _run(call):
+    """Run {fn, args} through power.py. shows and plain functions are allowed for examined numbers."""
+    fn, args = call.get("fn"), call.get("args") or {}
+    if fn in power.BASIS_FUNCTIONS:
+        return power.run_basis(fn, args)
+    if fn in ("shows", "n_zero_failures", "zero_event_upper", "n_for_lower_bound", "n_paired_difference",
+              "mdd_paired", "wilson_half_width", "tolerance_supported", "max_effective_n", "effective_n",
+              "design_effect", "pass_probability", "point_rule_pass_probability", "kappa_half_width",
+              "zero_event_exposure", "n_for_half_width"):
+        return getattr(power, fn)(**args)
+    raise ValueError(f"unknown power function {fn!r}")
+
+
+def check_examined(where, row, problems):
+    """An examined number: {call: {fn, args}, expect: {...} or a number}. Re-run and compare."""
+    call = row.get("check")
+    if call is None:
+        return
+    if not isinstance(call, dict) or "fn" not in call or "expect" not in row:
+        problems.append(f"{where}: an examined number needs check {{fn, args}} and expect")
+        return
+    try:
+        got = _run(call)
+    except Exception as e:  # noqa: BLE001 - any failure of the call is a lint problem
+        problems.append(f"{where}: power.{call.get('fn')} failed: {e}")
+        return
+    exp = row["expect"]
+    if not isinstance(exp, dict):
+        exp, got = {"value": exp}, {"value": got}
+    for k, want in exp.items():
+        have = got.get(k) if isinstance(got, dict) else None
+        tol = 0.6 if (isinstance(want, (int, float)) and abs(want) >= 20) else 0.0015
+        if not _close(have, want, tol):
+            problems.append(f"{where}: power.{call['fn']} gives {k} = {have}, the pack says {want}")
+
+
+# ------------------------------------------------------------------------------------------------------------- core lint
+def _validate_core(core, problems, research):
+    for k in ("pack", "version", "date", "owner", "status", "baseline", "scope", "requirement", "files", "conventions",
+              "principles", "statistics", "enums", "game_pool", "protocol", "quality_control", "versioning",
+              "truth_sources", "budget", "gates", "set_index", "out_of_scope", "traceability", "acceptance", "journal",
+              "open_questions"):
+        if k not in core:
+            problems.append(f"core: section {k} is missing")
+    if problems:
+        return
+    if core["pack"] != "gold_v1":
+        problems.append("core: pack must be gold_v1")
+    if not re.match(r"^\d+\.\d+\.\d+$", str(core["version"])):
+        problems.append("core: version is not x.y.z")
+    if not re.match(r"^\d{4}-\d{2}-\d{2}$", str(core["date"])):
+        problems.append("core: date is not an ISO date string")
+    if core["journal"][-1]["version"] != core["version"]:
+        problems.append("core: the last journal entry is not the pack version")
+
+    # params
+    for path, p in walk_params(core):
+        for k in PARAM_KEYS:
+            if p.get(k) in (None, ""):
+                problems.append(f"core {path}: param has no {k}")
+        if p.get("evidence") and not evidence_ok(p["evidence"], core):
+            problems.append(f"core {path}: evidence does not start with a known tag")
+    for name, e in core["enums"].items():
+        if name == "maps":
+            continue
+        vals = e.get("values") or []
+        if not vals or len(set(vals)) != len(vals):
+            problems.append(f"core enums.{name}: values are missing or repeated")
+        if not evidence_ok(e.get("evidence"), core):
+            problems.append(f"core enums.{name}: evidence does not start with a known tag")
+
+    # principles
+    acc = core["acceptance"]
+    if list(core["principles"]) != PRINCIPLES:
+        problems.append(f"core: principles must be {PRINCIPLES}")
+    for pid, p in core["principles"].items():
+        for k in ("name", "rule", "exact", "acceptance"):
+            if not p.get(k):
+                problems.append(f"core principles.{pid}: no {k}")
+        for a in p.get("acceptance") or []:
+            if a not in acc:
+                problems.append(f"core principles.{pid}: acceptance {a} does not exist")
+    used = {a for p in core["principles"].values() for a in p.get("acceptance") or []}
+    for a, row in acc.items():
+        if not re.match(r"^ACC-GL-\d+$", a):
+            problems.append(f"core acceptance: {a} is not ACC-GL-n")
+        for k in ("level", "metric", "scope", "threshold", "on_fail"):
+            if not row.get(k):
+                problems.append(f"core acceptance.{a}: no {k}")
+        if a not in used and a not in ("ACC-GL-1", "ACC-GL-5"):
+            problems.append(f"core acceptance.{a}: no principle names it")
+    nums = sorted(int(a.rsplit("-", 1)[1]) for a in acc if re.match(r"^ACC-GL-\d+$", a))
+    if nums != list(range(1, len(nums) + 1)):
+        problems.append("core acceptance: ids are not gap-free from ACC-GL-1")
+
+    # statistics
+    st = core["statistics"]
+    for name in STAT_PARAMS:
+        if name not in st.get("params", {}):
+            problems.append(f"core statistics.params: {name} is missing")
+    for sec in ("inference_levels", "decision_rules", "interval_methods"):
+        if not st.get(sec):
+            problems.append(f"core statistics: {sec} is missing")
+    for i, row in enumerate((st.get("round_numbers_examined") or {}).get("rows") or []):
+        for k in ("where", "named", "shows", "verdict"):
+            if not row.get(k):
+                problems.append(f"core statistics.round_numbers_examined[{i}]: no {k}")
+        for j, chk in enumerate(row.get("checks") or []):
+            check_examined(f"core statistics.round_numbers_examined[{i}].checks[{j}]", chk, problems)
+
+    # enum maps
+    maps = core["enums"].get("maps") or {}
+    m = maps.get("screen_type_to_grammar")
+    if m:
+        tool = [v for n in ("screen_type_on_ball", "screen_type_hand_off", "screen_type_off_ball")
+                for v in core["enums"][n]["values"]]
+        if sorted(m["map"]) != sorted(tool):
+            problems.append("core enums.maps.screen_type_to_grammar: keys are not exactly the tool's screen types")
+        try:
+            have = _collection(dig(_repo_yaml(m["file"]), m["path"]))
+            for k, v in m["map"].items():
+                if v is not None and v not in have:
+                    problems.append(f"core enums.maps.screen_type_to_grammar: {k} -> {v} is not an item of {m['file']}")
+        except (KeyError, FileNotFoundError):
+            problems.append("core enums.maps.screen_type_to_grammar: file or path not found")
+    m = maps.get("coverage_tool_to_coarse")
+    if m:
+        if sorted(m["map"]) != sorted(core["enums"]["coverage_tool"]["values"]):
+            problems.append("core enums.maps.coverage_tool_to_coarse: keys are not exactly the tool's coverage values")
+        for k, v in m["map"].items():
+            if v is not None and v not in core["enums"]["coverage_coarse"]["values"]:
+                problems.append(f"core enums.maps.coverage_tool_to_coarse: {k} -> {v} is not a coarse class")
+
+    # game pool
+    gp = core["game_pool"]
+    groups = gp["pool"]["groups"]
+    if sum(g["recordings"] for g in groups.values()) != gp["pool"]["recordings"]["value"]:
+        problems.append("core game_pool: the groups do not add up to the pool")
+    for gname, g in groups.items():
+        if sum(g["sites"].values()) != g["recordings"]:
+            problems.append(f"core game_pool.groups.{gname}: sites do not add up to its recordings")
+    codes = []
+    for role, r in gp["roles"].items():
+        if role == "interim":
+            continue
+        if role not in core["enums"]["game_role"]["values"]:
+            problems.append(f"core game_pool.roles: {role} is not a game_role")
+        if len(r["codes"]) != r["games"]:
+            problems.append(f"core game_pool.roles.{role}: {r['games']} games but {len(r['codes'])} codes")
+        codes += r["codes"]
+    if any(not CODE_RE.match(c) for c in codes) or len(set(codes)) != len(codes):
+        problems.append("core game_pool.roles: codes must be unique G01..")
+    if sorted(codes) != [f"G{i:02d}" for i in range(1, len(codes) + 1)]:
+        problems.append("core game_pool.roles: codes are not gap-free from G01")
+    if gp["roles"]["core"]["games"] != 3 or gp["roles"]["hold"]["games"] != 1:
+        problems.append("core game_pool.roles: the gold-v1 definition asks 3 core games and 1 hold game")
+    for k in ("never_trained_on", "d19", "seasons", "tuning", "hold_game", "queue"):
+        if not gp["split_rules"].get(k):
+            problems.append(f"core game_pool.split_rules: no {k}")
+
+    # protocol, quality control
+    units = core["set_index"]["units"]
+    tools = core["protocol"]["tools"]
+    for u in units:
+        row = tools["by_unit"].get(u)
+        if not row:
+            problems.append(f"core protocol.tools.by_unit: unit {u} has no row")
+        elif row.get("choice") not in tools["candidates"] or not row.get("why"):
+            problems.append(f"core protocol.tools.by_unit.{u}: choice is not a candidate, or no why")
+    for name, c in tools["candidates"].items():
+        for k in ("what", "licence", "hosting"):
+            if not c.get(k):
+                problems.append(f"core protocol.tools.candidates.{name}: no {k}")
+    for name, w in core["protocol"]["review_windows"].items():
+        if isinstance(w, dict) and "before_s" in w and not (w["before_s"] > 0 and w["after_s"] > 0):
+            problems.append(f"core protocol.review_windows.{name}: windows must be positive")
+    cc = core["quality_control"]["consistency_checks"]
+    for cid, c in cc.items():
+        if not re.match(r"^CC-\d{2}$", cid) or not c.get("name") or not c.get("check"):
+            problems.append(f"core quality_control.consistency_checks.{cid}: bad id, or no name / check")
+    want = power.n_zero_failures(core["quality_control"]["reshow"]["self_agreement_min"]["value"],
+                                 P("conf", core))
+    if core["quality_control"]["reshow"]["min_items"]["value"] < want:
+        problems.append(f"core quality_control.reshow.min_items: below the {want} re-shows a zero needs")
+    v0 = core["versioning"]["gold_v0"]["counts"]
+    if v0["owner_decided"]["value"] + v0["session_resolved"]["value"] != v0["items"]["value"]:
+        problems.append("core versioning.gold_v0: owner-decided and session-resolved items do not add up")
+    for name, s in core["truth_sources"]["sources"].items():
+        if s.get("role") not in ("replaces", "checks", "never") or not s.get("for") or not s.get("limit") \
+                or not evidence_ok(s.get("evidence"), core):
+            problems.append(f"core truth_sources.{name}: role, for, limit or evidence is missing")
+
+    # set index
+    idx = core["set_index"]["sets"]
+    seen, per_area, orders = set(), {}, []
+    for key, e in idx.items():
+        m = ID_RE.match(str(e.get("id")))
+        if not m:
+            problems.append(f"index {key}: id {e.get('id')} is not GS-<AREA>-NN")
+            continue
+        if e["id"] in seen:
+            problems.append(f"index {key}: id {e['id']} is used twice")
+        seen.add(e["id"])
+        per_area.setdefault(m.group(1), []).append(int(m.group(2)))
+        if e.get("area") != m.group(1) or AREA_OF_FILE.get(e.get("file")) != m.group(1):
+            problems.append(f"index {key}: area or file does not fit the id")
+        if e.get("gate") not in GATE_VALUES:
+            problems.append(f"index {key}: gate {e.get('gate')!r} is not known")
+        if e.get("unit") not in units:
+            problems.append(f"index {key}: unit {e.get('unit')!r} is not known")
+        if not isinstance(e.get("in_minimum"), bool):
+            problems.append(f"index {key}: in_minimum must be true or false")
+        if not e.get("serves") or len(set(e["serves"])) != len(e["serves"]):
+            problems.append(f"index {key}: serves is empty or repeats an id")
+        orders.append(e.get("order"))
+    for area, ns in per_area.items():
+        if sorted(ns) != list(range(1, len(ns) + 1)):
+            problems.append(f"index: ids of area {area} are not gap-free from 01")
+    if sorted(o for o in orders if isinstance(o, int)) != list(range(1, len(idx) + 1)):
+        problems.append("index: order must be the whole numbers 1..N, each once")
+
+    # gates
+    by_id = {e["id"]: (k, e) for k, e in idx.items() if "id" in e}
+    served = served_ids(core)
+    if list(core["gates"]) != GATES:
+        problems.append("core gates: must be G1..G8 in order")
+    for g, row in core["gates"].items():
+        for sid in row.get("sets") or []:
+            if sid not in by_id:
+                problems.append(f"core gates.{g}: set {sid} is not in the index")
+            elif not by_id[sid][1].get("in_minimum"):
+                problems.append(f"core gates.{g}: set {sid} is not in the minimum schedule")
+        gate_keys = {by_id[s][0] for s in row.get("sets") or [] if s in by_id}
+        for r in row.get("rows") or []:
+            if not gate_keys & set(served.get(r, [])):
+                problems.append(f"core gates.{g}: row {r} is not served by a set of this gate")
+
+    # budget and open questions
+    for sched in ("minimum", "full"):
+        if sched not in core["budget"]["schedules"]:
+            problems.append(f"core budget.schedules: {sched} is missing")
+    oq = [q.get("id") for q in core["open_questions"]]
+    if oq != [f"OQ-GL-{i}" for i in range(1, len(oq) + 1)]:
+        problems.append("core open_questions: ids are not OQ-GL-1.. in order")
+    for q in core["open_questions"]:
+        for k in ("question", "recommended", "status"):
+            if not q.get(k):
+                problems.append(f"core open_questions.{q.get('id')}: no {k}")
+
+    _validate_trace(core, problems, research)
+
+
+def _validate_trace(core, problems, research):
+    tr = core["traceability"]
+    served = served_ids(core)
+    refs = tr["baseline_refs"]
+    for rid, ref in refs.items():
+        f = REPO / ref["file"]
+        if not f.exists():
+            problems.append(f"trace baseline_refs.{rid}: file {ref['file']} does not exist")
+        elif ref["anchor"] not in f.read_text():
+            problems.append(f"trace baseline_refs.{rid}: anchor {ref['anchor']!r} is not in {ref['file']}")
+    places = {"set": set(served), "out_of_scope": set(core["out_of_scope"]), "merged": set(tr["merged_rows"]),
+              "qa": set(tr["qa_rows"]), "process": set(tr["process_rows"]), "audit": set(tr["audits"]),
+              "no_hand_label": set(tr["no_hand_label_rows"])}
+    names = list(places)
+    for i, a in enumerate(names):
+        for b in names[i + 1:]:
+            both = places[a] & places[b]
+            if both:
+                problems.append(f"trace: {sorted(both)} are placed under {a} and under {b}")
+    for i in served:
+        if REQ_RE.match(i):
+            if research and i not in research["ids"]:
+                problems.append(f"trace: served id {i} is not in the live requirement index")
+        elif i not in refs:
+            problems.append(f"trace: served id {i} is neither a requirement id nor a baseline reference")
+    for row, why in core["out_of_scope"].items():
+        if not why.get("class") or not why.get("why"):
+            problems.append(f"out_of_scope {row}: no class or why")
+    for mrow, parent in tr["merged_rows"].items():
+        if parent not in served:
+            problems.append(f"trace merged_rows: {mrow} is carried by {parent}, which no set serves")
+    if not research:
+        return
+
+    inv = tr["inventory"]
+    tests = research["tests"]
+    if research["sha256"] != inv["sha256"] or research["ids_sha256"] != inv["requirement_ids_sha256"]:
+        problems.append("trace inventory: the research files changed since the index was built (sha256 differs)")
+    by_kind = {}
+    for t in tests:
+        by_kind.setdefault(t["kind"], []).append(t)
+    if {k: len(v) for k, v in by_kind.items()} != inv["by_kind"] or len(tests) != inv["entries"]:
+        problems.append("trace inventory: counts by kind differ from the research inventory")
+    if len(research["ids"]) != inv["requirement_ids"]:
+        problems.append("trace inventory: the number of requirement ids differs")
+    label_ids = {t["id"] for t in by_kind.get("label_test", [])}
+    for t in by_kind.get("label_test", []):
+        i = t["id"]
+        if t.get("merged_into"):
+            if tr["merged_rows"].get(i) != t["merged_into"]:
+                problems.append(f"trace: merged row {i} must be carried by {t['merged_into']}")
+        elif i not in served and i not in core["out_of_scope"]:
+            problems.append(f"trace: label-needing row {i} is served by no set and is not out of scope")
+    for i in served:
+        if i not in label_ids:
+            problems.append(f"trace: served id {i} is not a label-needing row of the inventory")
+    for i in list(core["out_of_scope"]) + list(tr["merged_rows"]):
+        if i not in label_ids:
+            problems.append(f"trace: {i} is listed out of scope or merged but is not a label-needing row")
+    for key, e in core["set_index"]["sets"].items():
+        if not set(e.get("serves") or []) & label_ids:
+            problems.append(f"trace: set {key} serves no label-needing row (a set nobody reads is cut)")
+    for kind, place in (("qa", "qa_rows"), ("process", "process_rows"), ("audit", "audits"),
+                        ("gate_row_no_hand_label", "no_hand_label_rows")):
+        want = {t["id"] for t in by_kind.get(kind, [])}
+        if want != set(tr[place]):
+            problems.append(f"trace {place}: differs from the inventory ({sorted(want ^ set(tr[place]))})")
+    for g in GATES:
+        want = {t["id"] for t in by_kind.get("label_test", []) if t["gate"] == g}
+        if want != set(core["gates"][g]["rows"]):
+            problems.append(f"core gates.{g}: rows differ from the inventory ({sorted(want ^ set(core['gates'][g]['rows']))})")
+
+
+# ------------------------------------------------------------------------------------------------------------- budget
+def work_hours(rec, names=None):
+    """Active hours of a record's work items (all of them, or the named ones). Unknown names raise KeyError."""
+    rows = {w["name"]: w for w in rec.get("work") or []}
+    if names is None:
+        names = list(rows)
+    return sum(rows[n]["items"] * rows[n]["seconds"]["value"] for n in names) / 3600.0
+
+
+def gate_part_hours(rec, gate):
+    """Hours of the parts a gate reads. Sets outside G1-G8 have none."""
+    if gate not in GATES:
+        return 0.0
+    if "hours_split" in rec:
+        return float(rec["hours_split"]["gate_parts"])
+    for k in ("hours_gate_parts", "hours_first_step"):
+        if k in rec:
+            return float(rec[k]["value"])
+    return float(rec["hours"])
+
+
+def reshow(rec, core):
+    """Blind re-show of a set: max(5 %, 60 items, or all if fewer) at the mean seconds per item. -> (items, hours)."""
+    rs = core["quality_control"]["reshow"]
+    items = sum(w["items"] for w in rec.get("work") or [])
+    if not items:
+        return 0, 0.0
+    n = max(rs["share"]["value"] * items, min(rs["min_items"]["value"], items))
+    return int(round(n)), n * (work_hours(rec) * 3600.0 / items) / 3600.0
+
+
+def rows_lost(rec, parts=None):
+    """Rows a cut loses: every served row (whole set), or the rows whose every test reads one of the cut parts."""
+    if parts is None:
+        return sorted(rec["serves"])
+    reads = {}
+    for t in rec["statistic"].get("tests") or []:
+        for r in t.get("serves") or []:
+            reads.setdefault(r, set()).add(t.get("part"))
+    return sorted(r for r, ps in reads.items() if ps <= set(parts))
+
+
+def budget(core=None, sets=None):
+    """Labels and hours per set and per pass, the two schedules, the order and the cut list, from the records."""
+    core = load_core() if core is None else core
+    sets = load_sets() if sets is None else sets
+    b, idx = core["budget"], core["set_index"]["sets"]
+    by_id = {e["id"]: k for k, e in idx.items()}
+    over = b["params"]["overhead_share"]["value"]
+    rates = {"2h": b["params"]["weekly_budget_h"]["value"], "5h": b["params"]["weekly_budget_mid_h"]["value"],
+             "10h": b["params"]["weekly_budget_high_h"]["value"]}
+    rows = []
+    for key, e in sorted(idx.items(), key=lambda kv: kv[1]["order"]):
+        rec = sets[key]
+        n, rh = reshow(rec, core)
+        h = work_hours(rec)
+        rows.append({"order": e["order"], "id": e["id"], "set": key, "gate": e["gate"], "in_minimum": e["in_minimum"],
+                     "labels": rec["n"]["labels"], "work_items": sum(w["items"] for w in rec.get("work") or []),
+                     "hours": round(h, 2), "gate_part_hours": round(gate_part_hours(rec, e["gate"]), 2),
+                     "reshow_items": n, "reshow_hours": round(rh, 2), "unlocks": list(rec["unlocks"])[:2]})
+    cum = 0.0
+    for r in rows:
+        cum += r["hours"] * (1 + over) + r["reshow_hours"]
+        r["clock_hours_to_here"] = round(cum, 1)
+        r["week_to_here"] = {k: round(cum / v, 1) for k, v in rates.items()}
+
+    # passes: every work item lies in exactly one pass
+    seen, passes = {}, []
+    for pid, ps in (b.get("passes") or {}).get("shared", {}).items():
+        hours, items = 0.0, 0
+        for sid, names in ps["fills"].items():
+            rec = sets[by_id[sid]]
+            hours += work_hours(rec, names)
+            items += sum(w["items"] for w in rec["work"] if w["name"] in names)
+            for nm in names:
+                seen.setdefault((sid, nm), []).append(pid)
+        passes.append({"id": pid, "name": ps["name"], "visits": ps["visits"]["value"], "unit": ps["visits"]["unit"],
+                       "sets": sorted(ps["fills"]), "work_items": items, "hours": round(hours, 2)})
+    own = []
+    for r in rows:
+        rec = sets[r["set"]]
+        names = [w["name"] for w in rec.get("work") or [] if (r["id"], w["name"]) not in seen]
+        if names:
+            own.append({"id": f"own:{r['id']}", "sets": [r["id"]], "work_rows": len(names),
+                        "work_items": sum(w["items"] for w in rec["work"] if w["name"] in names),
+                        "hours": round(work_hours(rec, names), 2)})
+    credits = (b.get("passes") or {}).get("overlap_credits") or []
+
+    def schedule(pick):
+        chosen = [r for r in rows if pick(r)]
+        ids = {r["id"] for r in chosen}
+        credit = sum(c["hours"]["value"] for c in credits if set(c["sets"]) <= ids)
+        active = sum(work_hours(sets[r["set"]]) for r in chosen) - credit
+        rsh = sum(reshow(sets[r["set"]], core)[1] for r in chosen)
+        gate = sum(gate_part_hours(sets[r["set"]], r["gate"]) for r in chosen) - credit
+        gate_rs = sum(reshow(sets[r["set"]], core)[1] * gate_part_hours(sets[r["set"]], r["gate"])
+                      / max(1e-9, work_hours(sets[r["set"]])) for r in chosen)
+        clock = active * (1 + over) + rsh
+        gclock = gate * (1 + over) + gate_rs
+        return {"sets": len(chosen), "labels": sum(r["labels"] for r in chosen), "hours": round(active, 2),
+                "overlap_credit_hours": round(credit, 2), "reshow_hours": round(rsh, 2), "clock_hours": round(clock, 1),
+                "weeks": {k: round(clock / v, 1) for k, v in rates.items()},
+                "gate_parts_hours": round(gate, 2), "gate_parts_clock_hours": round(gclock, 1),
+                "gate_parts_weeks": {k: round(gclock / v, 1) for k, v in rates.items()}}
+
+    cuts = []
+    for c in (b.get("cut_list") or {}).get("cuts") or []:
+        rec = sets[by_id[c["set"]]]
+        whole = c.get("scope") == "whole_set"
+        cuts.append({"id": c["id"], "set": c["set"], "scope": "whole_set" if whole else "parts",
+                     "saves_h": round(work_hours(rec) if whole else work_hours(rec, c["work"]), 2),
+                     "loses": rows_lost(rec, None if whole else c["parts"]),
+                     "in_minimum": idx[by_id[c["set"]]]["in_minimum"]})
+    areas = {}
+    for r in rows:
+        a = areas.setdefault(idx[r["set"]]["area"], {"sets": 0, "labels": 0, "hours": 0.0})
+        a["sets"] += 1
+        a["labels"] += r["labels"]
+        a["hours"] = round(a["hours"] + work_hours(sets[r["set"]]), 2)
+    return {"pack": core["pack"], "version": core["version"], "date": core["date"],
+            "params": {"overhead_share": over, "reshow_share": core["quality_control"]["reshow"]["share"]["value"],
+                       "reshow_min_items": core["quality_control"]["reshow"]["min_items"]["value"], "weekly_hours": rates},
+            "sets": rows, "by_area": areas,
+            "passes": {"shared": passes, "own": own, "work_rows_in_two_passes": sorted(f"{k[0]}:{k[1]}" for k, v in seen.items() if len(v) > 1),
+                       "hours_shared": round(sum(p["hours"] for p in passes), 2),
+                       "hours_own": round(sum(p["hours"] for p in own), 2),
+                       "overlap_credits": [{"id": c["id"], "sets": c["sets"], "hours": c["hours"]["value"]} for c in credits]},
+            "schedules": {"minimum": schedule(lambda r: r["in_minimum"]), "full": schedule(lambda r: True)},
+            "cut_list": {"cuts": cuts, "reductions": (b.get("cut_list") or {}).get("reductions") or []}}
+
+
+def _validate_budget(core, sets, problems):
+    b, idx = core["budget"], core["set_index"]["sets"]
+    by_id = {e["id"]: k for k, e in idx.items()}
+    for k in ("weekly_budget_h", "weekly_budget_mid_h", "weekly_budget_high_h", "overhead_share", "reshow_share"):
+        if k not in b.get("params", {}):
+            problems.append(f"core budget.params: {k} is missing")
+            return
+    if any(k not in sets for k in idx):
+        return   # a partial load (one file) cannot check passes or sums
+    shared = (b.get("passes") or {}).get("shared") or {}
+    named = {}
+    for pid, ps in shared.items():
+        if not re.match(r"^PASS-\d{2}$", pid) or not ps.get("name") or not is_param(ps.get("visits")):
+            problems.append(f"core budget.passes.{pid}: bad id, or no name / visits param")
+        if len(ps.get("fills") or {}) < 2:
+            problems.append(f"core budget.passes.{pid}: a shared pass fills at least two sets")
+        for sid, names in (ps.get("fills") or {}).items():
+            rec = sets.get(by_id.get(sid))
+            if rec is None:
+                problems.append(f"core budget.passes.{pid}: set {sid} has no record")
+                continue
+            have = {w["name"] for w in rec.get("work") or []}
+            for nm in names:
+                if nm not in have:
+                    problems.append(f"core budget.passes.{pid}: {sid} has no work item {nm!r}")
+                if (sid, nm) in named:
+                    problems.append(f"core budget.passes.{pid}: work item {sid}:{nm} is already in {named[(sid, nm)]} "
+                                    f"(a label is counted in one pass only)")
+                named[(sid, nm)] = pid
+    for c in (b.get("passes") or {}).get("overlap_credits") or []:
+        if not is_param(c.get("hours")) or any(sid not in by_id for sid in c.get("sets") or []) or not c.get("applies"):
+            problems.append(f"core budget.passes.overlap_credits.{c.get('id')}: needs sets of the index, an hours param and applies")
+    try:
+        got = budget(core, sets)
+    except KeyError as e:
+        problems.append(f"core budget: cannot be computed ({e})")
+        return
+    for name in ("minimum", "full"):
+        want, have = got["schedules"][name], b["schedules"][name]
+        for k in ("sets", "labels"):
+            if have.get(k) != want[k]:
+                problems.append(f"core budget.schedules.{name}.{k}: {have.get(k)} is not the {want[k]} of the records")
+        for k, tol in (("hours", 0.05), ("reshow_hours", 0.05), ("clock_hours", 0.1), ("gate_parts_hours", 0.05),
+                       ("gate_parts_clock_hours", 0.1)):
+            if not _close(have.get(k), want[k], tol):
+                problems.append(f"core budget.schedules.{name}.{k}: {have.get(k)} is not the {want[k]} of the records")
+        for wk in ("weeks", "gate_parts_weeks"):
+            for rate, v in want[wk].items():
+                if not _close((have.get(wk) or {}).get(rate), v, 0.1):
+                    problems.append(f"core budget.schedules.{name}.{wk}.{rate}: {(have.get(wk) or {}).get(rate)} is not {v}")
+    cl = b.get("cut_list") or {}
+    computed = {c["id"]: c for c in got["cut_list"]["cuts"]}
+    ids = [c.get("id") for c in cl.get("cuts") or []]
+    if ids != [f"CUT-{i:02d}" for i in range(1, len(ids) + 1)]:
+        problems.append("core budget.cut_list: ids are not CUT-01.. in order")
+    for c in cl.get("cuts") or []:
+        w = computed.get(c.get("id"))
+        if not w:
+            continue
+        if not _close(c.get("saves_h"), w["saves_h"], 0.05):
+            problems.append(f"core budget.cut_list.{c['id']}: saves_h {c.get('saves_h')} is not the {w['saves_h']} of its work items")
+        if sorted(c.get("loses") or []) != w["loses"]:
+            problems.append(f"core budget.cut_list.{c['id']}: loses differs from the rows its parts carry ({w['loses']})")
+        if not c.get("why"):
+            problems.append(f"core budget.cut_list.{c['id']}: no why")
+    for r in cl.get("reductions") or []:
+        if r.get("set") not in by_id or not is_param(r.get("saves_h")) or not r.get("costs"):
+            problems.append(f"core budget.cut_list.reductions.{r.get('id')}: needs a set of the index, a saves_h param and costs")
+
+
+# ------------------------------------------------------------------------------------------------------------- record lint
+def _check_part(where, part, core, stat, problems, rec_strata=None):
+    for k in ("name", "what", "basis", "labels"):
+        if part.get(k) in (None, ""):
+            problems.append(f"{where}: no {k}")
+            return
+    basis = part["basis"]
+    if not isinstance(basis, dict) or basis.get("fn") not in power.BASIS_FUNCTIONS:
+        problems.append(f"{where}: basis.fn must be one of {sorted(power.BASIS_FUNCTIONS)}")
+        return
+    args = basis.get("args") or {}
+    try:
+        got = power.run_basis(basis["fn"], args)
+    except Exception as e:  # noqa: BLE001
+        problems.append(f"{where}: power.{basis['fn']} failed: {e}")
+        return
+    if abs(got["labels"] - part["labels"]) > 1:
+        problems.append(f"{where}: power.{basis['fn']} gives {got['labels']} labels, the record says {part['labels']}")
+    if "clusters" in part and abs(got["clusters"] - part["clusters"]) > 1:
+        problems.append(f"{where}: power.{basis['fn']} gives {got['clusters']} clusters, the record says {part['clusters']}")
+    # tolerance and icc follow the pack
+    if basis["fn"] == "plan":
+        tier = part.get("tier")
+        if tier not in ("gate", "class"):
+            problems.append(f"{where}: a plan needs tier gate or class")
+        else:
+            want = tolerance_for(tier, args.get("target", 0), core)
+            if not _close(args.get("tolerance"), want, 1e-9) and not part.get("tolerance_why"):
+                problems.append(f"{where}: tolerance {args.get('tolerance')} is not the policy value {want} "
+                                f"of tier {tier} (give tolerance_why to depart from it)")
+        for k, pname in (("power", "power"), ("conf", "conf")):
+            if k in args and not _close(args[k], P(pname, core), 1e-9):
+                problems.append(f"{where}: {k} {args[k]} is not the pack value {P(pname, core)}")
+    if "icc" in args and args["icc"] != 0:
+        if not _close(args["icc"], stat.get("icc", {}).get("value"), 1e-9) and not part.get("icc_why"):
+            problems.append(f"{where}: icc {args['icc']} is not the icc of the record's statistic (give icc_why)")
+    if args.get("weight_deff", 1.0) != 1.0:
+        w = stat.get("weighting") or {}
+        dim = w.get("dimension")
+        sample = (rec_strata or {}).get(dim)
+        if not sample or not isinstance(w.get("population"), dict) or not evidence_ok(w.get("evidence"), core):
+            problems.append(f"{where}: weight_deff needs statistic.weighting {{dimension, population, evidence, design_effect}}")
+        else:
+            try:
+                want = power.weighting_design_effect(w["population"], sample)
+                if not _close(w.get("design_effect"), want, 0.005) or not _close(args["weight_deff"], want, 0.005):
+                    problems.append(f"{where}: weight_deff {args['weight_deff']} is not the {want:.3f} its strata give")
+            except ValueError as e:
+                problems.append(f"{where}: weighting: {e}")
+    if "at_least" in part:
+        try:
+            floor = power.run_basis(part["at_least"]["fn"], part["at_least"].get("args") or {})["labels"]
+            if part["labels"] < floor:
+                problems.append(f"{where}: {part['labels']} labels are below the {floor} its at_least plan needs")
+            if "needs" in part["at_least"] and abs(part["at_least"]["needs"] - floor) > 1:
+                problems.append(f"{where}: at_least.needs {part['at_least']['needs']} is not the {floor} power.py gives")
+        except Exception as e:  # noqa: BLE001
+            problems.append(f"{where}: at_least failed: {e}")
+
+
+def _validate_record(key, rec, core, problems):
+    where = f"set {key}"
+    idx = core["set_index"]["sets"].get(key)
+    if idx is None:
+        problems.append(f"{where}: not in the set index")
+        return
+    for k in RECORD_KEYS:
+        if k not in rec or rec[k] in (None, "", [], {}):
+            problems.append(f"{where}: no {k}")
+    if any(p.startswith(where + ": no ") for p in problems):
+        return
+    for k in ("id", "gate", "unit", "order"):
+        if rec[k] != idx[k]:
+            problems.append(f"{where}: {k} {rec[k]!r} differs from the index ({idx[k]!r})")
+    if sorted(rec["serves"]) != sorted(idx["serves"]):
+        problems.append(f"{where}: serves differs from the index ({sorted(set(rec['serves']) ^ set(idx['serves']))})")
+    if AREA_OF_FILE.get(rec.get("_file")) != idx["area"] or rec.get("_file") != idx["file"]:
+        problems.append(f"{where}: written in {rec.get('_file')}, the index says {idx['file']}")
+
+    def _forbidden(o, path=""):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k in FORBIDDEN_KEYS:
+                    problems.append(f"{where}: key {path}{k} marks the set as reusable for training")
+                _forbidden(v, f"{path}{k}.")
+        elif isinstance(o, list):
+            for v in o:
+                _forbidden(v, path)
+    _forbidden(rec)
+    if rec["training_use"] != "never":
+        problems.append(f"{where}: training_use must be never (R-HR-07)")
+
+    # params of the record
+    for path, p in walk_params({k: v for k, v in rec.items() if not k.startswith("_")}):
+        for k in PARAM_KEYS:
+            if p.get(k) in (None, ""):
+                problems.append(f"{where} {path}: param has no {k}")
+        if p.get("evidence") and not evidence_ok(p["evidence"], core):
+            problems.append(f"{where} {path}: evidence does not start with a known tag")
+
+    # schema
+    fields = (rec["schema"] or {}).get("fields") or {}
+    if not fields:
+        problems.append(f"{where}: schema.fields is empty")
+    for fname, f in fields.items():
+        if not isinstance(f, dict) or not f.get("type"):
+            problems.append(f"{where} schema.{fname}: no type")
+            continue
+        if f["type"] == "enum":
+            _, prob = enum_values(f.get("enum"), core)
+            if prob:
+                problems.append(f"{where} schema.{fname}: {prob}")
+        if f.get("proposed_enum"):
+            e = (core.get("enums") or {}).get(f["proposed_enum"])
+            if not isinstance(e, dict) or not e.get("values"):
+                problems.append(f"{where} schema.{fname}: class list {f['proposed_enum']!r} is not in core.enums")
+            elif isinstance(f.get("values"), list) and [v for v in f["values"] if v not in e["values"]]:
+                problems.append(f"{where} schema.{fname}: values that core.enums.{f['proposed_enum']} does not hold")
+        if "range" in f and "source" in f:
+            try:
+                if list(dig(_repo_yaml(f["source"]["file"]), f["source"]["path"])) != list(f["range"]):
+                    problems.append(f"{where} schema.{fname}: range differs from {f['source']['file']}")
+            except (KeyError, FileNotFoundError):
+                problems.append(f"{where} schema.{fname}: range source not found")
+    for need in ("labeller", "confirmed_by", "status"):
+        if need not in fields:
+            problems.append(f"{where} schema: field {need} is missing (R-HR-05, R-HR-16)")
+
+    # statistic
+    stat = rec["statistic"]
+    rules, methods = core["statistics"]["decision_rules"], core["statistics"]["interval_methods"]
+    covered = set()
+    part_names = {p.get("name") for p in rec["n"].get("parts") or []}
+    for i, t in enumerate(stat.get("tests") or []):
+        for k in ("name", "serves", "computes", "decision_rule", "interval_method"):
+            if not t.get(k):
+                problems.append(f"{where} statistic.tests[{i}]: no {k}")
+        if t.get("decision_rule") not in rules:
+            problems.append(f"{where} statistic.tests[{i}]: decision rule {t.get('decision_rule')!r} is not in core")
+        if t.get("interval_method") not in methods:
+            problems.append(f"{where} statistic.tests[{i}]: interval method {t.get('interval_method')!r} is not in core")
+        if t.get("part") not in part_names:
+            problems.append(f"{where} statistic.tests[{i}]: part {t.get('part')!r} is not a part of n")
+        covered |= set(t.get("serves") or [])
+    missing = set(rec["serves"]) - covered
+    if missing:
+        problems.append(f"{where}: served rows without a statistic: {sorted(missing)}")
+    if covered - set(rec["serves"]):
+        problems.append(f"{where}: statistic rows that the set does not serve: {sorted(covered - set(rec['serves']))}")
+    for k in ("cluster_unit", "icc", "cluster_size", "design_effect"):
+        if stat.get(k) in (None, ""):
+            problems.append(f"{where} statistic: no {k}")
+    if isinstance(stat.get("icc"), dict) and stat.get("cluster_size") and stat.get("design_effect") is not None:
+        want = power.design_effect(stat["cluster_size"], stat["icc"].get("value", 0))
+        if not _close(stat["design_effect"], want, 0.005):
+            problems.append(f"{where} statistic: design_effect {stat['design_effect']} is not 1 + (m - 1) x icc = {want:.3f}")
+        pname = stat["icc"].get("param")
+        if pname and not _close(P(pname, core) if pname in core["statistics"]["params"] else None,
+                                stat["icc"].get("value"), 1e-9):
+            problems.append(f"{where} statistic: icc differs from core statistics.params.{pname}")
+
+    # n
+    n = rec["n"]
+    parts = n.get("parts") or []
+    if not parts:
+        problems.append(f"{where} n: no parts")
+    for i, part in enumerate(parts):
+        _check_part(f"{where} n.parts[{part.get('name', i)}]", part, core, stat, problems, rec.get("strata"))
+        if part.get("inside") and part["inside"] not in part_names:
+            problems.append(f"{where} n.parts[{part.get('name', i)}]: inside names no part")
+    own = [p.get("labels", 0) for p in parts if not p.get("inside") and isinstance(p.get("labels"), (int, float))]
+    if n.get("combine") not in ("sum", "max"):
+        problems.append(f"{where} n: combine must be sum or max")
+    elif own:
+        want = sum(own) if n["combine"] == "sum" else max(own)
+        if not _close(n.get("labels"), want, 1):
+            problems.append(f"{where} n: labels {n.get('labels')} is not the {n['combine']} of its parts ({want})")
+    if not isinstance(n.get("clusters"), (int, float)) or n["clusters"] < 1:
+        problems.append(f"{where} n: clusters is missing")
+    if not n.get("per_stratum"):
+        problems.append(f"{where} n: per_stratum is missing")
+    for i, row in enumerate(n.get("named_n") or []):
+        for k in ("named", "source", "verdict"):
+            if not row.get(k):
+                problems.append(f"{where} n.named_n[{i}]: no {k}")
+        for j, chk in enumerate(row.get("checks") or []):
+            check_examined(f"{where} n.named_n[{i}].checks[{j}]", chk, problems)
+    for i, row in enumerate(n.get("derived") or []):
+        try:
+            got = power.run_basis(row["basis"]["fn"], row["basis"].get("args") or {})["labels"]
+            if abs(got - row["needs"]) > 1:
+                problems.append(f"{where} n.derived[{i}]: power.py gives {got}, the record says {row['needs']}")
+        except Exception as e:  # noqa: BLE001
+            problems.append(f"{where} n.derived[{i}]: {e}")
+
+    # strata
+    strata = rec["strata"]
+    if not isinstance(strata, dict):
+        problems.append(f"{where}: strata must be a mapping of dimensions")
+    else:
+        for dim, shares in strata.items():
+            if not isinstance(shares, dict) or not shares:
+                problems.append(f"{where} strata.{dim}: no shares")
+            elif any(not isinstance(v, (int, float)) or v <= 0 for v in shares.values()) \
+                    or abs(sum(shares.values()) - 1.0) > 1e-6:
+                problems.append(f"{where} strata.{dim}: shares sum to {sum(shares.values()):.4f}, not 1")
+            if dim == "game" and isinstance(shares, dict):   # one vocabulary: a game is named by its code
+                codes = {c for r, v in core["game_pool"]["roles"].items() if isinstance(v, dict) for c in v.get("codes", [])}
+                for g in shares:
+                    if g not in codes:
+                        problems.append(f"{where} strata.game: {g!r} is not a game code of core game_pool.roles")
+
+    # pre-label, labeller, second labeller
+    pl = rec["pre_label"]
+    if not isinstance(pl.get("allowed"), bool):
+        problems.append(f"{where} pre_label: allowed must be true or false")
+    for k in ("by", "why", "checks"):
+        if not pl.get(k):
+            problems.append(f"{where} pre_label: no {k}")
+    if pl.get("allowed") is True and not (pl.get("pilot") or pl.get("condition")):
+        problems.append(f"{where} pre_label: allowed needs a measured pilot or a condition")
+    if pl.get("allowed") is False and not pl.get("pilot"):
+        problems.append(f"{where} pre_label: a refusal names the pilot that measured it")
+    cc = core["quality_control"]["consistency_checks"]
+    for c in list(pl.get("checks") or []) + list(rec["consistency_checks"]):
+        if c not in cc:
+            problems.append(f"{where}: consistency check {c} is not in core")
+    if rec["labeller"] != "owner":
+        problems.append(f"{where}: labeller must be owner (R-HR-12: only his confirmed labels are gold)")
+    sls = rec["second_labeller_share"]
+    if not is_param(sls) or not 0 <= sls.get("value", -1) <= 1:
+        problems.append(f"{where}: second_labeller_share must be a param between 0 and 1")
+
+    # hours
+    spl = rec["seconds_per_label"]
+    if not is_param(spl) or not spl.get("value", 0) > 0:
+        problems.append(f"{where}: seconds_per_label must be a param above 0")
+    work = rec.get("work") or []
+    hours = rec["hours"]
+    if work:
+        total = 0.0
+        for w in work:
+            if not w.get("name") or not isinstance(w.get("items"), (int, float)) or not is_param(w.get("seconds")):
+                problems.append(f"{where} work: every row needs name, items and a seconds param")
+                continue
+            total += w["items"] * w["seconds"]["value"]
+        if not _close(hours, total / 3600, 0.05):
+            problems.append(f"{where}: hours {hours} is not the sum of items x seconds / 3600 = {total / 3600:.2f}")
+        if is_param(spl) and isinstance(n.get("labels"), (int, float)) \
+                and not _close(n["labels"] * spl["value"] / 3600, hours, max(0.05, 0.02 * hours)):
+            problems.append(f"{where}: labels x seconds_per_label / 3600 = {n['labels'] * spl['value'] / 3600:.2f} h, "
+                            f"not the {hours} h of the work items")
+    elif is_param(spl) and isinstance(n.get("labels"), (int, float)):
+        if not _close(hours, n["labels"] * spl["value"] / 3600, 0.05):
+            problems.append(f"{where}: hours {hours} is not labels x seconds / 3600 = "
+                            f"{n['labels'] * spl['value'] / 3600:.2f}")
+
+    # agreement
+    ag = rec["agreement"]
+    kinds = core["quality_control"]["agreement"]["by_kind"]
+    for a in [ag] + list(ag.get("also") or []):
+        kind = kinds.get(a.get("kind"))
+        if not kind or not a.get("statistic"):
+            problems.append(f"{where} agreement: kind {a.get('kind')!r} is not in core, or no statistic")
+            continue
+        tier = "min_gate" if idx["gate"] in GATES else "min_class"
+        if "max_m" in kind:
+            if a.get("threshold") is None or a["threshold"] > kind["max_m"]:
+                problems.append(f"{where} agreement: threshold must be at most {kind['max_m']} m")
+        elif a.get("threshold") is None or a["threshold"] < kind[tier]:
+            problems.append(f"{where} agreement: threshold {a.get('threshold')} is below the policy {kind[tier]}")
+
+    ex = rec["existing"]
+    if not isinstance(ex, dict) or not ex.get("v0") or not ex.get("reusable"):
+        problems.append(f"{where} existing: needs v0 and reusable")
+    if not isinstance(rec["unlocks"], list):
+        problems.append(f"{where}: unlocks must be a list")
+
+
+GUIDE_KEYS = ("pack", "version", "guide_version", "date", "status", "scope", "general_rules", "procedures", "anchors", "chapters")
+CHAPTER_MIN = {"refs": 1, "rules": 3, "edge_cases": 2, "examples": 1}
+FOLLOW_UP_KINDS = ("requirement", "decision", "baseline", "repo", "tool")
+_FILE_REF = re.compile(r"(?:config|docs|registry|results|tools)/[\w/.\-]+\.(?:yaml|md|csv|json|py)")
+
+
+def validate_guide(core, guide, problems):
+    """Lint of config/gold_v1/guide.yaml: one chapter per set of the index and none besides, every chapter with its
+    references, rules, edge cases and examples, every cited file, general rule and set id real."""
+    for k in GUIDE_KEYS:
+        if k not in guide:
+            problems.append(f"guide: section {k} is missing")
+    if any(p.startswith("guide: section") for p in problems):
+        return
+    if guide["pack"] != core["pack"] or str(guide["version"]) != str(core["version"]):
+        problems.append("guide: pack and version must be those of core.yaml")
+    rules = guide["general_rules"]
+    if list(rules) != [f"GP-{i:02d}" for i in range(1, len(rules) + 1)]:
+        problems.append("guide general_rules: ids are not GP-01.. in order")
+    for k, r in rules.items():
+        for f in ("name", "rule", "from", "applies_to"):
+            if not (isinstance(r, dict) and r.get(f)):
+                problems.append(f"guide general_rules.{k}: no {f}")
+    for k, a in guide["anchors"].items():
+        if not (isinstance(a, dict) and a.get("frame") and a.get("source")):
+            problems.append(f"guide anchors.{k}: needs frame and source")
+    index = core["set_index"]["sets"]
+    ids = {e["id"] for e in index.values()}
+    for key in index:
+        if key not in guide["chapters"]:
+            problems.append(f"guide: set {key} has no chapter")
+    for key, ch in guide["chapters"].items():
+        where = f"guide chapter {key}"
+        if key not in index:
+            problems.append(f"{where}: no set of that name in the index")
+        if not isinstance(ch, dict):
+            problems.append(f"{where}: not a mapping")
+            continue
+        for f, least in CHAPTER_MIN.items():
+            v = ch.get(f)
+            if not isinstance(v, list) or len(v) < least or not all(isinstance(x, str) and x.strip() for x in v):
+                problems.append(f"{where}: {f} needs at least {least} text item(s)")
+        if "to_confirm" in ch and not (isinstance(ch["to_confirm"], list) and all(isinstance(x, str) for x in ch["to_confirm"])):
+            problems.append(f"{where}: to_confirm must be a list of texts")
+    text = yaml.safe_dump(guide, allow_unicode=True, width=100000)
+    for rel in sorted(set(_FILE_REF.findall(text))):
+        if not (REPO / rel).exists():
+            problems.append(f"guide: cites {rel}, which does not exist")
+    for gp in sorted(set(re.findall(r"GP-\d\d", text))):
+        if gp not in rules:
+            problems.append(f"guide: cites {gp}, which is not a general rule")
+    for sid in sorted(set(re.findall(r"GS-(?:VIS|STA|TAC)-\d\d", text))):
+        if sid not in ids:
+            problems.append(f"guide: cites {sid}, which is not a set of the index")
+    for k in FORBIDDEN_KEYS:
+        if re.search(rf"^\s*{k}:", text, re.M):
+            problems.append(f"guide: key {k} is not allowed")
+
+
+def _validate_follow_ups(core, problems):
+    """Open questions of the set files and the follow-up edits: ids in order, every field there, every cited question real."""
+    known = author_questions()
+    for qid, stem in known.items():
+        if not re.match(r"^OQ-[VST]\d+$", str(qid)):
+            problems.append(f"{stem} open_questions_proposed: id {qid!r} is not OQ-V<n>, OQ-S<n> or OQ-T<n>")
+    for stem in SET_FILES:
+        p = _set_path(stem)
+        if not p.exists():
+            continue
+        for q in (load_yaml_strict(p) or {}).get("open_questions_proposed") or []:
+            for f in ("question", "recommended"):
+                if not q.get(f):
+                    problems.append(f"{stem} open_questions_proposed.{q.get('id')}: no {f}")
+    own_ids = {q.get("id") for q in core["open_questions"]}
+    for r in (core.get("questions_first") or {}).get("rows") or []:
+        if r.get("id") not in own_ids | set(known):
+            problems.append(f"core questions_first: {r.get('id')} is not an open question of the pack")
+        if not (r.get("short") and r.get("answer")):
+            problems.append(f"core questions_first.{r.get('id')}: needs short and answer")
+    fu = core.get("follow_ups")
+    if fu is None:
+        return
+    rows = fu.get("rows") or []
+    if [r.get("id") for r in rows] != [f"FU-{i:02d}" for i in range(1, len(rows) + 1)]:
+        problems.append("core follow_ups: ids are not FU-01.. in order")
+    own = {q.get("id") for q in core["open_questions"]}
+    for r in rows:
+        where = f"core follow_ups.{r.get('id')}"
+        for f in ("where", "now", "proposed", "why"):
+            if not r.get(f):
+                problems.append(f"{where}: no {f}")
+        if r.get("kind") not in FOLLOW_UP_KINDS:
+            problems.append(f"{where}: kind must be one of {list(FOLLOW_UP_KINDS)}")
+        q = r.get("question")
+        if q and str(q).split(" ")[0] not in own | set(known):
+            problems.append(f"{where}: question {q!r} is not an open question of the pack")
+
+
+def _hygiene(problems, research, files=None):
+    paths = [CORE, GUIDE] + [_set_path(s) for s in (files or SET_FILES)]
+    for p in paths:
+        if not p.exists():
+            continue
+        text = p.read_text()
+        for rx, what in FORBIDDEN_TEXT:
+            m = rx.search(text)
+            if m:
+                problems.append(f"hygiene {p.name}: holds {what} ({m.group(0)!r})")
+        if research:
+            for k in research["pool_keys"]:
+                if k and k in text:
+                    problems.append(f"hygiene {p.name}: holds a private game key")
+            for d in set(research["pool_dates"]):
+                if d and d in text:
+                    problems.append(f"hygiene {p.name}: holds the date of a pool game ({d})")
+
+
+def validate(core=None, sets=None, require_all=None, research="auto", hygiene=True):
+    """Lint the pack. -> list of problem strings (empty = valid).
+
+    sets = {} lints the core alone. require_all=None follows core.set_index.records_complete.
+    research: "auto" reads the private research files when present; None skips the checks that need them.
+    """
+    core = load_core() if core is None else core
+    sets = load_sets() if sets is None else sets
+    if research == "auto":
+        research = load_research()
+    problems = []
+    _validate_core(core, problems, research)
+    if any(p.startswith("core: section") for p in problems):
+        return problems
+    for key, rec in sets.items():
+        _validate_record(key, rec, core, problems)
+    if sets and not any(p.startswith("set ") and ": no " in p for p in problems):
+        _validate_budget(core, sets, problems)
+    if require_all is None:
+        require_all = bool(core["set_index"].get("records_complete"))
+    if require_all:
+        for key in core["set_index"]["sets"]:
+            if key not in sets:
+                problems.append(f"index {key}: no record (set_index.records_complete is true)")
+        guide = load_guide()
+        if guide is None:
+            problems.append("guide: config/gold_v1/guide.yaml is missing (the labelling guide of phase gate P0.9)")
+        else:
+            validate_guide(core, guide, problems)
+    _validate_follow_ups(core, problems)
+    if hygiene:
+        _hygiene(problems, research)
+    return problems
+
+
+def summary(core=None, sets=None):
+    core = load_core() if core is None else core
+    sets = load_sets() if sets is None else sets
+    idx = core["set_index"]["sets"]
+    served = served_ids(core)
+    return {"sets": len(idx), "records_written": sorted(sets), "records_pending": len(idx) - len(sets),
+            "served_ids": len(served), "out_of_scope": len(core["out_of_scope"]),
+            "merged_rows": len(core["traceability"]["merged_rows"]),
+            "minimum_schedule_sets": sum(1 for e in idx.values() if e["in_minimum"]),
+            "hours_written": round(sum(r.get("hours", 0) for r in sets.values()), 2),
+            "labels_written": {k: r["n"]["labels"] for k, r in sets.items()},
+            "research_skipped": research_skipped()}
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("--check", nargs="?", const="all", metavar="SETS_FILE")
+    ap.add_argument("--summary", action="store_true")
+    ap.add_argument("--budget", nargs="?", const="-", metavar="OUT_JSON", help="print the budget, or write it to a file")
+    a = ap.parse_args(argv)
+    if a.budget:
+        text = json.dumps(budget(), indent=1, ensure_ascii=False) + "\n"
+        if a.budget == "-":
+            print(text)
+        else:
+            Path(a.budget).parent.mkdir(parents=True, exist_ok=True)
+            Path(a.budget).write_text(text)
+        return 0
+    if a.summary:
+        print(json.dumps(summary(), indent=1))
+        return 0
+    core = load_core()
+    sets = load_sets() if a.check in (None, "all") else load_sets([a.check])
+    problems = validate(core, sets, require_all=None if a.check in (None, "all") else False)
+    skipped = research_skipped()
+    for p in problems:
+        print("PROBLEM", p)
+    for s in skipped:
+        print("SKIPPED", s, "(private research files not found)")
+    pending = len(core["set_index"]["sets"]) - len(load_sets())
+    print(f"{len(problems)} problems; {len(sets)} records checked; {pending} index entries without a record yet")
+    return 1 if problems else 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

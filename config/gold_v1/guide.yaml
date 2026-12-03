@@ -1,0 +1,813 @@
+pack: gold_v1
+file: guide
+version: 0.1.0
+guide_version: draft-1
+date: '2026-12-02'
+status: draft for the owner's review (phase gate P0.9, labelling guide). No chapter counts until he has read it and it has a version without "draft" (R-HR-15).
+scope: >-
+  The rules a labeller follows, one chapter per label set. What one label is, its fields, its sample and its
+  checks are read from the set records (config/gold_v1/sets_*.yaml) when the page is generated. This file adds
+  what the records do not hold: the general rules, the anchor frame of every time label, and per chapter the rules,
+  the edge cases, examples in words and the points the owner must confirm. No broadcast frame, no game and no player
+  is named anywhere in it.
+source_notes: >-
+  The general rules are the owner's own rules from his turnover review of 24 Oct 2026, made general. His notes and the
+  rule research behind the turnover chapter are private; this file holds the rules, not the cases.
+
+# ---------------------------------------------------------------------------------------------------------------------
+general_rules:   # his rules of 24 Oct 2026 (R1 to R11 of his review notes), generalised to every label type
+  GP-01:
+    name: Control first
+    rule: Decide who controls the ball before anything else. A ball nobody has controlled yet (a rebound in the air, a fumble, a tipped pass) cannot be lost and cannot be passed. Every event label hangs on this.
+    from: his rule 1
+    applies_to: every event, state and possession label
+  GP-02:
+    name: Offense and defense for every sequence
+    rule: Set the team with the ball first and read every other field from it. A foul, a screen or a cut on the wrong team is a wrong label however good the rest is.
+    from: his rule 2
+    applies_to: every label that names a team or a role
+  GP-03:
+    name: What was seen and what is credited are two fields
+    rule: Store what happened on the film (who touched the ball first, who ended with it) apart from what the official rule credits. Never fold the two into one field.
+    from: his rules 3 and 9
+    applies_to: turnovers, rebounds, assists, calls
+  GP-04:
+    name: The actor apart from the charge
+    rule: Who did it and who is charged with it are separate fields. An offensive foul has a fouler. The turnover it causes has a charged player. They are often the same and are still stored twice.
+    from: his rule 4
+    applies_to: turnovers, calls
+  GP-05:
+    name: Live main-camera footage only
+    rule: Replays, slow motion, review-centre and studio pictures are never labelled. A clip that shows only a replay is returned as misaligned. A replay may be watched to understand a play, and the frames are then marked on the live footage.
+    from: his rule 5
+    applies_to: every label
+  GP-06:
+    name: The final ruling
+    rule: After a review the label follows the final ruling. An event that was waved off is not an event.
+    from: his rule 6
+    applies_to: events, makes, calls, turnovers
+  GP-07:
+    name: One event, one item
+    rule: The same event shown twice is one item. The item with the better clip is kept and the other is marked as its duplicate.
+    from: his rule 7
+    applies_to: every item list built from more than one source
+  GP-08:
+    name: See the outcome before you label
+    rule: A clip must run 1 to 2 s past the event, long enough to see who ends with the ball or what the action led to. Extend any window. If the outcome is still not on the clip, return it as too short. Never guess the outcome.
+    from: his rule 8
+    applies_to: every clip label
+  GP-09:
+    name: Unsure is an answer
+    rule: When the rule or the picture does not decide the case, mark the item unsure and say why in one line. Unsure items are left out of gold and counted. A reason that comes up twice becomes an edge case of this guide.
+    from: his question marks in the review
+    applies_to: every label
+  GP-10:
+    name: Vague items get a full second look
+    rule: An item that rests on a caption alone, or on a clip whose time is off, is redone in full with the questions written out. It is never settled from the first look.
+    from: his rule 10
+    applies_to: items without a play-by-play row
+  GP-11:
+    name: The official record is not labelled again
+    rule: What the box score and the play-by-play record (that a basket was made, who is charged a foul) is taken from them. A label adds only what the record does not hold, such as the frame, the place and what was seen. Where the film and the record differ, both are stored and the rule that decided is named.
+    from: core principle P7
+    applies_to: every label beside an official row
+  GP-12:
+    name: Players by number, never by face
+    rule: A player is named by team and jersey number, picked from the roster list of that game. No face is used, cropped or stored. No label describes health, injury or race.
+    from: owner decision OD-GL-5; his rule 11 (names are picked, not typed)
+    applies_to: every label that names a person
+  GP-13:
+    name: Not visible is not a guess
+    rule: A field whose answer is not on the picture is keyed not visible (or unseen, unread, as the field says). It is never filled from what usually happens.
+    from: the records' exclusions
+    applies_to: every field
+  GP-14:
+    name: Nothing shown that could pull the label
+    rule: The tool shows a proposal only for label types on which the session was measured against him and passed. For every other field he labels first, and the session's guess is used afterwards as a list of items to look at again.
+    from: owner decision OD-GL-1; the blind pilots of 11 Nov 2026
+    applies_to: every label
+
+procedures:
+  frame_marks:
+    - A time label is a frame index of the file. Step frame by frame to it; do not stop the running video and take that frame.
+    - A hand mark is good to 1 frame. Where a row asks 2 or 3 frames, the mark is made twice, blind, and both marks are kept.
+    - Mark the anchor frame of the table below, not the frame on which the event looks clearest.
+    - If the anchor frame is hidden (a body in front, motion blur over three frames or more), mark the first frame on which it is sure and key the item as hidden for the frames before.
+  clicks:
+    - A box is drawn by four clicks on the outermost points of the person (top, bottom, left, right). It holds every visible part of the body and nothing of a hidden part.
+    - A ground point is the point on the floor between the feet. For a player in the air it is the point under the body and the airborne key is set.
+    - A court landmark is clicked on the painted line crossing itself, at the outer edge of the paint, and is given its name. A landmark hidden by a player or a graphic is skipped, never placed by eye.
+  numbers_and_names:
+    - A player is picked from the roster list the tool offers. If the number cannot be read anywhere in the clip, key unread.
+    - A number read on a close-up or a replay does not count as read on live play.
+  what_the_tool_shows:
+    - Official rows (play-by-play) may be shown as the claim to check. They are never the label of a time or a place.
+    - A machine reading (the clock on the scorebug) may be shown and confirmed.
+    - A value from the system under test is never shown.
+  sessions:
+    - Keep one label type per sitting where possible. The seconds of every item are stored; a long pause is cut out.
+    - About one item in twenty comes back blind after a week or more. Label it as if new.
+    - An item the consistency checks reject comes back first, with the check named.
+
+anchors:   # the frame that stands for an event; every time label of every chapter uses these
+  make: {frame: 'the first frame on which the centre of the ball is below the ring plane', source: 'decision K07; set GS-STA-03'}
+  release: {frame: 'the last frame on which a hand is on the ball (shot, pass, free throw, throw-in)', source: 'set GS-VIS-08'}
+  catch: {frame: 'the first frame on which the receiver controls the ball', source: 'set GS-VIS-08'}
+  rebound: {frame: 'the first frame of control by the rebounder', source: 'set GS-STA-02'}
+  whistle: {frame: 'the onset of the sound on the sound picture, to 0.01 s', source: 'set GS-STA-05'}
+  foul_violation_timeout: {frame: 'the whistle onset; the contact frame is a second mark where a row asks it', source: 'sets GS-STA-02 and GS-STA-05'}
+  clock_tick: {frame: 'the frame on which the shown digit changes', source: 'set GS-STA-01'}
+  clock_start: {frame: 'the frame of the touch that starts the clock', source: 'requirement R-SR-17; set GS-STA-01'}
+  bug_change: {frame: 'the first frame on which the scorebug field shows the new value', source: 'set GS-STA-02'}
+  state_change: {frame: 'the first frame of the new state', source: 'set GS-STA-04'}
+  step_on: {frame: 'the frame on which the first new player crosses the boundary line', source: 'set GS-STA-08'}
+  secure: {frame: 'the first frame of a hold that lasts (the new team has the ball and keeps it)', source: 'set GS-TAC-09'}
+  movement_onset: {frame: 'the frame on which the player starts to go (the first frame of the push-off)', source: 'sets GS-TAC-03 and GS-TAC-07'}
+  drive_start: {frame: 'the frame of the first dribble of the drive', source: 'set GS-TAC-04'}
+  line_crossing: {frame: 'the first frame on which a foot is on or past the line', source: 'set GS-TAC-13'}
+  screen_moment: {frame: 'the frame on which the screener is set and the defender of the user reaches him or goes round him', source: 'set GS-TAC-02, attribute pass (to confirm)'}
+
+# ---------------------------------------------------------------------------------------------------------------------
+chapters:
+  # ------------------------------------------------------------------------------------------------ tactics, order 1
+  turnovers:
+    refs:
+      - 'NCAA statisticians'' manual sections 4 (turnovers) and 6 (steals)'
+      - 'config/movement_grammar/ball_actions.yaml (item ba_turnover_rules)'
+      - 'config/vocab/violations_turnovers.yaml'
+      - 'requirement R-EV-30'
+    rules:
+      - Set the team with the ball first (GP-02). Then ask whether that team had control, or was entitled to the ball, before it lost it (GP-01).
+      - A turnover is charged when a team that had control does not get a try off before the other team gains control, becomes entitled to the ball or scores. No control before the loss means not_a_turnover.
+      - Where control was possible but not certain, the statistics rule assumes control. Key the kind by that rule and write "control in doubt" in the note.
+      - live_steal means the other team takes the ball and play goes on, through a defender's own action on the ball. live_no_steal means play goes on but no defender's action took the ball (a pass thrown straight to an opponent). dead_ball means a whistle ends the possession (violation, out of bounds, offensive foul).
+      - The steal credit follows the official rule. When one defender tips the ball and a teammate only collects it, the tipper gets the steal. The collector gets it only when his own effort won the ball (an interception, a fought-for loose ball). Deflector and recoverer are stored in every case (GP-03).
+      - A turnover by offensive foul is charged to the player who fouled, on or off the ball. He is stored again in offensive_foul_by (GP-04).
+      - Live and dead ball are our words. The statistics manual has one turnover statistic and one steal statistic.
+    edge_cases:
+      - Time runs out before a try can be released. No turnover is charged.
+      - A throw-in pass is intercepted. Turnover on the thrower, steal to the interceptor, kind live_steal.
+      - A held ball after the offense had player control. With the arrow to the defense, turnover on the player tied up and steal to the defender who got a hand on the ball. With the arrow to the offense, not_a_turnover.
+      - A held ball on a rebound nobody controlled. Not a turnover.
+      - Play is stopped (injury, a wet floor) after the defense has secured the ball. The turnover and the steal stand.
+      - The clip shows a review and the call is reversed. Label the final ruling (GP-06). If the final ruling leaves no loss of the ball, not_a_turnover.
+      - Two items show the same loss of the ball. One is kept and the other is merged_duplicate (GP-07).
+    examples:
+      - A pass to the wing is tipped by one defender and caught by a second defender who did nothing but catch it. Kind live_steal, steal credit to the tipper, deflector the tipper, recoverer the second defender.
+      - A rebounder lands with the ball in both hands and it is ripped out. He had control, so live_steal. A rebounder gets only his fingertips on the ball and an opponent takes it. No control, so not_a_turnover.
+      - A screener moves into a defender while his teammate dribbles. Dead_ball, charged to the screener, offensive_foul_by the screener, no steal.
+      - The clip opens on the scorer's table and a slow-motion angle. Returned as misaligned (kind replay_not_event). The live event before it is its own item.
+    to_confirm:
+      - The seven kinds of gold v0 are kept as they are. Confirm the wording of live_no_steal, which you did not use in the first pass.
+      - The steal rule above (tipper by default) is the NCAA reading. Other rule books always credit the first deflector. Confirm that the NCAA reading is the one gold follows.
+
+  # ------------------------------------------------------------------------------------------------- vision, order 2
+  floor_points:
+    refs:
+      - 'config/named_spots.yaml (court lines and regions)'
+      - 'docs/data/court_constants_check.md'
+      - 'requirements R-CG-03 and R-CG-04'
+    rules:
+      - Click six painted landmarks, each by the name the tool asks for, and spread them over the picture. Six landmarks on one line or in one corner do not pin the mapping.
+      - Click a landmark on the outer edge of the paint where two lines meet. Zoom in until the crossing fills the view.
+      - Then click the ground point of every on-court player. For a player in the air click under his body and set the airborne key.
+      - For the grounded-foot part key each foot of the two marked players as on the floor or off it. A toe that still touches counts as on the floor.
+    edge_cases:
+      - A landmark is behind a player or a graphic. Skip it and take another; never place it by eye (GP-13).
+      - Fewer than six landmarks can be seen. Reject the still with the key for that.
+      - A sponsor logo or a second court marking (a volleyball line) lies near a landmark. Use the basketball line only.
+      - The six landmarks do not fit one plane to 0.10 m. The tool says so and the frame is set aside. Do not move clicks to make it fit.
+      - A player straddles a line. The ground point is still the point between his feet.
+    examples:
+      - A half-court view from the main camera. The two lane corners on the baseline, the two ends of the free-throw line, the top of the three-point arc and the near corner of the court give a good spread.
+      - A shooter at the top of his jump. Ground point under his hips, airborne key set, both feet keyed off the floor.
+    to_confirm:
+      - The ten landmark names of the tool (court_landmark list). Say if a painted mark you use on film is missing.
+
+  # -------------------------------------------------------------------------------------------------- state, order 3
+  game_clock_scorebug:
+    refs:
+      - 'config/state_machine.yaml (dimensions game_clock_running, shot_clock_status, ball_status)'
+      - 'config/vocab/shot_clock_resets.yaml'
+      - 'requirements R-SR-01 and R-SR-17'
+      - 'docs/data/live_game_state.md'
+    rules:
+      - Confirm the reading as the scorebug shows it. Do not correct it to what the clock should say.
+      - Confirm the two tick frames, the frame on which the shown value appeared and the frame on which it changes. If the clock is stopped there is no next tick and the field stays empty.
+      - For a clock start mark the frame of the touch that starts the clock and pick the trigger (throw-in touch, jump-ball tap, free-throw touch, period start).
+      - For a shot-clock reset confirm the value before, the value after (30, 20 or no reset) and the cause from the list.
+      - For a hidden instant confirm only that the readings on both sides pin the clock. If the clock may have stopped inside the gap, reject the item.
+    edge_cases:
+      - Under one minute the bug shows tenths. The tick frames are then the tenth before and the tenth after.
+      - The bug fades in or out on the frame. If any digit is not fully drawn, key the bug as not visible for that frame.
+      - A replay carries its own bug. That is not the live clock; reject the item (GP-05).
+      - The shot-clock slot is dark. The shot-clock field stays empty and the status is keyed from the state list, not guessed from the game clock.
+      - The reading the tool proposes is wrong by one digit. Type the right one; the item is stored as corrected.
+    examples:
+      - The bug shows 12:34 and changes to 12:33 nine frames later. Reading 12:34, previous tick the frame on which 12:34 appeared, next tick the frame nine frames on.
+      - A throw-in after a made basket. The clock starts on the frame the ball is touched inbounds, not on the frame the pass is released.
+    to_confirm:
+      - Whether the first 100 instants take you 4 s or less each. That decides the size of this set (open question OQ-GL-11).
+
+  # ------------------------------------------------------------------------------------------------- vision, order 4
+  jersey_numbers:
+    refs:
+      - 'config/identity_pack.yaml (open question OQ-3, cue jersey number)'
+      - 'docs/research/identity_unique_lock.md'
+      - 'requirements R-ID-04 and R-ID-05'
+    rules:
+      - Follow the one player the tool marks through the 6 s window. First say who he is, by team and number from the pick list.
+      - Then play the window at half speed and hold the key down for as long as every digit can be read on the single frame in front of you, without using what you already know.
+      - Key each held stretch as full (every digit) or partial (at least one digit, not all), and as front or back.
+      - Click the top of his head and his ground point once, on the first still, for his height in the picture.
+    edge_cases:
+      - You know who he is from his shoes or his place on the floor, but no frame shows the number. The stretches stay empty and the true number is still stored.
+      - A two-digit number with one digit behind an arm. Partial.
+      - You cannot say who the player is even after scrubbing the whole window. Key cannot identify; the window is counted and not labelled.
+      - The window cuts to a close-up. The close-up frames do not count as readable.
+    examples:
+      - A guard brings the ball up with his back to the camera for two seconds, then turns. One stretch full and back for the two seconds, then nothing.
+      - A centre stands side-on in the lane for the whole window. No stretch. That window is one of the windows with no read, which the test needs to know about.
+    to_confirm:
+      - Readable means you could read it cold on that one frame. Confirm this strict reading; a looser one would overstate what a reader can do.
+
+  # -------------------------------------------------------------------------------------------------- state, order 5
+  substitutions:
+    refs:
+      - 'docs/research/identity_unique_lock.md (substitution timing)'
+      - 'config/identity_pack.yaml'
+      - 'requirement R-SY-16'
+    rules:
+      - One item is one dead ball in which the play-by-play logs a substitution. Mark the frame on which the first new player crosses the boundary line.
+      - Read the numbers of the players who come in and of those who go off from the picture. The play-by-play rows are shown as the claim; key whether they are right.
+      - If the change is not shown, jump to the first live picture after it and read the numbers of the new players there.
+      - At the start of each half confirm all ten players once.
+    edge_cases:
+      - A player waits at the scorer's table and enters two dead balls later than the row says. The step-on frame is the frame he really enters; key the row as wrong_dead_ball.
+      - Two players enter together. The step-on frame is the first of them.
+      - A number cannot be read during the whole stint. Key the player unread; the stint leaves the lineup test.
+      - The recording cut the break out. Key not_shown; the item gives no lag.
+    examples:
+      - A whistle for a foul, two players jog on from the table while the free-throw shooter walks to the line. Step-on at the first foot over the sideline, two numbers in, two numbers off, row check right.
+    to_confirm:
+      - Step-on is the boundary line, not the moment he takes his defensive position. Confirm.
+
+  # ------------------------------------------------------------------------------------------- vision, orders 6 to 11
+  person_boxes:
+    refs:
+      - 'requirements R-DT-01, R-DT-02 and R-DT-17'
+      - 'config/state_machine.yaml (dimension camera_shot_type)'
+    rules:
+      - Before any mark, key how many on-court players you see in the still. The count is the check on the marks that follow.
+      - Draw a box round every on-court player of the team the tool names, by four clicks on his outermost points. Click the ground point of every on-court player of the other team.
+      - A box holds every visible part of the player, including a raised arm, and no guess at a hidden part.
+      - On the dead-ball stills box the people on the floor who are not players (mascot, cheer, band, staff, trainer) and give each a class. On the graphic stills draw one rectangle round each graphic that shows a person.
+    edge_cases:
+      - A still that is a replay, a close-up or any picture other than the main camera. Reject it with the one key.
+      - A player is cut by the edge of the picture. Box what is in the picture.
+      - Two players overlap. Each gets his own box over what can be seen of him; the boxes may overlap.
+      - A player stands out of bounds waiting to throw the ball in. He is an on-court player.
+      - A player on the bench side steps one foot onto the floor during play. He is a bench player; no box on a live-play still.
+    examples:
+      - A half-court set with all ten in view and the tool names the home team. Key ten, draw five boxes, click five ground points.
+      - A timeout with a mascot at centre court and two staff wiping the floor. Three boxes with their classes; none is a player.
+    to_confirm:
+      - A raised arm is inside the box. Confirm; the published tracking sets differ on this.
+
+  pose_orientation:
+    refs:
+      - 'requirements R-ID-02 (the seven slices) and R-DT-10'
+    rules:
+      - Key the slice of the marked player by what the camera sees of his torso. Facing the camera, back turned, side left, side right, bent over, airborne, on the floor.
+      - Bent over, airborne and on the floor win over the four facing slices when they apply.
+      - For the facing part drag the arrow on the floor in the direction his chest points, then key the stance and whether a hand is up.
+    edge_cases:
+      - Between two facing slices (three-quarter view). Take the slice that shows more of the chest or the back; the arrow carries the exact direction.
+      - Less than half of the body is in the picture. Skip the player.
+      - Airborne or on the floor. No facing arrow.
+      - A crouch in a defensive stance is not bent over. Bent over means the torso is near level, as on a loose ball or a box-out.
+    examples:
+      - A defender slides with his back to the camera and knees bent. Slice back turned, stance defensive crouch, arrow away from the camera.
+      - A player dives on a loose ball. Slice on the floor, no arrow.
+    to_confirm:
+      - The seven stance words of the list (upright, defensive crouch, post seal, box out, running, shooting, on the floor).
+
+  team_labels:
+    refs:
+      - 'requirements R-DT-03 and R-ID-08'
+    rules:
+      - A player box carries the team the tool named when it was drawn. Nothing is keyed again.
+      - Box each referee in the picture on the stills the tool opens for it.
+      - Once per recording, look at the opening minutes and key the kit of each team as main colour, trim colour and number colour.
+    edge_cases:
+      - A referee is half hidden. Box what can be seen.
+      - A team wears an alternate kit. Key what is worn in this game, not the usual colours.
+      - Both teams are light or both are dark. Key the true colours; the pairing is what the test needs to know.
+    examples:
+      - A home team in white with green trim and green numbers, a visitor in dark blue with gold trim and white numbers. Two kit labels; the jersey pairing follows.
+
+  identity_player_frames:
+    refs:
+      - 'config/identity_pack.yaml (gold_sample, acceptance ACC-1)'
+      - 'docs/data/identity_pack.md'
+      - 'requirement R-ID-01'
+    rules:
+      - At the start of each main-camera stretch name the ten players, each by team and number from the pick list (GP-12).
+      - At each encounter the tool shows, look once and say whether the two tracks came out with the players they went in with.
+      - A track is one person from the frame he enters to the frame he leaves. If a track changes person, cut it; never rename it part-way.
+      - For the slice part confirm the orientation slice of the marked player-frame.
+    edge_cases:
+      - Two teammates of like build cross and no number shows for some seconds. If you cannot say who is who from the film, mark the encounter unsure. An unsure encounter ends both tracks as truth.
+      - A player leaves the picture and comes back. That is a new track with the same player.
+      - A substitution inside the stretch. The new player starts a new track from the frame he steps on.
+      - A referee or a coach walks through. They carry no identity; their class comes from the box set.
+    examples:
+      - A ball screen at the top with a switch. Screener and user and both defenders pass through one encounter group; one look confirms that four tracks came out right.
+    to_confirm:
+      - Whether this set is labelled at all on the recordings we have (open question OQ-GL-1). The jersey-number and substitution chapters come first and decide it.
+
+  ball_frames:
+    refs:
+      - 'requirements R-BL-01, R-BL-02 and R-BL-03'
+      - 'config/state_machine.yaml (dimension ball_status)'
+    rules:
+      - Watch the 2 s strip round the still, then label the still.
+      - Key whether the ball is visible, hidden by a player or out of the frame. If visible, click its centre.
+      - Key the state on that frame (held, dribbled, passed, shot, loose, out of bounds, dead) and click the holder if a player controls it.
+    edge_cases:
+      - The ball is a blur. Click the middle of the blur and keep it visible.
+      - The ball is between the hand and the floor on a dribble. State dribbled, holder the dribbler.
+      - A pass is in the air. State passed and no holder.
+      - Two players have hands on the ball. State loose until one controls it (GP-01).
+      - A second ball lies at the edge of the picture (a ball boy). Only the game ball is labelled.
+    examples:
+      - A post player holds the ball over his head with a defender at his back. Visible, centre clicked, held, holder clicked.
+      - A shot is at the top of its arc above the picture. Out of the frame, state shot, no holder.
+
+  ball_event_times:
+    refs:
+      - 'requirements R-BL-04, R-BL-06 and R-EV-04'
+      - 'decision K07'
+    rules:
+      - A touch item is one player's touch. Mark the frame the pass to him leaves the passer, the frame he controls it, and the frame it leaves him. Count the bounces and key the hand.
+      - A shot item is one field-goal try. Mark the release frame. For a miss key what the ball hit.
+      - Every mark uses the anchor table. The release is the last frame a hand is on the ball; the catch is the first frame of control.
+    edge_cases:
+      - A bobbled catch. The catch frame is the frame control begins, not the first touch.
+      - A touch that starts with a rebound or a steal has no pass start. Leave it empty and key the start kind.
+      - A catch-and-shoot in one motion. Catch and release are still two frames.
+      - A tip that nobody controls is not a touch. It belongs to the loose-ball part of the hustle chapter.
+      - Hands hidden by a body at the release. Mark the first frame the ball is clearly free and key hidden.
+    examples:
+      - A guard catches on the wing, takes two dribbles with his right hand and passes to the corner. Pass start, catch, two dribbles, right, release, kind pass.
+      - A jump shot hits the back of the ring and bounces out. Release frame, rim contact back rim.
+
+  # ------------------------------------------------------------------------------------------- state, orders 12 to 15
+  make_frames:
+    refs:
+      - 'decision K07'
+      - 'requirements R-MB-01 and R-MB-04'
+      - 'config/live_state/core.yaml (acceptance ACC-LS-G2)'
+    rules:
+      - Step frames on the zoomed view of the rim and mark the first frame on which the centre of the ball is below the ring plane.
+      - Key what could be seen (the ball through the net, the net moving, both, neither) and whether the make was shown live on the main camera.
+      - That the basket counts, for whom and for how many points is the play-by-play. Do not key it.
+    edge_cases:
+      - A dunk with the arm in front of the ball. Mark the first frame the ball can be seen below the ring and key the cue as net motion.
+      - The make was shown only in a replay. Key replay_only and leave the frame empty (GP-05).
+      - A basket waved off after a review. Follow the final ruling; the item is closed without a frame (GP-06).
+      - The ball rolls round the ring before it drops. The frame is still the first frame its centre is below the ring plane.
+    examples:
+      - A three-point shot drops clean. The ball is a blur for two frames at the ring; the make frame is the first on which the centre of the blur is below the ring.
+    to_confirm:
+      - The ring plane is judged by eye on the zoomed view. Confirm that one frame either way is what you can do.
+
+  timing_instants:
+    refs:
+      - 'requirements R-SY-02, R-SY-14 and R-VA-10'
+      - 'decision K07'
+    rules:
+      - Mark the anchor frame of the event the play-by-play row names. A rebound is the first frame of control, a free throw is the release, a foul, a violation and a timeout are the whistle onset.
+      - For a scorebug field confirm the first frame on which the field shows its new value.
+      - For the shot clock at a shot confirm the reading at the release frame and its two tick frames.
+      - For a cut of the recording look at both sides, key the kind and confirm the two clock readings.
+    edge_cases:
+      - The event is not on the live main camera. Key not visible; the item is kept and counted, with no mark.
+      - Another set already holds the frame (a make, a release, a whistle). Nothing is marked twice.
+      - The row names an event that did not happen on the film. Key that; it is a play-by-play difference, not a timing label.
+      - A digit of the bug changes through a fade of several frames. The frame is the first on which the new value can be read.
+    examples:
+      - A defensive rebound. The ball comes off the ring, two players tip it, a third pulls it in. The frame is the one on which the third has it in his hands.
+    to_confirm:
+      - The anchor of a live turnover is the frame the ball is lost (the last frame of control). Confirm, or name the frame you would rather mark.
+
+  control_state:
+    refs:
+      - 'NCAA rule 4-9 (control)'
+      - 'config/state_machine.yaml (dimensions team_control, ball_status, try_in_flight, restart_pending)'
+      - 'config/vocab/actions_extra.yaml (frontcourt basis)'
+      - 'requirements R-MD-02, R-CG-06 and R-MD-26'
+    rules:
+      - Watch the possession once. Then set a mark on the first frame of every new state and pick the state (one team's ball, the other team's ball, contested, in flight, inbound pending, dead).
+      - Team control lasts through a pass. It ends with a try, a loose ball or a dead ball. In flight means a try in the air, never a pass.
+      - Contested means nobody controls a live ball, as on a rebound in the air, a loose ball or a tipped pass (GP-01).
+      - For a crossing mark the first frame of team control in the backcourt and the first frame with frontcourt status, and pick the clause that gave it.
+      - Key the basket a team attacks once per half from the main camera.
+    edge_cases:
+      - A long rebound is tipped twice before it is secured. Contested from the ring contact to the frame of control.
+      - A throw-in. Inbound pending from the moment the ball is at the thrower's disposal until it is touched on the court.
+      - A replay runs over part of the possession. The state is carried through; those frames are left out of the per-frame number.
+      - A held ball. Dead from the whistle; the next state follows the arrow.
+      - A dribbler stands with one foot on the centre line. Frontcourt status comes by the clause of the list; pick it, do not judge it by eye alone.
+    examples:
+      - A made basket and a quick inbound. Dead on the make frame, inbound pending when the thrower has the ball out of bounds, the other team's ball on the first touch inbounds.
+    to_confirm:
+      - 113 sampled possessions instead of all 402 of the core games (question OQ-S1 of the state sets).
+
+  whistles_audio:
+    refs:
+      - 'requirements R-RF-01 and R-RF-19'
+      - 'config/vocab/fouls.yaml'
+      - 'config/vocab/violations_turnovers.yaml'
+    rules:
+      - Look at the sound picture of the window with the sound on. Click the onset of every referee whistle.
+      - A whistle of two or three blasts is one whistle; mark the first onset.
+      - Key the reason only when no play-by-play row explains the whistle.
+      - Click the onset of every horn and key its kind. Key once per window whether arena music or the announcer is playing.
+      - For a call item step to the contact frame, then to the first frame of the official's signal, and key which official called it.
+    edge_cases:
+      - A whistle from the crowd. Mark it with the sound kind crowd whistle; it is a false target for the system.
+      - Two officials blow almost together. One whistle, the earlier onset.
+      - A whistle is buried under the horn. Mark it where the whistle band starts on the sound picture; if it cannot be seen there, key unsure.
+      - A whistle heard under a replay. Mark it; it is left out of the latency part.
+      - The official who called it is out of the picture. The field stays empty and the item is counted.
+    examples:
+      - A drive ends in contact and a whistle. Contact frame on the first touch of body on body, whistle onset from the sound picture, signal frame on the first raised fist.
+    to_confirm:
+      - Searching only the stopped-clock windows (question OQ-S4 of the state sets).
+
+  # ------------------------------------------------------------------------------------------------ vision, order 16
+  full_tracks:
+    refs:
+      - 'requirements R-DT-04 and R-VA-04'
+      - 'config/identity_pack.yaml (gold_sample)'
+    rules:
+      - The tracks are those of the identity chapter. Here each audited key-frame box is looked at once and redrawn if it is loose.
+      - A box is loose when a visible part of the player is outside it or when the gap to the body is wider than about a hand anywhere.
+      - On the five game-state clips click the six landmarks once a second, as in the floor-point chapter.
+    edge_cases:
+      - A clip is cut by a camera change before 10 s. It is dropped.
+      - A player half hidden behind another. The box holds what can be seen.
+    examples:
+      - A key-frame box cuts off a shooting arm. Redraw it to the fingertips.
+
+  # ------------------------------------------------------------------------------------------------ vision, order 17
+  shot_type_segments:
+    refs:
+      - 'config/state_machine.yaml (dimension camera_shot_type)'
+      - 'requirements R-VI-03, R-VI-04 and R-SR-10'
+      - 'config/live_state/core.yaml (replay guard)'
+    rules:
+      - For a sampled instant watch the 2 s strip and key the shot type from the nine of the list. If it is not the main wide camera, key the camera view as well.
+      - For a replay step to its first and its last frame. The first frame is the first that shows replayed action, after the wipe or the cut.
+      - For a stat graphic type its text as shown, line by line.
+    edge_cases:
+      - A wipe or a logo flies across the picture. The frames of the wipe belong to neither side; the replay starts after it.
+      - A replay shown in a small window beside the live picture. It is a replay segment and the live picture stays live.
+      - The main camera zooms in tight during live play. It is still the main camera; the tight zoom is keyed as its pose.
+      - A second replay follows the first from another angle. Two segments.
+    examples:
+      - After a dunk the picture cuts to a baseline angle in slow motion for four seconds and wipes back. One replay segment from the first slow-motion frame to the last frame before the wipe.
+    to_confirm:
+      - The replay part alone first (about 2 h), the rest after the gate sets (open question OQ-GL-12).
+
+  # ------------------------------------------------------------------------------------------------ tactics, order 18
+  screens:
+    refs:
+      - 'config/movement_grammar/screens.yaml'
+      - 'decision K04'
+      - 'requirements R-ST-02 and R-DF-16'
+      - 'the owner''s tagging tool (tag schema msu_screen_tags_v1)'
+    rules:
+      - Tag every screen of the possession as its own tag. A screen is a player who sets his body in the path of a teammate's defender. It counts whether or not it makes contact.
+      - A combination (Spain, Ram, screen the screener as a set, stagger as a pair) is never one tag. Tag each screen in it; the tool derives the combination.
+      - Pick the family first (on-ball, hand-off, off-ball), then the type, the screener, the user and the time.
+      - Then the user's read, the screener's action and, for an off-ball screen, the exit.
+      - The coverage field says what the screener's defender did. How the on-ball defender went past the screen (over, under) is his route.
+      - A possession with no screen is marked none after the whole possession has been watched.
+    edge_cases:
+      - A slip. The screener leaves before the screen is set. It is a tag with the action slip.
+      - A ghost screen. He runs at the ball as if to screen and goes straight on. A tag with the action ghost.
+      - A rejected screen. The user goes away from it. A tag with the read reject.
+      - A re-screen. Two tags if the screener sets it twice.
+      - A screen set while the ball is out of bounds. Tagged and reported apart.
+      - A screen seen only in a replay is not tagged (GP-05).
+      - A hand-off in which the giver also blocks the defender is one tag of the hand-off family, not a pass and a screen.
+    examples:
+      - Spain pick and roll. A high ball screen for the handler, then a back screen on the screener's defender by a third player. Two tags, one on-ball of type high and one off-ball of type back. Nothing is typed for the combination.
+      - A stagger for a shooter. Two off-ball tags a moment apart with the same user and two screeners.
+    to_confirm:
+      - Split the coverage field into coverage and route (open question OQ-GL-6).
+      - Eleven of the tool's 35 types have no item of that name in the grammar. Keep the tool's list as it is.
+      - Half of the sampled possessions are opponent possessions (open question OQ-GL-8).
+
+  # ------------------------------------------------------------------------------------------------ tactics, order 19
+  defense_schemes:
+    refs:
+      - 'config/movement_grammar/defense.yaml'
+      - 'config/named_spots.yaml (zone and press shapes)'
+      - 'requirements R-DF-05, R-DF-12 and R-DF-23'
+    rules:
+      - Give each possession one look at double speed. Key the defense the offense faces when the ball crosses half court, or at the first pass if it never slows.
+      - Man, zone with its shape, press with its depth and shape, or a junk defense. Use the public shape names of the list.
+      - Key whether the scheme changes inside the possession. If it does, mark the frame the new shape is first held and what it changes to.
+      - For a press mark the frame it starts and the frame it ends, key contain or trap, and what it falls back into.
+      - Set the three where-to-look keys in the same look (break-like, post action seen, lob seen).
+    edge_cases:
+      - A matchup zone and a switching man defense look alike. Where you cannot tell, key unsure; no test reads the row.
+      - A press after a made free throw that drops into a half-court zone. One possession with a press and a fall-back.
+      - A possession that is a fast break has no set defense. Key transition.
+      - The main camera does not show the possession. Key not visible.
+    examples:
+      - Five defenders in a two-three shape with nobody following a cutter through the lane. Zone, shape two-three.
+      - Full-court man pressure after a make, no trap, picked up at the far free-throw line. Press, depth full court, shape man press, policy contain.
+    to_confirm:
+      - Public shape names only, the pick list frozen after the first 40 possessions (question OQ-T6 of the tactics sets).
+      - The four MSU principles are written into this chapter from public coaching material before that part opens.
+
+  # ------------------------------------------------------------------------------------------- state, orders 20 and 21
+  restarts:
+    refs:
+      - 'config/vocab/restarts.yaml'
+      - 'config/state_machine.yaml (dimension restart_pending)'
+      - 'requirements R-DT-13, R-DT-14 and R-ST-23'
+    rules:
+      - For a free throw read the numbers in the lane spaces and key who leaves early. For the routine mark the frame the shooter gets the ball and the release frame, and count his dribbles.
+      - For a throw-in mark the frame the ball is at the thrower's disposal and the frame it leaves his hands, and pick who gets the first pass.
+      - For a frontcourt throw-in key the formation and the spot.
+      - For a ball out of bounds mark the last touch, pick who touched it and why, and click where it left the court.
+      - Players are named by number against the lineup of that moment (GP-12).
+    edge_cases:
+      - A lane space is hidden by the camera angle. Key unseen for that space.
+      - The restart is not shown because a replay runs over it. Counted and not labelled.
+      - A technical free throw with an empty lane. The routine part is labelled, the lane part is not.
+      - The ball goes out off two players at once. Follow the official's call (GP-06).
+    examples:
+      - A baseline throw-in under the basket with four players in a line across the lane. Formation line, the spot, at-disposal frame when the official hands the ball over, release frame, first pass to the number who catches it.
+    to_confirm:
+      - The five formation words (stack, box, line, diamond, other).
+
+  officials_calls:
+    refs:
+      - 'config/vocab/officials_mechanics.yaml'
+      - 'config/vocab/signals.yaml'
+      - 'config/vocab/fouls.yaml'
+      - 'requirements R-DT-12 and R-RF-11'
+    rules:
+      - One item is one call. Key the contact mechanism and the signal code from the lists, and whether contact can be seen at all.
+      - What cannot be seen is keyed unseen, never guessed (GP-13). The foul and the player charged are the play-by-play.
+      - On a role still click between the feet of each official in view and key lead, trail or centre.
+      - For a block or charge call step to the contact frame and click both feet of the defender and six landmarks.
+    edge_cases:
+      - Only two of the three officials are in the picture. Label the two.
+      - A double whistle. The calling official is the one who reports the foul to the table.
+      - A call that the play-by-play does not list. Label it and key the row as missing.
+      - A replay may be watched to decide the mechanism; the frames are marked on the live footage (GP-05).
+    examples:
+      - A defender slides under a driver and both fall. The trail official signals a block. Call kind personal foul, mechanism from the list, signal code block, contact seen.
+    to_confirm:
+      - No label of this set is made until the officials' manual chapter (roles, primary areas, rotations) is written into this guide (question OQ-S5 of the state sets).
+
+  # ------------------------------------------------------------------------------------------ tactics, orders 22 to 33
+  ball_actions:
+    refs:
+      - 'config/movement_grammar/ball_actions.yaml'
+      - 'config/vocab/actions_extra.yaml'
+      - 'requirements R-EV-02, R-EV-05, R-EV-06 and R-EV-07'
+    rules:
+      - On a chain-pass chance tag every pass with passer, receiver, role, height, hands and delivery. On a drive-scan chance tag every drive with driver, start frame, direction, side, hand and result.
+      - A drive is a dribble attack toward the basket that gets past, or tries to get past, the on-ball defender. A dribble that only moves the ball along the perimeter is not a drive.
+      - A hand-off is a screen tag, never a pass.
+      - On a shot item key the shot family, the footwork or the finish subtype and the shooting hand. That the shot was made or missed is the play-by-play.
+      - No-look is judged by the torso and the head as a whole, never by the face.
+    edge_cases:
+      - A pass that is tipped and still reaches a teammate. One pass to the player who ends with it; the tip is a deflection of the hustle chapter.
+      - A drive that ends in a foul. The result foul drawn comes from the play-by-play; tag the rest.
+      - A shot fake is tagged where you see one, with the defender's reaction. Fakes are reported, never scored.
+      - A lob is tagged with passer, receiver and result where you see one.
+    examples:
+      - A wing catches, drives baseline with his left hand, draws a second defender and passes to the opposite corner. One drive tag (baseline, left, result pass) and one pass tag (role kick-out).
+      - A catch on the move into a one-foot finish off the glass with the right hand. Shot family layup, its subtype, right.
+    to_confirm:
+      - Where a drive starts when the player catches on the move (first dribble, per the anchor table).
+
+  cuts_primitives:
+    refs:
+      - 'config/movement_grammar/cuts.yaml'
+      - 'config/movement_grammar/kinematics.yaml'
+      - 'config/named_spots.yaml'
+      - 'requirements R-ST-01, R-ST-28 and R-PL-20'
+    rules:
+      - Watch the one attacker the tool marks from the start of the possession to its end. Tag every cut and every relocation he makes.
+      - Each tag has the kind, the frame he starts to go, the frame he arrives or stops, what set it off, and whether he planted and changed direction hard.
+      - A cut goes toward the basket or through the lane. A relocation changes his spot on the perimeter (lift, drift, shake, fill).
+      - If he makes no move in the whole possession, key none.
+      - In a locomotion window key how the marked player moves (forward run, slide, crossover run, backpedal), or other.
+    edge_cases:
+      - He has the ball. His moves are drives and dribbles, not cuts.
+      - He sets or uses a screen. That is a screen tag; the run off the screen is a cut only if it goes on past the screen.
+      - A jog back on defense or a walk to a spot is not a tag.
+      - Two kinds fit (a back cut that becomes a baseline cut). Take the kind of the start and say the other in the note.
+    examples:
+      - A wing denied on the catch plants his outside foot and goes behind his defender to the rim. One tag of kind back cut, trigger denial, hard change of direction yes.
+      - The corner player rises to the wing as the ball is driven baseline. One tag of kind lift, trigger the drive.
+    to_confirm:
+      - One focal player per possession instead of all ten (question OQ-T3 of the tactics sets).
+
+  transition:
+    refs:
+      - 'config/movement_grammar/transition.yaml'
+      - 'requirements R-TR-08, R-TR-09 and R-TR-16'
+    rules:
+      - One item is one live change of possession. Mark the frame the new team secures the ball and key the class from what the players do, not from the clock (primary break, early offense, half court).
+      - Count the attackers level with or ahead of the ball and the defenders between the ball and their rim at the secure frame. Key whether a numbers advantage was there and whether it was used.
+      - For a break mark the phase frames (outlet catch, half court, inside the arc, paint touch, first action, first shot or pull-back) and pick who fills each role.
+      - For the defense pick who stops the ball, who is last back and who protects the rim, and mark the frame it is set.
+    edge_cases:
+      - A break is stopped by a foul. Key the end reason and the clear-path flag.
+      - The handler pulls the ball back out. The break ends on the pull-back frame.
+      - A leak-out. The player was already running before the secure frame; count him where he is at that frame.
+      - The camera leaves the break for most of its length. Not labelled.
+    examples:
+      - A steal at the top and a two-on-one. Class primary break, two attackers, one defender, opportunity yes, used yes, end reason shot at the rim.
+    to_confirm:
+      - Late get-back means standing or watching for more than about 1.5 s while the ball is advanced. Confirm the 1.5 s.
+
+  defense_matchups:
+    refs:
+      - 'config/movement_grammar/defense.yaml'
+      - 'config/named_spots.yaml (defender roles)'
+      - 'decision K16'
+      - 'requirements R-DF-01 and R-DF-08'
+    rules:
+      - At a defender instant pick whom the marked defender is responsible for at that second, or nobody. A matchup is the man he guards, not the attacker nearest to him.
+      - Key what he is doing (on the ball, denying, in the gap, in help) in the words of the spot dictionary, and how many passes his man is from the ball.
+      - On a pass reaction pick the defender who closes out and mark the frame he starts to move.
+      - On a switched screen key clean (both defenders have their new man before he gains an advantage) or late.
+      - The label says what the defender did, never whether it was his assignment.
+    edge_cases:
+      - A zone. The guarded attacker is nobody; the role and the rest are still keyed.
+      - A double team. Both defenders are on the ball; each has the handler.
+      - A defender is lost (no man, not in help). Key nobody and the role lost.
+      - Hard against soft, for switches and hedges, is not labelled. It has no agreed meaning yet.
+    examples:
+      - The ball is on the right wing. The marked defender stands with one foot in the lane, his man in the left corner. Guarded attacker the corner player, role help, two passes away.
+    to_confirm:
+      - Clean or late only, hard and soft left open (question OQ-T7 of the tactics sets).
+
+  bigs_post:
+    refs:
+      - 'config/movement_grammar/bigs.yaml'
+      - 'requirements R-ST-40, R-DF-07b and R-DF-29'
+    rules:
+      - One item is a post touch (a catch near the lane with the back or the side to the basket) or a seal that got no pass.
+      - Mark the catch frame and, if he sealed first, the frame the seal starts. Pick the kind in the words of the bigs family.
+      - For the defense key the position at the catch (front, three-quarter, behind), whether a second defender doubles, from where and on what.
+      - When the post is fronted key whether a weak-side helper covers the lob and whether a lob is thrown.
+    edge_cases:
+      - A guard posts up. It is a post touch; the chapter is about the action, not the position.
+      - A catch at the elbow facing the basket is not a post touch.
+      - A roll, a pop, a slip, a short roll and a ghost are screener actions of the screens chapter.
+      - A double that arrives after he has passed out is not a double.
+    examples:
+      - A big seals his man under the rim on the weak side and is not passed to. A seal item with touch false, seal start frame and defense position behind.
+
+  sets_compositions:
+    refs:
+      - 'config/movement_grammar/composition.yaml'
+      - 'requirements R-ST-05, R-ST-07 and R-ST-37'
+    rules:
+      - Label as a coach watching film would, with public coaching names. Pick the set family from the list, or motion, continuity, isolation, scramble, or write out another named set.
+      - Key the alignment the five are in when the handler slows.
+      - For a named set mark the frame it starts (the entry pass or the first screen) and one frame per phase.
+      - For a continuity or a rule-based offense pick the system and count the cycles it ran.
+      - A combination of screens is not typed here when your own screen tags already give it.
+    edge_cases:
+      - You cannot choose between two families. Give both, first and second choice.
+      - The set breaks down after the first action. Label the set that was started; say broken in the note.
+      - A name comes up that is not in the list. Write it out; a name written five times joins the list.
+      - A call or a hand signal can be seen. Write it as free text; it is never matched to a set.
+    examples:
+      - Two bigs at the elbows, two shooters in the corners, the handler on top, then a ball screen from one elbow. Alignment horns, the set family of that name, start frame at the entry.
+    to_confirm:
+      - The sixteen templates as the pick list, frozen after the first 40 chances (question OQ-T6 of the tactics sets).
+
+  chance_starts:
+    refs:
+      - 'config/named_spots.yaml (court regions)'
+      - 'requirements R-PS-03 to R-PS-19, R-MX-02 and R-MX-04'
+    rules:
+      - Fill the start record while the chance is watched once or twice. Who brings the ball up and how, where and when it crosses half court, the first pass, the first dribble after the first frontcourt catch, the first action.
+      - Then the sides the ball visits in order, and the counts of passes, touches and players who touch it.
+      - A mismatch is keyed by the rule of this chapter, from the public roster. The two players are in position groups two apart, or their listed heights differ by 0.10 m or more.
+      - Key the cause and the correction of a mismatch from the lists and mark its first and last frame.
+    edge_cases:
+      - The chance ends before the ball crosses half court. Only the advance fields are filled.
+      - A second chance after an offensive rebound has no advance.
+      - Whether a mismatch was hunted on purpose cannot be seen. Key how it arose (switch, cross-match, none).
+      - The first action is a screen you have tagged. The type is read from your tag and not keyed again.
+    examples:
+      - The point guard walks the ball up the right side, passes to the left wing, who dribbles left with his left hand into a ball screen. Advance dribble, crossing right, first pass a swing, first dribble left and left hand, first action ball screen on the left.
+    to_confirm:
+      - The mismatch rule above (question OQ-T8 of the tactics sets).
+
+  footwork_contact_hustle:
+    refs:
+      - 'config/movement_grammar/ball_actions.yaml'
+      - 'NCAA statisticians'' manual (assists section)'
+      - 'requirements R-EV-19, R-DQ-17, R-DT-21 and R-DT-22'
+    rules:
+      - On a shot item key whether the closest defender has a hand above his shoulder toward the ball at the release, and the contest class.
+      - On a missed shot pick who boxes out whom at the release and key whether the rebound is contested (an opponent within reach when it is secured).
+      - On a made basket key whether the last pass led straight to the basket, by the video rule of this chapter, and pick the passer. The credited assist is hidden while you key.
+      - On a footwork touch step frame by frame and key the stop type, the pivot foot, the first step and whether the pivot foot lifts before the ball leaves the hand.
+    edge_cases:
+      - The feet are hidden. Key not visible.
+      - A hop into a two-foot stop. Either foot may be the pivot until one lifts; the pivot is the foot that stays.
+      - A pass followed by two dribbles and a contested finish. By the video rule it is not an assist unless the pass itself created the shot.
+      - A tip-out to a teammate is a deflection and a recovery, not a rebound for the tipper.
+    examples:
+      - A shooter rises with a defender one step away and no hand up. Hand up no, contest class open or late by the list.
+    to_confirm:
+      - The video assist rule must be written here before the first basket is keyed (question OQ-T12 of the tactics sets). Proposed - the pass leads directly to the made basket with no more than one dribble and no move that beats a set defender.
+
+  named_spot_calibration:
+    refs:
+      - 'config/named_spots.yaml'
+      - 'docs/data/named_spots.md (section 12)'
+      - 'requirement R-PC-23'
+    rules:
+      - On a shot item key the court region the shooter's feet are in at the release and the side, as the offense sees it facing its basket. The play-by-play coordinate is hidden.
+      - Key near boundary when his feet are within about 0.5 m of a region edge.
+      - On a drive tag every lift, drift, shake and fill by another attacker, and the low man's rotation, each with the frame it starts and the frame he arrives.
+    edge_cases:
+      - A shooter with one foot on each side of an edge. The region of the foot nearer the basket, and near boundary set.
+      - A relocation that starts before the drive. Tag it; the timing may be negative.
+      - A player who only shifts his weight has not relocated. A relocation changes his spot.
+    examples:
+      - A three from the left corner as the offense sees it. Region corner three, side left, whatever side of the picture it is on.
+    to_confirm:
+      - The spot words follow public coaching use. Whether MSU staff use them the same way cannot be checked for now.
+
+  appearance_cards:
+    refs:
+      - 'config/identity_pack.yaml (appearance cue)'
+      - 'requirement R-ID-16'
+      - 'owner decision OD-GL-5'
+    rules:
+      - On one clear main-camera still of the player key the shoe colour, whether he wears a headband and whether he wears tights.
+      - No protective equipment of any kind is labelled (tape, braces, wraps, sleeves, masks, goggles).
+      - Key only what the still shows. If no clear still of the player exists in that game, key unresolved.
+    edge_cases:
+      - Shoes of two colours. The main colour of the upper.
+      - He changes shoes at half-time. Two items with their stills.
+    examples:
+      - White shoes, no headband, black tights. Three keys.
+    to_confirm:
+      - Drop the row and this set (question OQ-V4 of the vision sets).
+
+  decision_reaction_timing:
+    refs:
+      - 'decision K16'
+      - 'requirements R-VL-05, R-CO-01, R-CO-02, R-CO-03 and R-PL-23'
+      - 'config/named_spots.yaml (court lines)'
+    rules:
+      - A rated decision asks one thing. Did the player have a clearly better option than the one he took, and which. Clearly better, not a little better.
+      - Rate only touches on which all four teammates are in the picture.
+      - A second mark is made blind, at least a week after the first. The first mark is hidden.
+      - For a line crossing mark the first frame a foot is on or past each of the two painted lines.
+    edge_cases:
+      - Two options look equal. No better option.
+      - The better option needed a pass that no player could make. No better option.
+      - The defender moves toward the receiver before the pass leaves the hand. Key pre-moved.
+    examples:
+      - A driver draws two defenders and shoots over both while the corner shooter stands alone. Better option yes, the corner player.
+    to_confirm:
+      - Every timing frame is marked twice (question OQ-T9 of the tactics sets).
+
+  bench_and_coach:
+    refs:
+      - 'requirements R-CC-04, R-CC-10 and R-CC-11'
+      - 'owner decision OD-GL-5'
+    rules:
+      - On a coach clip key what the head coach does (seated, standing, gesturing, talking to an official). He is known by where he stands, never by his face.
+      - On a conduct clip key the gesture of a player if there is one, who makes it and at whom.
+      - On a bench still count the people by role.
+    edge_cases:
+      - Two coaches stand. The head coach is the one in the coaching box nearest the scorer's table, or as the broadcast caption names him.
+      - A celebration with teammates is a gesture of the class celebration, not conduct toward an opponent.
+      - What a coach says, and what a timeout is for, is not labelled.
+    examples:
+      - After a whistle a player spreads his arms toward the nearest official. Gesture complaint to an official, the player by number, target official.
+    to_confirm:
+      - This set is the first to be cut if hours run short (question OQ-T11 of the tactics sets).

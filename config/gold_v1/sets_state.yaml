@@ -1,0 +1,1846 @@
+file: sets_state
+pack: gold_v1
+version: 0.1.0
+date: '2026-12-02'
+area: STA
+scope: 'Label sets of the gates G5-G7 and of the live-state acceptance: clocks and scorebug, timing instants, make frames, control state, whistles and audio, officials'' calls, restarts, substitutions. Index and rules: config/gold_v1/core.yaml.'
+status: 'eight records: the worked record GS-STA-01 and seven written on 2 Dec 2026 (sets-state step). Hours are the owner''s active time. No frame, class or state is pre-filled: he is shown machine readings of the bug and the official play-by-play, nothing the session judged.'
+
+# One viewing fills several schemas. Time is counted once, in the set named as owner of the work.
+shared_passes:
+  timing_games:
+    what: 'Four games carry the frame-exact timing labels: the three core games and the tournament replay that is not the hold game (core game_pool.selection_rule, hold step; OQ-GL-4). Its role is source_tier and its code is G17 (core game_pool.roles). If OQ-GL-4 is answered no, the timing sets fall back to the three core games; each record gives that figure.'
+    users: [GS-STA-02, GS-STA-03, GS-STA-05, GS-STA-08]
+  make_clips:
+    what: 'One clip per made field goal. He marks the make frame (GS-STA-03) and confirms the frame on which the score changes on the bug (GS-STA-02) in one sitting.'
+    counted_once: 'The make mark is counted in GS-STA-03, the bug frame in GS-STA-02.'
+  whistle_marks:
+    what: 'A whistle onset is marked once. GS-STA-02 (order 13) marks the whistles of the fouls, dead-ball turnovers and timeouts it draws, about 125 on the core games. GS-STA-05 (order 15) takes them over and marks the rest inside its dead-ball windows.'
+    counted_once: 'GS-STA-05 counts 155 new marks, not 280.'
+  dead_ball_windows:
+    what: 'One look at the sound picture of a dead ball gives whistle onsets, horn onsets and the music flag (three schemas of GS-STA-05).'
+  possession_viewing:
+    what: 'One viewing of a possession gives its control-state changes, the inbound attributes, the tempo key and, for about 80 possessions, the crossing mark (GS-STA-04). The throw-ins it finds are the item list of GS-STA-07.'
+  call_items:
+    what: 'The 86 calls of GS-STA-05 (contact frame, signal frame, calling official) are the first 86 call items of GS-STA-06, which adds the mechanism and the signal code and never asks for the frames again.'
+  clock_starts:
+    what: 'The start frames of GS-STA-01 (the touch that starts the clock on 188 restarts) are the first-touch frames of GS-STA-07 and the true times of the clock-start lag of GS-STA-02.'
+  gold_frames:
+    what: 'The role stills of GS-STA-06 are frames 1-58 of the shared list of stills of the vision sets (sets_vision shared_passes.gold_frames), which already carry six court landmarks. The officials'' feet are the only new clicks.'
+
+truth_instead_of_labels:   # what the task names and no label is asked for
+  final_score_and_score_events: 'The box score and the play-by-play are the record of every score change, its points (2 or 3) and its order. No make is labelled as "a make happened": the list of makes is the play-by-play (GS-STA-03 marks only the frame).'
+  free_throw_sequences: 'How many free throws, made or missed, by whom: play-by-play. Hand labels add only what it does not hold: lane occupants and the routine times (GS-STA-07).'
+  fouls_type_and_players: 'Which foul, on whom, in which order: play-by-play (R-RF-02 and R-RF-03 are rows without hand labels). The whistle onset is GS-STA-05; the contact mechanism is GS-STA-06, because this feed writes "Foul on <player>" and no type.'
+  timeouts_and_reviews: 'Which timeout or review and whose: play-by-play. Their video time is the whistle or horn of GS-STA-05.'
+  possession_count_and_start_type: 'Possession count (R-MD-04) and start type (after a make, a rebound, a turnover) follow from the play-by-play order. He keys the tempo class only.'
+  substitution_names: 'Who came in for whom is the play-by-play claim that GS-STA-08 checks on video; it is never the label.'
+  live_state_grades_and_returns: 'The live-state rows on grade honesty, impossible values, return behaviour, the cost of refusing readings and the full read stream (ACC-LS-H1 to H5) are scored on real scorebug readings that were hidden on purpose. They need no hand label. Only ACC-LS-G1 (GS-STA-01) and ACC-LS-G2 (GS-STA-03) read gold.'
+  possessions_and_restart_vocabulary: 'R-SR-05 (possessions and chances) and R-SR-08 (restarts) are not label-needing rows of the inventory. Their truth rides on the control-state intervals of GS-STA-04 and the throw-in items of GS-STA-07.'
+
+proposed_enums:   # class lists that no config file holds. A field cites them as proposed_enum; they belong in core.enums (core_change_requests).
+  timing_part: [pbp_event, bug_lag, shot_clock_at_shot, clock_discontinuity]
+  pbp_event_type: [made_field_goal, missed_field_goal, free_throw, rebound, foul, turnover, timeout]
+  bug_field: [score, game_clock_stop, shot_clock_reset, team_fouls, timeouts]
+  discontinuity_kind: [live_play_removed, dead_time_removed, frozen_frames, no_discontinuity]
+  make_visibility: [live_on_main_camera, live_on_other_shot, replay_only, not_shown]
+  make_cue: [ball_through_net, net_motion, both, neither]
+  possession_kind: [plain, scramble]
+  whistle_reason: [foul, violation, out_of_bounds, held_ball, timeout, administrative, other]
+  sound_kind: [referee_whistle, horn, crowd_whistle, other]
+  horn_kind: [period_end, shot_clock, substitution_or_timeout, other]
+  crowd_reaction: [reaction, no_reaction, cannot_tell]
+  call_kind: [personal_foul_no_shots, shooting_foul, offensive_foul, violation]
+  contact_seen: [contact, no_contact, cannot_see]
+  restricted_area_status: [inside, on_the_line, outside]
+  throw_in_formation: [stack, box, line, diamond, other]
+  lane_spot: [shooter, low_left, low_right, mid_left, mid_right, high_left, high_right, behind_the_arc]
+  sub_visibility: [seen_on_main_camera, seen_on_other_shot, not_shown]
+  sub_row_check: [row_right, wrong_player, missing_row, extra_row, wrong_dead_ball]
+
+open_questions_proposed:   # for core.open_questions; the records cite them as OQ-S<n>
+  - id: OQ-S1
+    question: 'The gold-v1 text asks that every possession of the three core games is labelled for control state: about 402 possessions, 6.3 h. A seeded sample of 113 possessions (1.8 h) already meets both G6 targets under the pass rule.'
+    recommended: 'Label the 113. The census would only move the bound from 0.85 to 0.876. The census stays where it is cheap: makes, whistles, turnovers.'
+  - id: OQ-S2
+    question: 'R-SY-02 says median 1.0 s and 95th percentile 3.0 s on 100 events. The G5 gate table says 98 % of events within 1 s. 100 events can show neither. 558 marked events (361 new marks, 1.2 h) settle the gate table and with it both limits of the row; 207 (0.4 h) would settle the 95th percentile only.'
+    recommended: 'Take the 558 and read G5 by the gate table. The frames are also the timing gold that every latency figure cites.'
+  - id: OQ-S3
+    question: 'The lineup row R-SY-16 asks 98 % of possessions. A wrong lineup lasts a whole stint, so the test has one data point per substitution window: 35 per game. Seven games (2.0 h) can show a bound of 0.95, not 0.96; the policy bound needs about 15 games.'
+    recommended: 'Accept seven games. Do two first (G01 and the 1080p replay, 0.6 h): they give the substitution lag that the identity pack waits for.'
+  - id: OQ-S4
+    question: 'Whistles are searched only while the game clock is stopped (and 3 s before each stop), about 100 windows per game, instead of listening to whole games. This rests on the rule that a referee''s whistle makes the ball dead.'
+    recommended: 'Yes. It cuts the work from about 5 h to 1.3 h. The session lists sounds it finds outside the windows as "look again"; their count is reported.'
+  - id: OQ-S5
+    question: 'The officials set (GS-STA-06, 3.6 h, not in the minimum) needs the officials'' manual for roles, primary areas and rotations, which we do not have. One row asks a referee expert; staff are excluded. Block or charge calls: the row names 100, seven games hold about 35.'
+    recommended: 'Label nothing of GS-STA-06 until the manual chapter is in the guide. Then start with the 125 call items, which reuse 86 calls of the whistle set. Accept 35 block or charge calls, reported with their interval.'
+  - id: OQ-S6
+    question: 'A hand transcript of commentary (R-AU-01, a Should row) costs about 1 h for 58 short utterances; the row names 10 minutes per source, which would be about 2 h.'
+    recommended: 'Keep the 58 utterances and do them last, or drop the row until commentary is used by a model.'
+  - id: OQ-S7
+    question: 'No record sizes the state labels of the hold game G04.'
+    recommended: 'After gold-v1.0 is frozen, label on G04 the gate parts only at the per-game counts: about 200 clock instants, 52 makes, 100 dead-ball windows, 38 possessions, 63 crossings, 186 play-by-play events, 35 substitution windows: about 3 h.'
+
+core_change_requests:   # not edited by this step
+  # Status after the integration step (2 Dec 2026): G17 and the single-item rule are in core game_pool; the coarse time kind
+  # and the angle kind are in quality_control.agreement.by_kind; the class lists are in core.enums; the minimum schedule
+  # counts gate parts beside all parts (budget.schedules). The G5 reading stays open (OQ-S2).
+  - 'game_pool.roles: give the second tournament replay a role and a code (source_tier, G17). Four state sets use it; today it is named only in the selection rule.'
+  - 'game_pool.roles.light: two parts take single labels from pool games outside the coded ones: the basket attacked per half on 30 games (GS-STA-04) and the opening tip of 35 games (GS-STA-07). Protect them item by item as the clock instants are.'
+  - 'quality_control.agreement.by_kind.time: the 2-frame tolerance fits frame-exact marks. State changes (0.2 s rows), rotations (1.0 s) and substitution step-on times (seconds) need a coarse kind whose tolerance is one third of the row''s.'
+  - 'enums: add the proposed_enums of this file.'
+  - 'budget.schedules: four sets of the minimum schedule hold parts that no gate reads. Each record gives hours_split so that the minimum schedule can count gate parts only.'
+  - 'gates.G5 lists R-SY-02 only. The G5 gate table (98 % within 1 s) and the row (median 1.0 s, 95th percentile 3.0 s) differ; this file sizes for the gate table (OQ-S2).'
+
+sets:
+  game_clock_scorebug:
+    id: GS-STA-01
+    name: Game clock and scorebug
+    gate: G5
+    unit: instant
+    order: 3
+    serves: [R-SR-01, R-SR-17, R-SY-08, 'live_state:ACC-LS-G1', 'named_spots:shot_clock_display']
+    what: >-
+      The clock the scorebug shows, to the frame. R-SR-01 asks the clock state on every frame, right within 0.1 s on
+      99.5 % of them. One game has about 132,000 frames in period, and above 1:00 the bug shows whole seconds, so truth
+      cannot be a label per frame. Truth is a sample of INSTANTS: one video frame, the reading on it, and the two tick
+      frames (the frames on which the digit changes) that bracket it. Between two ticks the clock is known to one
+      frame. The same items carry the shot clock, the running flag and the period. Three smaller parts add the clock
+      starts with their trigger, the shot-clock resets with their cause, and instants inside hidden stretches whose
+      clock is pinned by the readings on both sides.
+    truth_is: 'The clock as the bug displays it, aligned to its ticks. How far the bug lags the official clock is not in this set: it is R-SY-14 (GS-STA-02).'
+    measured_facts:
+      - 'Pre-labels exist: 1 fps clock readings of 33 games (44.6 h). 1.7 % of parsed readings were rejected; ticks are consistent on 99.83 % of read seconds.'
+      - 'The bug is not always there: a kept clock reading on 82 % of in-period seconds (median; 42 % to 92 % per game). Four games are below 70 %.'
+      - 'Hidden stretches: 73 per game (median), 3,189 in all; length p50 6 s, p90 19 s, p99 110 s, longest 247 s. In stretches of 1-2 s the clock ran throughout in 72 %; in stretches of 6-10 s it was stopped in 72 %.'
+      - 'While the bug is read, the clock is running on 58.5 % of consecutive second pairs and stopped on 41.1 %.'
+      - 'Evidence for all four: results/live_state_test/measured_sensors.json (2 Dec 2026).'
+    schema:
+      fields:
+        game_code: {type: code, values: 'G01-G03 and the nine light games G08-G16'}
+        frame: {type: int, unit: frame}
+        bug_visible: {type: bool, note: 'state-machine dimension scorebug_visible'}
+        period: {type: int, range: [0, 9], source: {file: config/state_machine.yaml, path: dimensions.period.range}}
+        game_clock_display: {type: text, note: 'as shown: m:ss above one minute, ss.t below'}
+        prev_tick_frame: {type: int, unit: frame, note: 'the frame on which the shown value appeared; +-1 frame'}
+        next_tick_frame: {type: int, unit: frame, note: 'the frame on which it changes; empty when the clock is stopped'}
+        game_clock_s: {type: float, unit: s, note: 'derived: the shown value minus the frames since prev_tick_frame over the frame rate; not typed by hand'}
+        game_clock_running: {type: enum, enum: {values: [running, stopped], source: {file: config/state_machine.yaml, path: dimensions.game_clock_running.values}}}
+        shot_clock_display: {type: text, note: 'as shown, or empty when the slot is dark'}
+        shot_clock_status: {type: enum, enum: {values: [running, stopped, 'off'], source: {file: config/state_machine.yaml, path: dimensions.shot_clock_status.values}}}
+        ball_status: {type: enum, enum: {values: [live, dead], source: {file: config/state_machine.yaml, path: dimensions.ball_status.values}}}
+        situation: {type: enum, enum: {pack_enum: clock_situation}}
+        start_trigger: {type: enum, enum: {pack_enum: clock_start_trigger}, note: 'clock-start part only'}
+        start_frame: {type: int, unit: frame, note: 'clock-start part: the frame of the touch that starts the clock'}
+        first_change_frame: {type: int, unit: frame, note: 'clock-start part: the first frame on which the shot clock shows a new digit'}
+        reset_value_before: {type: int, unit: s, note: 'reset part'}
+        reset_value_after: {type: int, unit: s, note: 'reset part: 30 or 20, or no reset'}
+        reset_cause: {type: enum, enum: {all_of: {file: config/vocab/shot_clock_resets.yaml, path: causes}}, note: 'reset part: one of the 41 causes of the rules vocabulary'}
+        hidden_age_s: {type: float, unit: s, note: 'hidden part: seconds since the last reading'}
+        labeller: {type: enum, enum: {pack_enum: label_source}}
+        confirmed_by: {type: text}
+        status: {type: enum, enum: {pack_enum: label_status}}
+        inclusion_probability: {type: share}
+    statistic:
+      cluster_unit: 'clock run (the stretch between a start and a stop of the game clock, or between a stop and a start); one instant per run'
+      icc: {param: icc_same_clock_run, value: 0.5, unit: correlation, why: 'an offset error lasts for the whole run; it only matters when a run is sampled twice', evidence: 'assumed: core statistics.params.icc_same_clock_run'}
+      cluster_size: 1
+      design_effect: 1.0
+      weighting:
+        dimension: clock_situation
+        why: 'The hard situations are oversampled so that each can be reported. The gate number is the share over all visible frames, so every stratum is weighted back to its share of them. That costs 18 % more labels.'
+        population: {running_whole_seconds: 0.46, stopped: 0.3, start_stop_window: 0.11, last_minute_tenths: 0.07, after_bug_return: 0.06}
+        evidence: 'assumed: from the measured running share (58.5 %) and stopped share (41.1 %), about 100 stops and 100 starts per game with a window of 1 s each side, about 320 in-period seconds under 1:00 per game, and 73 bug returns of 3 s. The sampler replaces every share by its count from the clock maps before the draw'
+        design_effect: 1.184
+      tests:
+        - name: clock within 0.1 s where the bug is visible
+          serves: [R-SR-01, 'live_state:ACC-LS-G1']
+          computes: 'share of visible instants whose system game clock is within 0.1 s of truth and whose period, shot clock and live / dead flag are right; weighted to all visible in-period frames; each situation beside it'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: visible_instants
+          result_reads: 'target 0.995, tolerance 0.005: a pass says "right on more than 99 % of visible frames", which is the figure of the G5 gate table'
+        - name: hidden frames by age and grade
+          serves: ['live_state:ACC-LS-G1']
+          computes: 'for instants inside hidden stretches whose clock is pinned: share within 1 s, by age since the last reading and by the grade the fuser gave'
+          decision_rule: reported
+          interval_method: wilson
+          part: hidden_pinned_instants
+        - name: clock-start trigger
+          serves: [R-SR-17]
+          computes: 'share of clock starts whose stored trigger (throw-in touch, jump-ball tap, free-throw touch, period start) equals the label'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: clock_starts
+        - name: shot-clock resets
+          serves: [R-SY-08]
+          computes: 'share of labelled resets and no-resets found with the right values before and after (target 0.98), and the share with the right cause (target 0.95)'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: shot_clock_resets
+        - name: shot-clock display convention
+          serves: ['named_spots:shot_clock_display']
+          computes: 'frames from the start of the shot clock to its first digit change, per scorebug layout: mean and spread. It decides whether "display 19" is exactly 10.0 s'
+          decision_rule: reported
+          interval_method: cluster_bootstrap
+          part: display_convention
+    n:
+      combine: sum
+      labels: 3534
+      clusters: 12
+      per_stratum: {visible_instants: 'running_whole_seconds 846, stopped 483, start_stop_window 483, last_minute_tenths 362, after_bug_return 242; about 202 per game on 12 games', clock_starts: '63 per core game', shot_clock_resets: '169 per core game', hidden_pinned_instants: '141 per age band (1-2 s, 3-5 s, 6-10 s)'}
+      parts:
+        - name: visible_instants
+          what: 'instants with the bug visible, one per clock run, for the 99.5 % row'
+          tier: gate
+          basis: {fn: plan, args: {target: 0.995, tolerance: 0.005, icc: 0.5, cluster_size: 1, weight_deff: 1.184}}
+          basis_reads: '2,040 effective instants, times 1.184 for the weighting'
+          labels: 2416
+          clusters: 2416
+        - name: clock_starts
+          what: 'clock starts on the core games with the trigger and the start frame'
+          tier: gate
+          basis: {fn: plan, args: {target: 0.95, tolerance: 0.05}}
+          labels: 188
+          clusters: 188
+        - name: shot_clock_resets
+          what: 'shot-clock resets and no-resets on the core games with values and cause'
+          tier: gate
+          basis: {fn: plan, args: {target: 0.98, tolerance: 0.02}}
+          labels: 507
+          clusters: 507
+        - name: hidden_pinned_instants
+          what: 'instants inside hidden stretches whose clock is pinned by the readings on both sides, in three age bands'
+          basis: {fn: half_width_plan, args: {p: 0.9, half_width: 0.05, strata: 3}}
+          basis_reads: 'a share near 0.90 known to 5 points per age band'
+          labels: 423
+          clusters: 423
+        - name: display_convention
+          what: 'frame counts from start to first digit change'
+          inside: clock_starts
+          basis: {fn: mean_plan, args: {sd: 3.0, half_width: 1.0}}
+          basis_reads: 'a mean known to 1 frame if single counts scatter by 3 frames (assumed until the first 20 are counted)'
+          labels: 35
+          clusters: 35
+      named_n:
+        - named: 'every frame ("clock state every frame", "gold-v1 clock labels")'
+          source: R-SR-01 and live_state:ACC-LS-G1; neither names a size
+          checks:
+            - {check: {fn: n_zero_failures, args: {target: 0.995}}, expect: 598}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.995, tolerance: 0.005}}, expect: 2040}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.995, tolerance: 0.01}}, expect: 682}
+            - {check: {fn: pass_probability, args: {n: 598, threshold: 0.995, true_rate: 0.999, method: exact}}, expect: 0.5497}
+          verdict: 'A label per frame is 396,000 labels on three games: not possible, and not needed. 598 instants with zero misses would also show 99.5 %, but a system that is right on 99.9 % of frames passes that rule only in 55 % of runs. 2,040 effective instants let a system at 99.5 % pass in 80 % of runs with the bound at 99 %. 682 would do the same with the bound at 98.5 % (OQ-GL-11).'
+        - named: '"game clock exact >= 99 %" of the G5 gate table'
+          source: live requirements, detection and tracking, gate table
+          checks:
+            - {check: {fn: n_for_lower_bound, args: {target: 0.99, tolerance: 0.01}}, expect: 1018}
+          verdict: 'The gate table and the row differ (99 % against 99.5 % within 0.1 s). The set is sized for the row; a pass under it also shows the gate table''s 99 % as a lower bound.'
+    strata:
+      clock_situation: {running_whole_seconds: 0.35, stopped: 0.2, start_stop_window: 0.2, last_minute_tenths: 0.15, after_bug_return: 0.1}
+      game_role: {core: 0.25, light: 0.583, light_low_availability: 0.167}
+      hidden_age: {age_1_2_s: 0.334, age_3_5_s: 0.333, age_6_10_s: 0.333}
+    sampling: >-
+      The frame of the draw is the 1 fps clock map of each game: its clock runs, its stops and starts, its hidden
+      stretches. Visible instants: per game about 202, one per clock run, a random frame inside the run, drawn per
+      situation with the shares above (start_stop_window = within 1 s of a start or a stop; after_bug_return = within
+      3 s after a hidden stretch; last_minute_tenths = the clock shows tenths). Twelve games: the three core games, two
+      of the four low-availability games and seven more light games over the networks not yet used, so that every
+      scorebug layout of the pool is in. A game with fewer runs than its count gives a second instant from its longest
+      runs, at least 10 s apart. Clock starts and shot-clock resets: simple random samples of the starts and resets of
+      the core games. Hidden instants: a random second inside hidden stretches of 1 to 10 s on all twelve games, kept
+      only if the readings on both sides pin the clock (it ran throughout, or it stood throughout). Every item stores
+      its inclusion probability.
+    exclusions: ['frames outside a period (pregame, intermission, final)', 'replay, slow-motion, commercial and studio frames (GS-VIS-11): a bug inside a replay is not the live clock', 'hidden stretches longer than 10 s and those in which the clock stopped part of the way: their truth cannot be pinned from the bug', 'the two tournament replays until OQ-GL-4 is answered']
+    pre_label:
+      allowed: true
+      by: 'machine reading: the 1 fps clock map gives the shown value; the session finds the two tick frames by stepping the bug crop frame by frame'
+      why: 'the reading is right far more often than the policy asks, and a prefilled reading is checked by one look at a zoomed crop'
+      pilot: 'measured on 33 games: 1.7 % of parsed readings rejected, ticks consistent on 99.83 % of read seconds (results/live_state_test/measured_sensors.json). The tick-frame search is not measured: the first 100 instants are shown with and without it'
+      never: ['a value reckoned by the system under test as truth for a visible frame', 'a play-by-play clock as truth for a time (it is to the second and late)']
+      checks: [CC-05, CC-06, CC-07, CC-10, CC-12]
+    labeller: owner
+    second_labeller_share: {value: 0.05, unit: share, why: 'blind re-show by the owner: 5 % of 3,534 is 177 items; every instant on which the machine reading and his label differ is re-shown as well', evidence: 'requirement: R-HR-06; core quality_control.label_error_limit'}
+    seconds_per_label: {value: 7.58, unit: s per label, why: 'mean over the four work items below', evidence: 'calc: 26,788 s over 3,534 labels; the single rates are assumed until the first 100 items are timed'}
+    work:
+      - {name: visible instants, items: 2416, what: 'confirm the reading and the two tick frames on a zoomed strip', seconds: {value: 8.0, unit: s, why: 'three short looks (the reading, the frame it appeared, the frame it changes) and one key', evidence: 'assumed: between a point click (2.4 s, published) and his median gap per turnover item (13.6 s, measured). Timed on the first 100'}}
+      - {name: clock starts, items: 188, what: 'a 3 s clip: mark the touch frame, pick the trigger', seconds: {value: 10.0, unit: s, why: 'one frame mark and one class', evidence: 'assumed: his fastest turnover class took 9.7 s (median, measured)'}}
+      - {name: shot-clock resets, items: 507, what: 'confirm the values before and after and the cause proposed from the play-by-play', seconds: {value: 6.0, unit: s, why: 'a confirm on a prefilled item', evidence: 'assumed: timed on the first 50'}}
+      - {name: hidden instants, items: 423, what: 'confirm that the readings on both sides pin the clock', seconds: {value: 6.0, unit: s, why: 'two readings side by side', evidence: 'assumed: timed on the first 50'}}
+    hours: 7.44
+    agreement:
+      kind: reading
+      statistic: 'share of re-shown instants with the same reading'
+      threshold: 0.995
+      also:
+        - {kind: time, statistic: 'share of re-shown tick frames and start frames within 2 frames', threshold: 0.95}
+        - {kind: class, statistic: 'Cohen''s kappa of the start trigger and of the reset cause', threshold: 0.8}
+    consistency_checks: [CC-05, CC-06, CC-07, CC-09, CC-10, CC-12]
+    existing: {v0: 'no hand label. The 1 fps clock maps of 33 games are machine readings', reusable: 'the clock maps, as pre-labels and as the frame of the draw (runs, stops, hidden stretches)'}
+    training_use: never
+    unlocks: ['G5 clock (R-SR-01)', 'live_state acceptance ACC-LS-G1 on film', 'the shot-clock display decision of the named spots (decision 4)', 'clock truth for every time-based row: possessions, chances, transition clocks']
+    notes:
+      - 'Label error: a 99.5 % gate needs labels wrong on fewer than 0.17 % of items. Re-shows cannot show that (1,796 with zero disagreements would be needed). Three sources must agree instead: the machine reading, his confirmation and the tick check CC-06; an item on which any two differ is re-shown.'
+      - 'Why twelve games and not three: one instant per clock run, about 200 runs per game. The light games cost no extra preparation because their clock maps exist, and they bring every scorebug layout of the pool into the gate.'
+      - 'The pass is read inside these twelve games. Across games it is reported only: at icc_game 0.05 twelve games cap the effective n at 240.'
+      - 'Per situation the set can only report: 242 instants after a bug return bound the miss share at 1.2 % if none is missed.'
+      - 'At 30 fps a tick is known to 0.033 s, well inside the 0.1 s of the row. The two 29.97 fps replays would need the frame rate per file (K07 says so for makes).'
+      - 'The hours rest on 8 s per instant, which nobody has measured. If the first 100 take 4 s, the set costs 4.8 h; if they take 8 s, OQ-GL-11 offers 808 instants with the bound at 98.5 % (3.9 h in all).'
+      - 'Finding outside this pack: config/state_machine.yaml writes the shot-clock status value off without quotes, so YAML reads it as false. The lint here reads it as off.'
+
+  # ------------------------------------------------------------------------------------------------------------- G5
+  timing_instants:
+    id: GS-STA-02
+    name: Timing instants, play-by-play alignment and scorebug lag
+    gate: G5
+    unit: event
+    order: 13
+    serves: [R-SY-02, R-SY-14, R-VA-10, R-PS-11, R-VI-02]
+    what: >-
+      One label is one video frame of an event whose true time is seen or heard: a rebound is secured, a free throw
+      leaves the hand, a whistle starts, the ball is lost. Four tests read these frames. R-SY-02: the video time the
+      system gives each play-by-play event. R-SY-14: how far each scorebug field runs behind the true event; here the
+      label is the frame on which the bug field changes, found by a pixel difference and confirmed by him, paired
+      with the true frame. R-PS-11: the shot clock at the release of a shot, a reading with its two tick frames as in
+      GS-STA-01. R-VI-02: every jump of the game clock across a cut of the recording. R-VA-10 asks that this timing
+      gold exists and that every latency figure cites it. A frame that another set marks is taken from that set and
+      never marked twice.
+    truth_is: 'The frame on which the event is seen or heard, to 1 frame. The anchor of each event type is fixed in the guide: make = ball centre below the ring (GS-STA-03); miss = release (GS-VIS-08); free throw = release; rebound = first frame of control; foul, violation and timeout = whistle onset; live turnover = the frame the ball is lost.'
+    measured_facts:
+      - 'Per game the play-by-play holds about 300 timed rows that are not substitutions: 52 made and 63 missed field goals, 38 free throws, 74 rebounds, 36 fouls, 22 turnovers, 14 timeouts (private play-by-play of 35 pool games, read 2 Dec 2026).'
+      - 'Score on the bug behind the ball through the net: median 1.93 s, 1.50 to 2.60 s, standard deviation 0.32 s, on 10 makes of one game (results/w3_intake/made_basket_lag.md).'
+      - 'Team-foul count on the bug behind the play-by-play clock second: median 7 s, 90th percentile 25 s; 28 of 33 games show the count as text (results/live_state_test/measured_sensors.json).'
+      - 'The play-by-play wall clock steps backward on 13 % of rows and a single entry scatters by about 1 s (same file). The play-by-play is the list of events, never their time.'
+      - 'The shot clock is read on 79 % of the seconds that have a game-clock reading (same file).'
+    schema:
+      fields:
+        game_code: {type: code, values: 'G01-G03 for play-by-play events and the shot clock at the shot; the four timing games for the lag and cut parts'}
+        part: {type: class, proposed_enum: timing_part, values: [pbp_event, bug_lag, shot_clock_at_shot, clock_discontinuity]}
+        pbp_event_type: {type: class, proposed_enum: pbp_event_type, values: [made_field_goal, missed_field_goal, free_throw, rebound, foul, turnover, timeout]}
+        pbp_row: {type: int, note: 'order index of the play-by-play row; private'}
+        period: {type: int, range: [0, 9], source: {file: config/state_machine.yaml, path: dimensions.period.range}}
+        event_frame: {type: int, unit: frame, note: 'the anchor frame of the event; +-1 frame (K07)'}
+        event_frame_from: {type: text, note: 'this set, or the set the mark is taken from (GS-STA-03, GS-VIS-08, GS-STA-01)'}
+        visible: {type: bool, note: 'false when the event is not on the live main camera: the item is kept and counted, not marked'}
+        camera_shot_type: {type: enum, enum: {all_of: {file: config/state_machine.yaml, path: dimensions.camera_shot_type.values}}}
+        bug_field: {type: class, proposed_enum: bug_field, values: [score, game_clock_stop, shot_clock_reset, team_fouls, timeouts]}
+        bug_change_frame: {type: int, unit: frame, note: 'first frame on which the field shows the new value (start of the digit animation); machine-found, confirmed by him'}
+        shot_clock_display: {type: text, note: 'shot-clock part: as shown at the release frame'}
+        prev_tick_frame: {type: int, unit: frame, note: 'shot-clock part: as in GS-STA-01'}
+        next_tick_frame: {type: int, unit: frame}
+        shot_clock_s: {type: float, unit: s, note: 'derived from the reading and its ticks; not typed by hand'}
+        shot_clock_status: {type: enum, enum: {values: [running, stopped, 'off'], source: {file: config/state_machine.yaml, path: dimensions.shot_clock_status.values}}}
+        discontinuity_kind: {type: class, proposed_enum: discontinuity_kind, values: [live_play_removed, dead_time_removed, frozen_frames, no_discontinuity]}
+        clock_before_s: {type: float, unit: s, note: 'cut part: last reading before the cut'}
+        clock_after_s: {type: float, unit: s, note: 'cut part: first reading after the cut'}
+        cut_frame: {type: int, unit: frame}
+        fps: {type: number, unit: frames per second, note: '30.0 on the core files, 29.97 on the replay; stored per file (K07)'}
+        labeller: {type: enum, enum: {pack_enum: label_source}}
+        confirmed_by: {type: text}
+        status: {type: enum, enum: {pack_enum: label_status}}
+        inclusion_probability: {type: share}
+    statistic:
+      cluster_unit: 'possession: the 558 play-by-play events fall into about 372 possessions, 1.5 events per possession touched. Every other part has one item per event'
+      icc: {param: icc_same_possession, value: 0.2, unit: correlation, why: 'two events of one possession share the clock-map offset of that moment', evidence: 'assumed: core statistics.params.icc_same_possession'}
+      cluster_size: 1.5
+      design_effect: 1.1
+      tests:
+        - name: play-by-play events within 1 s (gate table)
+          serves: [R-SY-02]
+          computes: 'share of sampled play-by-play events whose system video time lies within 1.0 s of the anchor frame; per event type and with the bug hidden beside it'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: pbp_events
+          result_reads: 'target 0.98, threshold 0.96. A pass also shows both limits of the row: median under 1.0 s and 95th percentile under 3.0 s'
+        - name: median and 95th percentile of the error (row)
+          serves: [R-SY-02]
+          computes: 'median and 95th percentile of the absolute error; share within 1.0 s against 0.50 and share within 3.0 s against 0.95; the order of two events inside one clock second on the pairs the sample holds'
+          decision_rule: percentile_gate
+          interval_method: cluster_bootstrap
+          part: pbp_events
+          result_reads: 'the 95th-percentile limit needs 207 events; the median limit, tested on its own at the gate tolerance, would need 678. With 558 it is read with the bound at 0.444'
+        - name: timing gold registered
+          serves: [R-VA-10]
+          computes: 'count of frame-marked instants by kind (net frames, whistles, throw-in touches, clock starts, releases), each with frame index, labeller and source set; share of the latency figures of a run record that cite an item list of this set'
+          decision_rule: reported
+          interval_method: wilson
+          part: pbp_events
+        - name: score time after lag correction
+          serves: [R-SY-14]
+          computes: 'share of makes whose corrected score-change time is within 0.5 s of the make frame; raw lag median and inter-quartile range per game'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: score_lag
+          result_reads: 'target 0.95, threshold 0.90: needs 188 makes, 208 exist'
+        - name: lag of the clock-stop and shot-clock-reset fields
+          serves: [R-SY-14]
+          computes: 'bug-change frame minus true frame: median and inter-quartile range per field, pooled and per game. The clock-start lag is read on the 188 start frames of GS-STA-01'
+          decision_rule: reported
+          interval_method: cluster_bootstrap
+          part: game_clock_stop_lag
+          also_parts: [shot_clock_reset_lag]
+        - name: lag of the team-foul and timeout counters
+          serves: [R-SY-14]
+          computes: 'count-change frame minus whistle onset: median, inter-quartile range and 95th percentile per field'
+          decision_rule: reported
+          interval_method: cluster_bootstrap
+          part: team_foul_lag
+          also_parts: [timeout_lag]
+        - name: shot clock at the shot
+          serves: [R-PS-11]
+          computes: 'share of sampled shots whose stored shot clock at the release is within 0.5 s of the reading at the release frame'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: shot_clock_at_shot
+        - name: clock discontinuities found
+          serves: [R-VI-02]
+          computes: 'confirmed game-clock jumps of 1 s or more that the cut map does not hold: 0 of n; removed spans that the system filled as "nothing happened": 0. Coverage of the 2,400 s is a count on the cut map and needs no label'
+          decision_rule: zero_gate
+          interval_method: exact
+          part: clock_discontinuities
+    n:
+      combine: sum
+      labels: 1058
+      clusters: 4
+      per_stratum: {pbp_events: '186 per core game: 97 made and 118 missed field goals, 71 free throws, 138 rebounds, 67 fouls, 41 turnovers, 26 timeouts over the three games. 361 need a new mark; 197 take a frame from GS-STA-03 or GS-VIS-08', score_lag: '52 per timing game', other_fields: '10 to 11 per field per timing game', shot_clock_at_shot: '65 of the 294 shots of GS-VIS-08', clock_discontinuities: 'up to 59 over the four timing games; all of them if fewer exist'}
+      parts:
+        - name: pbp_events
+          what: 'play-by-play rows of the core games with the anchor frame of their event'
+          tier: gate
+          basis: {fn: plan, args: {target: 0.98, tolerance: 0.02, icc: 0.2, cluster_size: 1.5}}
+          basis_reads: '507 effective events, times 1.1 because a possession often gives two'
+          labels: 558
+          clusters: 372
+        - name: score_lag
+          what: 'the frame on which the score changes on the bug, for every made field goal of the four timing games'
+          basis: {fn: census, args: {count_per_cluster: 52, clusters: 4}}
+          basis_reads: 'one per make of GS-STA-03, so that every make frame has its bug frame'
+          labels: 208
+          clusters: 4
+        - name: game_clock_stop_lag
+          what: 'whistles of the play-by-play part with the frame on which the game clock stops moving (seen to the frame where tenths show, to the tick elsewhere)'
+          basis: {fn: mean_plan, args: {sd: 0.324, half_width: 0.1}}
+          basis_reads: 'a mean lag known to 0.1 s if single lags scatter as the ten measured makes did'
+          labels: 41
+          clusters: 41
+        - name: shot_clock_reset_lag
+          what: 'resets with the frame of the causing event (rim contact, change of control, whistle) and the frame the slot shows the new value'
+          basis: {fn: mean_plan, args: {sd: 0.324, half_width: 0.1}}
+          labels: 41
+          clusters: 41
+        - name: team_foul_lag
+          what: 'fouls of the play-by-play part with the frame on which the team-foul count changes'
+          basis: {fn: mean_plan, args: {sd: 10.0, half_width: 3.0}}
+          basis_reads: 'a mean lag known to 3 s: this counter trails by 7 s at the median and 25 s at the 90th percentile'
+          labels: 43
+          clusters: 43
+        - name: timeout_lag
+          what: 'timeouts with the whistle onset and the frame on which the timeouts-left count changes'
+          basis: {fn: mean_plan, args: {sd: 10.0, half_width: 3.0}}
+          labels: 43
+          clusters: 43
+        - name: shot_clock_at_shot
+          what: 'the shot-clock reading and its two tick frames at the release frame of a shot'
+          tier: class
+          basis: {fn: plan, args: {target: 0.95, tolerance: 0.1}}
+          labels: 65
+          clusters: 65
+        - name: clock_discontinuities
+          what: 'candidate cuts (every hidden stretch and every hard cut whose clock readings do not add up) confirmed with the clock on both sides'
+          basis: {fn: zero_failure_plan, args: {target: 0.95}}
+          basis_reads: '59 confirmed jumps with none missed bound the miss share at 5 %'
+          labels: 59
+          clusters: 59
+      derived:
+        - {name: 95th-percentile limit of the row, serves: [R-SY-02], basis: {fn: plan, args: {target: 0.95, tolerance: 0.05, icc: 0.2, cluster_size: 1.5}}, needs: 207, available: '558 events'}
+        - {name: median limit of the row on its own, serves: [R-SY-02], basis: {fn: plan, args: {target: 0.5, tolerance: 0.05, icc: 0.2, cluster_size: 1.5}}, needs: 678, available: '558 events: tolerance 0.056 instead of 0.05'}
+        - {name: score lag gate, serves: [R-SY-14], basis: {fn: plan, args: {target: 0.95, tolerance: 0.05}}, needs: 188, available: '208 makes on four games; 156 on three'}
+        - {name: clock-start lag, serves: [R-SY-14], basis: {fn: mean_plan, args: {sd: 0.324, half_width: 0.1}}, needs: 41, available: '188 clock starts of GS-STA-01 with start frame and first digit change; no new label'}
+      named_n:
+        - named: '100 hand-labelled events on game 1'
+          source: R-SY-02
+          checks:
+            - {check: {fn: shows, args: {n: 100, cluster_size: 1, icc: 0.0, target: 0.95}}, expect: {half_width_at_target: 0.0451, tolerance_supported: 0.075}}
+            - {check: {fn: n_zero_failures, args: {target: 0.98}}, expect: 149}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.95, tolerance: 0.05}}, expect: 188}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.98, tolerance: 0.02}}, expect: 507}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.5, tolerance: 0.05}}, expect: 616}
+            - {check: {fn: tolerance_supported, args: {n: 507, target: 0.5}}, expect: 0.056}
+          verdict: '100 events give the 95th-percentile limit a tolerance of 7.5 points and cannot show the 98 % of the gate table at all (149 with no miss). The gate table needs 507 effective events; that sample also shows the 95th-percentile limit (188) and reads the median limit with the bound at 0.444. One game is replaced by the three core games (OQ-S2).'
+        - named: '100 hand-labelled instants on game 1'
+          source: R-VA-10
+          checks:
+            - {check: {fn: shows, args: {n: 100, cluster_size: 1, icc: 0.0, target: 0.9}}, expect: {half_width_at_target: 0.0596, tolerance_supported: 0.084}}
+          verdict: 'Kept as a floor and passed ten times over: this set and the sets it draws on hold about 1,000 frame-marked instants on four games. 100 instants of five kinds are 20 per kind, which fixes no latency.'
+        - named: 'at least 10 events per field per game'
+          source: R-SY-14
+          checks:
+            - {check: {fn: mean_plan, args: {sd: 0.324, half_width: 0.2}}, expect: {labels: 11}}
+            - {check: {fn: mean_plan, args: {sd: 0.324, half_width: 0.1}}, expect: {labels: 41}}
+            - {check: {fn: mean_plan, args: {sd: 10.0, half_width: 3.0}}, expect: {labels: 43}}
+          verdict: 'Ten events fix the lag of a fast field (score, clocks) to 0.2 s in one game. They fix nothing for a slow counter: ten team-foul lags give +-6 s. Pooled over the four timing games, 41 to 43 events per field give 0.1 s for fast fields and 3 s for counters; that is 10 to 11 per game, so the row''s number is kept.'
+        - named: 'pilot shots (no number)'
+          source: R-PS-11
+          checks:
+            - {check: {fn: n_for_lower_bound, args: {target: 0.95, tolerance: 0.1}}, expect: 65}
+          verdict: '65 shots at the class tolerance. They are drawn from the shots whose release GS-VIS-08 already marks.'
+    strata:
+      pbp_event_type: {made_field_goal: 0.174, missed_field_goal: 0.211, free_throw: 0.127, rebound: 0.247, foul: 0.12, turnover: 0.074, timeout: 0.047}
+      game: {G01: 0.334, G02: 0.333, G03: 0.333}
+      bug_at_event: {bug_read_within_2_s: 0.8, bug_hidden: 0.2}
+      bug_field: {score: 0.553, game_clock_stop: 0.109, shot_clock_reset: 0.109, team_fouls: 0.1145, timeouts: 0.1145}
+    sampling: >-
+      Play-by-play events: a simple random sample of the timed rows of each core game, 186 per game, in the natural
+      shares of the event types (medians of 35 pool games; the sampler uses the counts of the game). Substitution
+      rows are left to GS-STA-08, steals and blocks ride on their turnover and shot. About one event in five falls
+      where the bug is hidden, as in play. Score lag: every made field goal of the four timing games. Other fields:
+      a random 10 to 11 events per field and game; the clock-stop and team-foul events are drawn among the fouls
+      already marked, so their whistle onset exists. Shot clock at the shot: 65 of the shots of GS-VIS-08 on which
+      the slot is lit. Clock discontinuities: every candidate of the four games, or a random 59 if there are more.
+    exclusions: ['substitution rows (GS-STA-08)', 'events that are not on the live main camera: kept as items, counted per type, not marked', 'events seen only in a replay (his rule 5)', 'bug fields a broadcast does not show (5 of 33 games show no team-foul text): the field is reported as absent for that game', 'the hold game G04']
+    pre_label:
+      allowed: true
+      by: 'machine readings only: the clock map places the clip of a play-by-play row; a pixel difference on the digit box proposes the bug-change frame; the 1 fps reading proposes the shot-clock value'
+      why: 'a bug-change frame is a property of the picture, checked by one look at a zoomed strip. An event frame is a judgement, and a proposed frame would pull his mark'
+      pilot: 'bug-change frames: 10 makes of one game, found by pixel difference to 1 frame (results/w3_intake/made_basket_lag.md). Ten are below the 30 the policy asks: the first 30 are shown without the proposal. Shot-clock readings: ticks consistent on 99.83 % of read seconds (results/live_state_test/measured_sensors.json)'
+      condition: 'no event frame is ever pre-filled. The bug-change proposal opens after 30 blind items with 0.90 within 1 frame of his'
+      never: ['a play-by-play clock or wall clock as the time of an event', 'an event time from the system under test']
+      checks: [CC-05, CC-09, CC-12]
+    labeller: owner
+    second_labeller_share: {value: 0.113, unit: share, why: 'two label types, each re-shown blind on 60 items: event frames and bug-change frames (120 of 1,058)', evidence: 'calc: core quality_control.reshow.min_items 60, twice'}
+    seconds_per_label: {value: 7.75, unit: s per label, why: 'mean over the work items below', evidence: 'calc: 8,203 s over 1,058 labels; the single rates are assumed until the first 30 items of each kind are timed'}
+    work:
+      - {name: new event marks, items: 361, what: 'watch 4 s, step to the frame, one key. 197 of the 558 events need no mark', seconds: {value: 12.0, unit: s, why: 'one stepped mark', evidence: 'assumed: his median gap between turnover saves is 13.6 s (measured) and a turnover needs a class, not a frame'}}
+      - {name: score-change frames, items: 208, what: 'confirm the proposed frame on a zoomed strip, in the same sitting as the make mark', seconds: {value: 5.0, unit: s, why: 'one look and one key on a clip that is already open', evidence: 'assumed: below the 6 s of a prefilled clock item of GS-STA-01'}}
+      - {name: clock-stop frames, items: 41, what: 'confirm the frame the clock stops; the whistle is already marked', seconds: {value: 6.0, unit: s, why: 'a confirm on a prefilled item', evidence: 'assumed: as the prefilled items of GS-STA-01'}}
+      - {name: shot-clock reset frames, items: 41, what: 'confirm the slot frame; mark the causing event where no set holds it', seconds: {value: 12.0, unit: s, why: 'a confirm and, on about half of the items, one stepped mark', evidence: 'assumed: 6 s + 0.5 x 12 s'}}
+      - {name: team-foul count frames, items: 43, what: 'confirm the frame the count changes', seconds: {value: 6.0, unit: s, why: 'a confirm on a prefilled item', evidence: 'assumed: as the prefilled items of GS-STA-01'}}
+      - {name: timeout count frames, items: 43, what: 'confirm the frame the count changes; mark the whistle on the 17 timeouts the event sample does not hold', seconds: {value: 10.0, unit: s, why: 'a confirm and a mark on four items in ten', evidence: 'assumed: 6 s + 0.4 x 10 s'}}
+      - {name: shot clock at the shot, items: 65, what: 'confirm the reading and its two tick frames', seconds: {value: 8.0, unit: s, why: 'the visible instant of GS-STA-01', evidence: 'assumed: GS-STA-01 work item visible instants'}}
+      - {name: clock discontinuities, items: 59, what: 'look at both sides of the cut, key the kind, confirm the two readings', seconds: {value: 15.0, unit: s, why: 'two looks and one class', evidence: 'assumed: his dead-ball turnover class took 12.4 s (median, measured)'}}
+    hours: 2.28
+    hours_split: {gate_parts: 1.89, other_parts: 0.39, note: 'other = shot clock at the shot (R-PS-11) and clock discontinuities (R-VI-02), which G5 does not read'}
+    agreement:
+      kind: time
+      statistic: 'share of re-shown event frames within 2 frames of the first mark; the share within 1 frame beside it'
+      threshold: 0.95
+      also:
+        - {kind: reading, statistic: 'share of re-shown bug-change frames and shot-clock readings that are the same (a frame to +-1)', threshold: 0.995}
+        - {kind: class, statistic: 'Cohen''s kappa of the discontinuity kind', threshold: 0.8}
+    consistency_checks: [CC-05, CC-06, CC-09, CC-10, CC-12]
+    existing: {v0: 'no hand label. Ten score lags were measured by the session on one game (W3 intake); the machine alignment of play-by-play to video exists for 34 recordings', reusable: 'the clock maps and the alignment, to place clips; the ten measured lags as the pilot of the pixel-difference proposal'}
+    training_use: never
+    unlocks: ['G5 sync (R-SY-02)', 'lag-corrected state times (R-SY-14) and the window parameters of the live-state pack (make_confirm_window_s, the team-foul window)', 'the timing gold every latency figure cites (R-VA-10, live-state ACC-LS-L1)', 'the cut map of the intake report (R-VI-02)']
+    notes:
+      - 'Order 14 comes after make frames (13) and ball event times (12) on purpose: 197 of the 558 event frames already exist when this set starts.'
+      - 'Three games or four: the play-by-play part and the shot-clock part sit on the core games. The lag and cut parts use the four timing games; on three games the score lag has 156 makes and reads its gate at a tolerance of 0.055.'
+      - 'A clock stop is seen to the frame only while tenths show (last minute of a half). Elsewhere the stop is known to the tick, so the clock-stop lag is reported in two groups.'
+      - 'The clock-start lag costs no label: GS-STA-01 marks the touch and the first digit change of 188 starts.'
+      - 'The team-foul and timeout counters are checks on the play-by-play, which is the record for both. Their lag is labelled because R-SY-14 names them and each costs a 6 s confirm.'
+      - 'R-VI-02 names "both pilot games". One of them is the hold game; the cut check runs on the four timing games. Full broadcasts may hold no cut at all: then the part is empty for that game and the report says so.'
+      - 'If a 60-frame re-show finds more than 3 event frames beyond 2 frames, the anchor rule of that event type is tightened in the guide before more are marked.'
+
+  make_frames:
+    id: GS-STA-03
+    name: Make frames
+    gate: G5
+    unit: event
+    order: 12
+    serves: [R-MB-01, R-MB-04, 'live_state:ACC-LS-G2', 'live_state:cv_event_delay']
+    what: >-
+      One label is the make frame of one made basket: the first frame on which the centre of the ball is below the
+      ring plane, found by stepping frames on a zoomed view of the rim, good to 1 frame. With it he keys what could be
+      seen: the ball through the net, the net moving, both or neither, and whether the make was shown live on the
+      main camera. That a basket was made, by whom and for how many points is the play-by-play; nobody labels it.
+      Every made field goal of the four timing games is marked, and a sample of made free throws.
+    truth_is: 'The frame, not the fact. The fact of a make and its points are the official record.'
+    measured_facts:
+      - 'Made field goals per game: median 52, range 35 to 68; 55 % jump shots, 31 % layups, 11 % dunks, 3 % tips; 32 % are threes. Made free throws: median 28 (private play-by-play of 35 pool games, read 2 Dec 2026).'
+      - 'First ten makes of one game: all ten shown live on the main camera with rim and net in view; the ball is blurred for 1 to 2 frames as it passes the ring; on two dunks the arm hides it for 1 to 2 frames (results/w3_intake/made_basket_lag.md).'
+      - 'The bug shows a made field goal inside 12 s of the play-by-play clock second for 97.2 % of 1,375 makes (results/live_state_test/measured_sensors.json). That is a bug-to-scorer figure; no make frame has been marked by the owner yet.'
+    schema:
+      fields:
+        game_code: {type: code, values: 'G01-G03 and the source-tier replay'}
+        pbp_row: {type: int, note: 'order index of the scoring row; private'}
+        period: {type: int, range: [0, 9], source: {file: config/state_machine.yaml, path: dimensions.period.range}}
+        make_frame: {type: int, unit: frame, note: 'first frame with the ball centre below the ring plane; +-1 frame'}
+        basket_kind: {type: class, values: [field_goal, free_throw], note: 'from the play-by-play'}
+        points: {type: int, note: 'from the play-by-play; not labelled'}
+        visibility: {type: class, proposed_enum: make_visibility, values: [live_on_main_camera, live_on_other_shot, replay_only, not_shown]}
+        cue_seen: {type: class, proposed_enum: make_cue, values: [ball_through_net, net_motion, both, neither]}
+        camera_shot_type: {type: enum, enum: {all_of: {file: config/state_machine.yaml, path: dimensions.camera_shot_type.values}}}
+        try_state_before: {type: enum, enum: {values: [in_flight, ring_contact], source: {file: config/state_machine.yaml, path: dimensions.try_in_flight.values}}, note: 'whether the ball touched the ring before it went through'}
+        fps: {type: number, unit: frames per second, note: 'stored per file; the tolerance of 2 frames is 0.067 s at 30 and at 29.97 (K07)'}
+        labeller: {type: enum, enum: {pack_enum: label_source}}
+        confirmed_by: {type: text}
+        status: {type: enum, enum: {pack_enum: label_status}}
+        inclusion_probability: {type: share, note: '1 for field goals (census)'}
+    statistic:
+      cluster_unit: 'the made basket; two makes of one possession do not occur for field goals'
+      icc: {param: icc_same_possession, value: 0.2, unit: correlation, why: 'would apply to two free throws of one trip; the sample takes one per trip', evidence: 'assumed: core statistics.params.icc_same_possession'}
+      cluster_size: 1
+      design_effect: 1.0
+      tests:
+        - name: make frame within 2 frames
+          serves: [R-MB-04]
+          computes: 'share of made field goals whose system make frame is within 2 frames of the hand frame, at the frame rate of the file; per make kind and per game beside it'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: field_goal_makes
+          result_reads: 'target 0.95, threshold 0.90: needs 188; the census of four games gives about 208'
+        - name: make frame within 1 frame (stretch)
+          serves: [R-MB-04]
+          computes: 'share within 1 frame against the stretch value 0.80, with its interval. The 2-or-3 agreement of the row is read against the play-by-play and needs no label'
+          decision_rule: reported
+          interval_method: wilson
+          part: field_goal_makes
+          result_reads: '208 makes give a share near 0.80 to +-5.4 points'
+        - name: makes found, by cue
+          serves: [R-MB-01]
+          computes: 'share of labelled makes the system holds as a confirmed or a vision-only make with a make frame, split by the cue he saw and by visibility. That every stored make carries its cues with frame and confidence is a count on system output'
+          decision_rule: reported
+          interval_method: wilson
+          part: field_goal_makes
+        - name: provisional makes confirmed or flagged
+          serves: ['live_state:ACC-LS-G2']
+          computes: 'labelled makes whose provisional make was neither confirmed by the bug inside make_confirm_window_s of the make frame nor flagged: 0 of n. The final score and the match of every score change are read against the box score and the play-by-play'
+          decision_rule: zero_gate
+          interval_method: exact
+          part: field_goal_makes
+          result_reads: '0 of 208 bounds the share of unhandled makes at 1.4 %'
+        - name: emit delay of a make
+          serves: ['live_state:cv_event_delay']
+          computes: 'emit time minus make frame: median and 95th percentile (they replace the assumed 0.5 s and 1.0 s); the longest time from release to make on the makes whose release GS-VIS-08 marks'
+          decision_rule: reported
+          interval_method: cluster_bootstrap
+          part: field_goal_makes
+        - name: free-throw make frames
+          serves: [R-MB-04]
+          computes: 'share of sampled made free throws whose make frame is within 2 frames; reported apart so that the easy case does not lift the field-goal number'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: free_throw_makes
+    n:
+      combine: sum
+      labels: 273
+      clusters: 4
+      per_stratum: {field_goal_makes: 'about 52 per timing game: 115 jump shots, 64 layups, 24 dunks, 5 tips in all', free_throw_makes: '16 per timing game, one per trip'}
+      parts:
+        - name: field_goal_makes
+          what: 'every made field goal of the four timing games'
+          basis: {fn: census, args: {count_per_cluster: 52, clusters: 4}}
+          basis_reads: 'the row asks all makes; a census has no sampling error inside the games'
+          labels: 208
+          clusters: 4
+        - name: free_throw_makes
+          what: 'made free throws, one per trip, drawn at random over the four timing games'
+          tier: class
+          basis: {fn: plan, args: {target: 0.95, tolerance: 0.1}}
+          labels: 65
+          clusters: 65
+      derived:
+        - {name: make frame gate, serves: [R-MB-04], basis: {fn: plan, args: {target: 0.95, tolerance: 0.05}}, needs: 188, available: '208 on four games; 156 on the three core games'}
+      named_n:
+        - named: 'all makes of game 1 and game 2'
+          source: R-MB-04 and K07
+          checks:
+            - {check: {fn: shows, args: {n: 104, cluster_size: 1, icc: 0.0, target: 0.95}}, expect: {half_width_at_target: 0.0441, tolerance_supported: 0.07}}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.95, tolerance: 0.05}}, expect: 188}
+            - {check: {fn: tolerance_supported, args: {n: 156, target: 0.95}}, expect: 0.055}
+            - {check: {fn: tolerance_supported, args: {n: 208, target: 0.95}}, expect: 0.047}
+            - {check: {fn: wilson_half_width, args: {p: 0.8, n: 208}}, expect: 0.0541}
+          verdict: 'Two games hold about 104 makes: a tolerance of 7 points. One of the two is the hold game. The census moves to the three core games and the other replay: 208 makes, tolerance 4.7 points. On the core games alone it is 156 and 5.5 points.'
+    strata:
+      game: {G01: 0.25, G02: 0.25, G03: 0.25, G17: 0.25}
+      make_kind: {jump_shot: 0.553, layup: 0.309, dunk: 0.113, tip: 0.025}
+      points: {two: 0.684, three: 0.316}
+      visibility: {live_on_main_camera: 0.9, other: 0.1}
+    sampling: >-
+      Field goals: a census. The play-by-play scoring rows are the list; the clock map places a clip of 3 s before
+      and 2 s after each. The strata are the natural shares (medians of the pool; the share shown live is assumed
+      until GS-VIS-11 exists) and are reported, not steered. A make that is not shown live keeps its item with the
+      visibility class and no frame. Free throws: one made free throw per trip, a random 65 of about 84 trips.
+    exclusions: ['a make frame read off a replay (his rule 5): the item keeps visibility replay_only and no frame', 'baskets waved off after a review: the label follows the final ruling (his rule 6)', 'the hold game G04']
+    pre_label:
+      allowed: true
+      by: 'session: cuts the clip from the scoring row and the clock map; nothing else'
+      why: 'the clip window is clerical. The make frame is the truth of a 2-frame test and K07 asks a hand label good to 1 frame: a proposed frame would pull it'
+      condition: 'no frame is pre-filled. A frame proposal opens only after a blind pilot of 30 makes with 0.90 within 1 frame of his'
+      never: ['a make frame from the detector under test', 'the bug score change as the make time (it trails by 1.5 to 2.6 s)']
+      checks: [CC-09, CC-10]
+    labeller: owner
+    second_labeller_share: {value: 0.22, unit: share, why: '60 makes are re-shown blind (60 of 273): the 2-frame agreement needs its own sample', evidence: 'calc: core quality_control.reshow.min_items 60'}
+    seconds_per_label: {value: 12.57, unit: s per label, why: 'mean over the two work items', evidence: 'calc: 3,432 s over 273 labels'}
+    work:
+      - {name: field-goal makes, items: 208, what: 'watch 4 s, step to the frame on the zoomed rim, two keys (cue, visibility)', seconds: {value: 14.0, unit: s, why: 'one stepped mark and two keys', evidence: 'assumed: the shot item of GS-VIS-08 is 13 s and his median gap between turnover saves is 13.6 s (measured). Timed on the first 30'}}
+      - {name: free-throw makes, items: 65, what: 'step to the frame; the camera does not move', seconds: {value: 8.0, unit: s, why: 'one stepped mark on a still shot', evidence: 'assumed: timed on the first 30'}}
+    hours: 0.95
+    hours_split: {gate_parts: 0.95, other_parts: 0.0, note: 'every part is read by G5 or by the live-state acceptance'}
+    agreement:
+      kind: time
+      statistic: 'share of re-shown make frames within 2 frames of the first mark; the share within 1 frame beside it, which must reach 0.90 for the label to be "itself +-1 frame"'
+      threshold: 0.95
+      also:
+        - {kind: class, statistic: 'Cohen''s kappa of the cue seen and of the visibility class', threshold: 0.8}
+    consistency_checks: [CC-09, CC-10, CC-11, CC-12]
+    existing: {v0: 'no owner label. The session measured ten make frames on one game (W3 intake)', reusable: 'the play-by-play scoring rows as the list; the clock maps; the ten measured makes as a tool check, not as gold'}
+    training_use: never
+    unlocks: ['G5: make frame (R-MB-04, K07)', 'live-state ACC-LS-G2 on film and the measured make-confirm delay', 'the true time of every score change for the lag of GS-STA-02', 'release-to-make times with GS-VIS-08']
+    notes:
+      - 'One sitting with GS-STA-02: after the make mark he confirms the frame on which the score changes on the bug. That frame is counted there.'
+      - 'A missed shot that the system calls a make is caught without a label: the play-by-play has no scoring row for it.'
+      - 'Dunks and tips are 14 % of makes and the hard cases (the hand hides the ball). They are 29 of 208: reported with an interval of about +-13 points, never gated.'
+      - 'K07 was written at 29.97 fps. The core files are exactly 30 fps; the tolerance is counted in frames of the file, and both rates are in the sample.'
+      - 'Free throws are a sample because they are easy and many (28 made per game). They are reported apart.'
+
+  # ------------------------------------------------------------------------------------------------------------- G6
+  control_state:
+    id: GS-STA-04
+    name: Ball-control state, possessions and frontcourt status
+    gate: G6
+    unit: interval
+    order: 14
+    serves: [R-MD-02, R-MD-03, R-MD-26, R-CG-06, R-SR-18, R-SR-19, R-SY-04, R-SY-11]
+    what: >-
+      R-MD-02 asks the ball-control state on every frame. Nobody labels 400,000 frames, and inside one possession
+      the frames stand or fall together. Truth is a list of CHANGES: the frame on which the state changes and the new
+      state (one of six: one team's ball, the other team's ball, contested, in flight, inbound pending, dead).
+      Between two changes every frame is known. 113 possessions of the core games are labelled in full this way,
+      about five changes each. Four smaller parts ride on the same clips or on a still: the attributes of an inbound
+      (side, court half, team), the frame a team gains frontcourt status with the clause that gave it, the basket a
+      team attacks in a half, and the closely-guarded count of a hold.
+    truth_is: 'Team control by the rules (4-9): it lasts through a pass and ends with a try, a loose ball or a dead ball. "In flight" is a try in the air, not a pass. A change mark is good to 2 frames; the row allows 0.2 s (6 frames).'
+    measured_facts:
+      - 'Possessions per game: median 134, range 118 to 165, cut from the play-by-play on 33 games (4,456 in all). A possession with its dead time spans 33 to 35 s of in-period video, about 1,000 frames.'
+      - 'Per game: 20.5 offensive rebounds, 11.9 steals, 7.1 blocks, 22 turnovers, 36 fouls, 14 timeouts (private play-by-play of 35 pool games, read 2 Dec 2026). These are the possessions in which the ball is loose.'
+      - 'No control-state label exists. The possession cuts come from the play-by-play, not from video: they place clips and are never truth for a time.'
+    schema:
+      fields:
+        game_code: {type: code, values: 'G01-G03; any pool game for the basket attacked'}
+        possession_ref: {type: int, note: 'number of the play-by-play possession cut; private'}
+        period: {type: int, range: [0, 9], source: {file: config/state_machine.yaml, path: dimensions.period.range}}
+        change_frame: {type: int, unit: frame, note: 'first frame of the new state; +-2 frames'}
+        control_state: {type: enum, enum: {values: [msu_ball, opponent_ball, contested, in_flight, inbound_pending, dead], source: {file: schema/global_metadata.yaml, path: fields.ball_control_state.values}}, note: 'stored as home / away once the platform change is adopted'}
+        team_control: {type: enum, enum: {values: [home, away, none], source: {file: config/state_machine.yaml, path: dimensions.team_control.values}}}
+        ball_status: {type: enum, enum: {values: [live, dead], source: {file: config/state_machine.yaml, path: dimensions.ball_status.values}}}
+        try_in_flight: {type: enum, enum: {all_of: {file: config/state_machine.yaml, path: dimensions.try_in_flight.values}}}
+        transition_type: {type: enum, enum: {all_of: {file: config/state_machine.yaml, path: transitions}}, note: 'derived by the session from the states before and after and the play-by-play row; he sees it only when two types fit'}
+        restart_pending: {type: enum, enum: {all_of: {file: config/state_machine.yaml, path: dimensions.restart_pending.values}}}
+        inbound_side: {type: enum, enum: {values: [sideline, baseline], source: {file: schema/global_metadata.yaml, path: fields.inbound_side.values}}}
+        inbound_half: {type: class, values: [frontcourt, backcourt], note: 'R-MD-03; no config file holds the two values'}
+        inbound_team: {type: enum, enum: {values: [home, away], source: {file: config/state_machine.yaml, path: dimensions.team_control.values}}}
+        tempo_class: {type: enum, enum: {values: [S4a, S4b, S4c], source: {file: config/state_machine.yaml, path: dimensions.flow_state.values}}, note: 'primary transition, early offense, half court: one key per possession'}
+        possession_kind: {type: class, proposed_enum: possession_kind, values: [plain, scramble], note: 'scramble = the play-by-play shows an offensive rebound, a steal, a block or a held ball'}
+        control_start_frame: {type: int, unit: frame, note: 'crossing part: first frame of team control in the backcourt'}
+        frontcourt_frame: {type: int, unit: frame, note: 'crossing part: first frame with frontcourt status'}
+        frontcourt_clause: {type: enum, enum: {all_of: {file: config/vocab/actions_extra.yaml, path: state_tags.frontcourt_basis.values}}}
+        backcourt_count_s: {type: float, unit: s, note: 'derived: frontcourt frame minus control-start frame over the frame rate'}
+        basket_attacked_home: {type: enum, enum: {values: [left, right], source: {file: config/state_machine.yaml, path: dimensions.basket_attacked_home.values}}, note: 'one label per game and half, as seen on the main camera'}
+        hold_start_frame: {type: int, unit: frame, note: 'closely-guarded part: the holder stops his dribble or catches, with a defender within 1.83 m'}
+        hold_end_frame: {type: int, unit: frame, note: 'pass, shot, dribble, or the defender leaves'}
+        labeller: {type: enum, enum: {pack_enum: label_source}}
+        confirmed_by: {type: text}
+        status: {type: enum, enum: {pack_enum: label_status}}
+        inclusion_probability: {type: share}
+    statistic:
+      cluster_unit: 'possession: about five labelled changes each'
+      icc: {param: icc_same_possession, value: 0.2, unit: correlation, why: 'two changes of one possession share the tracking of that play', evidence: 'assumed: core statistics.params.icc_same_possession'}
+      cluster_size: 5
+      design_effect: 1.8
+      weighting:
+        dimension: possession_kind
+        why: 'Loose balls are where the control state is hard. Scramble possessions are 40 % of the sample and about 28 % of play, and the gate number is weighted back. That costs 6 % more labels.'
+        population: {plain: 0.72, scramble: 0.28}
+        evidence: 'measured: private play-by-play of 35 pool games - 20.5 offensive rebounds, 11.9 steals and 7.1 blocks per game over 134 possessions is 0.29 before overlaps; 0.28 is taken. The sampler replaces it by the count of each game before the draw'
+        design_effect: 1.06
+      tests:
+        - name: control state per frame
+          serves: [R-MD-02]
+          computes: 'share of the frames of the labelled possessions on which the system state equals the labelled state, weighted back to all possessions; each of the six states beside it'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: possession_intervals
+          result_reads: 'target 0.95, threshold 0.90. Frames of one possession count as about two independent ones (icc 0.5): 100 possessions are needed, 113 are labelled'
+        - name: state changes within 0.2 s
+          serves: [R-MD-02]
+          computes: 'share of labelled changes that the system holds with the same new state within 0.2 s; system changes with no labelled partner counted beside it'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: possession_intervals
+          result_reads: 'target 0.90, threshold 0.85: 561 changes in 113 possessions'
+        - name: possession table
+          serves: [R-SY-04]
+          computes: 'share of labelled possessions with the right tempo class (target 0.90); start and end of the possession within 0.2 s of the labelled changes. Start type and points are read against the play-by-play'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: possession_intervals
+          result_reads: 'tempo at the class tolerance needs 92 possessions; 113 exist'
+        - name: typed transitions
+          serves: [R-SY-11]
+          computes: 'share of labelled changes whose system transition has the type the label implies. Untyped and disallowed transitions and transitions inside a replay are counts on system output and need no label'
+          decision_rule: reported
+          interval_method: wilson
+          part: possession_intervals
+        - name: inbound attributes
+          serves: [R-MD-03]
+          computes: 'share of labelled inbounds with side, court half and inbounding team all right; each attribute beside it'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: inbounds
+        - name: frontcourt status time and clause
+          serves: [R-MD-26]
+          computes: 'share of labelled crossings whose status-change time is within 0.20 s; share with the right clause. The share of "uncertain" frames and the fit with play-by-play violations are counts on system output'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: crossings
+        - name: backcourt count
+          serves: [R-SR-18]
+          computes: 'share of the same possessions whose system count at the crossing is within 0.2 s of the hand count. That every 10-second violation of the play-by-play has a count of 10.0 s or more needs no label'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: crossings
+        - name: basket attacked
+          serves: [R-CG-06]
+          computes: 'halves on which the system has the wrong basket: 0 of n'
+          decision_rule: zero_gate
+          interval_method: exact
+          part: basket_attacked
+          result_reads: '0 of 59 bounds the error share at 5 %'
+        - name: closely-guarded count
+          serves: [R-SR-19]
+          computes: 'share of labelled holds whose system count is within 0.3 s of the hand count'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: closely_guarded_holds
+    n:
+      combine: sum
+      labels: 1082
+      clusters: 3
+      per_stratum: {possession_intervals: '38 possessions per core game: 23 plain and 15 scramble; about 187 changes per game', crossings: '63 per core game; about 80 of the 188 lie in fully labelled possessions', inbounds: '63 per core game; about 79 lie in fully labelled possessions and 109 are added', basket_attacked: 'two halves of 30 pool games (59 are needed, 60 are labelled)', closely_guarded_holds: '29 per core game'}
+      parts:
+        - name: possession_intervals
+          what: 'every change of control state inside 113 fully labelled possessions'
+          tier: gate
+          basis: {fn: plan, args: {target: 0.9, tolerance: 0.05, icc: 0.2, cluster_size: 5, weight_deff: 1.06}}
+          basis_reads: '294 effective changes, times 1.8 for five changes per possession, times 1.06 for the weighting'
+          labels: 561
+          clusters: 113
+        - name: crossings
+          what: 'possessions that begin in the backcourt: control-start frame, frontcourt frame, clause'
+          tier: gate
+          basis: {fn: plan, args: {target: 0.95, tolerance: 0.05}}
+          labels: 188
+          clusters: 188
+        - name: inbounds
+          what: 'inbound-pending intervals with side, court half and team'
+          tier: gate
+          basis: {fn: plan, args: {target: 0.95, tolerance: 0.05}}
+          labels: 188
+          clusters: 188
+        - name: basket_attacked
+          what: 'the basket the home team attacks, per game and half'
+          basis: {fn: zero_failure_plan, args: {target: 0.95}}
+          labels: 59
+          clusters: 59
+        - name: closely_guarded_holds
+          what: 'holds under a close defender in the frontcourt, with start and end frame'
+          tier: class
+          basis: {fn: plan, args: {target: 0.9, tolerance: 0.1}}
+          labels: 86
+          clusters: 86
+      derived:
+        - {name: frames of the labelled possessions, serves: [R-MD-02], basis: {fn: plan, args: {target: 0.95, tolerance: 0.05, icc: 0.5, cluster_size: 1000, weight_deff: 1.06}}, needs: 99740, available: '113 possessions of about 1,000 frames: 100 possessions are needed'}
+        - {name: tempo class, serves: [R-SY-04], basis: {fn: plan, args: {target: 0.9, tolerance: 0.1, weight_deff: 1.06}}, needs: 92, available: '113 possessions'}
+      named_n:
+        - named: 'every possession of the 3 games'
+          source: gold-v1 definition (live requirements, detection and tracking)
+          checks:
+            - {check: {fn: shows, args: {n: 2010, cluster_size: 5, icc: 0.2, target: 0.9}}, expect: {n_eff: 1116.7, tolerance_supported: 0.024}}
+            - {check: {fn: shows, args: {n: 402000, cluster_size: 1000, icc: 0.5, target: 0.95}}, expect: {n_eff: 803.2, tolerance_supported: 0.021}}
+          verdict: 'A census of about 402 possessions holds 2,010 changes. It would put the bound at 0.876 for changes and 0.929 for frames, against 0.85 and 0.90 from the sample, and cost 6.3 h against 1.8 h. The gate does not need it (OQ-S1). The census is kept where it is cheap: makes, whistles, turnovers.'
+        - named: '200 labelled backcourt-to-frontcourt crossings'
+          source: R-MD-26
+          checks:
+            - {check: {fn: shows, args: {n: 200, cluster_size: 1, icc: 0.0, target: 0.95}}, expect: {half_width_at_target: 0.0311, tolerance_supported: 0.05}}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.95, tolerance: 0.05}}, expect: 188}
+          verdict: 'About right. The plan asks 188, and the same items give the hand-timed backcourt count of R-SR-18, which names no number.'
+        - named: '100 % correct on gold games'
+          source: R-CG-06
+          checks:
+            - {check: {fn: shows, args: {n: 6, cluster_size: 1, icc: 0.0, target: 1.0}}, expect: {bound_if_zero_failures: 0.393}}
+            - {check: {fn: n_zero_failures, args: {target: 0.95}}, expect: 59}
+          verdict: 'Three games have six halves. Six right answers bound the error share at 39 %. 59 halves with none wrong bound it at 5 %; a half costs 5 s, so the halves of 30 pool games are labelled.'
+        - named: '100 labelled touches'
+          source: R-SR-19
+          checks:
+            - {check: {fn: shows, args: {n: 100, cluster_size: 1, icc: 0.0, target: 0.9}}, expect: {tolerance_supported: 0.084}}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.9, tolerance: 0.1}}, expect: 86}
+          verdict: '86 holds meet the class tolerance. The row means holds under a close defender, which are a small part of all touches and must be found by eye.'
+    strata:
+      possession_kind: {plain: 0.6, scramble: 0.4}
+      game: {G01: 0.334, G02: 0.333, G03: 0.333}
+      offense: {msu: 0.5, opponent: 0.5}
+      possession_length: {under_8_s: 0.2, from_8_s: 0.8}
+      inbound_place: {backcourt_end_line_after_score: 0.5, sideline: 0.3, frontcourt_baseline: 0.2}
+    sampling: >-
+      Full possessions: 38 per core game from the play-by-play cut, 23 plain and 15 scramble, half on each team's
+      offense, short possessions (under 8 s, the stand-in for transition before any tempo label exists) in their
+      natural share. The labelled span runs from the first frame of the possession to the first frame of the next,
+      so the dead ball and the inbound after it are inside. Crossings: 188 possessions that begin with control in the
+      backcourt, drawn at random; those already labelled in full come first. Inbounds: every inbound of the full
+      possessions, then a random draw of throw-in restarts until 188, in the natural shares of the three places.
+      Basket attacked: both halves of 30 pool games with a clock map, from one main-camera still each. Holds: every
+      closely-guarded hold he sees in the full possessions, then further half-court possessions in seeded order until
+      86. Zone or man and press or no press are not known before labelling; they are keyed in GS-TAC-08 and the
+      numbers are split by them afterwards.
+    exclusions: ['frames inside a replay or off the main camera: the state is carried through and the frames are left out of the per-frame number (CC-12)', 'possessions cut by a break in the recording', 'overtime and the intermission', 'the hold game G04']
+    pre_label:
+      allowed: true
+      by: 'session: the play-by-play gives the order of the states of a possession (rebound, make, foul, turnover) and the clock map places them to a few seconds; the transition type is derived afterwards'
+      why: 'the order of official events is the record, not a judgement. He sets every frame himself. A state the play-by-play cannot see (contested, loose ball) is never proposed'
+      condition: 'no frame and no contested or in-flight state is pre-filled. Frame proposals open only after a blind pilot of 30 possessions with 0.90 of the session''s changes within 0.2 s of his'
+      never: ['a control state from the tracker under test', 'the possession cut as the time of a change']
+      checks: [CC-07, CC-09, CC-10]
+    labeller: owner
+    second_labeller_share: {value: 0.139, unit: share, why: 'blind re-show of 12 full possessions (60 changes), 30 crossings, 30 inbounds and 30 holds: 150 of 1,082', evidence: 'calc: core quality_control.reshow.min_items 60 for the change marks; the three small types share the 5 % rule and are re-shown at 30 each'}
+    seconds_per_label: {value: 10.51, unit: s per label, why: 'mean over the work items below', evidence: 'calc: 11,367 s over 1,082 labels'}
+    work:
+      - {name: full possessions, items: 113, what: 'watch the possession once (about 20 s), set five change marks at 5 s each, key the tempo, key side, half and team of the inbound', seconds: {value: 56.0, unit: s, why: 'a 34 s span at 1.6 times its length', evidence: 'published: action spotting on full games took 1.2 times the game length (research C.5); change marks need a pause each, so 1.6 is assumed. Timed on the first 20 possessions'}}
+      - {name: crossings inside full possessions, items: 80, what: 'one more mark and the clause key', seconds: {value: 8.0, unit: s, why: 'the clip is open and the control start is marked', evidence: 'assumed: one stepped mark'}}
+      - {name: other crossings, items: 108, what: 'a clip from the possession start to 2 s after the centre line: two marks and the clause', seconds: {value: 14.0, unit: s, why: 'two marks at 0.2 s grain and one key', evidence: 'assumed: his median gap between turnover saves is 13.6 s (measured)'}}
+      - {name: added inbounds, items: 109, what: 'a still of the throw-in: three keys', seconds: {value: 8.0, unit: s, why: 'three keys on one still', evidence: 'assumed: timed on the first 30'}}
+      - {name: basket attacked, items: 59, what: 'one still per half, one key', seconds: {value: 5.0, unit: s, why: 'one key', evidence: 'assumed: a point click is 2.4 s (published); loading the still is the rest'}}
+      - {name: closely-guarded holds, items: 86, what: 'find the hold, two marks', seconds: {value: 20.0, unit: s, why: 'two marks and the judgement of the 1.83 m by eye', evidence: 'assumed: timed on the first 20'}}
+    hours: 3.16
+    hours_split: {gate_parts: 2.68, other_parts: 0.48, note: 'other = the closely-guarded holds (R-SR-19, a Should row of P2)'}
+    agreement:
+      kind: class
+      statistic: 'Cohen''s kappa of the state per frame on the re-shown possessions, with the confusion table of the six states'
+      threshold: 0.8
+      also:
+        - {kind: time, statistic: 'share of re-shown change, crossing and hold marks within 3 frames (0.1 s, half of what the rows allow)', threshold: 0.95}
+        - {kind: count, statistic: 'share of re-shown possessions with the same number of changes', threshold: 0.95}
+    consistency_checks: [CC-02, CC-07, CC-09, CC-10, CC-12]
+    existing: {v0: 'no hand label. 4,456 possession cuts on 33 games come from the play-by-play', reusable: 'the cuts as the sampling frame and as clip windows; the play-by-play order as the proposed order of states'}
+    training_use: never
+    unlocks: ['G6: control state and basket attacked', 'frontcourt status and the backcourt count (R-MD-26, R-SR-18)', 'the throw-in list that GS-STA-07 builds on', 'possession and chance truth for every per-possession row of the tactics sets']
+    notes:
+      - 'Per state the set can only report: contested and in-flight intervals are short, a few per cent of the frames.'
+      - 'The row allows 0.2 s for a change, so a change mark need not be frame-exact. Marks are set to 2 frames anyway because the same frames feed the transition times of R-SY-11.'
+      - 'Why crossings and inbounds get their own draw: 113 possessions hold only about 80 of each, and both rows are at 95 %.'
+      - 'The 59 halves come from games outside the coded ones. Only that one label per half is gold there (core change request).'
+      - 'A hold "within 1.83 m" is judged by eye here. The distance itself comes from tracking and floor mapping (GS-VIS-09), not from this label.'
+      - 'If the first 20 possessions take 80 s instead of 56 s, the full possessions cost 2.5 h instead of 1.8 h; the count stays.'
+
+  # ------------------------------------------------------------------------------------------------------------- G7
+  whistles_audio:
+    id: GS-STA-05
+    name: Whistles, call latency and audio events
+    gate: G7
+    unit: event
+    order: 15
+    serves: [R-RF-01, R-RF-19, R-AU-01, R-AU-04, R-AU-05, R-AU-06]
+    what: >-
+      One label is the onset of one referee whistle, marked on a sound picture (spectrogram) of a dead-ball window
+      with the sound playing, good to 0.03 s. A dead-ball window runs from 3 s before the game clock stops to the
+      moment it starts again. Every window of the four timing games is looked at, so the list of whistles is complete
+      inside them: that is what recall and precision need. The same look gives horn onsets with their kind and a flag
+      for arena music. Three smaller parts: the contact frame and the signal frame of 86 calls (whistle latency),
+      125 single seconds keyed for crowd reaction, and 58 short commentary utterances typed out by hand.
+    truth_is: 'A referee whistle makes the ball dead. So every whistle lies in a window in which the clock is stopped or about to stop, and a detection while the clock runs on is false without any label.'
+    measured_facts:
+      - 'Clock stops per game are not counted yet: about 100 is assumed, the figure GS-STA-01 uses. The clock stands on 41.1 % of consecutive second pairs (results/live_state_test/measured_sensors.json). The play-by-play shows a median of 70 dead-ball instants per game, range 53 to 92 (private play-by-play of 35 pool games, read 2 Dec 2026). The sampler counts the stopped stretches of each clock map before the work starts.'
+      - 'Whistles per game are not counted anywhere. 70 is assumed: 36 fouls, 10 dead-ball turnovers, about 15 balls out of bounds with no play-by-play row, held balls and whistled timeouts.'
+      - 'Substitution windows per game: median 35; each normally has a horn. With period ends and shot-clock horns about 45 horns per game are assumed.'
+      - 'Not checked: that every recording has a sound track. The header read of 2 Dec stored the picture stream only.'
+    schema:
+      fields:
+        game_code: {type: code, values: 'G01-G03 and the source-tier replay'}
+        window_ref: {type: int, note: 'number of the dead-ball window in the clock map; private'}
+        onset_s: {type: float, unit: s, note: 'video time of the onset, to 0.01 s'}
+        sound_kind: {type: class, proposed_enum: sound_kind, values: [referee_whistle, horn, crowd_whistle, other]}
+        whistle_reason: {type: class, proposed_enum: whistle_reason, values: [foul, violation, out_of_bounds, held_ball, timeout, administrative, other], note: 'keyed only when no play-by-play row explains the whistle'}
+        stoppage: {type: enum, enum: {all_of: {file: config/state_machine.yaml, path: dimensions.stoppage.values}}, note: 'from the play-by-play row where one exists'}
+        horn_kind: {type: class, proposed_enum: horn_kind, values: [period_end, shot_clock, substitution_or_timeout, other]}
+        music_playing: {type: bool, note: 'arena music or announcer during the window'}
+        contact_frame: {type: int, unit: frame, note: 'latency part: the frame of the contact or of the violation; +-1 frame'}
+        signal_frame: {type: int, unit: frame, note: 'latency part: first frame of the official''s signal'}
+        calling_official: {type: enum, enum: {values: [lead, trail, centre], source: {file: config/vocab/officials_mechanics.yaml, path: positions}}, note: 'latency part; empty when he is not in the picture'}
+        crowd_reaction: {type: class, proposed_enum: crowd_reaction, values: [reaction, no_reaction, cannot_tell]}
+        transcript: {type: text, note: 'commentary part: the words of one utterance of about 10 s'}
+        labeller: {type: enum, enum: {pack_enum: label_source}}
+        confirmed_by: {type: text}
+        status: {type: enum, enum: {pack_enum: label_status}}
+        inclusion_probability: {type: share, note: '1 for whistles, horns and windows (census)'}
+    statistic:
+      cluster_unit: 'the whistle (one item per event); for commentary the utterance of about 25 words'
+      icc: {param: icc_same_possession, value: 0.2, unit: correlation, why: 'two words of one utterance share the speaker and the noise of that moment; two whistles of one dead ball are rare', evidence: 'assumed: core statistics.params.icc_same_possession, used for the words of an utterance until the first batch is scored'}
+      cluster_size: 1
+      design_effect: 1.0
+      tests:
+        - name: whistle recall
+          serves: [R-RF-01]
+          computes: 'share of labelled whistles with a system whistle within 0.5 s; per reason and per game beside it'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: whistles
+          result_reads: 'target 0.95, threshold 0.90: needs 188 whistles, about 280 exist'
+        - name: whistle precision
+          serves: [R-RF-01]
+          computes: 'share of system whistles on the four games that match a labelled whistle. A system whistle while the clock runs on, outside every window, counts as false'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: whistles
+          result_reads: 'target 0.90, threshold 0.85: needs 294 system whistles; a system near its targets gives about 296'
+        - name: whistle onset
+          serves: [R-RF-01]
+          computes: 'share of matched whistles whose onset is within 0.1 s of the label'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: whistles
+          result_reads: 'target 0.90: 280 whistles support the gate tolerance of 0.05 exactly'
+        - name: whistle latency
+          serves: [R-RF-19]
+          computes: 'share of labelled calls whose stored latency (contact to whistle, contact to signal) is within 0.1 s of the hand value; the latency distribution per game and per calling official'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: call_latency
+          result_reads: 'the row gives no share; 0.90 is read, as for the onset of R-RF-01'
+        - name: horns
+          serves: [R-AU-05]
+          computes: 'share of labelled horns found with the onset within 0.10 s; share with the right kind'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: horns
+          result_reads: 'target 0.90 at the class tolerance needs 86; about 180 exist'
+        - name: arena music flag
+          serves: [R-AU-04]
+          computes: 'recall over the windows he flagged and precision over the windows the system flagged'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: music_flags
+          result_reads: 'target 0.90 at the class tolerance needs 86 flagged windows on each side'
+        - name: crowd reaction seconds
+          serves: [R-AU-06]
+          computes: 'share of labelled seconds on which the stored reaction flag equals the label, per stratum'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: crowd_seconds
+        - name: commentary word errors
+          serves: [R-AU-01]
+          computes: 'word error rate against the hand transcript, per source; it passes as a share: word accuracy 0.80 or more'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: commentary_words
+    n:
+      combine: sum
+      labels: 2521
+      clusters: 4
+      per_stratum: {whistles: 'about 70 per timing game', horns: 'about 45 per timing game', music_flags: 'about 100 windows per timing game', call_latency: '29 calls per core game', crowd_seconds: '63 after a home score or block, 37 other live seconds, 25 dead-ball seconds', commentary_words: '29 utterances of about 25 words per source (conference replay stream, tournament replay)'}
+      parts:
+        - name: whistles
+          what: 'every referee whistle inside the dead-ball windows of the four timing games'
+          basis: {fn: census, args: {count_per_cluster: 70, clusters: 4}}
+          basis_reads: 'recall and precision need the complete list inside the windows; the count per game is assumed and replaced by the count found'
+          labels: 280
+          clusters: 4
+        - name: horns
+          what: 'every horn inside the same windows, with its kind'
+          basis: {fn: census, args: {count_per_cluster: 45, clusters: 4}}
+          labels: 180
+          clusters: 4
+        - name: music_flags
+          what: 'one flag per dead-ball window: arena music or announcer playing'
+          basis: {fn: census, args: {count_per_cluster: 100, clusters: 4}}
+          labels: 400
+          clusters: 4
+        - name: call_latency
+          what: 'calls with a visible contact or violation: contact frame, signal frame, calling official'
+          tier: class
+          basis: {fn: plan, args: {target: 0.9, tolerance: 0.1}}
+          labels: 86
+          clusters: 86
+        - name: crowd_seconds
+          what: 'single seconds keyed for crowd reaction after listening to 5 s around them'
+          tier: class
+          basis: {fn: plan, args: {target: 0.8, tolerance: 0.1}}
+          labels: 125
+          clusters: 125
+        - name: commentary_words
+          what: 'words of hand-typed utterances, 29 utterances per source'
+          tier: class
+          basis: {fn: plan, args: {target: 0.8, tolerance: 0.1, icc: 0.2, cluster_size: 25, strata: 2}}
+          basis_reads: '125 effective words per source, times 5.8 because the words of one utterance stand or fall together'
+          labels: 1450
+          clusters: 58
+      derived:
+        - {name: whistle recall, serves: [R-RF-01], basis: {fn: plan, args: {target: 0.95, tolerance: 0.05}}, needs: 188, available: 'about 280 whistles; about 210 on the three core games'}
+        - {name: whistle precision and onset, serves: [R-RF-01], basis: {fn: plan, args: {target: 0.9, tolerance: 0.05}}, needs: 294, available: 'about 280 whistles and 296 system whistles; G05 is added if the four games hold fewer than 294'}
+        - {name: horns, serves: [R-AU-05], basis: {fn: plan, args: {target: 0.9, tolerance: 0.1}}, needs: 86, available: 'about 180 horns'}
+        - {name: music flag, serves: [R-AU-04], basis: {fn: plan, args: {target: 0.9, tolerance: 0.1}}, needs: 86, available: '400 windows; the flagged share is not known and is assumed above one in four'}
+      named_n:
+        - named: 'hand labels of whistle onsets (no number)'
+          source: R-RF-01
+          checks:
+            - {check: {fn: n_for_lower_bound, args: {target: 0.95, tolerance: 0.05}}, expect: 188}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.9, tolerance: 0.05}}, expect: 294}
+            - {check: {fn: tolerance_supported, args: {n: 280, target: 0.9}}, expect: 0.05}
+            - {check: {fn: tolerance_supported, args: {n: 210, target: 0.9}}, expect: 0.061}
+          verdict: 'The 90 % rows (precision, onset) set the size: 294. Four games hold about 280, which supports the gate tolerance; three games hold about 210 and support 6 points.'
+        - named: '100 calls'
+          source: R-RF-19
+          checks:
+            - {check: {fn: shows, args: {n: 100, cluster_size: 1, icc: 0.0, target: 0.9}}, expect: {half_width_at_target: 0.0596, tolerance_supported: 0.084}}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.9, tolerance: 0.1}}, expect: 86}
+          verdict: 'About right: 86 calls at the class tolerance. Per crew and per game the set can only show a distribution (29 calls per game).'
+        - named: '200 labelled horns'
+          source: R-AU-05
+          checks:
+            - {check: {fn: shows, args: {n: 200, cluster_size: 1, icc: 0.0, target: 0.9}}, expect: {tolerance_supported: 0.063}}
+          verdict: 'The census of the four games gives about 180 at no extra search: 4 s per horn while the window is open.'
+        - named: '100 labelled dead-ball stretches'
+          source: R-AU-04
+          checks:
+            - {check: {fn: shows, args: {n: 100, cluster_size: 1, icc: 0.0, target: 0.9}}, expect: {tolerance_supported: 0.084}}
+          verdict: '100 stretches hold perhaps 30 with music: recall of the flag would rest on 30. All 400 windows are flagged for 2 s each.'
+        - named: '200 labelled seconds'
+          source: R-AU-06
+          checks:
+            - {check: {fn: shows, args: {n: 200, cluster_size: 1, icc: 0.0, target: 0.8}}, expect: {tolerance_supported: 0.078}}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.8, tolerance: 0.1}}, expect: 125}
+          verdict: '125 seconds at the class tolerance. Half are drawn after home scores and blocks, because random seconds are almost all "no reaction" and would test nothing.'
+        - named: 'a 10-minute sample per source'
+          source: R-AU-01
+          checks:
+            - {check: {fn: shows, args: {n: 1500, cluster_size: 25, icc: 0.2, target: 0.8}}, expect: {n_eff: 258.6, tolerance_supported: 0.067}}
+          verdict: 'Ten minutes are about 1,500 words: more than the class tolerance needs, and one stretch of one game. 29 utterances of 10 s per source, spread over the games, give the same answer for half the typing (OQ-S6).'
+    strata:
+      game: {G01: 0.25, G02: 0.25, G03: 0.25, G17: 0.25}
+      call_kind: {personal_foul_no_shots: 0.4, shooting_foul: 0.35, offensive_foul: 0.1, violation: 0.15}
+      crowd_second: {after_home_score_or_block: 0.5, other_live: 0.3, dead_ball: 0.2}
+      commentary_source: {conference_replay_stream: 0.5, tournament_replay: 0.5}
+    sampling: >-
+      Windows: every stretch of the clock map in which the game clock stands, from 3 s before the stop to the start,
+      plus 6 s each side of every dead-ball row of the play-by-play that falls where the bug is hidden. All of them
+      on the four timing games. Whistle marks made earlier in GS-STA-02 are shown as his own marks and stay. Calls:
+      29 per core game from the play-by-play fouls and violations, in the shares above, kept only if the contact is
+      seen on the main camera; an unseen one is replaced by the next of the draw and counted. Crowd seconds: 63
+      seconds 1 to 3 s after a home field goal or block, 37 random live seconds, 25 random dead-ball seconds; the
+      number is reported per stratum and is not weighted to all seconds. Commentary: 29 random 10 s utterances per
+      source, from different games.
+    exclusions: ['stretches removed from the recording (shortened breaks): nothing to hear', 'whistles heard only under a replay or a studio shot: marked, kept, and left out of the latency part', 'a whistle from the crowd: kept as sound kind crowd_whistle, it is a false target for the system', 'the hold game G04']
+    pre_label:
+      allowed: false
+      by: 'nobody. The session cuts the windows from the clock map and draws the sound picture; it proposes no onset'
+      why: 'recall is the row. A pre-filled list of whistles hides exactly the faint ones a detector misses'
+      pilot: 'none for whistles. The nearest measurement is the screens pilot: the session found 24 to 47 % of his tags in the first run and 82 % in the second, and a pre-filled list would have hidden the rest'
+      after: 'when he has finished a window, the session lists loud narrow-band sounds it finds outside his marks as "look again"; their count is reported'
+      checks: [CC-09, CC-11, CC-12]
+    labeller: owner
+    second_labeller_share: {value: 0.071, unit: share, why: 'blind re-show of 60 windows with their whistles, horns and flags and of 60 calls: 180 of 2,521 labels; the 1,450 words are not typed twice', evidence: 'calc: core quality_control.reshow.min_items 60 per label type, for onsets and for call frames'}
+    seconds_per_label: {value: 5.1, unit: s per label, why: 'mean over the work items below; low because 1,450 of the labels are single words', evidence: 'calc: 12,856 s over 2,521 labels'}
+    work:
+      - {name: dead-ball windows, items: 400, what: 'look at the sound picture of the window with the sound on', seconds: {value: 10.0, unit: s, why: 'a whistle is a bright narrow line near 4 kHz; most windows show one at a glance', evidence: 'assumed: timed on the first 50 windows'}}
+      - {name: new whistle marks, items: 155, what: 'click the onset; key the reason when no play-by-play row explains it. About 125 of the 280 were marked in GS-STA-02', seconds: {value: 4.0, unit: s, why: 'one click and at times one key', evidence: 'assumed: a point click is 2.4 s (published, research C.5)'}}
+      - {name: horn marks, items: 180, what: 'click the onset, key the kind', seconds: {value: 4.0, unit: s, why: 'one click and one key', evidence: 'assumed: as the whistle mark'}}
+      - {name: music flag, items: 400, what: 'one key per window', seconds: {value: 2.0, unit: s, why: 'one key on a window that is open', evidence: 'assumed: one key press'}}
+      - {name: call latency, items: 86, what: 'watch 6 s, step to the contact frame, step to the signal frame, key the official', seconds: {value: 26.0, unit: s, why: 'two stepped marks and one key', evidence: 'assumed: his first-pass turnover item took 27.5 s (measured)'}}
+      - {name: crowd seconds, items: 125, what: 'listen to 5 s, one key', seconds: {value: 8.0, unit: s, why: 'the listening sets the time', evidence: 'assumed: 5 s of sound and a key'}}
+      - {name: commentary utterances, items: 58, what: 'type 10 s of speech', seconds: {value: 60.0, unit: s, why: 'six times the length of the speech', evidence: 'assumed: hand transcription is usually put at four to six times real time; timed on the first 10'}}
+    hours: 3.57
+    hours_split: {gate_parts: 1.9, other_parts: 1.67, note: 'gate = windows, whistle marks and call latency. Other = horns, music, crowd and commentary (four Should rows of P2); the horn marks and the music key cost 0.42 h and are cheapest while the windows are open'}
+    agreement:
+      kind: time
+      statistic: 'share of re-shown whistle and horn onsets within 0.03 s of the first mark (one frame; a third of the 0.1 s the row allows); call frames within 2 frames'
+      threshold: 0.95
+      also:
+        - {kind: count, statistic: 'share of re-shown windows with the same number of whistles', threshold: 0.95}
+        - {kind: class, statistic: 'Cohen''s kappa of sound kind, horn kind and music flag', threshold: 0.8}
+    consistency_checks: [CC-09, CC-10, CC-11, CC-12]
+    existing: {v0: 'none', reusable: 'the clock maps (stopped stretches) and the play-by-play dead-ball rows as the window list; the whistle marks of GS-STA-02'}
+    training_use: never
+    unlocks: ['G7: whistle recall, precision and onset (R-RF-01)', 'whistle onsets as anchors of the clock map (the merged row R-MM-03)', 'the 86 call items that GS-STA-06 extends', 'the out-of-bounds plays that GS-STA-07 draws from (whistles with reason out_of_bounds)']
+    notes:
+      - 'The gold-v1 text asks every possession labelled for whistles. This set does that by dead-ball windows: every whistle of four games, about 1.3 h, instead of listening to 5 h of sound (OQ-S4).'
+      - 'Which foul a whistle belongs to, and on whom, is the play-by-play. The link itself (R-RF-02) needs no label.'
+      - 'A whistle that starts play (the ball handed to the thrower, substitutes beckoned) is a referee whistle too. It is marked and keyed administrative, so that the system is not charged a false alarm for it.'
+      - 'If a 60-window re-show finds a missed whistle in more than 3 windows, the window list is not complete enough for a 95 % recall row and every window is looked at twice.'
+      - 'Before the first window: check that every timing game has a sound track, and that the sound of the conference replay stream is the broadcast mix and not a silent or music-only feed.'
+
+  # ------------------------------------------------------------------------------------------- outside the gates (P1, P2)
+  officials_calls:
+    id: GS-STA-06
+    name: Officials, signals and calls
+    gate: P2
+    unit: event
+    order: 21
+    serves: [R-DT-12, R-RF-04, R-RF-05, R-RF-08, R-RF-11, R-RF-12, R-RF-14, R-RF-16, R-RF-17]
+    what: >-
+      The item is one call: a whistle with the official who made it, his signal and the foul or violation behind it.
+      125 calls of the core games are labelled; 86 of them come from GS-STA-05 with contact frame, signal frame and
+      calling official already set. Here he adds the contact mechanism, the signal code, whether contact is seen at
+      all, and whether the play lay in the caller's primary area. Around the calls sit five small parts: the role of
+      each official on 58 stills (lead, trail, centre) with a click on his feet, 106 rotations and post-foul
+      switches, 63 signals that are not calls (three-point attempt, timeout, held ball), 35 block or charge calls
+      with the defender's feet against the restricted-area arc, and the start of 125 visible counts.
+    truth_is: 'What is seen on the main camera. A mechanism or signal that cannot be seen is labelled unseen, never guessed. The foul itself and the player charged are the play-by-play.'
+    measured_facts:
+      - 'Fouls per game: median 36, range 21 to 55; technical fouls under one per game (private play-by-play of 35 pool games, read 2 Dec 2026).'
+      - 'The play-by-play of this feed writes "Foul on <player>" with no type: an offensive foul or a charge cannot be found from it. Block or charge calls must be found by looking at fouls.'
+      - 'The officials'' manual (roles, primary areas, rotation triggers) has not been obtained; config/vocab/officials_mechanics.yaml lists it as an open question.'
+      - 'The session was right on 17 of 41 screen types and 20 of 41 coverages in the blind pilot of 11 Nov: it proposes no class here.'
+    schema:
+      fields:
+        game_code: {type: code, values: 'G01-G03; G05-G07 and the source-tier replay for block or charge calls'}
+        call_ref: {type: int, note: 'the whistle of GS-STA-05 this call belongs to; private'}
+        call_kind: {type: class, proposed_enum: call_kind, values: [personal_foul_no_shots, shooting_foul, offensive_foul, violation]}
+        foul_class: {type: enum, enum: {all_of: {file: config/vocab/fouls.yaml, path: classes}}, note: 'from the play-by-play where it says so'}
+        contact_mechanism: {type: enum, enum: {all_of: {file: config/vocab/fouls.yaml, path: contact_mechanisms}}, note: 'R-RF-11: one of the 37, or unseen'}
+        violation: {type: enum, enum: {all_of: {file: config/vocab/violations_turnovers.yaml, path: violations}}}
+        signal_code: {type: enum, enum: {all_of: {file: config/vocab/signals.yaml, path: signals}}, note: 'R-RF-04 and R-RF-12: one of the 63 codes, or unseen'}
+        signal_frame: {type: int, unit: frame}
+        official_role: {type: enum, enum: {values: [lead, trail, centre], source: {file: config/vocab/officials_mechanics.yaml, path: positions}}}
+        official_feet: {type: two numbers, unit: pixel, note: 'a click between his feet; metres come from the landmarks of the same still'}
+        contact_point: {type: two numbers, unit: pixel, note: 'distance part: the floor point under the contact'}
+        in_primary_area: {type: bool, note: 'R-RF-16: by the manual chapter of the guide; the owner is the only labeller'}
+        contact_seen: {type: class, proposed_enum: contact_seen, values: [contact, no_contact, cannot_see], note: 'R-RF-14; private, never published (D22)'}
+        rotation_kind: {type: enum, enum: {all_of: {file: config/vocab/officials_mechanics.yaml, path: rotations_and_switches}}}
+        rotation_frame: {type: int, unit: frame, note: 'the lead starts across the lane, or the switch after a foul report begins'}
+        defender_feet: {type: class, proposed_enum: restricted_area_status, values: [inside, on_the_line, outside], note: 'block or charge part'}
+        defender_feet_points: {type: four numbers, unit: pixel, note: 'both feet at the contact frame'}
+        secondary_defender: {type: bool}
+        count_kind: {type: enum, enum: {all_of: {file: config/vocab/officials_mechanics.yaml, path: counts_officials_make}}}
+        count_start_frame: {type: int, unit: frame, note: 'first frame of the visible arm count'}
+        labeller: {type: enum, enum: {pack_enum: label_source}}
+        confirmed_by: {type: text}
+        status: {type: enum, enum: {pack_enum: label_status}}
+        inclusion_probability: {type: share}
+    statistic:
+      cluster_unit: 'the call; for roles the still with its three officials'
+      icc: {param: icc_same_frame, value: 0.2, unit: correlation, why: 'two labels of one still share the camera distance and the picture quality', evidence: 'assumed: core statistics.params.icc_same_frame'}
+      cluster_size: 1
+      design_effect: 1.0
+      tests:
+        - name: official roles and positions
+          serves: [R-DT-12]
+          computes: 'share of labelled officials with the right role; distance between the stored position and the clicked one where the still has landmarks (median with its interval, against 1.0 m)'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: role_frames
+          result_reads: 'target 0.90 at the class tolerance: 172 officials on 58 stills. All crews are three-person, so "by crew size" has one group'
+        - name: rotations and switches
+          serves: [R-DT-12]
+          computes: 'share of labelled rotations and post-foul switches that the system has within 1.0 s (target 0.85)'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: rotations
+        - name: contact mechanism
+          serves: [R-RF-11]
+          computes: 'share of labelled fouls whose stored mechanism equals the label; calls labelled unseen are counted apart. That every foul has a mechanism or unseen is a count on system output'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: calls
+        - name: calling official
+          serves: [R-RF-05]
+          computes: 'share of calls with the caller in the picture on which the stored caller equals the label (target 0.85)'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: calls
+          result_reads: 'needs 106 calls with the caller in view; 125 calls are labelled, so at most 19 may have him out of the picture'
+        - name: signals
+          serves: [R-RF-04, R-RF-12]
+          computes: 'share of labelled signals with the right code, pooled; the six groups of R-RF-04 (foul, travel, three-point attempt, timeout, jump ball, block or charge) beside it with their intervals. That every signal of the rule book has a code is a check on the vocabulary file'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: signals
+        - name: suspected flops
+          serves: [R-RF-14]
+          computes: 'agreement on "contact seen" between his first label and his blind re-show, and between him and the session''s blind label: Cohen''s kappa with its interval. Flop technicals of the play-by-play need no label'
+          decision_rule: reported
+          interval_method: wilson
+          part: contact_seen
+          result_reads: '100 shared items give kappa to +-0.14 at 85 % raw agreement'
+        - name: block or charge
+          serves: [R-RF-08]
+          computes: 'distance of the defender''s feet to the arc, system against clicked points: median with its interval, against 0.15 m; share with the right inside / on / outside class. This feed codes no charge, so "call equals play-by-play" cannot be run'
+          decision_rule: reported
+          interval_method: cluster_bootstrap
+          part: block_charge_calls
+        - name: caller distance and primary area
+          serves: [R-RF-16]
+          computes: 'distance from the caller to the contact point, system against clicked points, against 0.5 m (median with its interval, on 43 calls); share of calls with the right primary-area flag (target 0.80, on the 125 calls)'
+          decision_rule: reported
+          interval_method: cluster_bootstrap
+          part: official_distance
+        - name: count starts
+          serves: [R-RF-17]
+          computes: 'share of labelled counts whose stored start is within 0.3 s of the marked frame (target 0.80)'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: official_counts
+    n:
+      combine: sum
+      labels: 688
+      clusters: 7
+      per_stratum: {role_frames: 'about 20 stills per core game, three officials each', rotations: '53 rotations in live play and 53 switches after a foul report', calls: '42 per core game: 50 fouls without shots, 44 shooting fouls, 12 offensive fouls, 19 violations', signals: '62 are the signal of a call item; 63 more: 25 three-point signals, 19 violation signals, 19 timeout or held-ball signals', block_charge_calls: 'all that seven games hold, up to 35', official_counts: '63 throw-in counts, 50 backcourt counts, 12 closely-guarded counts'}
+      parts:
+        - name: role_frames
+          what: 'officials on stills of the shared list, each with role and a click on his feet'
+          tier: class
+          basis: {fn: plan, args: {target: 0.9, tolerance: 0.1, icc: 0.5, cluster_size: 3}}
+          icc_why: 'the three roles of one still are one arrangement: if the lead is wrong the trail is usually wrong too'
+          labels: 172
+          clusters: 58
+        - name: rotations
+          what: 'rotations in live play and switches after a foul report, with kind and start frame'
+          tier: class
+          basis: {fn: plan, args: {target: 0.85, tolerance: 0.1}}
+          labels: 106
+          clusters: 106
+        - name: calls
+          what: 'calls with mechanism, calling official, contact-seen key and primary-area flag'
+          tier: class
+          basis: {fn: plan, args: {target: 0.8, tolerance: 0.1}}
+          labels: 125
+          clusters: 125
+        - name: signals
+          what: 'signals with their code; 62 of them are the signal of a call item'
+          tier: class
+          basis: {fn: plan, args: {target: 0.8, tolerance: 0.1}}
+          labels: 125
+          clusters: 125
+        - name: block_charge_calls
+          what: 'block or charge calls with the defender''s feet clicked at the contact frame'
+          basis: {fn: mean_plan, args: {sd: 0.15, half_width: 0.05}}
+          basis_reads: 'a mean arc distance error known to 0.05 m if single errors scatter by 0.15 m'
+          labels: 35
+          clusters: 35
+        - name: official_counts
+          what: 'visible counts of an official with kind and start frame'
+          tier: class
+          basis: {fn: plan, args: {target: 0.8, tolerance: 0.1}}
+          labels: 125
+          clusters: 125
+        - name: official_distance
+          what: 'calls on which the caller''s feet and the contact point are clicked on a frame with landmarks'
+          inside: calls
+          basis: {fn: mean_plan, args: {sd: 0.5, half_width: 0.15}}
+          labels: 43
+          clusters: 43
+        - name: contact_seen
+          what: 'call items whose contact-seen key is labelled twice (re-show) and by the session blind'
+          inside: calls
+          basis: {fn: half_width_plan, args: {p: 0.85, half_width: 0.07}}
+          basis_reads: 'raw agreement known to 7 points, which is kappa to +-0.14'
+          labels: 100
+          clusters: 100
+      derived:
+        - {name: calling official, serves: [R-RF-05], basis: {fn: plan, args: {target: 0.85, tolerance: 0.1}}, needs: 106, available: '125 calls'}
+      named_n:
+        - named: '200 labelled seconds; 100 labelled rotations'
+          source: R-DT-12 and the merged row R-RF-15
+          checks:
+            - {check: {fn: shows, args: {n: 200, cluster_size: 3, icc: 0.5, target: 0.9}}, expect: {n_eff: 100.0, tolerance_supported: 0.084}}
+            - {check: {fn: shows, args: {n: 100, cluster_size: 1, icc: 0.0, target: 0.85}}, expect: {tolerance_supported: 0.102}}
+          verdict: '200 official-seconds on 67 stills count as 100 independent ones: a tolerance of 8.4 points. 172 on 58 stills meet the class tolerance. 100 rotations support 10.2 points; 106 are taken.'
+        - named: '300 labelled signals'
+          source: R-RF-04 and R-RF-12
+          checks:
+            - {check: {fn: shows, args: {n: 300, cluster_size: 1, icc: 0.0, target: 0.8}}, expect: {tolerance_supported: 0.062}}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.8, tolerance: 0.1}}, expect: 125}
+          verdict: '300 signals over 63 codes are under 5 per code and 50 per group: no code and no group can be scored either way. 125 give the pooled number at the class tolerance; groups are reported with their intervals.'
+        - named: '300 fouls; 200 labelled calls'
+          source: R-RF-11 and R-RF-05
+          checks:
+            - {check: {fn: shows, args: {n: 200, cluster_size: 1, icc: 0.0, target: 0.85}}, expect: {tolerance_supported: 0.069}}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.85, tolerance: 0.1}}, expect: 106}
+          verdict: 'The three core games hold about 110 fouls and 30 whistled violations. 125 call items are nearly all of them; 300 fouls would be eight games. Per mechanism (37 values) nothing can be shown.'
+        - named: '100 labelled calls with arc distance to 0.15 m'
+          source: R-RF-08
+          checks:
+            - {check: {fn: mean_plan, args: {sd: 0.15, half_width: 0.05}}, expect: {labels: 35}}
+          verdict: 'A block or charge call comes a few times a game and this feed does not code it. 100 would mean looking through the fouls of about 25 games. 35 are taken from seven games. The clicked truth itself is good to about 0.1 m, so a 0.15 m limit can be reported, not certified.'
+        - named: '100 calls; 100 labelled counts'
+          source: R-RF-16 and R-RF-17
+          checks:
+            - {check: {fn: mean_plan, args: {sd: 0.5, half_width: 0.15}}, expect: {labels: 43}}
+            - {check: {fn: shows, args: {n: 100, cluster_size: 1, icc: 0.0, target: 0.8}}, expect: {tolerance_supported: 0.106}}
+          verdict: 'Distance: 43 calls fix a mean error to 0.15 m. Counts: 100 support 10.6 points; 125 are taken.'
+        - named: 'kappa at or above 0.6 between labellers (no number)'
+          source: R-RF-14
+          checks:
+            - {check: {fn: kappa_half_width, args: {n: 100, observed_agreement: 0.85, chance_agreement: 0.5}}, expect: 0.14}
+          verdict: 'There is no second human labeller (OQ-GL-7). The figure is his self-agreement and his agreement with the session, on 100 call items, and the pack asks 0.75, not 0.6.'
+    strata:
+      game: {G01: 0.334, G02: 0.333, G03: 0.333}
+      call_kind: {personal_foul_no_shots: 0.4, shooting_foul: 0.35, offensive_foul: 0.1, violation: 0.15}
+      signal_group: {foul: 0.5, violation: 0.15, three_point: 0.2, timeout_or_held_ball: 0.15}
+      rotation_kind: {live_rotation: 0.5, foul_switch: 0.5}
+      count_kind: {throw_in: 0.5, backcourt: 0.4, closely_guarded: 0.1}
+    sampling: >-
+      Calls: the 86 calls of GS-STA-05 and 39 more from the same seeded draw of fouls and violations on the core
+      games. Signals: the signal of every second call item, plus 63 drawn from play-by-play three-point attempts,
+      violations, timeouts and held balls where the official is in the picture. Role stills: the first 58 frames of
+      the shared list of stills that carry landmarks. Rotations: the switch after 53 random fouls; 53 rotations in
+      live play, found by watching the lead through half-court possessions of GS-STA-04 in seeded order. Block or
+      charge: every foul of seven games is looked at (about 250); each one that is a block or charge call at the
+      restricted area is kept. Counts: from the throw-ins and backcourt possessions of GS-STA-04 in which the
+      counting official is in the picture.
+    exclusions: ['calls and signals seen only in a replay (his rule 5); he may watch the replay to decide a mechanism, the frames are marked on live footage', 'officials outside the picture: the role or caller stays empty and the item is counted', 'stills without six landmarks, for any distance', 'the hold game G04']
+    pre_label:
+      allowed: false
+      by: 'nobody for classes, frames and roles. The play-by-play gives the list of fouls and the player charged'
+      why: 'every field here is a class or a frame judged by eye, the kind of label on which the session was measured well below the 0.90 the policy asks'
+      pilot: 'screens pilot of 11 Nov: exact type right on 17 of 41, coverage on 20 of 41, and confidence did not predict correctness. No pilot exists for signals, mechanisms or roles'
+      after: 'the session labels every call item blind once the guide chapter exists; the pairs give the agreement figure of R-RF-14 and a "look again" list'
+      checks: [CC-10, CC-11, CC-12]
+    labeller: owner
+    second_labeller_share: {value: 0.145, unit: share, why: 'blind re-show of 100 call items (the kappa of R-RF-14 needs 100 shared items) on a set of 688 labels; they carry the mechanism, the signal and the caller as well', evidence: 'calc: core quality_control.agreement.params.shared_items_min 100'}
+    seconds_per_label: {value: 19.04, unit: s per label, why: 'mean over the work items below', evidence: 'calc: 13,101 s over 688 labels'}
+    work:
+      - {name: role stills, items: 58, what: 'click the feet of each official in view, key the role', seconds: {value: 15.0, unit: s, why: 'three clicks and three keys', evidence: 'assumed: a point click is 2.4 s, each further one 0.9 s (published); the role needs a look at the play'}}
+      - {name: rotations and switches, items: 106, what: 'find the move, mark its start, key the kind', seconds: {value: 30.0, unit: s, why: 'the search sets the time: a possession is watched for the lead', evidence: 'assumed: his first-pass turnover item took 27.5 s (measured)'}}
+      - {name: call items from the whistle set, items: 86, what: 'key the mechanism and the signal code; frames and caller exist', seconds: {value: 10.0, unit: s, why: 'two class keys from long lists', evidence: 'assumed: timed on the first 30'}}
+      - {name: new call items, items: 39, what: 'watch 8 s, key the caller, the mechanism and the signal code', seconds: {value: 24.0, unit: s, why: 'three keys after one viewing', evidence: 'assumed: near his 27.5 s per turnover item (measured)'}}
+      - {name: contact-seen key, items: 125, what: 'one key per call item', seconds: {value: 2.0, unit: s, why: 'one key on an open item', evidence: 'assumed: one key press'}}
+      - {name: primary-area flag, items: 125, what: 'one key per call item, by the chart of the guide', seconds: {value: 4.0, unit: s, why: 'a look at where the caller stands', evidence: 'assumed: timed on the first 30'}}
+      - {name: other signals, items: 63, what: 'find the official, mark the signal start, key the code', seconds: {value: 15.0, unit: s, why: 'one mark and one key', evidence: 'assumed: his median gap between turnover saves is 13.6 s (measured)'}}
+      - {name: looking through fouls for block or charge, items: 250, what: 'one look per foul clip', seconds: {value: 6.0, unit: s, why: 'a yes or no on a 4 s clip', evidence: 'assumed: timed on the first 50'}}
+      - {name: block or charge marks, items: 35, what: 'step to the contact frame, click both feet and six landmarks, three keys', seconds: {value: 45.0, unit: s, why: 'eight clicks and a stepped mark', evidence: 'assumed: 8 clicks at 0.9 to 2.4 s (published) and a 12 s stepped mark'}}
+      - {name: caller distance clicks, items: 43, what: 'click the caller''s feet, the contact point and six landmarks', seconds: {value: 20.0, unit: s, why: 'eight clicks', evidence: 'assumed: 8 clicks at 0.9 to 2.4 s (published)'}}
+      - {name: count starts, items: 125, what: 'find the official, mark the first swing of the arm, key the kind', seconds: {value: 13.0, unit: s, why: 'one mark and one key', evidence: 'assumed: his median gap between turnover saves is 13.6 s (measured)'}}
+    hours: 3.64
+    hours_split: {gate_parts: 0.0, other_parts: 3.64, note: 'no gate reads this set; it is not in the minimum schedule'}
+    agreement:
+      kind: class
+      statistic: 'Cohen''s kappa of mechanism, signal code, role and contact seen, each on the re-shown call items'
+      threshold: 0.75
+      also:
+        - {kind: identity, statistic: 'share of re-shown calls with the same calling official', threshold: 1.0}
+        - {kind: time, statistic: 'share of re-shown rotation and count-start marks within 0.3 s', threshold: 0.9}
+        - {kind: point, statistic: 'median distance between two clicks of one official''s feet, in metres on the floor', threshold: 0.1}
+    consistency_checks: [CC-03, CC-09, CC-10, CC-11, CC-12]
+    existing: {v0: 'none', reusable: 'the 86 call items of GS-STA-05; the landmarks of the shared stills; the play-by-play foul rows'}
+    training_use: never
+    unlocks: ['officials'' roles and rotations (R-DT-12, K24)', 'signal and mechanism rows of P2', 'the primary-area and distance inputs of the referee rows']
+    notes:
+      - 'Blocked until the officials'' manual is read into the guide: roles, primary areas and rotation triggers are defined there (OQ-S5). The calls part (mechanism, signal, caller) does not wait for it.'
+      - 'R-RF-16 asks a referee expert. Staff are excluded (OD-GL-4): the owner labels the primary-area flag by the chart, and the result is reported as his reading.'
+      - 'K24 asks roles at 1 Hz and at 10 Hz around whistles. The stills test the 1 Hz roles; the calling official of the 125 call items tests the role at the whistle.'
+      - 'Clicked distances are good to about 0.1 m on a still with six landmarks (GS-VIS-09). The 0.15 m of R-RF-08 is nearer to that than the one third the pack asks, so the row is reported, not passed.'
+      - 'Flop labels stay private and are never published (D22).'
+
+  restarts:
+    id: GS-STA-07
+    name: Restarts, free throws, throw-ins and out-of-bounds plays
+    gate: P1
+    unit: event
+    order: 20
+    serves: [R-DT-13, R-DT-14, R-DT-14b, R-DT-14c, R-DT-15, R-DT-19, R-ST-23, R-EV-15b, R-MM-06, R-BL-09]
+    what: >-
+      The item is one restart. For a free throw: who stands in which lane space and who leaves early, and for the
+      routine the frame the shooter gets the ball, the release frame and his dribbles. For a throw-in: who gets the
+      first pass, the frame the ball is at the thrower's disposal and the frame it leaves his hands, and for a
+      frontcourt throw-in the formation and the spot. For a ball out of bounds: who touched it last, on which frame,
+      why, and where it left the court. For a timeout: the set run and the defense shown on the next possession. For
+      the opening tip: the two jumpers. Which restart follows which event, and after which timeout, is the
+      play-by-play; side, court half and team of a throw-in are already in GS-STA-04.
+    truth_is: 'What is seen on the main camera at the restart. Players are named by jersey number against the play-by-play lineup.'
+    measured_facts:
+      - 'Per game: 38 free throws in 21 trips, 28 of them made; 14 timeouts, 38 % by a team and 62 % media; one opening tip (private play-by-play of 35 pool games, read 2 Dec 2026).'
+      - 'Balls out of bounds off the defense have no play-by-play row. They are found as whistles with reason out_of_bounds in GS-STA-05; about 15 to 20 per game are assumed.'
+      - 'The screens tool already tags every possession cut with its start (live, transition, baseline or sideline out of bounds): the list of frontcourt throw-ins exists for 33 games.'
+    schema:
+      fields:
+        game_code: {type: code, values: 'G01-G03; G05-G07 and the source-tier replay for after-timeout possessions, frontcourt throw-ins and out-of-bounds plays; any pool game for the opening tip'}
+        restart_method: {type: enum, enum: {all_of: {file: config/vocab/restarts.yaml, path: restart_methods}}, note: 'from the play-by-play order; not labelled'}
+        restart_pending: {type: enum, enum: {all_of: {file: config/state_machine.yaml, path: dimensions.restart_pending.values}}}
+        lane_spot: {type: class, proposed_enum: lane_spot, values: [shooter, low_left, low_right, mid_left, mid_right, high_left, high_right, behind_the_arc]}
+        player_number: {type: int, note: 'jersey number, checked against the lineup (CC-03)'}
+        leaves_early: {type: bool, note: 'free-throw part: leaks out before the ball meets the ring'}
+        receive_frame: {type: int, unit: frame, note: 'routine part: the shooter has the ball'}
+        release_frame: {type: int, unit: frame}
+        dribble_count: {type: int}
+        at_disposal_frame: {type: int, unit: frame, note: 'throw-in part: the official hands or bounces the ball to the thrower'}
+        throw_release_frame: {type: int, unit: frame}
+        first_touch_frame: {type: int, unit: frame, note: 'taken from GS-STA-01 (clock start) where it exists'}
+        first_pass_target: {type: int, note: 'jersey number'}
+        formation: {type: class, proposed_enum: throw_in_formation, values: [stack, box, line, diamond, other]}
+        designated_spot: {type: enum, enum: {all_of: {file: config/vocab/restarts.yaml, path: designated_spots}}}
+        oob_cause: {type: enum, enum: {all_of: {file: config/vocab/actions_extra.yaml, path: state_tags.oob_cause.values}}}
+        last_toucher: {type: int, note: 'jersey number and team'}
+        touch_frame: {type: int, unit: frame}
+        exit_point: {type: two numbers, unit: pixel, note: 'where the ball crossed the line, with six landmarks on the same frame'}
+        set_family: {type: text, note: 'after-timeout part: by the schema and guide chapter of GS-TAC-10'}
+        defense_shown: {type: text, note: 'after-timeout part: by the schema of GS-TAC-08'}
+        jumper_numbers: {type: two numbers, note: 'opening tip'}
+        labeller: {type: enum, enum: {pack_enum: label_source}}
+        confirmed_by: {type: text}
+        status: {type: enum, enum: {pack_enum: label_status}}
+        inclusion_probability: {type: share}
+    statistic:
+      cluster_unit: 'the restart; one free throw per trip'
+      icc: {param: icc_same_possession, value: 0.2, unit: correlation, why: 'would apply to two labels of one restart; the draw takes one item per restart', evidence: 'assumed: core statistics.params.icc_same_possession'}
+      cluster_size: 1
+      design_effect: 1.0
+      tests:
+        - name: free-throw lane occupants
+          serves: [R-DT-13]
+          computes: 'share of labelled free throws on which every lane space has the right player; who leaves early beside it'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: ft_formations
+        - name: free-throw routine
+          serves: [R-MM-06]
+          computes: 'share of labelled attempts whose routine time (ball received to release) is within 0.2 s; dribble count within 0 beside it'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: ft_routines
+          result_reads: 'the merged row R-PL-08 asks the same on 50 free throws'
+        - name: throw-ins found, with attributes
+          serves: [R-DT-14]
+          computes: 'share of labelled throw-ins that the system has; share with side, half and team (GS-STA-04), the after-timeout flag (play-by-play) and the first-pass target all right'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: throw_in_first_pass
+        - name: five-second throw-in count
+          serves: [R-DT-14b]
+          computes: 'share of labelled throw-ins whose stored count (ball at disposal to release) is within 0.5 s'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: throw_in_counts
+        - name: special-situation times
+          serves: [R-ST-23]
+          computes: 'share of the same throw-ins whose stored times (at disposal, first legal touch) are within 0.2 s; the last-60-s clock audit is read on GS-STA-01'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: throw_in_counts
+        - name: throw-in formation
+          serves: [R-DT-14c]
+          computes: 'share of labelled frontcourt throw-ins with the right formation (target 0.85)'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: frontcourt_throw_ins
+        - name: throw-in spot
+          serves: [R-DT-19]
+          computes: 'share of the same throw-ins after a foul or violation with the right designated spot (target 0.95)'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: frontcourt_throw_ins
+          result_reads: 'needs 65 at the class tolerance; about 70 of the 106 follow a foul or violation'
+        - name: after-timeout set and defense
+          serves: [R-EV-15b]
+          computes: 'share of labelled after-timeout possessions with the right set family, and with the right "defense changed" flag (target 0.85). Points on the possession are the play-by-play'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: after_timeout_possessions
+          result_reads: 'about 98 possessions support a tolerance of 0.107, just outside the 0.10 of the policy'
+        - name: jumpers
+          serves: [R-DT-15]
+          computes: 'share of opening tips with both jumpers right (target 0.95). The match of jump balls and held balls to the play-by-play needs no label'
+          decision_rule: share_gate
+          interval_method: exact
+          part: opening_tips
+          result_reads: '35 tips support a tolerance of 0.147: the row can fail on them, it cannot pass at the policy'
+        - name: out-of-bounds plays
+          serves: [R-BL-09]
+          computes: 'share of labelled plays with the right last toucher (target 0.90); cause and touch time beside it; exit point against the clicked point on 35 plays (median with its interval, against 0.30 m). The awarded team is the play-by-play'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: oob_plays
+    n:
+      combine: sum
+      labels: 627
+      clusters: 7
+      per_stratum: {ft_formations: 'one free throw of 65 of about 84 trips on the four timing games', ft_routines: '86 attempts on the same trips', throw_in_first_pass: '65 of the 188 inbounds of GS-STA-04', throw_in_counts: '86 throw-ins, first those whose first touch GS-STA-01 marks', frontcourt_throw_ins: '106: about 15 per game on seven games', after_timeout_possessions: 'every one of seven games, about 14 per game', opening_tips: 'one per game on 35 pool games', oob_plays: '86 from the whistle list of GS-STA-05, G05 added if short; 35 of them with the exit point'}
+      parts:
+        - name: ft_formations
+          what: 'free throws with the player in every lane space and who leaves early'
+          tier: class
+          basis: {fn: plan, args: {target: 0.95, tolerance: 0.1}}
+          labels: 65
+          clusters: 65
+        - name: ft_routines
+          what: 'free-throw attempts with receive frame, release frame and dribble count'
+          tier: class
+          basis: {fn: plan, args: {target: 0.9, tolerance: 0.1}}
+          labels: 86
+          clusters: 86
+        - name: throw_in_first_pass
+          what: 'throw-ins of GS-STA-04 with the first-pass target'
+          tier: class
+          basis: {fn: plan, args: {target: 0.95, tolerance: 0.1}}
+          labels: 65
+          clusters: 65
+        - name: throw_in_counts
+          what: 'throw-ins with the at-disposal frame and the release frame'
+          tier: class
+          basis: {fn: plan, args: {target: 0.9, tolerance: 0.1}}
+          labels: 86
+          clusters: 86
+        - name: frontcourt_throw_ins
+          what: 'frontcourt throw-ins with formation and designated spot'
+          tier: class
+          basis: {fn: plan, args: {target: 0.85, tolerance: 0.1}}
+          labels: 106
+          clusters: 106
+        - name: after_timeout_possessions
+          what: 'the first possession after every timeout of seven games, with set family and defense shown'
+          basis: {fn: census, args: {count_per_cluster: 14, clusters: 7}}
+          basis_reads: 'the policy plan asks 106; seven games hold about 98'
+          labels: 98
+          clusters: 7
+        - name: opening_tips
+          what: 'the two jumpers of the opening tip'
+          basis: {fn: census, args: {count_per_cluster: 1, clusters: 35}}
+          labels: 35
+          clusters: 35
+        - name: oob_plays
+          what: 'balls out of bounds with last toucher, touch frame and cause'
+          tier: class
+          basis: {fn: plan, args: {target: 0.9, tolerance: 0.1}}
+          labels: 86
+          clusters: 86
+        - name: exit_points
+          what: 'out-of-bounds plays with the exit point and six landmarks clicked'
+          inside: oob_plays
+          basis: {fn: mean_plan, args: {sd: 0.3, half_width: 0.1}}
+          labels: 35
+          clusters: 35
+      derived:
+        - {name: throw-in spot, serves: [R-DT-19], basis: {fn: plan, args: {target: 0.95, tolerance: 0.1}}, needs: 65, available: 'about 70 of the 106 frontcourt throw-ins'}
+        - {name: after-timeout labels at the policy, serves: [R-EV-15b], basis: {fn: plan, args: {target: 0.85, tolerance: 0.1}}, needs: 106, available: 'about 98 on seven games'}
+        - {name: jumpers at the policy, serves: [R-DT-15], basis: {fn: plan, args: {target: 0.95, tolerance: 0.1}}, needs: 65, available: '35 opening tips in the pool'}
+      named_n:
+        - named: '200 labelled out-of-bounds plays; exit point on 50 plays'
+          source: R-BL-09
+          checks:
+            - {check: {fn: shows, args: {n: 200, cluster_size: 1, icc: 0.0, target: 0.9}}, expect: {tolerance_supported: 0.063}}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.9, tolerance: 0.1}}, expect: 86}
+            - {check: {fn: mean_plan, args: {sd: 0.3, half_width: 0.1}}, expect: {labels: 35}}
+          verdict: '200 plays are ten or more games of them. 86 meet the class tolerance and come from the whistle list at no search cost. 35 clicked exit points fix a mean error to 0.1 m; 50 would fix it to 0.08 m.'
+        - named: '50 free throws'
+          source: R-MM-06 with the merged row R-PL-08
+          checks:
+            - {check: {fn: shows, args: {n: 50, cluster_size: 1, icc: 0.0, target: 0.9}}, expect: {tolerance_supported: 0.14, half_width_at_target: 0.0851}}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.9, tolerance: 0.1}}, expect: 86}
+          verdict: '50 attempts support a tolerance of 14 points. 86 are taken.'
+        - named: 'jumper ids correct in 95 % (no number)'
+          source: R-DT-15
+          checks:
+            - {check: {fn: tolerance_supported, args: {n: 35, target: 0.95}}, expect: 0.147}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.95, tolerance: 0.1}}, expect: 65}
+          verdict: 'A game has one jump ball; held balls go to the arrow. The whole pool gives 35. The number is reported with its exact interval.'
+        - named: 'set and scheme labels agree at 85 % (no number)'
+          source: R-EV-15b
+          checks:
+            - {check: {fn: tolerance_supported, args: {n: 98, target: 0.85}}, expect: 0.107}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.85, tolerance: 0.1}}, expect: 106}
+          verdict: 'Seven games hold about 98 timeouts. One more game would reach 106; the eighth gold game is the hold game, so the row is read at 0.107.'
+    strata:
+      game: {G01: 0.334, G02: 0.333, G03: 0.333}
+      free_throw_trip: {two_shots: 0.6, one_and_one: 0.2, and_one: 0.15, three_shots_or_technical: 0.05}
+      throw_in_place: {backcourt_end_line_after_score: 0.5, sideline: 0.3, frontcourt_baseline: 0.2}
+      frontcourt_throw_in: {baseline: 0.4, sideline: 0.6}
+      timeout_kind: {team: 0.383, media: 0.617}
+    sampling: >-
+      Free throws: one attempt of 65 random trips for the lane spaces; 86 attempts of the same trips for the routine.
+      Throw-ins: from the 188 inbounds of GS-STA-04; the 86 with count marks are taken first among those whose first
+      touch GS-STA-01 marks, so that three times of one throw-in come from two sittings. Frontcourt throw-ins: from
+      the possession cuts tagged baseline or sideline out of bounds, 15 per game on seven games. After-timeout
+      possessions and opening tips: all of them. Out-of-bounds plays: the whistles of GS-STA-05 keyed
+      out_of_bounds, in the order of the draw; the exit point on the first 35 whose frame shows six landmarks. The
+      game shares hold for the parts drawn on the core games; the other shares are natural and assumed until the
+      play-by-play of each game is counted.
+    exclusions: ['restarts not shown on the main camera (a replay runs over many throw-ins): counted, not labelled', 'lane spaces hidden by the camera angle: the space is marked unseen', 'technical free throws with an empty lane, for the lane part', 'the hold game G04']
+    pre_label:
+      allowed: true
+      by: 'official record only: the play-by-play gives the list of free throws, timeouts and tips, the after-timeout flag and the ten players on the court as the pick list for every jersey number'
+      why: 'a pick list of ten cuts the keying; the choice stays his. No formation, set, toucher or frame is proposed'
+      condition: 'nothing the session judges is pre-filled. A class proposal opens only after a blind pilot of 30 items of that class at 0.90'
+      never: ['a set or formation name from the session (type right on 17 of 41 in the screens pilot)', 'lineups as truth for who stands where']
+      checks: [CC-03, CC-10]
+    labeller: owner
+    second_labeller_share: {value: 0.191, unit: share, why: 'blind re-show of 60 time items (routines and counts) and 60 class and number items (lane spaces, formations, touchers): 120 of 627', evidence: 'calc: core quality_control.reshow.min_items 60, twice'}
+    seconds_per_label: {value: 24.05, unit: s per label, why: 'mean over the work items below', evidence: 'calc: 15,082 s over 627 labels'}
+    work:
+      - {name: free-throw lane spaces, items: 65, what: 'read up to seven numbers off the lane, key who leaves', seconds: {value: 40.0, unit: s, why: 'seven picks from a list of ten', evidence: 'assumed: 5 s per number read; timed on the first 20'}}
+      - {name: free-throw routines, items: 86, what: 'two stepped marks and a dribble count', seconds: {value: 20.0, unit: s, why: 'two marks on a still shot', evidence: 'assumed: 8 s per stepped mark as in GS-VIS-08'}}
+      - {name: first-pass targets, items: 65, what: 'one number on a clip that GS-STA-04 already cut', seconds: {value: 8.0, unit: s, why: 'one pick', evidence: 'assumed: timed on the first 30'}}
+      - {name: throw-in counts, items: 86, what: 'two stepped marks', seconds: {value: 18.0, unit: s, why: 'two marks and a short look', evidence: 'assumed: 8 s per stepped mark'}}
+      - {name: formations and spots, items: 106, what: 'look at the set-up, two keys', seconds: {value: 12.0, unit: s, why: 'two class keys on a still', evidence: 'assumed: his dead-ball turnover class took 12.4 s (median, measured)'}}
+      - {name: after-timeout possessions, items: 98, what: 'watch the possession, key the set family and the defense', seconds: {value: 45.0, unit: s, why: 'a full viewing and two tactical classes', evidence: 'assumed: between his turnover item (27.5 s) and half of a screens possession (3.3 min), both measured'}}
+      - {name: opening tips, items: 35, what: 'two numbers', seconds: {value: 12.0, unit: s, why: 'two picks on one still', evidence: 'assumed: 5 s per number read'}}
+      - {name: out-of-bounds plays, items: 86, what: 'watch 5 s, mark the last touch, key the toucher and the cause', seconds: {value: 22.0, unit: s, why: 'one stepped mark and two keys', evidence: 'assumed: near his 27.5 s per turnover item (measured)'}}
+      - {name: exit points, items: 35, what: 'seven clicks', seconds: {value: 20.0, unit: s, why: 'the exit point and six landmarks', evidence: 'assumed: 7 clicks at 0.9 to 2.4 s (published)'}}
+    hours: 4.19
+    hours_split: {gate_parts: 0.0, other_parts: 4.19, note: 'no gate reads this set; it is not in the minimum schedule. The after-timeout part alone is 1.23 h'}
+    agreement:
+      kind: identity
+      statistic: 'share of re-shown items with the same player in every field (lane spaces, first-pass target, last toucher, jumpers)'
+      threshold: 1.0
+      also:
+        - {kind: time, statistic: 'share of re-shown routine, count and touch marks within 2 frames', threshold: 0.9}
+        - {kind: class, statistic: 'Cohen''s kappa of formation, spot, cause and set family', threshold: 0.75}
+        - {kind: point, statistic: 'median distance between two clicks of one exit point, in metres on the floor', threshold: 0.1}
+    consistency_checks: [CC-03, CC-08, CC-09, CC-10, CC-12]
+    existing: {v0: 'none. The screens tool holds a start tag per possession cut (live, transition, baseline or sideline out of bounds), made from the play-by-play', reusable: 'those tags as the list of frontcourt throw-ins; the inbounds of GS-STA-04; the clock starts of GS-STA-01; the whistles of GS-STA-05'}
+    training_use: never
+    unlocks: ['free-throw and throw-in formations (R-DT-13, R-DT-14)', 'the special-situation layer (R-ST-23)', 'after-timeout rows once GS-TAC-10 has its set vocabulary', 'out-of-bounds attribution (R-BL-09)']
+    notes:
+      - 'The after-timeout part waits for the set chapter of GS-TAC-10 and the defense chapter of GS-TAC-08: the same vocabulary, the same guide. It is the costliest part (1.2 h) and the first to cut if the row stays "to calibrate".'
+      - 'Half of the timeouts are media timeouts, and the conference replays shorten breaks. The possession after the break is in the recording; the huddle is not.'
+      - 'Positions of the other eight players at the tip (R-DT-15) are read from tracking against the landmarks of the tip frame on the three core games: three stills, added to the shared list of stills.'
+      - 'The exit point is clicked on a frame with six landmarks. The clicked truth is good to about 0.1 m, one third of the 0.30 m the row allows.'
+      - 'A burned inbound or an end-of-game bucket by time left (R-ST-23) is a count on stored fields; the labels give the three times those fields rest on.'
+
+  substitutions:
+    id: GS-STA-08
+    name: Substitution times and lineups from video
+    gate: G3
+    unit: event
+    order: 5
+    serves: [R-SY-16, 'identity_pack:substitution_timing']
+    what: >-
+      One label is one substitution window: a dead ball in which the play-by-play logs at least one substitution. He
+      marks the frame on which the first new player steps onto the court, reads the numbers of who came in and who
+      went off, and keys whether the play-by-play rows are right. If the change is not shown (a replay or a cut
+      break covers it), he reads the numbers of the new players at the first live picture after it. At the start of
+      each half he confirms all ten players once. From then on the lineup of every possession is known by video,
+      and the gap between the play-by-play time and the step-on frame is the lag the identity pack waits for.
+    truth_is: 'Who is on the court, by jersey number on the picture. The play-by-play is the claim that is checked.'
+    measured_facts:
+      - 'Substitution rows per game: median 158 (79 players in, 79 off) in 35 dead balls, range 24 to 51 (private play-by-play of 35 pool games, read 2 Dec 2026).'
+      - 'Published: 2.87 % of substitution windows had a detectable error in 50 college games; 24 % of hand-checked rows were wrong in another league (docs/research/identity_unique_lock.md).'
+      - 'The identity pack starts with a window of 8.0 s each side of the play-by-play time (sub_window_s) and says the lag must be measured on video before it is tuned.'
+      - 'How many substitutions are shown at all is not known. The conference replays shorten breaks, and many changes come at media timeouts: 80 % shown is assumed.'
+    schema:
+      fields:
+        game_code: {type: code, values: 'G01-G03, G05-G07 and the source-tier replay'}
+        window_ref: {type: int, note: 'the dead ball, by period and clock second; private'}
+        period: {type: int, range: [0, 9], source: {file: config/state_machine.yaml, path: dimensions.period.range}}
+        stoppage: {type: enum, enum: {all_of: {file: config/state_machine.yaml, path: dimensions.stoppage.values}}, note: 'from the play-by-play'}
+        visibility: {type: class, proposed_enum: sub_visibility, values: [seen_on_main_camera, seen_on_other_shot, not_shown]}
+        step_on_frame: {type: int, unit: frame, note: 'first new player crosses the boundary line; good to 0.5 s'}
+        players_in: {type: list of int, note: 'jersey numbers with team'}
+        players_off: {type: list of int}
+        row_check: {type: class, proposed_enum: sub_row_check, values: [row_right, wrong_player, missing_row, extra_row, wrong_dead_ball]}
+        first_seen_frame: {type: int, unit: frame, note: 'not-shown windows: first live frame on which a new player''s number is read'}
+        lineup_home: {type: list of int, note: 'period starts only: five numbers'}
+        lineup_away: {type: list of int}
+        labeller: {type: enum, enum: {pack_enum: label_source}}
+        confirmed_by: {type: text}
+        status: {type: enum, enum: {pack_enum: label_status}}
+        inclusion_probability: {type: share, note: '1 (census of the seven games)'}
+    statistic:
+      cluster_unit: 'the substitution window and the stint that follows it: a wrong lineup is wrong for every possession until the next change'
+      icc: {value: 0.9, unit: correlation, why: 'two possessions of one stint share one lineup', evidence: 'assumed: by construction near 1; the test therefore counts stints, not possessions'}
+      cluster_size: 1
+      design_effect: 1.0
+      tests:
+        - name: substitution lag
+          serves: ['identity_pack:substitution_timing']
+          computes: 'step-on time minus the play-by-play time through the clock map: median, 90th, 95th and 99th percentile and the largest; share within 3 s and within 8 s (sub_window_s); split by kind of dead ball. For windows not shown: the time to the first number read'
+          decision_rule: reported
+          interval_method: cluster_bootstrap
+          part: sub_windows
+          result_reads: 'about 196 shown windows give a share near 0.95 to +-3 points'
+        - name: play-by-play row errors
+          serves: ['identity_pack:substitution_timing']
+          computes: 'share of windows whose rows are wrong, missing, extra or in the wrong dead ball, with its interval; beside the published 2.87 %'
+          decision_rule: reported
+          interval_method: wilson
+          part: sub_windows
+        - name: lineups against video
+          serves: [R-SY-16]
+          computes: 'share of possessions whose system lineup equals the video lineup. Interval on stints: one data point per window and per period start. Every difference between play-by-play time and video time is listed'
+          decision_rule: share_gate
+          interval_method: wilson
+          part: sub_windows
+          result_reads: 'target 0.98. 259 stints support a tolerance of 0.03: the bound is read at 0.95, not at the 0.96 of the policy'
+        - name: starting lineups
+          serves: [R-SY-16]
+          computes: 'period starts on which the system has a wrong player on the court: 0 of n'
+          decision_rule: zero_gate
+          interval_method: exact
+          part: period_start_lineups
+    n:
+      combine: sum
+      labels: 259
+      clusters: 7
+      per_stratum: {sub_windows: 'about 35 per game on seven games; stage 1 is G01 and the replay, 70 windows', period_start_lineups: 'two per game'}
+      parts:
+        - name: sub_windows
+          what: 'every substitution window of seven games'
+          basis: {fn: census, args: {count_per_cluster: 35, clusters: 7}}
+          basis_reads: 'the lag share needs 215 shown windows; seven games hold about 245, of which about 196 are shown'
+          labels: 245
+          clusters: 7
+        - name: period_start_lineups
+          what: 'the ten players on the court at the start of each half'
+          basis: {fn: census, args: {count_per_cluster: 2, clusters: 7}}
+          labels: 14
+          clusters: 7
+      derived:
+        - {name: lag share to 3 points, serves: ['identity_pack:substitution_timing'], basis: {fn: half_width_plan, args: {p: 0.95, half_width: 0.03}}, needs: 215, available: 'about 196 shown windows of 245: +-3.1 points'}
+        - {name: lineup row at the policy, serves: [R-SY-16], basis: {fn: plan, args: {target: 0.98, tolerance: 0.02}}, needs: 507, available: '259 stints on seven games; 507 would be about 15 games'}
+      named_n:
+        - named: '98 % of possessions of the pilot games'
+          source: R-SY-16
+          checks:
+            - {check: {fn: n_zero_failures, args: {target: 0.98}}, expect: 149}
+            - {check: {fn: n_for_lower_bound, args: {target: 0.98, tolerance: 0.02}}, expect: 507}
+            - {check: {fn: tolerance_supported, args: {n: 259, target: 0.98}}, expect: 0.03}
+            - {check: {fn: shows, args: {n: 74, cluster_size: 1, icc: 0.0, target: 0.98}}, expect: {bound_if_zero_failures: 0.0397}}
+          verdict: 'Two games have about 270 possessions but only 74 stints. With no wrong stint at all they bound the error share at 4 %, not 2 %. The row needs 149 clean stints to be shown and 507 to be passed with the usual power. Seven games give 259: the row is read with the bound at 0.95 (OQ-S3).'
+        - named: 'at least 5 substitution windows per game on at least 5 games'
+          source: identity_pack:gold_sample
+          checks:
+            - {check: {fn: shows, args: {n: 25, cluster_size: 1, icc: 0.0, target: 0.95}}, expect: {half_width_at_target: 0.0996, tolerance_supported: 0.166}}
+            - {check: {fn: wilson_half_width, args: {p: 0.95, n: 56}}, expect: 0.0623}
+            - {check: {fn: wilson_half_width, args: {p: 0.95, n: 196}}, expect: 0.0314}
+          verdict: '25 windows say whether a lag lies inside the window to +-10 points: not enough to tune sub_window_s. Stage 1 (two games, about 56 shown windows) gives +-6 points; all seven give +-3.'
+    strata:
+      game: {G01: 0.143, G02: 0.143, G03: 0.143, G05: 0.143, G06: 0.143, G07: 0.143, G17: 0.142}
+      visibility: {shown: 0.8, not_shown: 0.2}
+      dead_ball: {timeout: 0.35, free_throws: 0.3, other_dead_ball: 0.35}
+      players_changed: {one: 0.4, two: 0.3, three_or_more: 0.3}
+    sampling: >-
+      A census: every dead ball of the seven games in which the play-by-play logs a substitution, in game order,
+      because each window starts from the lineup the one before left. The seven games are the six identity games
+      and the 1080p replay. Stage 1 is G01 and the replay (70 windows, 0.6 h): it gives the first lag distribution
+      at both resolutions, as OQ-GL-1 asks. The strata are natural shares, assumed until the play-by-play of each
+      game is counted, and are reported, not steered. The clip of a window runs from the whistle that stops play to
+      the first live second after it.
+    exclusions: ['changes made during a break that the recording cut out: the window keeps visibility not_shown and gives no lag', 'a number that cannot be read at all in the stint: the player is marked unread and the stint leaves the lineup test', 'the hold game G04']
+    pre_label:
+      allowed: true
+      by: 'official record only: the play-by-play rows of the window (who in, who off, the clock second) are shown as the claim to check'
+      why: 'the claim is what the test is about. He must read each new number on the picture before the item can be saved; a row cannot be accepted unseen'
+      condition: 'no frame is proposed and no row is accepted without a number read. The session proposes nothing of its own'
+      never: ['the play-by-play time as the time of the change', 'a lineup from the tracker under test']
+      checks: [CC-01, CC-03, CC-10]
+    labeller: owner
+    second_labeller_share: {value: 0.232, unit: share, why: '60 windows are re-shown blind (60 of 259); the lag is a time and needs its own re-show sample', evidence: 'calc: core quality_control.reshow.min_items 60'}
+    seconds_per_label: {value: 28.22, unit: s per label, why: 'mean over the work items below', evidence: 'calc: 7,308 s over 259 labels'}
+    work:
+      - {name: windows shown, items: 196, what: 'watch the dead ball at double speed (15 s), mark the step-on (5 s), read the numbers in and off (10 s), one key', seconds: {value: 32.0, unit: s, why: 'the dead ball must be watched to find the change', evidence: 'assumed: his first-pass turnover item took 27.5 s (measured); a window has 2.3 players to read'}}
+      - {name: windows not shown, items: 49, what: 'jump to the first live picture, read the new numbers', seconds: {value: 14.0, unit: s, why: 'two or three number reads', evidence: 'assumed: 5 s per number read'}}
+      - {name: period starts, items: 14, what: 'read ten numbers', seconds: {value: 25.0, unit: s, why: 'ten reads from a pick list', evidence: 'assumed: 2.5 s per pick with the lineup shown'}}
+    hours: 2.03
+    hours_split: {gate_parts: 2.03, other_parts: 0.0, note: 'stage 1 (G01 and the replay) is 0.58 h and answers the lag question on its own'}
+    agreement:
+      kind: identity
+      statistic: 'share of re-shown windows with the same players in and off'
+      threshold: 1.0
+      also:
+        - {kind: time, statistic: 'share of re-shown step-on marks within 0.5 s (15 frames): the lag is read in seconds, so the 2-frame rule of the pack does not fit', threshold: 0.95}
+    consistency_checks: [CC-01, CC-03, CC-04, CC-10, CC-12]
+    existing: {v0: 'none', reusable: 'the play-by-play substitution rows and lineups as the claim; the clock maps to place each dead ball'}
+    training_use: never
+    unlocks: ['the third identity input: substitution time in the feed against video (sub_window_s)', 'R-SY-16 lineups from video', 'the on-court pick list that the jersey and identity sets check against (CC-03)', 'with GS-VIS-05, the decision of OQ-GL-1 on the dense identity set']
+    notes:
+      - 'Order 6: it is cheap, it needs no vision gold, and its answer decides a parameter of the identity pack before the costly identity set starts.'
+      - 'R-ID-03 and R-ID-09 check lineups against the play-by-play without labels. This set is the only place where the play-by-play itself is checked.'
+      - 'The 98 % row cannot be passed at the policy tolerance on fewer than about 15 games. Seven games read it at 0.95; a failure is still visible (8 or more wrong stints of 259 fail it).'
+      - 'On 720p recordings some numbers will not be readable at the step-on. Then the number is read later in the stint; the step-on frame stays.'
