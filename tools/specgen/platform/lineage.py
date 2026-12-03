@@ -7,7 +7,7 @@ Usage:
   python tools/specgen/platform/lineage.py --made-up             # the two hand-built games only (no private data); prints the trace
 
 What it proves (config/data_platform.yaml, block lineage):
-  N-EN-28   the stage graph of the pack equals what the code declares; which code files and config keys a stage
+  N-EN-33   the stage graph of the pack equals what the code declares; which code files and config keys a stage
             really reaches is measured (a static walk of the code, a recorder on the two harness configs);
   N-RR-11   one complete run record per stage execution (ok, skipped_cached, failed), with the code files and the
             config values behind its two version ids stored once under those ids;
@@ -97,7 +97,7 @@ def scratch() -> Path:
     return d
 
 
-# =========================================================================================== the stage graph (N-EN-28)
+# =========================================================================================== the stage graph (N-EN-33)
 # One table of every stage the runner knows: the stages of item 2, the parse, the diff and the change sets of item 4,
 # and the registration of a raw file (this file and the raw store of item 4).
 INGEST = {"games_ingest": "games", "team_box_ingest": "games_teams", "player_box_ingest": "games_players"}     # stage -> endpoint
@@ -472,8 +472,13 @@ def shadow_root(name: str, where: Path) -> Path:
 
 # ==================================================================================== the lake with complete run records
 POINTER_KEYS = ("table_name", "game_id", "pass", "output_key", "supersedes_output_key", "set_at_utc", "known_from_utc", "reason", "set_by_run_id")
-RUN_FIELDS = ("run_id", "stage", "dag_node", "game_id", "status", "started_utc", "finished_utc", "duration_s", "cpu_s", "gpu_s", "api_calls",
-              "cost_usd", "code_version", "config_hash", "git_commit", "git_files_not_at_commit", "output_key", "inputs", "outputs", "counts", "error")
+def run_fields() -> tuple:
+    """(columns of a run record, fields of one input, fields of one output) as schema/platform_changes.yaml names
+    them (new table stage_runs). The record this file writes is checked against the spec, not against itself."""
+    if "run_fields" not in _C:
+        cols = {c["column"]: c for c in D.load_changes()["new_tables"]["stage_runs"]["columns"]}
+        _C["run_fields"] = (tuple(cols), tuple(D.struct_fields(cols["inputs"]["type"])), tuple(D.struct_fields(cols["outputs"]["type"])))
+    return _C["run_fields"]
 
 
 class Lake(PV.Lake):
@@ -583,12 +588,12 @@ class Lake(PV.Lake):
             src = dict(i.get("source") or {})
             man = self.manifest(src["table"], src["output_key"]) if src.get("output_key") and src.get("table") in PV.TABLES else None
             raw = bool(src.get("pull_id")) or src.get("table") in ("raw_file", "raw_pulls") or "file" in src
-            ins.append({"name": i["name"], "key": i["slice_hash"], "kind": "raw_file" if raw else "slice", "rows": man["n_rows"] if man else None,
+            ins.append({"name": i["name"], "key": i["slice_hash"], "kind": "raw_file" if raw else "slice", "n_rows": man["n_rows"] if man else None,
                         "source": src})
         outs = []
         for o in doc["outputs"]:
             m = mans.get(o["table"]) or {}
-            outs.append({**{k: v for k, v in o.items() if k not in ("n_rows",)}, "output_key": key, "rows": o.get("n_rows"), "bytes": m.get("bytes"),
+            outs.append({**o, "output_key": key, "n_rows": o.get("n_rows"), "bytes": m.get("bytes"),
                          "content_hash": m.get("content_hash"), "file_sha256": m.get("file_sha256")})
         gid = doc.get("game_id") or next((m["game_id"] for m in mans.values() if m), None)
         git = git_state(self.table[sid]["code"])
@@ -596,8 +601,8 @@ class Lake(PV.Lake):
                 "started_utc": doc["started_utc"], "finished_utc": doc["finished_utc"], "duration_s": doc["duration_s"],
                 "cpu_s": doc["cpu_s"], "gpu_s": doc["gpu_s"], "api_calls": doc["api_calls"], "cost_usd": doc["cost_usd"],
                 "code_version": doc["code_version"], "config_hash": doc["config_hash"], "git_commit": git["commit"],
-                "git_files_not_at_commit": git["files_not_at_commit"], "output_key": key, "inputs": ins, "outputs": outs,
-                "counts": doc.get("counts") or {}, "error": doc.get("error"), **({"planned": True} if doc.get("planned") else {})}
+                "n_code_files_not_at_commit": git["files_not_at_commit"], "output_key": key, "inputs": ins, "outputs": outs,
+                "counts": doc.get("counts") or {}, "error": doc.get("error"), "planned": bool(doc.get("planned"))}
 
     def fail(self, sid: str, game_id, error: BaseException, t0, c0, inputs=(), key=None) -> None:
         doc = PV.run_record(sid, "failed", key, list(inputs), [], t0, c0, stages=self.table)
@@ -969,7 +974,7 @@ def rerun_planned(lake: Lake, inputs: list) -> dict:
             for sid, run in plan:
                 t0, c0 = time.perf_counter(), time.process_time()
                 doc = PV.run_record(sid, "skipped_cached", run["output_key"], [(i["name"], i["key"], i["source"]) for i in run["inputs"]],
-                                    [{"table": o["table"], "n_rows": o["rows"]} for o in run["outputs"]], t0, c0, stages=lake.table)
+                                    [{"table": o["table"], "n_rows": o["n_rows"]} for o in run["outputs"]], t0, c0, stages=lake.table)
                 doc.update(game_id=gid, planned=True)
                 lake.write_run(doc)
             out[gi.code] = {sid: "skipped_cached" for sid, _ in plan}
@@ -1010,8 +1015,8 @@ TEAM_COLS = SUM_COLS + ("points_by_period", "possessions") + WHOLE_GAME_COLS
 PLAYER_COLS = Q.BOX_STATS + ("seconds_played",)
 # Columns whose value is carried in from before the row (state at its start, or an ordinal). Their inputs are the
 # earlier rows of the game, not the rows of the row's own range (lineage.lineage_classes, carried).
-CARRIED = {"possessions": ("possession_num", "score_home_start", "score_away_start", "side"),
-           "chances": ("chance_num", "possession_key", "side"),
+CARRIED = {"possessions": ("possession_id", "score_home_start", "score_away_start", "side"),
+           "chances": ("chance_id", "possession_key", "side"),
            "lineup_stints": ("stint_num",)}
 CLASS_OF = {"raw_pulls": "file", "pbp_plays": "key", "games": "key", "team_box": "key", "player_box": "key", "pbp_diffs": "key", "events": "key",
             "state_transitions": "key", "state_segments": "key", "game_gate_results": "partition", "possessions": "range", "chances": "range",
@@ -1445,6 +1450,8 @@ class Values:
         args.update({f"a_{k}": v for k, v in cut.items()})
         exprs = "".join(", (" + _PARAM.sub(r"$p_\1", e) + f") AS x_{k}" for k, (agg, e) in sorted(comps.items()) if agg != "count_rows")
         rows = self.session.sql(f"SELECT *{exprs} FROM {m['view']} WHERE {m['where']}", args)
+        # a row that lacks a component enters no component (ALG-QL-2 step 5): it was not aggregated
+        rows = [r for r in rows if all(r[f"x_{k}"] is not None for k, (agg, _) in comps.items() if agg != "count_rows")]
         again = {}
         for k, (agg, _) in comps.items():
             vals = [r[f"x_{k}"] for r in rows if r.get(f"x_{k}") is not None] if agg != "count_rows" else rows
@@ -2215,27 +2222,35 @@ def run_record_check(lake: Lake, pack=None) -> dict:
     idx = RunIndex(lake)
     by_status, by_stage, incomplete = Counter(), Counter(), Counter()
     versions = set()
+    fields, in_fields, out_fields = run_fields()
+    n_incomplete = 0
     for r in idx.docs:
         by_status[r["status"]] += 1
         by_stage[r["stage"]] += 1
         versions |= {r["code_version"], r["config_hash"]}
-        miss = [f for f in RUN_FIELDS if f not in r]
+        miss = [f for f in fields if f not in r]
+        miss += [f"inputs.{k}" for i in r["inputs"] for k in in_fields if k not in i]          # the names of the spec, present on every input
+        miss += [f"outputs.{k}" for o in r["outputs"] if o["table"] in PV.TABLES for k in out_fields if k not in o]
+        if not isinstance(r.get("planned"), bool):
+            miss.append("planned_is_not_a_bool")
         if r["status"] != "failed":
-            miss += [f"outputs.{k}" for o in r["outputs"] if o["table"] in PV.TABLES for k in ("output_key", "rows", "bytes", "content_hash", "file_sha256")
-                     if o.get(k) is None]
+            miss += [f"outputs.{k}" for o in r["outputs"] if o["table"] in PV.TABLES for k in out_fields if o.get(k) is None]
             miss += [f"inputs.{k}" for i in r["inputs"] for k in ("name", "key", "kind") if i.get(k) is None]
             miss += ["inputs.source"] if any(not i.get("source") for i in r["inputs"]) else []
         elif not r.get("error"):
             miss.append("error")
         if not (r["started_utc"] <= r["finished_utc"] and r["duration_s"] >= 0 and r["code_version"] and r["config_hash"]):
             miss.append("times_or_versions")
+        n_incomplete += bool(miss)
         for m in miss:
             incomplete[m] += 1
     store = Store(lake)
     graph = {s["id"] for s in (pack or D.load_pack())["lineage"]["stage_graph"]["stages"]}
-    dirty = Counter("no_commit" if r["git_commit"] is None else "files_not_at_the_commit" if r["git_files_not_at_commit"] else "at_the_commit" for r in idx.docs)
+    dirty = Counter("no_commit" if r["git_commit"] is None else "files_not_at_the_commit" if r["n_code_files_not_at_commit"] else "at_the_commit" for r in idx.docs)
     return {"stage_executions": len(idx.docs), "by_status": dict(sorted(by_status.items())), "by_stage": dict(sorted(by_stage.items())),
-            "records_with_a_missing_field": sum(1 for r in idx.docs if any(f not in r for f in RUN_FIELDS)), "missing_fields": dict(sorted(incomplete.items())),
+            "records_with_a_missing_field": n_incomplete, "missing_fields": dict(sorted(incomplete.items())),
+            "fields_checked": {"record": len(fields), "of_an_input": len(in_fields), "of_an_output": len(out_fields),
+                               "named_by": "schema/platform_changes.yaml, new table stage_runs"},
             "version_ids": len(versions), "version_ids_that_open_to_their_parts": sum(1 for v in versions if store.version(v)),
             "stages_of_the_graph_without_a_record": sorted(graph - set(by_stage)), "records_by_git_state": dict(sorted(dirty.items())),
             "_sum_of_durations_s": round(sum(r["duration_s"] for r in idx.docs), 3)}
@@ -2424,16 +2439,41 @@ def trace_test(lake: Lake, store: Store, inputs: list, made_up=False) -> dict:
     return res
 
 
+MADE_UP_CLOCK_GAP_S = 1200       # one whole half
+
+
+@contextmanager
+def sparse_clock_allowed():
+    """The two hand-built games have 27 rows each, so their game clock has stretches of over a thousand seconds
+    without a row and they would end as broken_coverage under the clock-gap cap of the gate (ALG-TN-4 step 3). For
+    them, and only inside this block, the cap is lifted to one half; every other gate step runs as written. No held
+    game is run inside this block, and the public example says that the cap was lifted."""
+    saved = (dict(F.GATE_PARAM_OVERRIDES), Q._C.pop("gate", None), PV._C.pop("gate", None))
+    F.GATE_PARAM_OVERRIDES["gate_max_clock_gap_s"] = MADE_UP_CLOCK_GAP_S
+    try:
+        yield
+    finally:
+        F.GATE_PARAM_OVERRIDES.clear()
+        F.GATE_PARAM_OVERRIDES.update(saved[0])
+        for mod, old in ((Q, saved[1]), (PV, saved[2])):
+            mod._C.pop("gate", None)
+            if old is not None:
+                mod._C["gate"] = old
+
+
 def made_up_trace() -> dict:
     """One trace with made-up text: effective field-goal percentage of the home side of the first hand-built game,
     served from the fold alone. Built from nothing; no private data is read."""
     inputs, sources = made_up_inputs()
     root = scratch() / "made_up"
-    lake = build_lake(root / "lake", inputs, sources)
-    store = Store(lake)
-    v = Values(store, Q.Session(lake, box="fold_only"))
-    a = v.layer.metric(TRACE_IDS["ratio"], "team_game", keys={"game_id": inputs[0].game["game_id"], "team_id": inputs[0].game["home_team_id"]})[0]
-    out = public_trace(trace(v, a), store, made_up=True)
+    with sparse_clock_allowed():
+        lake = build_lake(root / "lake", inputs, sources)
+        store = Store(lake)
+        v = Values(store, Q.Session(lake, box="fold_only"))
+        a = v.layer.metric(TRACE_IDS["ratio"], "team_game", keys={"game_id": inputs[0].game["game_id"], "team_id": inputs[0].game["home_team_id"]})[0]
+        out = public_trace(trace(v, a), store, made_up=True)
+    out["gate_note"] = (f"hand-built game of 27 rows: the clock-gap cap of the game gate is lifted to {MADE_UP_CLOCK_GAP_S} s for it "
+                        "(its clock has stretches of over a thousand seconds without a row); every other gate step ran as written")
     shutil.rmtree(root)
     return out
 
@@ -2828,6 +2868,14 @@ def main(argv=None) -> int:
     ap.add_argument("--codes", default=None)
     ap.add_argument("--made-up", action="store_true")
     a = ap.parse_args(argv)
+    if a.made_up:                                          # the hand-built games only: see sparse_clock_allowed
+        with sparse_clock_allowed():
+            r = run_all(made_up=True)
+        for k, v in r["acceptance"].items():
+            print(f"{k}: {v['status']} - {v['number']}")
+        print(json.dumps(r["trace"]["made_up_example"], indent=1, ensure_ascii=False))
+        print("whole run", r["timing"]["whole_run_s"], "s")
+        return 0 if all(v["status"] == "met" for v in r["acceptance"].values()) else 1
     if a.check:
         stored = json.loads((D.RESULTS_DIR / f"{RESULT_NAME}.json").read_text(encoding="utf-8"))
         fresh = run_all(write=False)

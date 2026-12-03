@@ -61,6 +61,7 @@ SCHEMA_VERSION = "0.1.0"
 SIDES = ("home", "away")
 CLASS_ORDER = ("cosmetic", "timing", "attribution", "structural")
 FOLD_CLASSES = ("attribution", "structural")          # the classes a stage below the parse reads
+GATE_PASS = ("ok", "ok_with_gaps")
 KINDS = ("two_to_three", "remove_made_shot", "insert_turnover", "recredit_rebound", "insert_substitution",
          "clock_move", "swap_in_second", "foul_changes_team")
 CONTROL = "cosmetic_only"                              # one control trial per game: a change no stage reads
@@ -334,9 +335,9 @@ TABLES = {
     "state_segments": {"stage": "state_fold", "order": lambda r: r["segment_id"], "json": (), "id": "segment_id",
                        "ordinals": ("from_order", "to_order")},
     "possessions": {"stage": "possessions_chances", "order": lambda r: r["possession_key"], "json": (), "id": "possession_key",
-                    "ordinals": ("possession_num",)},
+                    "ordinals": ("possession_id",)},
     "chances": {"stage": "possessions_chances", "order": lambda r: r["chance_key"], "json": (), "id": "chance_key",
-                "ordinals": ("chance_num",)},
+                "ordinals": ("chance_id",)},
     "lineup_stints": {"stage": "lineup_stints", "order": lambda r: r["stint_key"], "json": (), "id": "stint_key",
                       "ordinals": ("stint_num",)},
     "team_game_pbp": {"stage": "box_from_pbp", "order": lambda r: r["row_id"], "json": ("points_by_period",), "id": "row_id",
@@ -349,10 +350,11 @@ TABLES = {
     "stat_corrections": {"stage": "change_sets", "order": None, "json": (),
                          "schema": [("stat_correction_id", "s"), ("metric_id", "s"), ("grain", "s"), ("game_id", "s"), ("team_id", "i"),
                                     ("player_id", "i"), ("old_value", "f"), ("new_value", "f"), ("old_n", "f"), ("new_n", "f"),
-                                    ("from_snapshot_id", "s"), ("to_snapshot_id", "s"), ("cause_diff_id", "s"), ("was_published", "b")]},
+                                    ("from_snapshot_id", "s"), ("to_snapshot_id", "s"), ("cause_diff_id", "s")]},      # was_published: view v_stat_correction
 }
 DERIVED = ("events", "state_transitions", "state_segments", "possessions", "chances", "lineup_stints", "team_game_pbp", "player_game_pbp")
 CONTENT = ("pbp_plays",) + DERIVED                    # the tables check (a) compares file for file
+LONGEST_ROW_CHAIN = 6     # hops (rule X-18) of the longest row chain of this pipeline: player box row, stint, segment, transition, event, play row, pull
 
 
 class Lake:
@@ -645,7 +647,7 @@ def derive_possessions(game_id: str, sl: list) -> tuple:
             cur["points_away"] += da
         elif dh or da:
             poss.append({"game_id": game_id, "pass": PASS, "possession_key": D.det_id("po", game_id, PASS, tid, "no possession open"),
-                         "possession_num": None, "side": "none", "start_transition_id": tid, "end_transition_id": tid, "period": period,
+                         "possession_id": None, "side": "none", "start_transition_id": tid, "end_transition_id": tid, "period": period,
                          "from_gc_ds": gc, "to_gc_ds": gc, "score_home_start": sh - dh, "score_away_start": sa - da,
                          "points_home": dh, "points_away": da, "n_chances": 0})
         if chn is not None:
@@ -661,12 +663,12 @@ def derive_possessions(game_id: str, sl: list) -> tuple:
             cur = None
         if opens:
             cur = {"game_id": game_id, "pass": PASS, "possession_key": D.det_id("po", game_id, PASS, tid),
-                   "possession_num": 1 + sum(1 for p in poss if p["side"] in SIDES), "side": team, "start_transition_id": tid,
+                   "possession_id": 1 + sum(1 for p in poss if p["side"] in SIDES), "side": team, "start_transition_id": tid,
                    "end_transition_id": None, "period": period, "from_gc_ds": gc, "to_gc_ds": gc, "score_home_start": sh,
                    "score_away_start": sa, "points_home": 0, "points_away": 0, "n_chances": 0}
             poss.append(cur)
         if "chance_seq" in ch:
-            chn = {"game_id": game_id, "pass": PASS, "chance_key": D.det_id("ch", game_id, PASS, tid), "chance_num": len(chances) + 1,
+            chn = {"game_id": game_id, "pass": PASS, "chance_key": D.det_id("ch", game_id, PASS, tid), "chance_id": len(chances) + 1,
                    "possession_key": cur["possession_key"] if cur else None, "side": team if cur else "none",
                    "start_transition_id": tid, "end_transition_id": None, "period": period, "from_gc_ds": gc, "to_gc_ds": gc,
                    "points_home": 0, "points_away": 0}
@@ -1134,7 +1136,20 @@ def apply_change_set(table, old_rows, new_rows, rows) -> int:
 
 
 # ----------------------------------------------------------------------------------- ALG-PV-5: scoring values again
-def rescore(before: Session, after: Session, cs_rows: list, diff_id, log_handles=frozenset()) -> tuple:
+def stat_correction_handle(row: dict) -> str:
+    """The lineage handle of the OLD value of a stat_corrections row: what a product logged when it showed it."""
+    return lineage_handle((row["metric_id"], row["grain"], row["team_id"], row["player_id"]), row["from_snapshot_id"])
+
+
+def v_stat_correction(lake, rows: list) -> list:
+    """View v_stat_correction: the stored rows with was_published joined from the log of served values at read
+    time (catalogue, rule X-6). The stored partition holds no such column: its key does not name the log, so a value
+    shown after the partition was written would stay unmarked (rule X-2, rule X-14)."""
+    shown = {r["lineage_handle"] for r in lake.cat("metric_value_log")}
+    return [dict(r, was_published=stat_correction_handle(r) in shown) for r in rows]
+
+
+def rescore(before: Session, after: Session, cs_rows: list, diff_id) -> tuple:
     """-> (stat_corrections rows, check). Values are computed again only for the keys the change sets name; the check
     computes every value in both snapshots and compares the two sets (the proof of "untouched")."""
     box_changed = [r for r in cs_rows if r["table_name"] in ("team_game_pbp", "player_game_pbp") and r["op"] != "renumber"]
@@ -1175,13 +1190,12 @@ def rescore(before: Session, after: Session, cs_rows: list, diff_id, log_handles
             rows.append({"stat_correction_id": D.det_id("sc", k[0], k[1], [k[2], k[3]], before.snapshot_id, after.snapshot_id),
                          "metric_id": k[0], "grain": k[1], "game_id": gid, "team_id": k[2], "player_id": k[3], "old_value": vo[0],
                          "new_value": vn[0], "old_n": vo[1], "new_n": vn[1], "from_snapshot_id": before.snapshot_id,
-                         "to_snapshot_id": after.snapshot_id, "cause_diff_id": diff_id,
-                         "was_published": lineage_handle(k, before.snapshot_id) in log_handles})
+                         "to_snapshot_id": after.snapshot_id, "cause_diff_id": diff_id})
     full_old, full_new = session_values(before), session_values(after)
     truth = {k for k in set(full_old) | set(full_new) if full_old.get(k, (None, None)) != full_new.get(k, (None, None))}
     got = {(r["metric_id"], r["grain"], r["team_id"], r["player_id"]) for r in rows}
     return rows, {"n_values": len(set(full_old) | set(full_new)), "n_recomputed": len(keys), "n_differ": len(truth),
-                  "n_rows": len(rows), "sets_equal": truth == got, "n_published": sum(r["was_published"] for r in rows)}
+                  "n_rows": len(rows), "sets_equal": truth == got}
 
 
 # --------------------------------------------------------------------------------------- lineage of a row (ALG-LN-2)
@@ -1190,7 +1204,7 @@ class Resolver:
 
     def __init__(self, sess: Session):
         self.s, self.lake = sess, sess.lake
-        self._ids, self._ev_side, self._ev_player, self._part = {}, None, None, {}
+        self._ids, self._ev_side, self._ev_player, self._part, self._seg = {}, None, None, {}, None
         self.plays = {(p["source_play_id"], p["occurrence"]) for p in sess.rows("pbp_plays")}
 
     def ids(self, table):
@@ -1218,7 +1232,10 @@ class Resolver:
         return self._part[(table, key)]
 
     def resolve(self, table, rid) -> int:
-        """Hop 3 and 4: the number of table-to-table hops down to play rows; 0 when a hop finds nothing."""
+        """Hop 3 and 4: the number of table-to-table steps down to play rows; 0 when a step finds nothing. The chain
+        is the one of ALG-LN-2: a possession or chance rests on its transitions, a lineup stint on the lineup segment
+        its opening transition opened and on its closing transition. One more step leads from the play row to the
+        raw pull (hops_to_the_pull), which is the unit of cross_item.vocabulary: hop."""
         r = self.ids(table).get(rid)
         if r is None:
             return 0
@@ -1228,8 +1245,15 @@ class Resolver:
             return 1 if r["source_event_id"] is None else self._down("events", [r["source_event_id"]])     # opening: the game record
         if table == "state_segments":
             return self._down("state_transitions", [r["opened_by_transition_id"]])
-        if table in ("possessions", "chances", "lineup_stints"):
+        if table in ("possessions", "chances"):
             return self._down("state_transitions", [t for t in (r["start_transition_id"], r["end_transition_id"]) if t])
+        if table == "lineup_stints":
+            if self._seg is None:
+                self._seg = {(s["dimension"], s["opened_by_transition_id"]): s["segment_id"] for s in self.s.rows("state_segments") if s["dimension"] in LINEUP_DIMS}
+            seg = self._seg.get((f"lineup_{r['side']}", r["start_transition_id"]))
+            hops = [self._down("state_segments", [seg])] if seg else [0]
+            hops += [self._down("state_transitions", [r["end_transition_id"]])] if r["end_transition_id"] else []
+            return 0 if 0 in hops else max(hops)
         if self._ev_side is None:
             self._ev_side, self._ev_player = defaultdict(list), defaultdict(list)
             for e in self.s.rows("events"):
@@ -1249,6 +1273,11 @@ class Resolver:
     def _down(self, table, ids) -> int:
         hops = [self.resolve(table, i) for i in ids]
         return 0 if not hops or 0 in hops else 1 + max(hops)
+
+    @staticmethod
+    def hops_to_the_pull(steps_to_play_rows: int) -> int:
+        """Hops in the unit of the pack: every table-to-table step from the row down to the raw pull row."""
+        return steps_to_play_rows + 1 if steps_to_play_rows else 0
 
 
 # ---------------------------------------------------------------------------------- ALG-PV-1 whole: register a pull
@@ -1343,8 +1372,7 @@ def propagate(lake: Lake, game: dict, before: Session, after: Session, diff: dic
     cs = []
     for t in moved:
         cs += change_rows(t, before.rows(t), after.rows(t), before.keys[t], after.keys[t], gid, diff["earliest"], diff["latest"], od)
-    handles = {r["lineage_handle"] for r in lake.cat("metric_value_log")}
-    stat_rows, stat = rescore(before, after, cs, diff["diff_id"], handles)
+    stat_rows, stat = rescore(before, after, cs, diff["diff_id"])
     if moved:
         cv, cf = stage_versions("change_sets")
         key = D.output_key("change_sets", cv, cf, [(t, f"{before.keys[t]}>{after.keys[t]}") for t in moved])
@@ -1358,6 +1386,9 @@ def propagate(lake: Lake, game: dict, before: Session, after: Session, diff: dic
         # every execution of a stage writes one run record (N-RR-11; added for item 3, which reads them)
         lake.write_run(run_record("change_sets", status, key, ins, [{"table": "change_sets", "n_rows": len(cs)},
                                                                     {"table": "stat_corrections", "n_rows": len(stat_rows)}], t0, c0, run_id=own_run))
+    # read through the view, after the stage: the log is catalogue, never an input of the partition
+    stat["n_published"] = sum(r["was_published"] for r in v_stat_correction(lake, stat_rows))
+    stat["keys"] = sorted(([r["metric_id"], r["grain"], r["team_id"], r["player_id"]] for r in stat_rows), key=lambda k: json.dumps(k, default=str))
     return cs, stat
 
 
@@ -1579,6 +1610,19 @@ def synthetic(code: str, kind: str, trial: int, body: bytes):
     return json.dumps(ed.rows, ensure_ascii=False, separators=(",", ":")).encode("utf-8"), ed, i, len(el)
 
 
+def _gate_tables() -> tuple:
+    if "gate" not in _C:
+        pack = D.load_pack()
+        _C["gate"] = (F.gate_params(pack), F.break_classes(pack))
+    return _C["gate"]
+
+
+def gate_status(game: dict, events: list) -> str:
+    """pbp_status of the game gate of item 1 (ALG-TN-4) on stored events and a game row."""
+    f = F.fold_game(game, [harness_row(e) for e in canonical_events(events)])
+    return F.game_gate(f, f.poss, *_gate_tables())["pbp_status"]
+
+
 # --------------------------------------------------------------------------------- ALG-PV-7: the four checks of a trial
 def trial(code: str, kind: str, t: int, game: dict, lake_a: Path, body_a: bytes, fetched_a: str, work: Path, keep=False, revert=False) -> dict:
     """One synthetic correction on one game: build B (incremental, in a copy of the game's lake) and C (clean, in an
@@ -1632,6 +1676,14 @@ def trial(code: str, kind: str, t: int, game: dict, lake_a: Path, body_a: bytes,
     out["state_version_new"] = before.state_version != after.state_version
     out["values_equal_clean"] = session_values(after) == session_values(sess_c)
     out["snapshot_equal_clean"] = after.snapshot_id == sess_c.snapshot_id
+    # the game gate of item 1 on the corrected version, with the game row as it is and with the game row a pull of
+    # the game record in the same slot would give (OQ-DP-PV-5): a version that fails the gate is withdrawn, not served
+    out["gate_before"], out["gate_after"] = gate_status(game, sess_a.rows("events")), gate_status(game, after.rows("events"))
+    out["gate_after_with_the_record_pulled_again"] = out["gate_after"]
+    if out["gate_after"] != out["gate_before"]:
+        ev = after.rows("events")
+        fixed = dict(game, home_score=max((e["home_score"] or 0) for e in ev), away_score=max((e["away_score"] or 0) for e in ev))
+        out["gate_after_with_the_record_pulled_again"] = gate_status(fixed, ev)
     # old + change set = new, and (b) reach
     by_table = defaultdict(list)
     for r in cs:
@@ -1686,12 +1738,17 @@ def trial(code: str, kind: str, t: int, game: dict, lake_a: Path, body_a: bytes,
         hops_max = max(hops_max, hops)
         if not hops or new_pull not in res.partition_pulls(r["table_name"]):
             unresolved += 1
-    out["lineage_rows"], out["lineage_unresolved"], out["lineage_max_hops"] = n_lin, unresolved, hops_max
+    out["lineage_rows"], out["lineage_unresolved"], out["lineage_max_hops"] = n_lin, unresolved, Resolver.hops_to_the_pull(hops_max)
     out["bound_version_is_new"] = res.version_pulls() == {new_pull}
     out["raw_hash_ok"] = B.raw_ok()
     out["retracted_still_current"] = sum(1 for r in cs if r["op"] == "retract" and r["row_id"] in res.ids(r["table_name"]))
-    # stat corrections
+    # stat corrections: the rows written by the incremental run against two full computations, the newer one taken
+    # from the CLEAN lake C (a stage of B that served a stale row would agree with itself, not with C)
     out["stat"] = rep["stat"]
+    vals_c = session_values(sess_c)
+    truth_c = sorted(([k[0], k[1], k[2], k[3]] for k in set(vals_a) | set(vals_c) if vals_a.get(k, (None, None)) != vals_c.get(k, (None, None))),
+                     key=lambda k: json.dumps(k, default=str))
+    out["stat"]["sets_equal_to_clean"] = json.dumps(truth_c, default=str) == json.dumps(out["stat"].pop("keys", []), default=str)
     out["published_expected"] = sum(1 for k in shown if vals_a.get(k) != session_values(after).get(k))
     # breaks the correction caused in the fold
     ca, cb = (B.manifest("state_transitions", s.keys["state_transitions"])["counts"] for s in (before, after))
@@ -1758,7 +1815,7 @@ def build_game(code: str, game: dict, body: bytes, headers, http_status, fetched
     same_fold = (sorted(f.transitions, key=lambda r: r["transition_id"]) == sorted(sess.rows("state_transitions"), key=lambda r: r["transition_id"])
                  and sorted(f.segments, key=lambda r: r["segment_id"]) == sorted(sess.rows("state_segments"), key=lambda r: r["segment_id"]))
     ref = [p for p in f.poss if p["side"] in SIDES]
-    mine = sorted((p for p in sess.rows("possessions") if p["side"] in SIDES), key=lambda p: p["possession_num"])
+    mine = sorted((p for p in sess.rows("possessions") if p["side"] in SIDES), key=lambda p: p["possession_id"])
     same_poss = [(p["possession_key"], p["side"], p["points_home"], p["points_away"], p["from_gc_ds"], p["to_gc_ds"]) for p in ref] == \
                 [(p["possession_key"], p["side"], p["points_home"], p["points_away"], p["from_gc_ds"], p["to_gc_ds"]) for p in mine]
     teams = sess.rows("team_game_pbp")
@@ -1787,6 +1844,8 @@ def run_one_game(args) -> tuple:
     code, kinds, n_trials, keep = args
     games = D.discover_games()
     ref = games.by_code(code)
+    if F.game_record(ref) is None:                         # no games file names it: listed, nothing to version or fold
+        return None, []
     game = F.neutral_game(F.game_record(ref))
     path = ref.plays_path
     body = path.read_bytes()
@@ -1820,8 +1879,18 @@ def _share(r: dict) -> float:
 
 
 def game_share(tr: dict, tables=DERIVED) -> float:
+    """Share of the game's derived rows that CHANGED: the size of the change set (inserts, retracts, changes) over the
+    rows in the union of old and new ids. It is not the share computed again: see rewritten_share."""
     num = sum(tr["reach"][t]["insert"] + tr["reach"][t]["retract"] + tr["reach"][t]["change"] for t in tables)
     den = sum(tr["reach"][t]["n_union"] for t in tables)
+    return num / den if den else 0.0
+
+
+def rewritten_share(tr: dict, tables=DERIVED) -> float:
+    """Share of the game's derived rows the incremental run computed again and wrote: every row of every table
+    whose stage ran (a stage runs on the whole game and writes a whole partition, DD-PV-3)."""
+    num = sum(tr["reach"][t]["n_new"] for t in tables if tr["reach"][t]["output_moved"])
+    den = sum(tr["reach"][t]["n_new"] for t in tables)
     return num / den if den else 0.0
 
 
@@ -1858,10 +1927,15 @@ def aggregate(infos: list, trials: list, pack_version: str) -> dict:
             "diff_equals_edit": sum(1 for t in ts if t["diff_equals_edit"]),
             "change_class": dict(Counter(t["diff"]["change_class"] for t in ts)),
             "diff_plays_changed": dist([t["diff"]["n_changed"] + t["diff"]["n_added"] + t["diff"]["n_removed"] + t["diff"]["n_moved"] for t in ts]),
-            "share_of_game_recomputed": dist([game_share(t) for t in ts]),
-            "share_of_state_rows_recomputed": dist([game_share(t, ("state_transitions", "state_segments")) for t in ts]),
-            "share_recomputed_below_events": dist([game_share(t, DERIVED[1:]) for t in ts]),
-            "share_recomputed_by_table": {tb: dist([_share(t["reach"][tb]) for t in ts]) for tb in DERIVED},
+            "share_of_derived_rows_changed": dist([game_share(t) for t in ts]),
+            "share_of_derived_rows_rewritten": dist([rewritten_share(t) for t in ts]),
+            "share_of_state_rows_changed": dist([game_share(t, ("state_transitions", "state_segments")) for t in ts]),
+            "share_of_rows_changed_below_events": dist([game_share(t, DERIVED[1:]) for t in ts]),
+            "share_of_rows_changed_by_table": {tb: dist([_share(t["reach"][tb]) for t in ts]) for tb in DERIVED},
+            "gate_status_of_the_corrected_version": dict(sorted(Counter(t["gate_after"] for t in ts).items())),
+            "gate_status_with_the_game_record_pulled_again": dict(sorted(Counter(t["gate_after_with_the_record_pulled_again"] for t in ts).items())),
+            "trials_whose_corrected_version_fails_the_gate": sum(1 for t in ts if t["gate_after"] not in GATE_PASS and t["gate_before"] in GATE_PASS),
+            "stat_corrections_equal_to_the_clean_build": sum(1 for t in ts if t["stat"]["sets_equal_to_clean"]),
             "rows_changed_by_table": {tb: dist([t["reach"][tb]["insert"] + t["reach"][tb]["retract"] + t["reach"][tb]["change"] for t in ts]) for tb in DERIVED},
             "rows_renumbered_by_table": {tb: dist([t["reach"][tb]["renumber"] for t in ts]) for tb in DERIVED if TABLES[tb]["ordinals"]},
             "stages": dict(sorted(stages.items())),
@@ -1929,12 +2003,29 @@ def aggregate(infos: list, trials: list, pack_version: str) -> dict:
                   "dimensions_outside_the_prediction": dict(Counter(d for t in main for d in t["dimensions_unpredicted"])),
                   "trials_with_changed_rows_after_the_changed_clock_range": sum(1 for t in main if any(r["after_range"] for r in t["reach"].values())),
                   "trials_that_reach_the_last_transition": sum(1 for t in main if t["reaches_end"]),
-                  "share_of_game_recomputed": dist([game_share(t) for t in main]),
-                  "share_recomputed_below_events": dist([game_share(t, DERIVED[1:]) for t in main]),
-                  "share_recomputed_below_events_by_kind": {k: v["share_recomputed_below_events"] for k, v in per_kind.items() if k != CONTROL},
+                  "measure": "share_of_derived_rows_changed = (inserts + retracts + changes) / rows in the union of old and new ids: the size of the "
+                             "change set. share_of_derived_rows_rewritten = rows of the tables whose stage ran / all derived rows: what was computed again.",
+                  "share_of_derived_rows_changed": dist([game_share(t) for t in main]),
+                  "share_of_derived_rows_rewritten": dist([rewritten_share(t) for t in main]),
+                  "share_of_rows_changed_below_events": dist([game_share(t, DERIVED[1:]) for t in main]),
+                  "share_of_rows_changed_below_events_by_kind": {k: v["share_of_rows_changed_below_events"] for k, v in per_kind.items() if k != CONTROL},
                   "trials_with_a_transition_under_a_new_id_with_the_same_content": sum(1 for t in main if t["transitions_reidentified"]),
-                  "share_of_game_recomputed_by_kind": {k: v["share_of_game_recomputed"] for k, v in per_kind.items() if k != CONTROL},
-                  "share_recomputed_by_table": {tb: dist([_share(t["reach"][tb]) for t in main]) for tb in DERIVED}},
+                  "share_of_derived_rows_changed_by_kind": {k: v["share_of_derived_rows_changed"] for k, v in per_kind.items() if k != CONTROL},
+                  "share_of_derived_rows_rewritten_by_kind": {k: v["share_of_derived_rows_rewritten"] for k, v in per_kind.items() if k != CONTROL},
+                  "share_of_rows_changed_by_table": {tb: dist([_share(t["reach"][tb]) for t in main]) for tb in DERIVED}},
+        "gate": {"trials": n, "note": "The game gate of item 1 (ALG-TN-4) on the corrected version. The synthetic score kinds change the running score and "
+                                      "leave the game row as it was, so the final score no longer equals the record: the version is withdrawn from every "
+                                      "product until the game record is pulled again (OQ-DP-PV-5). The four checks hold for those trials too; what does "
+                                      "not hold is that their values are served.",
+                 "by_status_before": dict(sorted(Counter(t["gate_before"] for t in main).items())),
+                 "by_status_after": dict(sorted(Counter(t["gate_after"] for t in main).items())),
+                 "by_status_after_with_the_game_record_pulled_again": dict(sorted(Counter(t["gate_after_with_the_record_pulled_again"] for t in main).items())),
+                 "trials_whose_corrected_version_fails_the_gate": sum(1 for t in main if t["gate_after"] not in GATE_PASS and t["gate_before"] in GATE_PASS),
+                 "trials_whose_corrected_version_stays_served": sum(1 for t in main if t["gate_after"] in GATE_PASS),
+                 "trials_on_a_game_that_failed_the_gate_before": sum(1 for t in main if t["gate_before"] not in GATE_PASS),
+                 "by_kind": {k: v["gate_status_of_the_corrected_version"] for k, v in per_kind.items() if k != CONTROL},
+                 "share_of_derived_rows_changed_where_the_version_stays_served": dist([game_share(t) for t in main if t["gate_after"] in GATE_PASS]),
+                 "share_of_derived_rows_changed_where_the_version_is_withdrawn": dist([game_share(t) for t in main if t["gate_after"] not in GATE_PASS])},
         "old_version": {"trials": n, "old_files_checked": sum(t["old_files"] for t in main), "old_files_changed": sum(t["old_files_changed"] for t in main),
                         "raw_files_whose_hash_differs": sum(1 for t in main if not t["raw_hash_ok"])},
         "as_of_known": {"trials": n, "sessions_before_the_correction": sum(t["as_of_sessions"] for t in main),
@@ -1943,8 +2034,12 @@ def aggregate(infos: list, trials: list, pack_version: str) -> dict:
         "lineage": {"trials": n, "rows_checked": sum(t["lineage_rows"] for t in main), "rows_unresolved": sum(t["lineage_unresolved"] for t in main),
                     "retracted_rows_still_current": sum(t["retracted_still_current"] for t in main),
                     "trials_bound_to_the_new_pull_only": sum(1 for t in main if t["bound_version_is_new"]),
-                    "largest_hop_count": max((t["lineage_max_hops"] for t in main), default=0)},
+                    "hop_unit": "table-to-table steps from the changed row down to the raw pull row (cross_item.vocabulary: hop)",
+                    "largest_hop_count_to_the_raw_pull": max((t["lineage_max_hops"] for t in main), default=0)},
         "stat_corrections": {"trials": n, "sets_equal": sum(1 for t in main if t["stat"]["sets_equal"]),
+                             "sets_equal_to_the_clean_build": sum(1 for t in main if t["stat"]["sets_equal_to_clean"]),
+                             "scored_with": "stand-in expressions over the fold's box rows; not the values the query layer serves (ACC-DP-PV-9)",
+                             "correction_rows_in_trials_whose_version_is_withdrawn": sum(t["stat"]["n_rows"] for t in main if t["gate_after"] not in GATE_PASS),
                              "correction_rows": sum(t["stat"]["n_rows"] for t in main), "values_per_trial": dist([t["stat"]["n_values"] for t in main]),
                              "values_recomputed": sum(t["stat"]["n_recomputed"] for t in main), "values_in_all": sum(t["stat"]["n_values"] for t in main),
                              "rows_marked_published": sum(t["stat"]["n_published"] for t in main),
@@ -1963,7 +2058,7 @@ def aggregate(infos: list, trials: list, pack_version: str) -> dict:
                                  "trials": sum(1 for t in main if t["code"] == i["code"]),
                                  "not_applicable": sum(1 for t in trials if t["code"] == i["code"] and t["status"] == "not_applicable"),
                                  "equal_to_clean_build": sum(1 for t in main if t["code"] == i["code"] and not t["tables_unequal"]),
-                                 "share_of_game_recomputed_median": dist([game_share(t) for t in main if t["code"] == i["code"]]).get("median")}
+                                 "share_of_derived_rows_changed_median": dist([game_share(t) for t in main if t["code"] == i["code"]]).get("median")}
                      for i in sorted(infos, key=lambda i: i["code"])},
         "errors": [{"code": t["code"], "kind": t["kind"], "trial": t["trial"], "error": re.sub(r"\d{6,}", "<id>", t["error"])} for t in trials if t["status"] == "error"],
         "timing": {"build_s": dist([i["build_s"] for i in infos]), "same_file_again_s": dist([i["same_file_again_s"] for i in infos]),
@@ -1996,13 +2091,16 @@ def run_all(codes=None, kinds=None, n_trials=None, workers=1, keep=False) -> tup
             done = pool.map(run_one_game, jobs, chunksize=1)
     else:
         done = [run_one_game(j) for j in jobs]
-    infos = [d[0] for d in done]
+    no_record = [j[0] for j, d in zip(jobs, done) if d[0] is None]
+    infos = [d[0] for d in done if d[0] is not None]
     trials = [t for d in done for t in d[1]]
     out = scratch() / "runs"
     out.mkdir(parents=True, exist_ok=True)
     D.atomic_write(out / "trials.jsonl", ("\n".join(json.dumps(t, sort_keys=True, default=str) for t in trials) + "\n").encode("utf-8"))
     D.atomic_write(out / "games.jsonl", ("\n".join(json.dumps(i, sort_keys=True) for i in infos) + "\n").encode("utf-8"))
-    return aggregate(infos, trials, D.load_pack()["version"]), games
+    res = aggregate(infos, trials, D.load_pack()["version"])
+    res["scope"]["games_without_a_game_record"] = sorted(no_record)
+    return res, games
 
 
 def main(argv=None) -> int:

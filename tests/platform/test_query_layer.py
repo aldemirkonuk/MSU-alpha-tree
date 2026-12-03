@@ -645,11 +645,138 @@ def test_a_pin_to_the_newer_version_finds_the_partitions_it_shares_with_the_olde
         assert pinned.snapshot_id == s.snapshot_id
 
 
+# ------------------------------------------------------------------------------------ review loop 1 (2 Dec 2026)
+def test_a_season_rate_reads_numerator_and_denominator_from_the_same_games(layer):
+    """PA-04. G1 has an official box (and so the publisher's possessions), G2 is served from the fold and has none.
+    Before the complete-row rule the season value took the points of both games over the possessions of one."""
+    games = {g["keys"]["game_id"]: g for g in layer.metric("M-TEFF-018", "team_game", keys={"team_id": HOME}, variant="source_possessions")}
+    assert games["G1"]["status"] != "no_data" and games["G1"]["n_rows_left_out"] == 0
+    assert games["G2"]["status"] == "no_data" and games["G2"]["n_rows_left_out"] == 1
+    assert games["G2"]["components"]["points"] is None                         # all of its components or none: no half row
+    season = one(layer, "M-TEFF-018", "team_season", keys={"season": 2030, "team_id": HOME}, variant="source_possessions")
+    assert (season["n_rows"], season["n_rows_left_out"]) == (2, 1)
+    assert season["components"] == games["G1"]["components"]
+    assert season["value"] == pytest.approx(games["G1"]["value"]) == pytest.approx(100 * 9 / 7)
+    whole = one(layer, "M-TEFF-018", "team_season", keys={"season": 2030, "team_id": HOME})          # the fold counts possessions in both games
+    assert (whole["n_rows"], whole["n_rows_left_out"]) == (2, 0)
+
+
+def test_the_complete_row_rule_is_one_condition_of_the_compiled_text(compiler):
+    q = compiler.compile("M-TEFF-018", "team_season", "source_possessions")
+    assert "(points) IS NOT NULL AND (possessions_source) IS NOT NULL" in q["sql"] and "AS n_rows_left_out" in q["sql"]
+    assert "SUM(CASE WHEN (points) IS NOT NULL AND (possessions_source) IS NOT NULL THEN points END) AS c_points" in q["sql"]
+    assert not Q.dialect_problems(q["sql"])
+
+
+def test_no_game_answer_holds_some_of_its_components_and_a_season_says_what_it_left_out(compiler, session, layer):
+    b = Q.check_bindings(compiler, session, layer)
+    assert b["texts_failed"] == 0 and b["season_rows_checked"] == b["season_components_equal_summed_game_components"] > 0
+    assert b["game_answers_with_some_components_and_not_others"] == 0
+    assert b["season_rows_that_leave_a_game_row_out"] > 0 and b["game_answers_that_leave_their_row_out"] > 0
+
+
+def test_the_second_computation_learns_which_columns_a_formula_reads():
+    X = Q._second_formulas()
+    assert Q.formula_columns(X[("team", "M-TEFF-018", "source_possessions")], {}) == ["points", "poss_src"]
+    assert Q.formula_columns(X[("team", "M-SHOOT-002", None)], {}) == ["fgm"]
+    assert Q.formula_columns(X[("team", "M-SIT-015", None)], {}) == ["largest_lead"]
+
+
+def test_the_focus_possession_macro_serves_no_row_of_a_game_that_failed_the_gate(lake, inputs):
+    """PA-05. The entry point answered no_data for such a game while the macro served its possessions."""
+    s = Q.Session(lake)
+    assert [r for r in s.macro("focus_possession", focus_team_id=HOME) if r["game_id"] == "G2"]
+    s.engine.con.execute("UPDATE b_game_gate_results SET pbp_status = 'broken_attribution' WHERE game_id = 'G2'")
+    rows = s.macro("focus_possession", focus_team_id=HOME)
+    assert [r for r in rows if r["game_id"] == "G2"] == [] and [r for r in rows if r["game_id"] == "G1"]
+    assert s.sql("SELECT COUNT(*) AS n FROM v_possession WHERE game_id = 'G2'")[0]["n"] > 0     # the grain view keeps the rows
+    b = Q.check_focus_possession(s, lake, inputs)
+    assert b["cells"] > 0 and b["cells_differ"] == 0
+    assert b["games_that_failed_the_gate"] == 1 and b["focus_possession_rows_of_games_that_failed_the_gate"] == 0
+
+
+def test_a_partition_file_changed_by_hand_with_its_row_count_kept_stops_the_session(root, inputs):
+    """PA-06. The row count alone let a changed file be served under the old snapshot id and lineage handle."""
+    import pyarrow as pa
+    import pyarrow.parquet as pq
+
+    lk = Q.build_lake(root / "lake_tampered", inputs[1:])                      # G2: served from the fold
+    s0 = Q.Session(lk)
+    before = one(Q.Layer(s0), "M-SHOOT-002", "team_game", keys={"game_id": "G2", "team_id": HOME})
+    key = s0.bound[("team_game_pbp", "G2")]
+    path = lk.part_path("team_game_pbp", key, "G2")
+    t = pq.read_table(path)
+    rows = t.to_pylist()
+    rows[0]["fgm"] += 5
+    pq.write_table(pa.Table.from_pylist(rows, schema=t.schema).replace_schema_metadata(t.schema.metadata), path, row_group_size=len(rows),
+                   compression="zstd")
+    assert pq.ParquetFile(path).metadata.num_rows == lk.manifest("team_game_pbp", key)["n_rows"] and before["status"] != "no_data"
+    with pytest.raises(Q.NotBuilt, match="E-MANIFEST"):
+        Q.Session(lk)
+
+
+def test_served_corrections_list_every_answer_that_is_not_the_same_before_and_after():
+    k = lambda m, team: (m, "team_game", "default", (("game_id", "G1"), ("team_id", str(team))))        # noqa: E731
+    before = {k("M-A", 1): (1.0, 2, "ok"), k("M-B", 1): (3.0, 1, "ok"), k("M-C", 1): (5.0, 1, "ok"), k("M-D", 1): (None, None, "no_data"),
+              k("M-E", 1): (7.0, 9, "below_min_n")}
+    after = {k("M-A", 1): (1.0, 2, "ok"), k("M-B", 1): (4.0, 1, "ok"), k("M-D", 1): (2.0, 1, "ok"), k("M-E", 1): (7.0, 9, "ok")}
+    rows = {r["metric_id"]: r for r in Q.served_corrections(before, after)}
+    assert set(rows) == {"M-B", "M-C", "M-D", "M-E"}                           # the value that did not move has no row
+    assert rows["M-B"]["change"] == "moved" and (rows["M-B"]["old_value"], rows["M-B"]["new_value"]) == (3.0, 4.0)
+    assert rows["M-C"]["change"] == "withdrawn" and rows["M-C"]["new_status"] == "no_row"      # the row is gone: a correction too
+    assert rows["M-D"]["change"] == "appeared" and rows["M-E"]["change"] == "status"
+    cmp_ = Q.compare_corrections(list(rows.values()), [{"metric_id": "M-B", "grain": "team_game", "team_id": 1, "player_id": None},
+                                                       {"metric_id": "M-Z", "grain": "team_game", "team_id": 1, "player_id": None}])
+    assert cmp_["served_keys_with_a_stored_row"] == 1 and cmp_["served_keys_without_a_stored_row"] == 3
+    assert cmp_["stored_keys_whose_served_value_did_not_change"] == 1 and cmp_["ids_false"] == ["M-Z"]
+
+
+def test_the_stored_stat_corrections_are_set_beside_what_is_served(root, inputs):
+    """PA-03, measured and not hidden: the stage of item 4 scores stand-in expressions over the fold's box rows.
+    On the game with an official box its rows are not the served values that changed (ACC-DP-PV-9, failed)."""
+    r = Q.check_sessions(inputs[:1], root / "corr_served")["stat_corrections_against_served_values"]
+    assert r["games"] == 1 and r["served_values_changed"] > 0 and r["stored_rows"] > 0
+    assert r["served_keys_changed"] == r["served_keys_with_a_stored_row"] + r["served_keys_without_a_stored_row"]
+    assert sum(sum(v.values()) for v in r["gate_status_after_the_correction_by_kind"].values()) == 1
+    assert r["served_keys_without_a_stored_row"] + r["stored_keys_whose_served_value_did_not_change"] > 0
+    assert r["games_where_the_stored_rows_are_exactly_the_served_keys"] == 0
+
+
+def test_the_ten_common_queries_of_the_shall_timing_test(root, inputs):
+    qs = Q.common_queries(PACK)
+    assert len(qs) == 10 and all(bool(q.get("metric")) != bool(q.get("sql")) for q in qs)
+    r = Q.check_common_queries(inputs, root / "common", PACK)
+    assert r["games"] == 2 and r["queries"] == 10 and r["queries_over_budget"] == 0 and r["largest_s"] <= r["budget_s"]
+    assert r["queries_that_return_no_row"] == [] and r["sql_texts_outside_the_shared_dialect"] == 0
+
+
+def test_a_game_without_a_record_is_listed_and_not_ingested(tmp_path, monkeypatch):
+    day = tmp_path / "data" / "licensed" / "cbbd" / "2030-01-02"
+    day.mkdir(parents=True)
+    rows = T.clean_game()
+    for r in rows:
+        r["gameId"] = 77
+    (day / "03_plays_game.json").write_text(json.dumps(rows), encoding="utf-8")
+    monkeypatch.setenv(dplib.PRIVATE_ENV, str(tmp_path))
+    missing = []
+    assert Q.load_inputs(no_record=missing) == [] and missing == ["P01"]
+
+
+def test_the_views_serve_the_ordinals_under_the_names_of_the_schema(session):
+    cols = {v["name"]: Q.view_columns(v["sql"]) for v in Q.sql_views()}
+    assert "possession_id" in cols["v_possession"] and "chance_id" in cols["v_chance"]
+    assert "chance_number" not in cols["v_chance"]                             # the number inside the possession is not served yet
+    assert "chance_number" in QL["schemas"]["not_served_yet"]["v_chance"]["columns"]
+    n = session.sql("SELECT COUNT(*) AS n, MAX(chance_id) AS top FROM v_chance WHERE game_id = 'G1'")[0]
+    assert n["top"] == n["n"] > 1                                               # a number inside the game, 1..n
+
+
+
 # ------------------------------------------------------------------------------------------- the pack and the results
 def test_the_pack_block_names_what_the_prototype_implements():
     assert QL["prototype"]["tool"].startswith("tools/specgen/platform/query_layer.py")
     assert set(Q.GRAIN_KEYS) == set(PACK["conventions"]["grains"])
-    assert set(ACC) == {f"ACC-DP-QL-{i}" for i in range(1, 15)}
+    assert set(ACC) == {f"ACC-DP-QL-{i}" for i in range(1, 16)}            # 15: the Shall timing test of R-EN-18 (review loop 1)
     for name in ("value_abs_tolerance", "interval_level", "normal_by_game_min_games", "query_time_budget_s", "first_bindings_min", "published_half_unit", "l4_stored_decimals"):
         assert name in Q.params(PACK), name
     assert set(QL["schemas"]["answer_statuses"]) == set(Q.STATUSES)

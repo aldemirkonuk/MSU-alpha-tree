@@ -8,12 +8,13 @@
 -- gate: pbp_status
 -- served: yes
 -- One row per chance of the fold (a new chance opens at an offensive rebound).
--- Not served yet (column of the change set): end_type.
+-- chance_id is the number of the chance inside the game (schema/tables). Not served yet (columns of the change
+-- set): end_type, and chance_number, the number inside the possession.
 SELECT
   c.game_id,
   c.chance_key,
   c.possession_key,
-  c.chance_num AS chance_number,
+  c.chance_id,
   CASE c.side WHEN 'home' THEN g.home_team_id WHEN 'away' THEN g.away_team_id END AS team_id,
   c.side,
   c.period AS start_period,

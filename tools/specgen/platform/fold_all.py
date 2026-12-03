@@ -49,9 +49,12 @@ SIDES = ("home", "away")
 LIN01 = "LIN-01 on-floor label that maps to neither side (player left out)"
 POS01 = "POS-01 points scored while no possession is open"
 POS02 = "POS-02 two possessions in a row for one side inside a period"
+REGULATION_PERIODS = 2                           # two halves (config/invariants.yaml: half_length_s); every later period is an extra period
+GATE_FAIL = ("missing", "missing_record", "broken_attribution", "broken_coverage", "broken_score")     # stopped before the break caps
 CODE_FILES = ("tools/state/k09_fold.py", "tools/specgen/platform/fold_all.py", "tools/specgen/platform/dplib.py")
 CONFIG_REFS = (("config/state_machine.yaml", None), ("config/invariants.yaml", ["constants"]))
 TIMEOUT_TYPES = ("OfficialTVTimeOut", "ShortTimeOut", "RegularTimeOut")
+NO_SIDE_TYPES = ("OfficialTVTimeOut", "End Period", "End Game", "Jumpball")      # every other play type is credited to a team (N-MD-36)
 
 _H = {}
 
@@ -93,12 +96,18 @@ def neutral_game(record: dict, home_away_source: str = "cbbd_listing") -> dict:
             "neutral_site": bool(record.get("neutralSite")), "home_away_source": home_away_source}
 
 
-def game_record(ref) -> dict:
+def game_record(ref):
     """The game record of a held game from the LATEST pull that holds it (dplib.GameRef.load_record).
 
     For the two games of the second season the first file that names the game is a schedule pull made before the game
-    (status scheduled, 0-0); the latest file holds the final score."""
-    return ref.load_record()
+    (status scheduled, 0-0); the latest file holds the final score. None when no games file holds the game: the
+    caller reports pbp_status missing_record and folds nothing (a missing record is a status, never a crash)."""
+    return ref.load_record(missing_ok=True)
+
+
+def without_record_status() -> dict:
+    """The gate statuses of a game no games file names (ALG-TN-4 step 7). Nothing of it is folded or served."""
+    return {"pbp_status": "missing_record", "lineup_status": "missing"}
 
 
 # ----------------------------------------------------------------------------------- ALG-TN-2: sides without names
@@ -211,7 +220,7 @@ def adapt(plays, game_id: str, proposals=()):
     lmap, ambiguous = label_map(plays)
     if proposals:
         plays = apply_proposals(plays, proposals)
-    out, placed, unknown, unknown_rows = [], 0, 0, 0
+    out, placed, unknown, unknown_rows, no_side = [], 0, 0, 0, 0
     sides = Counter()
     for r in plays:
         r2 = dict(r)
@@ -228,14 +237,62 @@ def adapt(plays, game_id: str, proposals=()):
         unknown += miss
         unknown_rows += bool(miss)
         sides[row_side(r)] += 1
+        no_side += row_side(r) == "none" and r["playType"] not in NO_SIDE_TYPES
         out.append(r2)
     with_side = sides["home"] + sides["away"]
     facts = {"label_map_valid": not ambiguous, "labels": len(lmap), "ambiguous_labels": len(ambiguous),
              "floor_entries": placed + unknown, "floor_placed_by_map": placed, "floor_placed_by_default": 0,
              "unknown_floor_labels": unknown, "rows_with_unknown_floor_label": unknown_rows,
              "side_rows_home": sides["home"], "side_rows_away": sides["away"], "side_rows_none": sides["none"],
+             "side_credited_rows": sum(1 for r in plays if r["playType"] not in NO_SIDE_TYPES), "side_credited_rows_without_a_side": no_side,
              "minority_side_share": (min(sides["home"], sides["away"]) / with_side) if with_side else 0.0}
     return out, facts
+
+
+# ------------------------------------------------------------------- ALG-TN-4 steps 3 and 5: coverage and credit
+def coverage(plays: list, const: dict) -> dict:
+    """The stretches of game clock that hold no row (ALG-TN-4 step 3). Every period from 1 to the last one seen, and
+    at least the two halves, must be there. In each the clock runs from the full period length down to 0: the gap
+    before the first row, between two rows next to each other on the clock, and after the last row are measured.
+    A period without a row is one gap of its whole length. -> {periods_missing, clock_gap_max_s}."""
+    by = defaultdict(list)
+    for r in plays:
+        by[r["period"]].append(r["secondsRemaining"])
+    last = max(max(by, default=0), REGULATION_PERIODS)
+    missing, gap = 0, 0
+    for p in range(1, last + 1):
+        full = const["half_length_s"] if p <= REGULATION_PERIODS else const["extra_period_length_s"]
+        if p not in by:
+            missing, gap = missing + 1, max(gap, full)
+            continue
+        s = sorted(by[p], reverse=True)
+        gap = max(gap, full - s[0], s[-1], *(a - b for a, b in zip(s, s[1:])))
+    return {"periods_missing": missing, "clock_gap_max_s": gap}
+
+
+def credited_points(plays: list) -> dict:
+    """Points by the side of the row that scored them (ALG-TN-4 step 5): per period the score values of the scoring
+    rows of each side, against the rise of that side's running score over the period (the largest score a row of
+    the period shows). The running score lags a row behind in the pull, so the check is made per period, not per row.
+    -> {points_credited_home, points_credited_away, periods_credit_differs}."""
+    cred, top = defaultdict(lambda: {"home": 0, "away": 0}), {}
+    for r in plays:
+        p = r["period"]
+        if r.get("scoringPlay") and row_side(r) in SIDES:
+            cred[p][row_side(r)] += int(r.get("scoreValue") or 0)
+        elif r.get("scoringPlay"):
+            cred.setdefault(p, {"home": 0, "away": 0})      # a scoring row without a side: its points are credited to nobody
+        if r.get("homeScore") is not None and r.get("awayScore") is not None:
+            t = top.get(p, (0, 0))
+            top[p] = (max(t[0], int(r["homeScore"])), max(t[1], int(r["awayScore"])))
+    prev, differ = (0, 0), 0
+    for p in sorted(set(cred) | set(top)):
+        t = top.get(p, prev)
+        t = (max(t[0], prev[0]), max(t[1], prev[1]))
+        differ += (cred[p]["home"], cred[p]["away"]) != (t[0] - prev[0], t[1] - prev[1])
+        prev = t
+    return {"points_credited_home": sum(c["home"] for c in cred.values()), "points_credited_away": sum(c["away"] for c in cred.values()),
+            "periods_credit_differs": differ}
 
 
 # ------------------------------------------------------------------------------------------------------- the fold
@@ -296,7 +353,10 @@ def fold_game(game: dict, plays: list, proposals=()) -> Fold:
         "final_score_equal": (last.get("score_home"), last.get("score_away")) == (game["home_score"], game["away_score"]),
         "ended_in_final": ty.flow == "final",
         "periods": max(r["period"] for r in plays),
+        **coverage(plays, const), **credited_points(plays),
     }
+    checks["points_credited_equal"] = (checks["periods_credit_differs"] == 0 and (checks["points_credited_home"], checks["points_credited_away"])
+                                       == (game["home_score"], game["away_score"]))
     f = Fold(game, tr, sg, breaks, Counter(dict(ty.notes)), {k: list(v) for k, v in ty.breaks.where.items()}, ty.plays,
              [t.snapshot for t in T], facts, checks)
     f.poss = possessions(f)
@@ -538,7 +598,7 @@ def possessions(f: Fold) -> list:
             cur["points_home"] += dh
             cur["points_away"] += da
         elif dh or da:
-            out.append({"game_id": f.game["game_id"], "pass": PASS, "possession_key": None, "possession_num": None, "side": "none",
+            out.append({"game_id": f.game["game_id"], "pass": PASS, "possession_key": None, "possession_id": None, "side": "none",
                         "opened_by_transition_id": t["transition_id"], "period": t["period"], "from_gc_ds": t["game_clock_ds"], "to_gc_ds": t["game_clock_ds"],
                         "score_home_start": sh - dh, "score_away_start": sa - da, "points_home": dh, "points_away": da})
         opens = "possession_seq" in ch and snap.get("possession_team") in SIDES
@@ -547,7 +607,7 @@ def possessions(f: Fold) -> list:
             cur = None
         if opens:
             cur = {"game_id": f.game["game_id"], "pass": PASS, "possession_key": D.det_id("po", f.game["game_id"], PASS, t["transition_id"]),
-                   "possession_num": snap["possession_seq"], "side": snap["possession_team"],
+                   "possession_id": snap["possession_seq"], "side": snap["possession_team"],
                    "opened_by_transition_id": t["transition_id"], "period": t["period"],
                    "from_gc_ds": t["game_clock_ds"], "to_gc_ds": t["game_clock_ds"], "score_home_start": sh, "score_away_start": sa,
                    "points_home": 0, "points_away": 0}
@@ -613,21 +673,23 @@ def _ball(side, side_focus):
     return "none" if side not in SIDES else "focus" if side == side_focus else "other"
 
 
-def focus_possession(game: dict, poss: list, focus_team_id) -> list:
+def focus_possession(game: dict, poss: list, focus_team_id, gate_row: dict | None = None) -> list:
+    """gate_row: the game's gate result. With it, a game that failed the gate gives no rows (ALG-TN-5 step 4,
+    DD-QL-8); without it the view is built on any fold (the mirror test builds it on every held game)."""
     fg = focus_game(game, focus_team_id)
-    if not fg:
+    if not fg or (gate_row is not None and not passes_gate(gate_row)):
         return []
     sf = fg[0]["side_focus"]
     so = K.other(sf)
-    return [{"game_id": p["game_id"], "possession_key": p["possession_key"], "possession_num": p["possession_num"],
+    return [{"game_id": p["game_id"], "possession_key": p["possession_key"], "possession_id": p["possession_id"],
              "ball_focus": _ball(p["side"], sf), "points": p[f"points_{p['side']}"] if p["side"] in SIDES else p["points_home"] + p["points_away"],
              "margin_start_focus": p[f"score_{sf}_start"] - p[f"score_{so}_start"],
              "duration_s": (p["from_gc_ds"] - p["to_gc_ds"]) / 10} for p in poss]
 
 
-def focus_second(game: dict, inst: list, focus_team_id) -> list:
+def focus_second(game: dict, inst: list, focus_team_id, gate_row: dict | None = None) -> list:
     fg = focus_game(game, focus_team_id)
-    if not fg:
+    if not fg or (gate_row is not None and not passes_gate(gate_row)):
         return []
     sf = fg[0]["side_focus"]
     so = K.other(sf)
@@ -703,11 +765,17 @@ def is_lineup(gap: str) -> bool:
 
 
 # --------------------------------------------------------------------------------------- ALG-TN-4: the game gate
+# Empty in every run of a prototype. The tests of tests/platform put one entry here (conftest.py): the clock-gap
+# cap, lifted for their 27-row hand-built games, whose clock has stretches of over a thousand seconds without a row.
+# A results file shows the gate params its run used (gate.params), so a lifted cap cannot hide in a number.
+GATE_PARAM_OVERRIDES = {}
+
+
 def gate_params(pack=None) -> dict:
     pack = pack or D.load_pack()
     names = ("gate_min_minority_side_share", "gate_possession_diff_max", "gate_max_spec_fault_breaks",
-             "gate_max_source_gap_breaks", "gate_max_lineup_breaks")
-    return {n: D.P(n, pack) for n in names}
+             "gate_max_source_gap_breaks", "gate_max_lineup_breaks", "gate_max_clock_gap_s")
+    return {n: GATE_PARAM_OVERRIDES.get(n, D.P(n, pack)) for n in names}
 
 
 def game_gate(f: Fold, poss: list, params: dict, classes: dict) -> dict:
@@ -724,8 +792,9 @@ def game_gate(f: Fold, poss: list, params: dict, classes: dict) -> dict:
     machine = c["untyped_transitions"] + c["transitions_outside_listed_dimensions"] + c["segment_breaks"] + c["view_cells_differ"]
     row = {"game_id": f.game["game_id"], "pass": PASS,
            "untyped_transitions": c["untyped_transitions"], "segment_breaks": c["segment_breaks"], "view_cells_differ": c["view_cells_differ"],
-           "minority_side_share": round(a["minority_side_share"], 6), "final_score_equal": c["final_score_equal"],
-           "possession_diff_max": diff_max, "breaks_spec_fault": by["spec_fault"] + by["machine"], "breaks_source_gap": by["source_gap"],
+           "minority_side_share": round(a["minority_side_share"], 6), "periods_missing": c["periods_missing"],
+           "clock_gap_max_s": c["clock_gap_max_s"], "final_score_equal": c["final_score_equal"],
+           "points_credited_equal": c["points_credited_equal"], "possession_diff_max": diff_max, "breaks_spec_fault": by["spec_fault"] + by["machine"], "breaks_source_gap": by["source_gap"],
            "breaks_label_fault": by["label_fault"], "breaks_lineup": by["lineup"], "breaks_unclassified": by["unclassified"],
            "unknown_floor_labels": a["unknown_floor_labels"]}
     counted = by["spec_fault"] + by["source_gap"] + by["label_fault"] + by["unclassified"]
@@ -733,9 +802,13 @@ def game_gate(f: Fold, poss: list, params: dict, classes: dict) -> dict:
     if c["pbp_rows"] == 0:
         status = "missing"
     elif a["minority_side_share"] < params["gate_min_minority_side_share"] or not a["label_map_valid"]:
-        status = "broken_attribution"
+        status = "broken_attribution"                       # step 2: one side on (nearly) every row, or a label on both sides
+    elif c["periods_missing"] or c["clock_gap_max_s"] > params["gate_max_clock_gap_s"]:
+        status = "broken_coverage"                          # step 3: a period or a stretch of the clock has no row
     elif not c["final_score_equal"]:
-        status = "broken_score"
+        status = "broken_score"                             # step 4
+    elif not c["points_credited_equal"]:
+        status = "broken_attribution"                       # step 5: points sit on rows of the side that did not score them
     elif machine > params["gate_max_spec_fault_breaks"]:
         status = "too_many_gaps"                            # the machine gate failed: nothing of this game is used
     elif counted == 0 and poss_ok:
@@ -890,7 +963,7 @@ def run_game(code: str, record: dict, plays: list, params: dict, classes: dict, 
         by_gap[gap] += n
     bal = possession_balance(poss)
     out = {
-        "code": code, **f.checks,
+        "code": code, **f.checks, "home_score_record": game["home_score"], "away_score_record": game["away_score"],
         "breaks_total": sum(f.breaks.values()), "breaks_by_class": dict(sorted(by_class.items())), "breaks_by_gap": dict(sorted(by_gap.items())),
         "break_kinds": dict(sorted(f.breaks.items())),
         "adapter": {k: (round(v, 6) if isinstance(v, float) else v) for k, v in f.adapter.items()},
@@ -926,8 +999,9 @@ def dist(values) -> dict:
     return {"n": len(v), "min": v[0], "median": statistics.median(v), "p90": q(0.9), "max": v[-1]}
 
 
-def aggregate(per: list, classes: dict, params: dict, pack_version: str) -> dict:
-    """Public result: counts, shares and game codes. No row, no id, no name."""
+def aggregate(per: list, classes: dict, params: dict, pack_version: str, no_record=()) -> dict:
+    """Public result: counts, shares and game codes. No row, no id, no name.
+    no_record: codes of games no games file names (pbp_status missing_record; nothing of them is folded)."""
     n = len(per)
     gate_pass = [g for g in per if passes_gate(g["gate"])]
     kinds = defaultdict(lambda: {"count": 0, "games": 0})
@@ -954,7 +1028,8 @@ def aggregate(per: list, classes: dict, params: dict, pack_version: str) -> dict
     for g in per:
         notes.update(g["notes"])
     statuses = {g["code"]: {"pbp_status": g["gate"]["pbp_status"], "lineup_status": g["gate"]["lineup_status"]} for g in per}
-    good = [g for g in per if g["gate"]["pbp_status"] not in ("broken_attribution", "broken_score", "missing")]
+    statuses.update({code: without_record_status() for code in no_record})
+    good = [g for g in per if g["gate"]["pbp_status"] not in GATE_FAIL]
     neutral = [g for g in per if g["neutral_site"]]
     fx = Counter()
     for g in per:
@@ -962,7 +1037,8 @@ def aggregate(per: list, classes: dict, params: dict, pack_version: str) -> dict
     counted = lambda g: g["gate"]["breaks_spec_fault"] + g["gate"]["breaks_source_gap"] + g["gate"]["breaks_label_fault"]  # noqa: E731
     # per game the public file holds counts only; which codes are neutral-site or extra-period games stays out (it would help to name them)
     public_game = lambda g: {k: v for k, v in g.items()  # noqa: E731
-                             if k not in ("neutral_site", "outputs", "fold_s", "periods", "notes", "tried", "opening_possession_periods")}
+                             if k not in ("neutral_site", "outputs", "fold_s", "periods", "notes", "tried", "opening_possession_periods",
+                                          "home_score_record", "away_score_record")}
     usable = [g for g in per if g["gate"]["pbp_status"] != "broken_attribution"]
     base_kinds = Counter()
     for g in usable:
@@ -988,7 +1064,7 @@ def aggregate(per: list, classes: dict, params: dict, pack_version: str) -> dict
                          "games_with_an_extra_period": sum(g["periods"] > 2 for g in usable)}
     return {
         "pack": "data_platform", "pack_version": pack_version, "item": "team_neutral", "tool": "tools/specgen/platform/fold_all.py",
-        "pass": PASS, "games_held": n,
+        "pass": PASS, "games_held": n + len(no_record), "games_folded": n, "games_without_a_game_record": sorted(no_record),
         "note": "Aggregates and game codes only. The code -> game rule is dplib.discover_games; no row, id or name of the licensed files is here.",
         "totals": {
             "inputs": {"games": n, "pbp_rows": sum(g["pbp_rows"] for g in per), "transitions": sum(g["transitions"] for g in per),
@@ -997,6 +1073,8 @@ def aggregate(per: list, classes: dict, params: dict, pack_version: str) -> dict
             "machine_gate": {"games": n, "untyped_transitions": sum(g["untyped_transitions"] for g in per),
                              "transitions_outside_listed_dimensions": sum(g["transitions_outside_listed_dimensions"] for g in per),
                              "segment_breaks": sum(g["segment_breaks"] for g in per), "view_cells": sum(g["view_cells"] for g in per),
+                             "side_credited_rows": sum(g["adapter"]["side_credited_rows"] for g in per),
+                             "side_credited_rows_without_a_side": sum(g["adapter"]["side_credited_rows_without_a_side"] for g in per),
                              "view_cells_differ": sum(g["view_cells_differ"] for g in per),
                              "games_passing": sum(g["untyped_transitions"] == 0 and g["segment_breaks"] == 0 and g["view_cells_differ"] == 0 for g in per)},
             "repeatable": {"games": n, "second_run_equal": sum(g["second_run_equal"] for g in per),
@@ -1031,7 +1109,7 @@ def aggregate(per: list, classes: dict, params: dict, pack_version: str) -> dict
                         "columns_that_follow_the_listing": list(MIRRORED_FOCUS_COLUMNS),
                         "second_grain": "sparse: one row per game-clock instant that holds a transition"},
         "gate": {
-            "games": n, "games_with_both_statuses": sum(bool(s["pbp_status"]) and bool(s["lineup_status"]) for s in statuses.values()),
+            "games": n + len(no_record), "games_with_both_statuses": sum(bool(s["pbp_status"]) and bool(s["lineup_status"]) for s in statuses.values()),
             "by_pbp_status": dict(sorted(Counter(s["pbp_status"] for s in statuses.values()).items())),
             "by_lineup_status": dict(sorted(Counter(s["lineup_status"] for s in statuses.values()).items())),
             "status": statuses, "P03": statuses.get("P03", {}).get("pbp_status"),
@@ -1039,7 +1117,15 @@ def aggregate(per: list, classes: dict, params: dict, pack_version: str) -> dict
             "measured": {
                 "minority_side_share": dist([g["adapter"]["minority_side_share"] for g in per]),
                 "minority_side_share_smallest_of_gate_passing_games": min((g["adapter"]["minority_side_share"] for g in gate_pass), default=None),
-                "note": "per-game numbers below are over the games that pass steps 2 and 3 of the gate, unless a key says all games",
+                "note": "per-game numbers below are over the games that pass steps 2 to 5 of the gate, unless a key says all games",
+                "clock_gap_max_s": dist([g["gate"]["clock_gap_max_s"] for g in per]),
+                "clock_gap_max_s_sorted_all_games": sorted(g["gate"]["clock_gap_max_s"] for g in per),
+                "games_with_a_period_without_rows": [g["code"] for g in per if g["gate"]["periods_missing"]],
+                "games_over_the_clock_gap_cap": [g["code"] for g in per if g["gate"]["clock_gap_max_s"] > params["gate_max_clock_gap_s"]],
+                "games_points_credited_equal": sum(g["gate"]["points_credited_equal"] for g in per),
+                "games_points_credited_differ": [g["code"] for g in per if not g["gate"]["points_credited_equal"]],
+                "points_credited_minus_record": {g["code"]: [g["points_credited_home"] - g["home_score_record"], g["points_credited_away"] - g["away_score_record"]]
+                                                 for g in per if not g["gate"]["points_credited_equal"]},
                 "counted_breaks_per_game": dist([counted(g) for g in good]),
                 "counted_breaks_sorted_all_games": sorted(counted(g) for g in per),
                 "typing_faults_per_game": dist([g["gate"]["breaks_spec_fault"] for g in good]),
@@ -1082,11 +1168,16 @@ def timing_block(per: list) -> dict:
 
 
 def _fold_games(games, codes, params, classes, lake, run) -> tuple:
-    per, outputs = [], []
+    per, outputs, no_record = [], [], []
     for g in games:
         if codes and g.code not in codes:
             continue
         record, plays = game_record(g), g.load_plays()
+        if record is None:                                  # ALG-TN-4 step 7: listed with its status, not folded, not a crash
+            no_record.append(g.code)
+            if run is not None:
+                run.count("games_without_a_game_record")
+            continue
         res = run_game(g.code, record, plays, params, classes, lake)
         if run is not None:
             run.add_input(f"pbp_plays/{g.code}", D.content_hash(plays), rows=len(plays), kind="body")
@@ -1095,7 +1186,7 @@ def _fold_games(games, codes, params, classes, lake, run) -> tuple:
             outputs.extend(res["outputs"])
             run.count("games")
         per.append(res)
-    return per, outputs
+    return per, outputs, no_record
 
 
 def run_all(write: bool = True, codes=None) -> tuple:
@@ -1108,10 +1199,10 @@ def run_all(write: bool = True, codes=None) -> tuple:
     params, classes = gate_params(pack), break_classes(pack)
     if write:
         with D.stage_run(STAGE, LABEL, CONFIG_REFS, CODE_FILES, scratch=scratch()) as run:
-            per, outputs = _fold_games(games, codes, params, classes, scratch() / "lake", run)
+            per, outputs, no_record = _fold_games(games, codes, params, classes, scratch() / "lake", run)
     else:
-        per, outputs = _fold_games(games, codes, params, classes, None, None)
-    result = aggregate(per, classes, params, str(pack["version"]))
+        per, outputs, no_record = _fold_games(games, codes, params, classes, None, None)
+    result = aggregate(per, classes, params, str(pack["version"]), no_record)
     if outputs:
         result["private_outputs"] = {"partitions": len(outputs), "row_count": sum(o["rows"] for o in outputs), "bytes": sum(o["bytes"] for o in outputs),
                                      "layout": "processed/<table>/stage=state_fold/key=<output key>/game_id=<id>/pass=pbp_only/part-0.parquet",
@@ -1157,6 +1248,8 @@ def review_breaks(n: int, around: int = 4) -> Path:
     inst = defaultdict(list)
     floor = D.P("gate_min_minority_side_share")
     for g in games:
+        if game_record(g) is None:
+            continue
         f = fold_game(neutral_game(game_record(g)), g.load_plays())
         if f.adapter["minority_side_share"] < floor:
             continue                    # a game with one side on every row stops at step 2 of the gate; its breaks follow from that

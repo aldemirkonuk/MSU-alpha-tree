@@ -214,7 +214,8 @@ class Doc:
         mid = ex["metric_id"]
         tn_tot, gate = T["totals"], T["gate"]
         cc = L["cross_check"]["by_table"]["possessions"]
-        kinds = V["reach"]["share_of_game_recomputed_by_kind"]
+        kinds = V["reach"]["share_of_derived_rows_changed_by_kind"]
+        rewritten = V["reach"]["share_of_derived_rows_rewritten_by_kind"]
         o = []
         o += ["### 2.1 The path of a row", "",
               f"The stage graph of the prototype pipeline, in run order. Every stage declares the tables, config keys and code files it reads; "
@@ -234,7 +235,9 @@ class Doc:
               f"Folding the mirrored game gives the mirror of the fold in {of(T['mirror']['all_games']['games_equal'], T['mirror']['all_games']['games'])} games, "
               f"{n(T['mirror']['all_games']['cells_differ'])} cells different. The output key of the fold is the state version ({code('state_version')}).",
               f"3. **The game gate (item 1).** The game gets a status before anything is served: {', '.join(f'{n(v)} {code(k)}' for k, v in sorted(gate['by_pbp_status'].items(), key=lambda kv: -kv[1]))}. "
-              f"A fold-derived value of a game that failed the gate is answered {code('no_data')} (rule X-16).",
+              f"A fold-derived value of a game that failed the gate is answered {code('no_data')}, and a focus view gives no row of it (rule X-16). "
+              f"The gate also asks that every period is covered by rows (largest stretch of clock without a row on the held games: {n(gate['measured']['clock_gap_max_s']['max'])} s, "
+              f"cap {n(gate['params']['gate_max_clock_gap_s'])} s) and that the points sit on rows of the side that scored them ({of(gate['measured']['games_points_credited_equal'], gate['games'])} games).",
               f"4. **The possession row (items 1 and 3).** A possession is opened by a transition, and its identity is made from that transition ({code('possession_key')}); its number is an ordinal next to the key (rule X-4). "
               f"The row names the transition that opened it and the transition that closed it, and rests on every row from the one to the other, both included (rule X-11). "
               f"Measured: {n(cc['n_rows'])} possession rows; for {of(cc['own_inputs_equal_the_rule'], cc['n_rows'])} the inputs by this rule equal a brute-force list "
@@ -253,19 +256,26 @@ class Doc:
               f"the pointers of the game move together, and every served value that moved gets a stat correction. The old version is not touched: {of(V['old_version']['old_files_changed'], V['old_version']['old_files_checked'])} old files changed, and "
               f"{of(L['old_version']['rows_of_the_snapshot_before']['reach_the_old_pull'] + L['old_version']['rows_of_the_snapshot_before']['reach_no_play_by_play_pull'], L['old_version']['rows_of_the_snapshot_before']['sampled'])} "
               f"rows of the snapshots before a correction still resolve, none to the new pull. A 1-point fix changes the stored score at the start of this possession "
-              f"when it comes later in the game: a made 2 that becomes a 3 changes a median of {pct(V['per_kind']['two_to_three']['share_recomputed_by_table']['possessions']['median'], 0)} of the game's possession rows, "
-              f"against {pct(V['per_kind']['two_to_three']['share_recomputed_by_table']['state_segments']['median'])} of its segment rows (resolution C11). A re-credited rebound changes "
-              f"{pct(V['per_kind']['recredit_rebound']['share_recomputed_by_table']['possessions']['median'])} of the possession rows.", ""]
-        o += ["**The made-up trace** (two hand-built games; the play text is invented, not licensed):", "",
+              f"when it comes later in the game: a made 2 that becomes a 3 changes a median of {pct(V['per_kind']['two_to_three']['share_of_rows_changed_by_table']['possessions']['median'], 0)} of the game's possession rows, "
+              f"against {pct(V['per_kind']['two_to_three']['share_of_rows_changed_by_table']['state_segments']['median'])} of its segment rows (resolution C11). A re-credited rebound changes "
+              f"{pct(V['per_kind']['recredit_rebound']['share_of_rows_changed_by_table']['possessions']['median'])} of the possession rows. "
+              f"A corrected version passes the game gate again before it is served: {of(V['gate']['trials_whose_corrected_version_fails_the_gate'], V['gate']['trials'])} synthetic corrections give a version the gate withdraws "
+              f"(the score kinds, whose game record was not corrected with them; OQ-DP-PV-5).", ""]
+        o += [f"**The made-up trace** (two hand-built games; the play text is invented, not licensed; {esc(ex['gate_note'])}):", "",
               table(["Position in the made-up file", "Made-up play text"], [[n(r["position"]), esc(r["made_up_line"])] for r in ex["raw_lines"]]), "",
               f"Registry formula: {esc(ex['registry_formula'])}. Components added up again from the raw rows: "
               + ", ".join(f"{code(k)} = {n(v)}" for k, v in ex["component_values"].items()) + f"; value {n(ex['value'])}.", "",
               details("The compiled SQL text of this value", "```sql\n" + ex["compiled_sql"] + "\n```"), ""]
-        o += ["**What a correction recomputes** (share of a game's derived rows inserted, retracted or changed; synthetic corrections on every held game):", "",
-              table(["Correction kind", "Trials", "Median", "Largest"],
-                    [[code(k), n(v["n"]), pct(v["median"], 2), pct(v["max"])] for k, v in kinds.items()]
-                    + [["**all trials**", n(V["reach"]["share_of_game_recomputed"]["n"]), pct(V["reach"]["share_of_game_recomputed"]["median"], 2), pct(V["reach"]["share_of_game_recomputed"]["max"])]],
-                    align={1: "---:", 2: "---:", 3: "---:"})]
+        allc, allr = V["reach"]["share_of_derived_rows_changed"], V["reach"]["share_of_derived_rows_rewritten"]
+        o += ["**What a correction changes, and what it computes again** (synthetic corrections on every held game). Rows changed is the size of the change set: "
+              "the share of a game's derived rows inserted, retracted or changed. Rows rewritten is the compute: a stage that runs, runs on the whole game and writes a whole partition, "
+              "so every row of a table whose stage ran is computed and written again.", "",
+              table(["Correction kind", "Trials", "Rows changed, median", "Largest", "Rows rewritten, median", "Gate status of the corrected version"],
+                    [[code(k), n(v["n"]), pct(v["median"], 2), pct(v["max"]), pct(rewritten[k]["median"], 0),
+                      ", ".join(f"{n(c)} {code(s)}" for s, c in sorted(V["gate"]["by_kind"][k].items(), key=lambda kv: -kv[1]))] for k, v in kinds.items()]
+                    + [["**all trials**", n(allc["n"]), pct(allc["median"], 2), pct(allc["max"]), pct(allr["median"], 0),
+                        ", ".join(f"{n(c)} {code(s)}" for s, c in sorted(V["gate"]["by_status_after"].items(), key=lambda kv: -kv[1]))]],
+                    align={1: "---:", 2: "---:", 3: "---:", 4: "---:"})]
         return "\n".join(o)
 
     # ---- section 3
@@ -293,7 +303,9 @@ class Doc:
              f"- **Sides.** {esc(conv['sides'])}", f"- **Game codes.** {esc(conv['game_codes'])}", f"- **Grains.** {codes(conv['grains'])}",
              f"- **Passes.** {esc(conv['passes'])}", f"- **Units.** {esc(conv['units'])}", f"- **Time.** {esc(conv['time'])}",
              f"- **A value that cannot be computed.** {esc(conv['none_value'])}", f"- **Requirement rows.** {esc(conv['requirement_rows'])}",
-             f"- **Requirement ids.** {esc(self.pack['requirement']['ids_note'])}", "",
+             f"- **Requirement ids.** {esc(self.pack['requirement']['ids_note'])} Checked against: {esc(self.pack['requirement']['checked_against'])} "
+             f"Highest live number per family: {', '.join(f'{k} {v}' for k, v in self.pack['requirement']['live_max'].items())}. "
+             f"Merged live rows this pack touches: {'; '.join(f'{a} into {b}' for a, b in self.pack['requirement']['merged_rows'].items())}. {esc(self.pack['requirement']['renumbered_in_0_1_1'])}", "",
              table(["Acceptance status", "Means"], [[code(k), esc(v)] for k, v in conv["acceptance_status"].items()]), "",
              esc(conv["evidence_tags"]["rule"]), "",
              table(["Evidence tag", "Means"], [[code(k), esc(v)] for k, v in conv["evidence_tags"]["tags"].items()])]
@@ -406,6 +418,10 @@ class Doc:
             ["The replaced name rule of the harness", f"{n(m['replaced_rule_name_equals_home']['cells_differ'])} cells differ in {', '.join(m['replaced_rule_name_equals_home']['games_not_equal'])}; {n(m['replaced_rule_name_equals_home']['floor_placed_by_default'])} on-floor entries placed by default"],
             ["Focus views", f"{n(fv['views'])} views (two per game): {of(fv['cells_differ'], fv['cells_compared'])} cells differ between a game and its mirror; {n(fv['cells_differ_team_a_vs_team_b_swapped'])} between the two teams after the swap; {of(fv['sum_rule_broken'], fv['sum_rule_rows'])} rows break the sum rule; {of(fv['calls_without_focus_refused'], fv['games'])} calls without a focus team refused"],
             ["Game gate", "; ".join(f"{n(v)} `{k}`" for k, v in sorted(g["by_pbp_status"].items(), key=lambda kv: -kv[1])) + f" (P03 is `{g['P03']}`). Lineup: " + "; ".join(f"{n(v)} `{k}`" for k, v in sorted(g["by_lineup_status"].items(), key=lambda kv: -kv[1]))],
+            ["Gate: coverage and credit", f"largest stretch of game clock without a row: median {n(g['measured']['clock_gap_max_s']['median'])} s, largest {n(g['measured']['clock_gap_max_s']['max'])} s (cap {n(g['params']['gate_max_clock_gap_s'])} s, set after seeing these games); "
+                                          f"{n(len(g['measured']['games_with_a_period_without_rows']))} games with a period without rows; points credited to the side that scored them in {of(g['measured']['games_points_credited_equal'], g['games'])} games "
+                                          f"(not in {', '.join(g['measured']['games_points_credited_differ']) or 'none'}); {of(mg['side_credited_rows_without_a_side'], mg['side_credited_rows'])} rows of a side-credited play type without a side; "
+                                          f"{n(len(T['games_without_a_game_record']))} games without a game record. No held game tests the caps from above: the rejecting cases are made-up games in the tests"],
             ["Neutral site", f"{n(ns['neutral_rows'])} neutral team rows in {n(ns['neutral_site_games'])} games; {n(ns['home_rows'])} home and {n(ns['away_rows'])} away rows in the others; the rule holds in {of(ns['games_site_rule_holds'], ns['games'])}"],
             ["Breaks", f"{n(b['total'])} in all: " + ", ".join(f"{n(v)} `{k}`" for k, v in sorted(b["by_class"].items(), key=lambda kv: -kv[1])) + f"; {n(b['kinds_seen'])} kinds, {n(b['unclassified_kinds'])} unclassified, {n(b['spec_fault_kinds_without_proposal'])} spec-fault kinds without a proposal"],
             ["Fold time", f"median {T['timing']['fold_s_per_game']['median']:.2f} s per game, largest {T['timing']['fold_s_per_game']['max']:.2f} s (wall time on the laptop; not compared by --check)"],
@@ -473,18 +489,24 @@ class Doc:
             ["Against the publisher", f"{n(pub_cells)} published cells compared: {n(pub_unexplained)} unexplained. The default call differs in {n(pub_default_mismatch)} rows of {n(len(by_def))} ids ({', '.join(by_def)}), all of cause `source_definition`; the call that names the publisher's definition matches every one. Mismatches of cause binding fault or unknown: {n(ref['binding_fault_or_unknown'])}"],
             ["Stored L4 values", f"{n(len(l4))} checks against the private L4 reproduction: in {n(l4_all)} every stored value is found at the stored decimals; in the other {n(len(l4) - l4_all)} the stored value is already rounded to a whole number and is found when read as rounded"],
             ["Answers", f"{n(Q['answers']['answers'])} answers, {n(Q['answers']['answers_with_a_null_required_field'])} with a null required field; {n(Q['answers']['zero_denominator_cases'])} zero denominators, {n(Q['answers']['zero_denominator_cases_not_answered_undefined'])} not answered `undefined`; by status: " + ", ".join(f"{n(v)} `{k}`" for k, v in Q["answers"]["by_status"].items() if v)],
-            ["Season grain", f"{of(bd['season_components_equal_summed_game_components'], bd['season_rows_checked'])} season rows are the ratio of summed game components; in {n(bd['season_rows_where_the_mean_of_game_values_would_differ'])} the mean of the game values would be a different number"],
+            ["Season grain", f"{of(bd['season_components_equal_summed_game_components'], bd['season_rows_checked'])} season rows are the ratio of summed game components; in {n(bd['season_rows_where_the_mean_of_game_values_would_differ'])} the mean of the game values would be a different number. "
+                             f"{n(bd['game_answers_with_some_components_and_not_others'])} game answers hold some of their components and not others; {n(bd['season_rows_that_leave_a_game_row_out'])} season rows leave a game row out because a component is missing on it, and say so on the answer"],
             ["Sessions and versions", f"one synthetic correction per game, {n(s['games'])} games: the as-of session before equals what was served before in {n(s['as_of_before_equals_served_before'])}; the latest session equals a clean build of the corrected file in {n(s['latest_equals_clean_build_of_the_corrected_file'])}; a pin to the old state version equals the as-of session in {n(s['pin_to_the_old_state_version_equals_as_of_before'])}; a pin to a version not built raises in {n(s['pin_to_a_version_not_built_raises'])}. {of(s['values_changed_by_the_correction'], s['values_compared'])} values changed"],
             ["Same text for every consumer", f"{n(same['answers'])} answers asked twice: {n(same['same_binding_hash'])} same binding hash, {n(same['same_value'])} same value, {n(same['same_lineage_handle'])} same lineage handle; {of(same['logged_values_equal_to_a_new_query'], same['rows_logged'])} logged values equal a new query"],
             ["Cuts (as-of event)", f"halftime margin equals the first-half points in {of(asof['halftime_margin_equals_first_half_points'], asof['games_with_a_halftime_margin'])} games; {of(asof['cut_over_games']['season_rows_equal_to_the_games_before_the_cut'], asof['cut_over_games']['season_rows'])} season rows as of a tip time equal the games before it; {of(asof['cuts_refused_where_the_view_cannot_cut'], asof['cuts_that_must_be_refused'])} impossible cuts refused"],
             ["Fold alone against the official box", f"team cells {of(fvo['team_rows']['equal'], fvo['team_rows']['n_rows'])} equal ({n(fvo['team_rows']['differ'])} differ); player cells {of(fvo['player_rows']['equal'], fvo['player_rows']['n_rows'])} equal ({n(fvo['player_rows']['differ'])} differ); {n(fvo['answers_without_a_box_source'])} answers without a box source"],
             ["Neutrality of the SQL", f"{n(Q['neutrality']['texts'])} texts, {n(Q['neutrality']['team_literals_or_names'])} with a team literal or name"],
-            ["Timing", f"session open {tm['open_session_s']['median']:.2f} s median; a call {tm['all_calls_s']['median'] * 1000:.1f} ms median, {tm['all_calls_s']['max'] * 1000:.0f} ms largest over {n(tm['calls_timed'])} calls; budget {n(tm['budget_s'])} s"],
+            ["Timing", f"opening a session over all games: {tm['open_session_s']['median']:.2f} s median, {tm['open_session_s']['max']:.2f} s largest; a call: {tm['all_calls_s']['median'] * 1000:.1f} ms median, {tm['all_calls_s']['max'] * 1000:.0f} ms largest over {n(tm['calls_timed'])} calls; budget {n(tm['budget_s'])} s"],
+            ["The ten common queries (the Shall timing test of R-EN-18)", f"{n(tm['common_queries_two_games']['queries'])} queries over {n(tm['common_queries_two_games']['games'])} games: largest {tm['common_queries_two_games']['largest_s'] * 1000:.1f} ms, {n(tm['common_queries_two_games']['queries_over_budget'])} over the budget; run by the shim, not by DuckDB"],
+            ["Stat corrections against what is served", (lambda c: f"one correction on each of {n(c['games'])} games: {n(c['served_values_changed'])} served answers changed ({', '.join(f'{n(v)} {k}' for k, v in c['served_values_by_change'].items())}), on {n(c['served_keys_changed'])} keys; "
+                                                                    f"the stat_corrections rows of item 4 hold {n(c['served_keys_with_a_stored_row'])} of those keys, **miss {n(c['served_keys_without_a_stored_row'])}** and hold **{n(c['stored_keys_whose_served_value_did_not_change'])} keys whose served value did not change**; "
+                                                                    f"equal in {of(c['games_where_the_stored_rows_are_exactly_the_served_keys'], c['games'])} games (ACC-DP-PV-9, failed)")(s["stat_corrections_against_served_values"])],
         ]), ""]
         vrows = [[code(v), n(x.get("n_rows")), n(x.get("duplicate_keys")), n(x.get("null_keys")), "yes" if x.get("served") else "defined, not served"] for v, x in Q["views"].items() if v != "focus_macros"]
         fm = Q["views"]["focus_macros"]
         o += ["Grain views on the held games:", "", table(["View", "Rows", "Duplicate keys", "Null keys", "Served"], vrows, align={1: "---:", 2: "---:", 3: "---:"}), "",
-              f"Focus macros: {n(fm['focus_game_views'])} game views and {n(fm['focus_possession_views'])} possession views, {of(fm['cells_differ'], fm['cells'])} cells differ from the views of item 1.", ""]
+              f"Focus macros: {n(fm['focus_game_views'])} game views and {n(fm['focus_possession_views'])} possession views, {of(fm['cells_differ'], fm['cells'])} cells differ from the views of item 1; "
+              f"{n(fm['focus_possession_rows_of_games_that_failed_the_gate'])} possession rows served for the {n(fm['games_that_failed_the_gate'])} game that failed the gate.", ""]
         crow = []
         for label, key in (("computable now = yes", "computable_now_yes"), ("computable now = after_pbp", "computable_now_after_pbp")):
             c = cov[key]
@@ -523,13 +545,13 @@ class Doc:
             ["Old lineage after a correction", f"{of(old['rows_of_the_snapshot_before']['resolved'], old['rows_of_the_snapshot_before']['sampled'])} rows of the snapshots before a correction resolve, {n(old['rows_of_the_snapshot_before']['reach_the_new_pull'])} reach the new pull; {n(old['partitions_bound_by_both_snapshots'])} partitions are shared by both snapshots and {of(old['of_them_resolving_to_a_different_pull_in_each_snapshot'], old['rows_checked_in_them'])} rows checked in them resolve to a different pull in each"],
             ["Brute-force cross-check", f"every input row of every game deleted once: {of(cc['all_rows_whose_inputs_differ'], cc['all_rows_checked'])} rows have inputs that differ from the rule; {n(cc['inputs_after_the_row'])} inputs after a row. Read half-open, as first written, " + ", ".join(f"{of(v['rows_whose_inputs_differ'], v['n_rows'])} `{k}`" for k, v in half.items()) + " rows would name the wrong inputs"],
             ["Stage graph", f"{n(g['stages'])} stages, {n(g['tables_written'])} tables written: {n(g['cycles'])} cycles, {n(g['tables_with_two_writers'])} tables with two writers, {n(g['reads_without_writer_or_source'])} reads without a writer; {n(len(g['stages_that_differ_from_the_code']))} stages differ from the code; {n(g['code_reach']['stages_reaching_a_file_they_do_not_declare'])} reach a file they do not declare. Longest chain: {n(g['longest_chain_of_stages']['stages'])} stages"],
-            ["Run records", f"{n(rr['stage_executions'])} stage executions ({', '.join(f'{n(v)} {k}' for k, v in rr['by_status'].items())}), {n(rr['records_with_a_missing_field'])} with a missing field; {of(rr['version_ids_that_open_to_their_parts'], rr['version_ids'])} version ids open to their parts; run records hold {pct(tm['share_of_the_first_build_inside_run_records'], 0)} of the wall time of the first build"],
+            ["Run records", f"{n(rr['stage_executions'])} stage executions ({', '.join(f'{n(v)} {k}' for k, v in rr['by_status'].items())}), {n(rr['records_with_a_missing_field'])} with a missing field (the {n(rr['fields_checked']['record'])} field names of the change set, {n(rr['fields_checked']['of_an_input'])} of an input, {n(rr['fields_checked']['of_an_output'])} of an output); {of(rr['version_ids_that_open_to_their_parts'], rr['version_ids'])} version ids open to their parts; run records hold {pct(tm['share_of_the_first_build_inside_run_records'], 0)} of the wall time of the first build"],
             ["A forced failure", f"stage `{ff['failed_stage']}` made to raise: {n(ff['failed_run_records'])} failed record with its error and inputs, {n(ff['pointers_moved'])} pointers moved, the raw pull kept. The same bytes registered again run {n(ff['retry_stages_run'])} stages (a failed correction stays stuck; proposal PP-LN-5)"],
             ["Rebuild", f"{of(rb['equal_path_and_file_hash_in_two_builds'], rb['content_partitions'])} partitions equal in two builds, {n(rb['duplicate_row_ids'])} duplicate row ids; a second run writes {n(rb['second_run_planned']['files_written'])} files and takes {pct(tm['second_run_planned_share'])} of the first when planned from the run records ({pct(tm['second_run_as_written_share'])} as first written, hashing every slice again)"],
             ["Tamper", f"{n(len(trials))} trials (one byte changed): " + "; ".join(f"{n(len(v))} on `{k}`" for k, v in modes.items()) + f". In {n(sum(1 for t in trials if t['hash_mismatches'] == 1 and t['the_changed_file_is_the_mismatch']))} exactly one hash mismatch, the changed file; {n(sum(t['partitions_flagged_of_another_game'] for t in trials))} partitions of another game flagged; {n(tp['mismatches_after_every_file_is_put_back'])} mismatches after the files are put back"],
             ["Trace of a number", f"{of(sum(1 for t in L['trace']['traces'] if t.get('equal')), len(L['trace']['traces']))} traces on a held game reach exactly the raw play rows a direct count from the file gives"],
             ["Storage cost", f"**{ov['total']['_bytes_per_row']:.0f} bytes per row, {pct(ov['total']['_share_of_partition_bytes'])} of the partition bytes** (cap {pct(self.items['lineage']['params']['lineage_overhead_cap_share']['value'], 0)}); {pct(ov['total']['share_of_partition_bytes_without_run_records'])} without run records. An edge table, the rejected option, would add {pct(ov['edge_table_rejected_option']['share_of_partition_bytes'], 0)} ({n(ov['edge_table_rejected_option']['edges'])} edges)"],
-            ["Hops", f"bound {n(hp['bound'])} (R-DQ-04). **Manifest chain at most {n(hp['largest_manifest_chain'])}** (over the bound: {', '.join(hp['tables_over_the_bound_by_manifest_chain'])}); **row chain at most {n(hp['largest_row_chain'])}** (over the bound: {', '.join(hp['tables_over_the_bound_by_row_chain'])})"],
+            ["Hops", f"one unit (rule X-18): table-to-table steps from the row down to the raw pull row. Bound {n(hp['bound'])} (R-DQ-04). **Manifest chain at most {n(hp['largest_manifest_chain'])}** (over the bound: {', '.join(hp['tables_over_the_bound_by_manifest_chain'])}); **row chain at most {n(hp['largest_row_chain'])}** (over the bound: {', '.join(hp['tables_over_the_bound_by_row_chain'])})"],
         ]), ""]
         srows = []
         for t, x in st["per_table"].items():
@@ -547,30 +569,33 @@ class Doc:
     def results_pbp_versions(self):
         V = self.res["pbp_versions"]
         sc, eq, rc, old, lin, ak, ver, df, stc, tm = (V[k] for k in ("scope", "equality", "reach", "old_version", "lineage", "as_of_known", "versions", "diff", "stat_corrections", "timing"))
+        gt = V["gate"]
         o = [table(["Check", "Result"], [
             ["Trials", f"{n(sc['games'])} games x {n(len(sc['kinds']))} kinds x {n(sc['trials_per_game_and_kind'])} trials: {n(sc['trials_run'])} ran, {n(sc['trials_not_applicable'])} not applicable (no eligible row), {n(sc['trials_in_error'])} in error; plus {n(sc['control_trials'])} cosmetic controls and {n(ver['reverts'])} reverts"],
             ["(a) Incremental equals a clean full build", f"{of(eq['equal_to_clean_build'], eq['trials'])} trials; {n(eq['files_compared'])} Parquet files compared, {n(eq['files_unequal'])} unequal; {n(eq['derived_tables_not_rebuilt_and_equal_to_clean'])} table files were not rebuilt and are byte-equal to the clean build; old output plus change set equals new output in {of(eq['old_plus_change_set_is_new'], eq['trials'])}"],
             ["(b) Reach", f"{n(rc['change_set_rows_before_the_earliest_change'])} changed rows end before the earliest changed instant; {n(rc['trials_with_a_dimension_outside_the_prediction'])} trials change a dimension outside the prediction. The clock-overlap wording of R-SY-20 does not hold: {of(rc['trials_with_changed_rows_after_the_changed_clock_range'], rc['trials'])} trials change rows after the changed clock range and {n(rc['trials_that_reach_the_last_transition'])} reach the last transition"],
             ["(c) The old version", f"{of(old['old_files_changed'], old['old_files_checked'])} old files changed; {of(ak['sessions_that_differ'], ak['sessions_before_the_correction'])} as-of sessions before the correction differ; {of(ak['sessions_at_the_correction_that_see_the_new_version'], ak['trials'])} sessions at the correction see the new version"],
-            ["(d) Lineage of the changed rows", f"{of(lin['rows_checked'] - lin['rows_unresolved'], lin['rows_checked'])} changed rows resolve to the new pull, in at most {n(lin['largest_hop_count'])} hops; {n(lin['retracted_rows_still_current'])} retracted rows still current"],
+            ["(d) Lineage of the changed rows", f"{of(lin['rows_checked'] - lin['rows_unresolved'], lin['rows_checked'])} changed rows resolve to the new pull, in at most {n(lin['largest_hop_count_to_the_raw_pull'])} hops from the row to the raw pull (rule X-18; over the bound of 5, as ACC-DP-LN-10 says); {n(lin['retracted_rows_still_current'])} retracted rows still current"],
+            ["The game gate on the corrected version", f"{of(gt['trials_whose_corrected_version_stays_served'], gt['trials'])} corrected versions pass the gate of item 1 and stay served; **{n(gt['trials_whose_corrected_version_fails_the_gate'])} fail it and are withdrawn** (" + ", ".join(f"{n(v)} `{k}`" for k, v in gt["by_status_after"].items()) + f"); with the final score a pull of the game record would give: " + ", ".join(f"{n(v)} `{k}`" for k, v in gt["by_status_after_with_the_game_record_pulled_again"].items()) + f". {n(gt['trials_on_a_game_that_failed_the_gate_before'])} trials ran on the game that failed the gate before"],
             ["Versions", f"the same file twice: {of(ver['games_two_pulls_one_version'], ver['games'])} games give 2 pulls, 1 version, {n(ver['new_partitions_on_the_second_pull'])} new partitions. A cosmetic change: a new version in {of(stc['control_trials_with_a_new_version'], stc['control_trials'])}, {n(stc['stages_run_for_a_cosmetic_change'])} stages run, {n(stc['rows_for_a_cosmetic_change'])} rows changed. A revert: back to the old version id in {of(ver['reverts_back_to_the_old_version'], ver['reverts'])}, {n(ver['reverts_new_content_partitions'])} new content partitions"],
             ["Diff", f"{of(df['diff_equals_edit'], df['trials'])} diffs equal the edit made; {of(df['duplicate_source_play_ids'], ver['play_rows'])} play ids of the source duplicated; {n(ver['fields_without_a_class'])} fields without a class"],
-            ["Re-score", f"stat corrections equal a full recompute in {of(stc['sets_equal'], stc['trials'])} trials; {of(stc['values_recomputed'], stc['values_in_all'])} values recomputed, {n(stc['correction_rows'])} changed"],
-            ["Stages", f"{n(eq['stages_run_incremental'])} run incrementally against {n(eq['stages_run_clean_build'])} in clean builds ({n(eq['stages_skipped_incremental'])} skipped)"],
+            ["Re-score (the mechanism, on stand-in bindings)", f"the stat corrections equal the values that differ against a clean build of the corrected file in {of(stc['sets_equal_to_the_clean_build'], stc['trials'])} trials; {of(stc['values_recomputed'], stc['values_in_all'])} values recomputed, {n(stc['correction_rows'])} changed "
+                                                               f"({n(stc['correction_rows_in_trials_whose_version_is_withdrawn'])} of them in trials whose version the gate withdraws). Scored with {esc(stc['scored_with'])}"],
+            ["Compute", f"{n(eq['stages_run_incremental'])} stages run incrementally against {n(eq['stages_run_clean_build'])} in clean builds ({n(eq['stages_skipped_incremental'])} skipped). A stage that runs writes its whole partition: a median of {pct(rc['share_of_derived_rows_rewritten']['median'], 0)} of a game's derived rows is rewritten, while a median of {pct(rc['share_of_derived_rows_changed']['median'], 2)} changes"],
             ["Time", f"incremental {tm['incremental_s']['median']:.2f} s median against {tm['clean_build_s']['median']:.2f} s for a clean build of one game: at this tier the skip buys a proof of what is untouched, not time"],
         ]), ""]
         krows = []
         for k in sc["kinds"]:
             x = V["per_kind"][k]
-            sh, below = x["share_of_game_recomputed"], x["share_recomputed_below_events"]
+            sh, below = x["share_of_derived_rows_changed"], x["share_of_rows_changed_below_events"]
             krows.append([code(k), n(x["trials"]), n(x["not_applicable"]), of(x["check_a_equal_to_clean_build"], x["trials"]), n(x["check_b_trials_with_rows_before_the_change"]),
                           n(x["check_c_old_files_changed"]), of(x["check_d_rows_resolved"], x["check_d_rows"]), pct(sh["median"], 2), pct(sh["max"]), pct(below["median"], 2),
-                          pct(x["metric_values_recomputed_share"]["median"])])
-        o += ["Per correction kind (share = rows of the game's derived tables inserted, retracted or changed):", "",
+                          pct(x["share_of_derived_rows_rewritten"]["median"], 0), n(x["trials_whose_corrected_version_fails_the_gate"]), pct(x["metric_values_recomputed_share"]["median"])])
+        o += ["Per correction kind (rows changed = rows of the game's derived tables inserted, retracted or changed: the size of the change set; rows rewritten = rows of the tables whose stage ran: the compute):", "",
               table(["Kind", "Trials", "Not applicable", "(a) equal to a clean build", "(b) trials with a row before the change", "(c) old files changed", "(d) changed rows that resolve",
-                     "Share recomputed, median", "Largest", "Median below the events table", "Metric values recomputed, median"], krows,
-                    align={i: "---:" for i in range(1, 11)}), "",
-              table(["Table", "Share of its rows recomputed, median", "Largest"], [[code(t), pct(x["median"], 2), pct(x["max"])] for t, x in rc["share_recomputed_by_table"].items()], align={1: "---:", 2: "---:"}), "",
+                     "Rows changed, median", "Largest", "Median below the events table", "Rows rewritten, median", "Versions the gate withdraws", "Metric values recomputed, median"], krows,
+                    align={i: "---:" for i in range(1, 13)}), "",
+              table(["Table", "Share of its rows changed, median", "Largest"], [[code(t), pct(x["median"], 2), pct(x["max"])] for t, x in rc["share_of_rows_changed_by_table"].items()], align={1: "---:", 2: "---:"}), "",
               "A cumulative column spreads a change: the running score of the source sits on every later event row, and the score at the start sits on every later possession row (resolution C11)."]
         return "\n".join(o)
 
@@ -648,14 +673,16 @@ class Doc:
                 o.append(f"- {aid} (failed): {esc(a['failure_note'])}")
         for x in self.items["lineage"]["prototype"].get("not_proved") or []:
             o.append(f"- Lineage: {esc(x)}")
-        o.append(f"- Corrections: {esc(V['scope']['note'])} The same check on the SQL of item 2 holds at session level on {n(Q['sessions']['games'])} games with one correction each (ACC-DP-QL-7), and on the pipeline of item 3 ({n(L['scope']['games_with_a_synthetic_correction'])} games). Follow-up FU-2 runs the {n(V['scope']['trials_run'])} trials on the real SQL.")
+        o.append(f"- Corrections: {esc(V['scope']['note'])} The session checks on the SQL of item 2 hold on {n(Q['sessions']['games'])} games with one correction each (ACC-DP-QL-7), and the pipeline of item 3 runs them on {n(L['scope']['games_with_a_synthetic_correction'])} games. "
+                 f"The stat corrections do not hold against what the query layer serves (ACC-DP-PV-9, failed): follow-up FU-2 makes them a stage of the query layer.")
+        o.append(f"- The gate caps: the three caps of the game gate were set after seeing the {n(T['games_held'])} held games; no held game tests one from above (OQ-DP-TN-7).")
         return "\n".join(o)
 
     # ---- section 9
     def questions_section(self):
         qs = self.questions()
         calls = [q for _, q in qs if re.search(r"\bcalls?\b", f"{q['question']} {q['recommended']}") and "no external call" not in q["recommended"]]
-        o = [f"{n(len(qs))} questions. Each has a recommended answer; an unanswered question does not block the other baselines. The first three are about the baseline as a whole.", ""]
+        o = [f"{n(len(qs))} questions. Each has a recommended answer; an unanswered question does not block the other baselines. The first {n(len(self.pack.get('open_questions') or []))} are about the baseline as a whole.", ""]
         for group in ["all four items"] + [ITEM_TITLE[i] for i in D.ITEMS]:
             rows = [[q["id"], esc(q["question"]), esc(q["recommended"]), esc(q["status"])] for g_, q in qs if g_ == group]
             if rows:
@@ -768,8 +795,8 @@ class Doc:
         for k, item in enumerate(D.ITEMS, 1):
             o += [f"## Item {k}. {ITEM_TITLE[item]} (`{Path(self.items[item]['prototype']['results_file']).name}`)", "", self.results(item), ""]
             if item == "pbp_versions":
-                grows = [[c, n(x["n_plays"]), n(x["trials"]), n(x["not_applicable"]), of(x["equal_to_clean_build"], x["trials"]), pct(x["share_of_game_recomputed_median"], 2), n(x["breaks"])] for c, x in V["per_game"].items()]
-                o += [details(f"Per game ({len(grows)} game codes)", table(["Game", "Play rows", "Trials", "Not applicable", "Equal to a clean build", "Share recomputed, median", "Breaks of the fold"], grows)), ""]
+                grows = [[c, n(x["n_plays"]), n(x["trials"]), n(x["not_applicable"]), of(x["equal_to_clean_build"], x["trials"]), pct(x["share_of_derived_rows_changed_median"], 2), n(x["breaks"])] for c, x in V["per_game"].items()]
+                o += [details(f"Per game ({len(grows)} game codes)", table(["Game", "Play rows", "Trials", "Not applicable", "Equal to a clean build", "Rows changed, median", "Breaks of the fold"], grows)), ""]
         o += ["## Numbers the four files share (`integration.json`)", "",
               table(["What", "Values", "Equal"], [[esc(x["what"]), "<br>".join(f"{code(k)} = {n(v)}" for k, v in x["values"].items()),
                                                     "yes" if x["equal"] else (f"difference {n(x['difference'])}, explained" if x.get("difference") is not None else "no")] for x in I["shared_numbers"]["list"]]), "",
@@ -784,7 +811,9 @@ class Doc:
               f"- **Not that DuckDB reads the SQL the same way.** {esc(self.items['query_layer']['prototype']['engine'])}",
               "- **Nothing about frame or second tables.** None is built; the storage share of lineage and the lineage class `partition` are untested at that tier.",
               f"- **Not that the fold types every legal sequence.** {n(T['breaks']['by_class'].get('spec_fault', 0))} breaks are typing faults of ours with proposals written and not applied; the possession balance fails in {of(T['totals']['game_facts']['games_over_possession_cap'], T['totals']['game_facts']['games_checked'])} games until they are.",
-              f"- **Not the re-score on the real SQL at full scale.** {esc(V['scope']['note'])}",
+              f"- **Not that a stat correction is written for every served value that moved.** {esc(V['scope']['note'])} Measured against the query layer on one correction per game, the stored rows miss served values that moved and hold rows for values that did not (ACC-DP-PV-9, failed).",
+              f"- **Not that a score correction is served.** {n(V['gate']['trials_whose_corrected_version_fails_the_gate'])} of {n(V['gate']['trials'])} synthetic corrections give a version the game gate withdraws, because the game record is not corrected with the play-by-play (OQ-DP-PV-5).",
+              f"- **Not that the gate caps reject bad games not yet seen.** They were set after seeing the {n(T['games_held'])} held games; the rejecting cases are made-up games in the tests (OQ-DP-TN-7).",
               "- **No timing claim.** Wall times come from one laptop shared with other runs.", ""]
         for item, aid, x in self.acc_rows():
             if x["status"] != "met":
@@ -795,8 +824,8 @@ class Doc:
               "OMP_NUM_THREADS=1 $PY tools/specgen/platform/dplib.py --check --final      # the lint of the pack and the change set",
               "OMP_NUM_THREADS=1 $PY tools/specgen/platform/fold_all.py --check           # item 1, about half a minute",
               "OMP_NUM_THREADS=1 $PY tools/specgen/platform/query_layer.py --check        # item 2, about two minutes",
-              "OMP_NUM_THREADS=1 $PY tools/specgen/platform/lineage.py --check            # item 3, about six minutes",
-              "OMP_NUM_THREADS=1 $PY tools/specgen/platform/pbp_versions.py --check --workers 2   # item 4, about eight minutes",
+              "OMP_NUM_THREADS=1 $PY tools/specgen/platform/lineage.py --check            # item 3, about ten minutes",
+              "OMP_NUM_THREADS=1 $PY tools/specgen/platform/pbp_versions.py --check --workers 2   # item 4, about ten minutes",
               "OMP_NUM_THREADS=1 $PY tools/specgen/platform/gen_doc.py --check            # this file, the page and the inbox file",
               "OMP_NUM_THREADS=1 $PY -m pytest tests/platform -q -p no:cacheprovider",
               "```", "",
@@ -809,13 +838,15 @@ class Doc:
         a = self.acc
         T, Q, L, V = (self.res[k] for k in ("team_neutral", "query_layer", "lineage", "pbp_versions"))
         reqs = self.req_rows()
+        req = self.pack["requirement"]
+        sharpened = [r["id"] for _, r in reqs if r["kind"] == "sharpens"]
         kinds = {}
         for _, r in reqs:
             kinds[r["kind"]] = kinds.get(r["kind"], 0) + 1
         o = ["# Requirements inbox 013 · Data platform: the four priority items as requirements", "",
              f"From: Mac session (msu-colab), {self.doc_date} (pack `config/data_platform.yaml` {self.pack['version']}, baseline 6 of 8). Aldemir's pick of 19 Oct from inbox 011: "
              "home / away storage for any D-I game, one SQL query layer by metric id, row lineage, play-by-play corrections pulled again and propagated. "
-             "To: requirements session. Status: proposal (add-only; nothing in the live doc was edited). Ids are those of the live requirements, rev 563 of 11 Nov 2026.", "",
+             f"To: requirements session. Status: proposal (add-only; nothing in the live doc was edited). Ids checked against {esc(req['checked_against'])}", "",
              "Generated by `tools/specgen/platform/gen_doc.py` from the pack; do not edit by hand. The page with decisions, schemas, algorithms and results: `docs/data/data_platform.md`.", "",
              "## What exists", "",
              f"- `config/data_platform.yaml`: {n(len(reqs))} requirement rows ({n(kinds.get('sharpens', 0))} sharpen a live row under its id, {n(kinds.get('splits', 0))} split one, {n(kinds.get('new', 0))} are new), "
@@ -829,7 +860,13 @@ class Doc:
             o.append(f"{k}. **{ITEM_TITLE[item]} ({ITEM_ROW[item]}).** {esc(self.items[item]['summary']['proved'])} Open: {esc(self.items[item]['summary']['open'])}")
         o += ["", "## Proposed changes to requirements", "",
               "One table per item, in the column order of the live doc (ID, Tier, Requirement, Product, Unit, Exceptions, Test, Inbox ID). "
-              "A row with a live id replaces the text of that row (the four Priority rows, R-SY-12 and R-EN-17). An N- id is a placeholder numbered on from the highest live number of its family; the requirements session assigns the final id.", ""]
+              f"A row with a live id replaces the text of that row ({', '.join(sharpened)}: the four Priority rows and R-EN-11). An N- id is a placeholder numbered on from the highest live number of its family ("
+              + ", ".join(f"{k} {v}" for k, v in req["live_max"].items()) + "), so it shares a number with no live row; the requirements session assigns the final id.", "",
+              "Rows the live text has merged away are not rewritten under their old id. Their clause is sharpened inside the row it was merged into: "
+              + "; ".join(f"{a} is now part of {b}" for a, b in req["merged_rows"].items()) + f". {esc(req['renumbered_in_0_1_1'])}", "",
+              "Where a row of this file departs from the letter of a live row, the departure is declared in the row (its Exceptions or its Test) and in the text fixes below. "
+              "Three matter most: the test of R-MD-35 is replaced, with each live clause carried by a named row; the Shall timing test of R-EN-18 stays a Shall with ten named queries; "
+              "the official-box clauses and the 7-day bound of R-SY-20 are carried over unchanged and are not yet testable.", ""]
         for k, item in enumerate(D.ITEMS, 1):
             o += [f"### {k}. {ITEM_TITLE[item]}", "", self.requirement_table(item, inbox=True), ""]
         o += ["## Text fixes to other live rows", "", "Smaller edits to rows this baseline does not rewrite whole. Each comes from a decision or a measurement of the pack.", "",

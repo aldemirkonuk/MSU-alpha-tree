@@ -64,6 +64,7 @@ CODE_DIR = Path(__file__).resolve().parent
 PRIVATE_ENV = "MSU_ALPHA_PRIVATE"            # overrides the private root (tests point it at a temp folder)
 SCRATCH_DATE = "platform_2026-11-11"
 
+GAMES_FILE_GLOB = "*/[0-9][0-9]_games*.json"   # any games file of a pull folder; no team in the pattern (R-MD-35)
 ITEMS = ("team_neutral", "query_layer", "lineage", "pbp_versions")
 ITEM_CODE = {"team_neutral": "TN", "query_layer": "QL", "lineage": "LN", "pbp_versions": "PV"}
 ITEM_PARTS = ("ask", "live_rows", "requirements", "decisions", "schemas", "algorithms", "params", "acceptance",
@@ -395,23 +396,28 @@ class GameRef:
     def load_plays(self, pull: int = -1) -> list:
         return json.loads(Path(self.pulls[pull]).read_text(encoding="utf-8"))
 
-    def load_record(self) -> dict:
+    def load_record(self, missing_ok: bool = False):
         """The game record (teams, final score, neutral site) from the LATEST games file that holds it.
 
         record_file is the first file that names the game; for a game listed before it was played that file says
-        scheduled, 0-0 (two held games, found by the item-1 prototype). Holds names: private use only."""
+        scheduled, 0-0 (two held games, found by the item-1 prototype). Holds names: private use only.
+        Any games file of the pull folders is read (GAMES_FILE_GLOB): the record is found by its game id, never by a
+        team in a file name. A game without a record raises KeyError, or gives None with missing_ok (the game gate
+        then says missing_record; nothing is folded and nothing crashes)."""
         found = None
         folder = Path(self.record_file).parent.parent if self.record_file else None
-        files = sorted(folder.glob("*/[0-9][0-9]_games_msu*.json")) if folder and folder.is_dir() else []
+        files = sorted(folder.glob(GAMES_FILE_GLOB)) if folder and folder.is_dir() else []
         for f in files or ([Path(self.record_file)] if self.record_file else []):
             try:
                 rows = json.loads(f.read_text(encoding="utf-8"))
             except (OSError, ValueError):
                 continue
-            for g in rows:
+            for g in rows if isinstance(rows, list) else []:
                 if isinstance(g, dict) and g.get("id") == self.cbbd_game_id and "homePoints" in g:
                     found = g
         if found is None:
+            if missing_ok:
+                return None
             raise KeyError(f"{self.code}: no game record")
         return found
 
@@ -451,13 +457,14 @@ def discover_games(root=None) -> GameSet:
     if not cbbd.is_dir():
         return GameSet()
     records, seasons = {}, []
-    for f in sorted(cbbd.glob("*/[0-9][0-9]_games_msu*.json")):
+    for f in sorted(cbbd.glob(GAMES_FILE_GLOB)):
         try:
-            for g in json.loads(f.read_text(encoding="utf-8")):
-                if isinstance(g, dict) and "id" in g and "homePoints" in g:
-                    records.setdefault(g["id"], (str(f), g.get("season")))
+            rows = json.loads(f.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             continue
+        for g in rows if isinstance(rows, list) else []:        # a box file is a games file too; only a game record has both keys
+            if isinstance(g, dict) and "id" in g and "homePoints" in g:
+                records.setdefault(g["id"], (str(f), g.get("season")))
     order, pulls = [], {}
     for day in sorted(p for p in cbbd.iterdir() if p.is_dir()):
         files = sorted(day.glob("[0-9][0-9]_plays_game*.json")) + sorted((day / "plays").glob("*.json"))
@@ -513,10 +520,10 @@ class StageRun:
 
     def add_input(self, name, key, rows=None, kind="slice"):
         """name = table or file role; key = slice hash, output key or body sha256 (never a path with a real id)."""
-        self.doc["inputs"].append({"name": str(name), "key": str(key), "rows": rows, "kind": kind})
+        self.doc["inputs"].append({"name": str(name), "key": str(key), "n_rows": rows, "kind": kind})
 
     def add_output(self, table, key, rows, content=None, bytes_=None, file_sha=None):
-        self.doc["outputs"].append({"table": str(table), "output_key": str(key), "rows": rows, "content_hash": content,
+        self.doc["outputs"].append({"table": str(table), "output_key": str(key), "n_rows": rows, "content_hash": content,
                                     "bytes": bytes_, "file_sha256": file_sha})
 
     def count(self, name, n=1):
@@ -912,6 +919,7 @@ def validate(pack=None, changes="load", final=False, repo=REPO):
             for k in ("question", "recommended", "status"):
                 if not (q or {}).get(k):
                     add(f"{item}.open_questions.{qid}: {k} is missing")
+    problems.extend(_check_live_ids(pack, changes))
     for aid in sorted(acc_cited - set(acc_rows)):
         add(f"acceptance {aid} is cited by a requirement row but not defined")
     for aid in sorted(set(acc_rows) - acc_cited):
@@ -1000,6 +1008,64 @@ def validate(pack=None, changes="load", final=False, repo=REPO):
 
 
 DISPOSITIONS = ("applied", "in_change_set", "follow_up", "open", "decided", "declined")
+
+
+def _id_lists(o, path=""):
+    """Every list of requirement ids in a structure (live_rows, serves, requirements, rows, ...): [(path, id)]."""
+    if isinstance(o, dict):
+        for k, v in o.items():
+            yield from _id_lists(v, f"{path}.{k}")
+    elif isinstance(o, list):
+        if o and all(isinstance(x, str) and REQ_ID_RE.fullmatch(x) for x in o):
+            for x in o:
+                yield path, x
+        else:
+            for i, v in enumerate(o):
+                yield from _id_lists(v, f"{path}[{i}]")
+
+
+def _check_live_ids(pack, changes):
+    """The ids of the pack against the live requirements it was checked against (requirement.checked_against):
+    a proposed row is numbered above the highest live number of its family, so it shares a number with no live row;
+    a row the live text has merged away is never rewritten, split or served under its old id."""
+    out = []
+    req = pack.get("requirement") or {}
+    live_max, merged = req.get("live_max") or {}, req.get("merged_rows") or {}
+    if not req.get("checked_against") or not live_max:
+        out.append("requirement: checked_against (the revision of the live requirements) and live_max (highest live number per family) are missing")
+        return out
+    for rid, into in merged.items():
+        if not REQ_ID_RE.fullmatch(str(rid)) or not REQ_ID_RE.fullmatch(str(into)) or into in merged:
+            out.append(f"requirement.merged_rows.{rid}: names a row and the live row it was merged into")
+    seen_n = {}
+    for item in ITEMS:
+        for r in (pack.get(item) or {}).get("requirements") or []:
+            rid = str((r or {}).get("id", ""))
+            m = re.fullmatch(r"(N|R)-([A-Z]{2})-(\d{2})", rid)
+            if not m:
+                continue
+            fam, num = m.group(2), int(m.group(3))
+            if m.group(1) == "N":
+                if fam not in live_max:
+                    out.append(f"{item}.requirements.{rid}: requirement.live_max has no family {fam}")
+                elif num <= int(live_max[fam]):
+                    out.append(f"{item}.requirements.{rid}: shares its number with a live row (the highest live {fam} number is {live_max[fam]})")
+                seen_n.setdefault(fam, []).append(num)
+            elif rid in merged:
+                out.append(f"{item}.requirements.{rid}: the live text has merged this row into {merged[rid]}; sharpen that row")
+            if (r or {}).get("from") in merged:
+                out.append(f"{item}.requirements.{rid}: splits {r['from']}, which the live text has merged into {merged[r['from']]}")
+    for fam, nums in seen_n.items():
+        if sorted(nums) != list(range(int(live_max[fam]) + 1, int(live_max[fam]) + 1 + len(nums))):
+            out.append(f"requirement: the proposed {fam} rows are not numbered on from {int(live_max[fam]) + 1} without a hole ({sorted(nums)})")
+    for name, obj in (("pack", pack), ("platform_changes", changes or {})):
+        for where, rid in _id_lists({k: v for k, v in obj.items() if k not in ("journal",)}):
+            if rid in merged and not where.endswith(".merged_rows"):
+                out.append(f"{name}{where}: names {rid}, which the live text has merged into {merged[rid]}")
+        for e in obj.get("requirement_text_fixes") or []:
+            if (e or {}).get("row") in merged:
+                out.append(f"{name}.requirement_text_fixes: rewrites {e['row']}, which the live text has merged into {merged[e['row']]}")
+    return out
 
 
 def proposal_rows(pack):
@@ -1296,6 +1362,13 @@ def _validate_changes(changes, schema):
         for c in (spec or {}).get("columns") or []:
             if isinstance(c, dict) and c.get("column") == "rows":
                 add(f"platform_changes.new_tables.{t}: a count column is named n_rows, not rows")
+            if isinstance(c, dict) and "rows" in struct_fields(c.get("type")):
+                add(f"platform_changes.new_tables.{t}.{c.get('column')}: a count field of a struct is named n_rows, not rows")
+    for v, spec in (changes.get("views") or {}).items():
+        for c in (spec or {}).get("columns") or []:
+            if (c.get("column") if isinstance(c, dict) else c) == "rows":
+                add(f"platform_changes.views.{v}: a count column is named n_rows, not rows")
+    out.extend(_check_content_rule(changes))
     for where, text in _walk_strings(changes):
         if re.search(r"(?<!\d)\d{9,}(?!\d)", text):
             add(f"platform_changes{where}: a digit string of 9 or more is in the public change set")
@@ -1304,6 +1377,55 @@ def _validate_changes(changes, schema):
 
 
 REQ_ID_RE = re.compile(r"(R|N)-[A-Z]{2}-\d{2}")
+TABLE_KINDS = ("content", "between", "catalogue")
+KEY_COLUMN_RE = re.compile(r"(^|_)(output_key|snapshot_id|state_version|run_id)$")
+
+
+def struct_fields(type_text) -> list:
+    """Field names of every struct<...> inside a column type text: 'list<struct<name, key, n_rows>>' -> [name, key, n_rows]."""
+    out = []
+    for inner in re.findall(r"struct<([^<>]*)>", str(type_text or "")):
+        out += [f.strip().split(":")[0].split()[0] for f in inner.split(",") if f.strip()]
+    return out
+
+
+def _check_content_rule(changes):
+    """Rule X-1 on the new tables of the change set. Every new table says its kind: content (a partition under an
+    output key: no key of an output, no snapshot id and no run id in a row), between (rows about two outputs or two
+    snapshots: the two keys are the identity of the row and the only keys it may hold), or catalogue (an append-only
+    log). A content table that names a key in a column must list that column under declared_key_columns with the
+    follow-up that removes it; nothing else passes."""
+    out = []
+    for t, spec in (changes.get("new_tables") or {}).items():
+        spec = spec or {}
+        kind = spec.get("kind")
+        if kind not in TABLE_KINDS:
+            out.append(f"platform_changes.new_tables.{t}: kind is not one of {', '.join(TABLE_KINDS)}")
+            continue
+        names = [c.get("column") for c in spec.get("columns") or [] if isinstance(c, dict)]
+        keyed = [n for n in names if n and KEY_COLUMN_RE.search(n)]
+        declared = spec.get("declared_key_columns") or {}
+        if kind == "content":
+            for n in keyed:
+                if n not in declared:
+                    out.append(f"platform_changes.new_tables.{t}.{n}: a content table holds no key of an output, no snapshot id and no run id "
+                               "(rule X-1); make the table kind between or catalogue, or list the column under declared_key_columns")
+            for n, why in declared.items():
+                if n not in keyed or not re.search(r"\bFU-\d+\b", str(why)):
+                    out.append(f"platform_changes.new_tables.{t}.declared_key_columns.{n}: names a column that holds no key, or no follow-up (FU-n)")
+        elif kind == "between":
+            pairs = {n[len(p):] for n in keyed for p in ("from_", "to_") if n.startswith(p)}
+            for n in keyed:
+                if not n.startswith(("from_", "to_")):
+                    out.append(f"platform_changes.new_tables.{t}.{n}: a between table holds keys only as a from_ / to_ pair")
+            for base in pairs:
+                if f"from_{base}" not in names or f"to_{base}" not in names:
+                    out.append(f"platform_changes.new_tables.{t}: from_{base} and to_{base} come as a pair")
+            if not pairs:
+                out.append(f"platform_changes.new_tables.{t}: kind between needs a from_ / to_ pair of output keys or snapshot ids")
+            if any(n in ("run_id", "first_run_id", "set_by_run_id") or (n or "").endswith("_utc") for n in names):
+                out.append(f"platform_changes.new_tables.{t}: a between table holds no run id and no wall time")
+    return out
 
 
 def _changes_say_why(changes):

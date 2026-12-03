@@ -69,9 +69,78 @@
     "unequal_tables": {}
   },
   "errors": [],
+  "gate": {
+    "by_kind": {
+      "clock_move": {
+        "broken_attribution": 3,
+        "ok_with_gaps": 108
+      },
+      "foul_changes_team": {
+        "ok_with_gaps": 108
+      },
+      "insert_substitution": {
+        "ok_with_gaps": 108
+      },
+      "insert_turnover": {
+        "ok_with_gaps": 108
+      },
+      "recredit_rebound": {
+        "ok_with_gaps": 108
+      },
+      "remove_made_shot": {
+        "broken_attribution": 3,
+        "broken_score": 108
+      },
+      "swap_in_second": {
+        "broken_attribution": 3,
+        "ok_with_gaps": 108
+      },
+      "two_to_three": {
+        "broken_attribution": 3,
+        "broken_score": 108
+      }
+    },
+    "by_status_after": {
+      "broken_attribution": 12,
+      "broken_score": 216,
+      "ok_with_gaps": 648
+    },
+    "by_status_after_with_the_game_record_pulled_again": {
+      "broken_attribution": 12,
+      "ok_with_gaps": 864
+    },
+    "by_status_before": {
+      "broken_attribution": 12,
+      "ok_with_gaps": 864
+    },
+    "note": "The game gate of item 1 (ALG-TN-4) on the corrected version. The synthetic score kinds change the running score and leave the game row as it was, so the final score no longer equals the record: the version is withdrawn from every product until the game record is pulled again (OQ-DP-PV-5). The four checks hold for those trials too; what does not hold is that their values are served.",
+    "share_of_derived_rows_changed_where_the_version_is_withdrawn": {
+      "max": 0.219843,
+      "mean": 0.112249,
+      "median": 0.108666,
+      "min": 0.0,
+      "n": 228,
+      "q1": 0.065816,
+      "q3": 0.16342
+    },
+    "share_of_derived_rows_changed_where_the_version_stays_served": {
+      "max": 0.042738,
+      "mean": 0.007653,
+      "median": 0.006254,
+      "min": 0.0,
+      "n": 648,
+      "q1": 0.000893,
+      "q3": 0.01164
+    },
+    "trials": 876,
+    "trials_on_a_game_that_failed_the_gate_before": 12,
+    "trials_whose_corrected_version_fails_the_gate": 216,
+    "trials_whose_corrected_version_stays_served": 648
+  },
   "item": "pbp_versions",
   "lineage": {
-    "largest_hop_count": 4,
+    "hop_unit": "table-to-table steps from the changed row down to the raw pull row (cross_item.vocabulary: hop)",
+    "largest_hop_count_to_the_raw_pull": 6,
     "retracted_rows_still_current": 0,
     "rows_checked": 195527,
     "rows_unresolved": 0,
@@ -85,7 +154,7 @@
     "trials": 876
   },
   "pack": "data_platform",
-  "pack_version": "0.1.0",
+  "pack_version": "0.1.1",
   "pass": "pbp_only",
   "per_game": {
     "P01": {
@@ -94,7 +163,7 @@
       "headers_stored": true,
       "n_plays": 470,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011236,
+      "share_of_derived_rows_changed_median": 0.011236,
       "trials": 24
     },
     "P02": {
@@ -103,7 +172,7 @@
       "headers_stored": true,
       "n_plays": 492,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011032,
+      "share_of_derived_rows_changed_median": 0.011032,
       "trials": 24
     },
     "P03": {
@@ -112,7 +181,7 @@
       "headers_stored": true,
       "n_plays": 404,
       "not_applicable": 12,
-      "share_of_game_recomputed_median": 0.022521,
+      "share_of_derived_rows_changed_median": 0.022521,
       "trials": 12
     },
     "P04": {
@@ -121,7 +190,7 @@
       "headers_stored": true,
       "n_plays": 473,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011156,
+      "share_of_derived_rows_changed_median": 0.011156,
       "trials": 24
     },
     "P05": {
@@ -130,7 +199,7 @@
       "headers_stored": true,
       "n_plays": 455,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011626,
+      "share_of_derived_rows_changed_median": 0.011626,
       "trials": 24
     },
     "P06": {
@@ -139,7 +208,7 @@
       "headers_stored": true,
       "n_plays": 452,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.010684,
+      "share_of_derived_rows_changed_median": 0.010684,
       "trials": 24
     },
     "P07": {
@@ -148,7 +217,7 @@
       "headers_stored": true,
       "n_plays": 509,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.010497,
+      "share_of_derived_rows_changed_median": 0.010497,
       "trials": 24
     },
     "P08": {
@@ -157,7 +226,7 @@
       "headers_stored": true,
       "n_plays": 455,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011973,
+      "share_of_derived_rows_changed_median": 0.011973,
       "trials": 24
     },
     "P09": {
@@ -166,7 +235,7 @@
       "headers_stored": true,
       "n_plays": 483,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.01005,
+      "share_of_derived_rows_changed_median": 0.01005,
       "trials": 24
     },
     "P10": {
@@ -175,7 +244,7 @@
       "headers_stored": true,
       "n_plays": 527,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.010752,
+      "share_of_derived_rows_changed_median": 0.010752,
       "trials": 24
     },
     "P11": {
@@ -184,7 +253,7 @@
       "headers_stored": true,
       "n_plays": 510,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011062,
+      "share_of_derived_rows_changed_median": 0.011062,
       "trials": 24
     },
     "P12": {
@@ -193,7 +262,7 @@
       "headers_stored": true,
       "n_plays": 484,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.010656,
+      "share_of_derived_rows_changed_median": 0.010656,
       "trials": 24
     },
     "P13": {
@@ -202,7 +271,7 @@
       "headers_stored": true,
       "n_plays": 497,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.010236,
+      "share_of_derived_rows_changed_median": 0.010236,
       "trials": 24
     },
     "P14": {
@@ -211,7 +280,7 @@
       "headers_stored": true,
       "n_plays": 484,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011303,
+      "share_of_derived_rows_changed_median": 0.011303,
       "trials": 24
     },
     "P15": {
@@ -220,7 +289,7 @@
       "headers_stored": true,
       "n_plays": 628,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.008352,
+      "share_of_derived_rows_changed_median": 0.008352,
       "trials": 24
     },
     "P16": {
@@ -229,7 +298,7 @@
       "headers_stored": true,
       "n_plays": 476,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011241,
+      "share_of_derived_rows_changed_median": 0.011241,
       "trials": 24
     },
     "P17": {
@@ -238,7 +307,7 @@
       "headers_stored": true,
       "n_plays": 497,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011334,
+      "share_of_derived_rows_changed_median": 0.011334,
       "trials": 24
     },
     "P18": {
@@ -247,7 +316,7 @@
       "headers_stored": true,
       "n_plays": 499,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011367,
+      "share_of_derived_rows_changed_median": 0.011367,
       "trials": 24
     },
     "P19": {
@@ -256,7 +325,7 @@
       "headers_stored": true,
       "n_plays": 454,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011091,
+      "share_of_derived_rows_changed_median": 0.011091,
       "trials": 24
     },
     "P20": {
@@ -265,7 +334,7 @@
       "headers_stored": true,
       "n_plays": 446,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.012103,
+      "share_of_derived_rows_changed_median": 0.012103,
       "trials": 24
     },
     "P21": {
@@ -274,7 +343,7 @@
       "headers_stored": true,
       "n_plays": 419,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.013337,
+      "share_of_derived_rows_changed_median": 0.013337,
       "trials": 24
     },
     "P22": {
@@ -283,7 +352,7 @@
       "headers_stored": true,
       "n_plays": 460,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011502,
+      "share_of_derived_rows_changed_median": 0.011502,
       "trials": 24
     },
     "P23": {
@@ -292,7 +361,7 @@
       "headers_stored": true,
       "n_plays": 488,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.009558,
+      "share_of_derived_rows_changed_median": 0.009558,
       "trials": 24
     },
     "P24": {
@@ -301,7 +370,7 @@
       "headers_stored": true,
       "n_plays": 536,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.010061,
+      "share_of_derived_rows_changed_median": 0.010061,
       "trials": 24
     },
     "P25": {
@@ -310,7 +379,7 @@
       "headers_stored": true,
       "n_plays": 404,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011655,
+      "share_of_derived_rows_changed_median": 0.011655,
       "trials": 24
     },
     "P26": {
@@ -319,7 +388,7 @@
       "headers_stored": true,
       "n_plays": 491,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.010649,
+      "share_of_derived_rows_changed_median": 0.010649,
       "trials": 24
     },
     "P27": {
@@ -328,7 +397,7 @@
       "headers_stored": true,
       "n_plays": 478,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.009994,
+      "share_of_derived_rows_changed_median": 0.009994,
       "trials": 24
     },
     "P28": {
@@ -337,7 +406,7 @@
       "headers_stored": true,
       "n_plays": 438,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.00874,
+      "share_of_derived_rows_changed_median": 0.00874,
       "trials": 24
     },
     "P29": {
@@ -346,7 +415,7 @@
       "headers_stored": true,
       "n_plays": 409,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011635,
+      "share_of_derived_rows_changed_median": 0.011635,
       "trials": 24
     },
     "P30": {
@@ -355,7 +424,7 @@
       "headers_stored": true,
       "n_plays": 387,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011874,
+      "share_of_derived_rows_changed_median": 0.011874,
       "trials": 24
     },
     "P31": {
@@ -364,7 +433,7 @@
       "headers_stored": true,
       "n_plays": 482,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.009702,
+      "share_of_derived_rows_changed_median": 0.009702,
       "trials": 24
     },
     "P32": {
@@ -373,7 +442,7 @@
       "headers_stored": true,
       "n_plays": 492,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.009789,
+      "share_of_derived_rows_changed_median": 0.009789,
       "trials": 24
     },
     "P33": {
@@ -382,7 +451,7 @@
       "headers_stored": true,
       "n_plays": 545,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.009768,
+      "share_of_derived_rows_changed_median": 0.009768,
       "trials": 24
     },
     "P34": {
@@ -391,7 +460,7 @@
       "headers_stored": true,
       "n_plays": 465,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.011234,
+      "share_of_derived_rows_changed_median": 0.011234,
       "trials": 24
     },
     "P35": {
@@ -400,7 +469,7 @@
       "headers_stored": true,
       "n_plays": 475,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.009467,
+      "share_of_derived_rows_changed_median": 0.009467,
       "trials": 24
     },
     "P36": {
@@ -409,7 +478,7 @@
       "headers_stored": false,
       "n_plays": 536,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.009984,
+      "share_of_derived_rows_changed_median": 0.009984,
       "trials": 24
     },
     "P37": {
@@ -418,7 +487,7 @@
       "headers_stored": false,
       "n_plays": 598,
       "not_applicable": 0,
-      "share_of_game_recomputed_median": 0.008904,
+      "share_of_derived_rows_changed_median": 0.008904,
       "trials": 24
     }
   },
@@ -484,6 +553,14 @@
       },
       "errors": 0,
       "games_with_a_trial": 37,
+      "gate_status_of_the_corrected_version": {
+        "broken_attribution": 3,
+        "ok_with_gaps": 108
+      },
+      "gate_status_with_the_game_record_pulled_again": {
+        "broken_attribution": 3,
+        "ok_with_gaps": 108
+      },
       "metric_values_changed": {
         "max": 9,
         "mean": 0.972973,
@@ -644,7 +721,7 @@
           "q3": 0.0
         }
       },
-      "share_of_game_recomputed": {
+      "share_of_derived_rows_changed": {
         "max": 0.011962,
         "mean": 0.005621,
         "median": 0.00488,
@@ -653,16 +730,16 @@
         "q1": 0.004568,
         "q3": 0.005714
       },
-      "share_of_state_rows_recomputed": {
-        "max": 0.013333,
-        "mean": 0.005592,
-        "median": 0.004493,
-        "min": 0.002188,
+      "share_of_derived_rows_rewritten": {
+        "max": 0.985778,
+        "mean": 0.977576,
+        "median": 0.977684,
+        "min": 0.884749,
         "n": 111,
-        "q1": 0.004235,
-        "q3": 0.005368
+        "q1": 0.97669,
+        "q3": 0.980354
       },
-      "share_recomputed_below_events": {
+      "share_of_rows_changed_below_events": {
         "max": 0.013436,
         "mean": 0.006204,
         "median": 0.005312,
@@ -671,7 +748,7 @@
         "q1": 0.004995,
         "q3": 0.0063
       },
-      "share_recomputed_by_table": {
+      "share_of_rows_changed_by_table": {
         "chances": {
           "max": 0.022472,
           "mean": 0.011866,
@@ -745,6 +822,15 @@
           "q3": 0.0
         }
       },
+      "share_of_state_rows_changed": {
+        "max": 0.013333,
+        "mean": 0.005592,
+        "median": 0.004493,
+        "min": 0.002188,
+        "n": 111,
+        "q1": 0.004235,
+        "q3": 0.005368
+      },
       "stages": {
         "box_from_pbp:ok": 12,
         "box_from_pbp:skipped_cached": 99,
@@ -773,6 +859,7 @@
         "q3": 2.0
       },
       "stat_corrections_equal_full_recompute": 111,
+      "stat_corrections_equal_to_the_clean_build": 111,
       "tables_whose_output_moved": {
         "max": 7,
         "mean": 5.198198,
@@ -784,6 +871,7 @@
       },
       "trials": 111,
       "trials_that_break_the_machine_gate": 0,
+      "trials_whose_corrected_version_fails_the_gate": 0,
       "trials_with_a_dimension_outside_the_prediction": 0,
       "trials_with_a_new_state_version": 111,
       "trials_with_a_transition_under_a_new_id_with_the_same_content": 0,
@@ -826,6 +914,14 @@
       },
       "errors": 0,
       "games_with_a_trial": 37,
+      "gate_status_of_the_corrected_version": {
+        "broken_attribution": 1,
+        "ok_with_gaps": 36
+      },
+      "gate_status_with_the_game_record_pulled_again": {
+        "broken_attribution": 1,
+        "ok_with_gaps": 36
+      },
       "metric_values_changed": {
         "max": 0,
         "mean": 0.0,
@@ -986,7 +1082,7 @@
           "q3": 0.0
         }
       },
-      "share_of_game_recomputed": {
+      "share_of_derived_rows_changed": {
         "max": 0.0,
         "mean": 0.0,
         "median": 0.0,
@@ -995,7 +1091,7 @@
         "q1": 0.0,
         "q3": 0.0
       },
-      "share_of_state_rows_recomputed": {
+      "share_of_derived_rows_rewritten": {
         "max": 0.0,
         "mean": 0.0,
         "median": 0.0,
@@ -1004,7 +1100,7 @@
         "q1": 0.0,
         "q3": 0.0
       },
-      "share_recomputed_below_events": {
+      "share_of_rows_changed_below_events": {
         "max": 0.0,
         "mean": 0.0,
         "median": 0.0,
@@ -1013,7 +1109,7 @@
         "q1": 0.0,
         "q3": 0.0
       },
-      "share_recomputed_by_table": {
+      "share_of_rows_changed_by_table": {
         "chances": {
           "max": 0.0,
           "mean": 0.0,
@@ -1087,6 +1183,15 @@
           "q3": 0.0
         }
       },
+      "share_of_state_rows_changed": {
+        "max": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "n": 37,
+        "q1": 0.0,
+        "q3": 0.0
+      },
       "stages": {
         "box_from_pbp:not_needed": 37,
         "events_from_pbp:not_needed": 37,
@@ -1113,6 +1218,7 @@
         "q3": 5.0
       },
       "stat_corrections_equal_full_recompute": 37,
+      "stat_corrections_equal_to_the_clean_build": 37,
       "tables_whose_output_moved": {
         "max": 0,
         "mean": 0.0,
@@ -1124,6 +1230,7 @@
       },
       "trials": 37,
       "trials_that_break_the_machine_gate": 0,
+      "trials_whose_corrected_version_fails_the_gate": 0,
       "trials_with_a_dimension_outside_the_prediction": 0,
       "trials_with_a_new_state_version": 0,
       "trials_with_a_transition_under_a_new_id_with_the_same_content": 0,
@@ -1187,6 +1294,12 @@
       },
       "errors": 0,
       "games_with_a_trial": 36,
+      "gate_status_of_the_corrected_version": {
+        "ok_with_gaps": 108
+      },
+      "gate_status_with_the_game_record_pulled_again": {
+        "ok_with_gaps": 108
+      },
       "metric_values_changed": {
         "max": 18,
         "mean": 10.268519,
@@ -1347,7 +1460,7 @@
           "q3": 100.0
         }
       },
-      "share_of_game_recomputed": {
+      "share_of_derived_rows_changed": {
         "max": 0.027179,
         "mean": 0.01502,
         "median": 0.014449,
@@ -1356,16 +1469,16 @@
         "q1": 0.012612,
         "q3": 0.017639
       },
-      "share_of_state_rows_recomputed": {
-        "max": 0.031575,
-        "mean": 0.016458,
-        "median": 0.015528,
-        "min": 0.004506,
+      "share_of_derived_rows_rewritten": {
+        "max": 0.987654,
+        "mean": 0.982759,
+        "median": 0.984127,
+        "min": 0.894898,
         "n": 108,
-        "q1": 0.013463,
-        "q3": 0.019271
+        "q1": 0.983252,
+        "q3": 0.985205
       },
-      "share_recomputed_below_events": {
+      "share_of_rows_changed_below_events": {
         "max": 0.031126,
         "mean": 0.017154,
         "median": 0.016469,
@@ -1374,7 +1487,7 @@
         "q1": 0.014287,
         "q3": 0.020386
       },
-      "share_recomputed_by_table": {
+      "share_of_rows_changed_by_table": {
         "chances": {
           "max": 0.034884,
           "mean": 0.01222,
@@ -1448,6 +1561,15 @@
           "q3": 1.0
         }
       },
+      "share_of_state_rows_changed": {
+        "max": 0.031575,
+        "mean": 0.016458,
+        "median": 0.015528,
+        "min": 0.004506,
+        "n": 108,
+        "q1": 0.013463,
+        "q3": 0.019271
+      },
       "stages": {
         "box_from_pbp:ok": 108,
         "events_from_pbp:ok": 108,
@@ -1475,6 +1597,7 @@
         "q3": 1.0
       },
       "stat_corrections_equal_full_recompute": 108,
+      "stat_corrections_equal_to_the_clean_build": 108,
       "tables_whose_output_moved": {
         "max": 7,
         "mean": 6.962963,
@@ -1486,6 +1609,7 @@
       },
       "trials": 108,
       "trials_that_break_the_machine_gate": 0,
+      "trials_whose_corrected_version_fails_the_gate": 0,
       "trials_with_a_dimension_outside_the_prediction": 0,
       "trials_with_a_new_state_version": 108,
       "trials_with_a_transition_under_a_new_id_with_the_same_content": 0,
@@ -1543,6 +1667,12 @@
       },
       "errors": 0,
       "games_with_a_trial": 36,
+      "gate_status_of_the_corrected_version": {
+        "ok_with_gaps": 108
+      },
+      "gate_status_with_the_game_record_pulled_again": {
+        "ok_with_gaps": 108
+      },
       "metric_values_changed": {
         "max": 8,
         "mean": 6.481481,
@@ -1703,7 +1833,7 @@
           "q3": 0.0
         }
       },
-      "share_of_game_recomputed": {
+      "share_of_derived_rows_changed": {
         "max": 0.042738,
         "mean": 0.013151,
         "median": 0.011304,
@@ -1712,16 +1842,16 @@
         "q1": 0.007569,
         "q3": 0.01684
       },
-      "share_of_state_rows_recomputed": {
-        "max": 0.015047,
-        "mean": 0.003346,
-        "median": 0.002563,
-        "min": 0.0,
+      "share_of_derived_rows_rewritten": {
+        "max": 0.914024,
+        "mean": 0.908347,
+        "median": 0.908949,
+        "min": 0.889321,
         "n": 108,
-        "q1": 0.0016,
-        "q3": 0.003941
+        "q1": 0.907017,
+        "q3": 0.91081
       },
-      "share_recomputed_below_events": {
+      "share_of_rows_changed_below_events": {
         "max": 0.020516,
         "mean": 0.005079,
         "median": 0.004104,
@@ -1730,7 +1860,7 @@
         "q1": 0.002745,
         "q3": 0.006057
       },
-      "share_recomputed_by_table": {
+      "share_of_rows_changed_by_table": {
         "chances": {
           "max": 0.0,
           "mean": 0.0,
@@ -1804,6 +1934,15 @@
           "q3": 0.0
         }
       },
+      "share_of_state_rows_changed": {
+        "max": 0.015047,
+        "mean": 0.003346,
+        "median": 0.002563,
+        "min": 0.0,
+        "n": 108,
+        "q1": 0.0016,
+        "q3": 0.003941
+      },
       "stages": {
         "box_from_pbp:ok": 108,
         "events_from_pbp:ok": 108,
@@ -1831,6 +1970,7 @@
         "q3": 1.0
       },
       "stat_corrections_equal_full_recompute": 108,
+      "stat_corrections_equal_to_the_clean_build": 108,
       "tables_whose_output_moved": {
         "max": 6,
         "mean": 5.935185,
@@ -1842,6 +1982,7 @@
       },
       "trials": 108,
       "trials_that_break_the_machine_gate": 0,
+      "trials_whose_corrected_version_fails_the_gate": 0,
       "trials_with_a_dimension_outside_the_prediction": 0,
       "trials_with_a_new_state_version": 108,
       "trials_with_a_transition_under_a_new_id_with_the_same_content": 1,
@@ -1906,6 +2047,12 @@
       },
       "errors": 0,
       "games_with_a_trial": 36,
+      "gate_status_of_the_corrected_version": {
+        "ok_with_gaps": 108
+      },
+      "gate_status_with_the_game_record_pulled_again": {
+        "ok_with_gaps": 108
+      },
       "metric_values_changed": {
         "max": 32,
         "mean": 25.009259,
@@ -2066,7 +2213,7 @@
           "q3": 114.0
         }
       },
-      "share_of_game_recomputed": {
+      "share_of_derived_rows_changed": {
         "max": 0.014184,
         "mean": 0.010868,
         "median": 0.011039,
@@ -2075,16 +2222,16 @@
         "q1": 0.01018,
         "q3": 0.011556
       },
-      "share_of_state_rows_recomputed": {
-        "max": 0.014521,
-        "mean": 0.011165,
-        "median": 0.011384,
-        "min": 0.004574,
+      "share_of_derived_rows_rewritten": {
+        "max": 0.987718,
+        "mean": 0.984446,
+        "median": 0.984197,
+        "min": 0.981114,
         "n": 108,
-        "q1": 0.010595,
-        "q3": 0.011957
+        "q1": 0.983337,
+        "q3": 0.985266
       },
-      "share_recomputed_below_events": {
+      "share_of_rows_changed_below_events": {
         "max": 0.01625,
         "mean": 0.01232,
         "median": 0.012558,
@@ -2093,7 +2240,7 @@
         "q1": 0.011606,
         "q3": 0.013112
       },
-      "share_recomputed_by_table": {
+      "share_of_rows_changed_by_table": {
         "chances": {
           "max": 0.032432,
           "mean": 0.0152,
@@ -2167,6 +2314,15 @@
           "q3": 1.0
         }
       },
+      "share_of_state_rows_changed": {
+        "max": 0.014521,
+        "mean": 0.011165,
+        "median": 0.011384,
+        "min": 0.004574,
+        "n": 108,
+        "q1": 0.010595,
+        "q3": 0.011957
+      },
       "stages": {
         "box_from_pbp:ok": 108,
         "events_from_pbp:ok": 108,
@@ -2193,6 +2349,7 @@
         "q3": 1.0
       },
       "stat_corrections_equal_full_recompute": 108,
+      "stat_corrections_equal_to_the_clean_build": 108,
       "tables_whose_output_moved": {
         "max": 7,
         "mean": 7.0,
@@ -2204,6 +2361,7 @@
       },
       "trials": 108,
       "trials_that_break_the_machine_gate": 0,
+      "trials_whose_corrected_version_fails_the_gate": 0,
       "trials_with_a_dimension_outside_the_prediction": 0,
       "trials_with_a_new_state_version": 108,
       "trials_with_a_transition_under_a_new_id_with_the_same_content": 0,
@@ -2246,6 +2404,12 @@
       },
       "errors": 0,
       "games_with_a_trial": 36,
+      "gate_status_of_the_corrected_version": {
+        "ok_with_gaps": 108
+      },
+      "gate_status_with_the_game_record_pulled_again": {
+        "ok_with_gaps": 108
+      },
       "metric_values_changed": {
         "max": 4,
         "mean": 2.555556,
@@ -2406,7 +2570,7 @@
           "q3": 0.0
         }
       },
-      "share_of_game_recomputed": {
+      "share_of_derived_rows_changed": {
         "max": 0.001071,
         "mean": 0.000889,
         "median": 0.000892,
@@ -2415,16 +2579,16 @@
         "q1": 0.000853,
         "q3": 0.000937
       },
-      "share_of_state_rows_recomputed": {
-        "max": 0.0,
-        "mean": 0.0,
-        "median": 0.0,
-        "min": 0.0,
+      "share_of_derived_rows_rewritten": {
+        "max": 0.898254,
+        "mean": 0.893628,
+        "median": 0.893548,
+        "min": 0.889255,
         "n": 108,
-        "q1": 0.0,
-        "q3": 0.0
+        "q1": 0.892221,
+        "q3": 0.894929
       },
-      "share_recomputed_below_events": {
+      "share_of_rows_changed_below_events": {
         "max": 0.00084,
         "mean": 0.000691,
         "median": 0.000689,
@@ -2433,7 +2597,7 @@
         "q1": 0.000666,
         "q3": 0.000728
       },
-      "share_recomputed_by_table": {
+      "share_of_rows_changed_by_table": {
         "chances": {
           "max": 0.0,
           "mean": 0.0,
@@ -2507,6 +2671,15 @@
           "q3": 0.0
         }
       },
+      "share_of_state_rows_changed": {
+        "max": 0.0,
+        "mean": 0.0,
+        "median": 0.0,
+        "min": 0.0,
+        "n": 108,
+        "q1": 0.0,
+        "q3": 0.0
+      },
       "stages": {
         "box_from_pbp:ok": 108,
         "events_from_pbp:ok": 108,
@@ -2533,6 +2706,7 @@
         "q3": 2.0
       },
       "stat_corrections_equal_full_recompute": 108,
+      "stat_corrections_equal_to_the_clean_build": 108,
       "tables_whose_output_moved": {
         "max": 5,
         "mean": 5.0,
@@ -2544,6 +2718,7 @@
       },
       "trials": 108,
       "trials_that_break_the_machine_gate": 0,
+      "trials_whose_corrected_version_fails_the_gate": 0,
       "trials_with_a_dimension_outside_the_prediction": 0,
       "trials_with_a_new_state_version": 108,
       "trials_with_a_transition_under_a_new_id_with_the_same_content": 0,
@@ -2614,6 +2789,14 @@
       },
       "errors": 0,
       "games_with_a_trial": 37,
+      "gate_status_of_the_corrected_version": {
+        "broken_attribution": 3,
+        "broken_score": 108
+      },
+      "gate_status_with_the_game_record_pulled_again": {
+        "broken_attribution": 3,
+        "ok_with_gaps": 108
+      },
       "metric_values_changed": {
         "max": 54,
         "mean": 41.747748,
@@ -2774,7 +2957,7 @@
           "q3": 98.0
         }
       },
-      "share_of_game_recomputed": {
+      "share_of_derived_rows_changed": {
         "max": 0.219843,
         "mean": 0.120375,
         "median": 0.113604,
@@ -2783,16 +2966,16 @@
         "q1": 0.070594,
         "q3": 0.170775
       },
-      "share_of_state_rows_recomputed": {
-        "max": 0.04811,
-        "mean": 0.028437,
-        "median": 0.028753,
-        "min": 0.010621,
+      "share_of_derived_rows_rewritten": {
+        "max": 0.991643,
+        "mean": 0.98448,
+        "median": 0.984141,
+        "min": 0.98091,
         "n": 111,
-        "q1": 0.021411,
-        "q3": 0.035729
+        "q1": 0.983145,
+        "q3": 0.985198
       },
-      "share_recomputed_below_events": {
+      "share_of_rows_changed_below_events": {
         "max": 0.091481,
         "mean": 0.051515,
         "median": 0.050147,
@@ -2801,7 +2984,7 @@
         "q1": 0.034805,
         "q3": 0.069871
       },
-      "share_recomputed_by_table": {
+      "share_of_rows_changed_by_table": {
         "chances": {
           "max": 0.029586,
           "mean": 0.014864,
@@ -2875,6 +3058,15 @@
           "q3": 1.0
         }
       },
+      "share_of_state_rows_changed": {
+        "max": 0.04811,
+        "mean": 0.028437,
+        "median": 0.028753,
+        "min": 0.010621,
+        "n": 111,
+        "q1": 0.021411,
+        "q3": 0.035729
+      },
       "stages": {
         "box_from_pbp:ok": 111,
         "events_from_pbp:ok": 111,
@@ -2901,6 +3093,7 @@
         "q3": 1.0
       },
       "stat_corrections_equal_full_recompute": 111,
+      "stat_corrections_equal_to_the_clean_build": 111,
       "tables_whose_output_moved": {
         "max": 7,
         "mean": 7.0,
@@ -2912,6 +3105,7 @@
       },
       "trials": 111,
       "trials_that_break_the_machine_gate": 0,
+      "trials_whose_corrected_version_fails_the_gate": 108,
       "trials_with_a_dimension_outside_the_prediction": 0,
       "trials_with_a_new_state_version": 111,
       "trials_with_a_transition_under_a_new_id_with_the_same_content": 1,
@@ -2968,6 +3162,14 @@
       },
       "errors": 0,
       "games_with_a_trial": 37,
+      "gate_status_of_the_corrected_version": {
+        "broken_attribution": 3,
+        "ok_with_gaps": 108
+      },
+      "gate_status_with_the_game_record_pulled_again": {
+        "broken_attribution": 3,
+        "ok_with_gaps": 108
+      },
       "metric_values_changed": {
         "max": 9,
         "mean": 0.081081,
@@ -3128,7 +3330,7 @@
           "q3": 0.0
         }
       },
-      "share_of_game_recomputed": {
+      "share_of_derived_rows_changed": {
         "max": 0.013393,
         "mean": 0.000467,
         "median": 0.0,
@@ -3137,16 +3339,16 @@
         "q1": 0.0,
         "q3": 0.0
       },
-      "share_of_state_rows_recomputed": {
-        "max": 0.013831,
-        "mean": 0.000384,
-        "median": 0.0,
-        "min": 0.0,
+      "share_of_derived_rows_rewritten": {
+        "max": 0.991677,
+        "mean": 0.890611,
+        "median": 0.88745,
+        "min": 0.881429,
         "n": 111,
-        "q1": 0.0,
-        "q3": 0.0
+        "q1": 0.885377,
+        "q3": 0.890117
       },
-      "share_recomputed_below_events": {
+      "share_of_rows_changed_below_events": {
         "max": 0.015373,
         "mean": 0.000542,
         "median": 0.0,
@@ -3155,7 +3357,7 @@
         "q1": 0.0,
         "q3": 0.0
       },
-      "share_recomputed_by_table": {
+      "share_of_rows_changed_by_table": {
         "chances": {
           "max": 0.02381,
           "mean": 0.000215,
@@ -3229,6 +3431,15 @@
           "q3": 0.0
         }
       },
+      "share_of_state_rows_changed": {
+        "max": 0.013831,
+        "mean": 0.000384,
+        "median": 0.0,
+        "min": 0.0,
+        "n": 111,
+        "q1": 0.0,
+        "q3": 0.0
+      },
       "stages": {
         "box_from_pbp:ok": 15,
         "box_from_pbp:skipped_cached": 96,
@@ -3258,6 +3469,7 @@
         "q3": 3.0
       },
       "stat_corrections_equal_full_recompute": 111,
+      "stat_corrections_equal_to_the_clean_build": 111,
       "tables_whose_output_moved": {
         "max": 7,
         "mean": 3.414414,
@@ -3269,6 +3481,7 @@
       },
       "trials": 111,
       "trials_that_break_the_machine_gate": 0,
+      "trials_whose_corrected_version_fails_the_gate": 0,
       "trials_with_a_dimension_outside_the_prediction": 0,
       "trials_with_a_new_state_version": 111,
       "trials_with_a_transition_under_a_new_id_with_the_same_content": 12,
@@ -3314,6 +3527,14 @@
       },
       "errors": 0,
       "games_with_a_trial": 37,
+      "gate_status_of_the_corrected_version": {
+        "broken_attribution": 3,
+        "broken_score": 108
+      },
+      "gate_status_with_the_game_record_pulled_again": {
+        "broken_attribution": 3,
+        "ok_with_gaps": 108
+      },
       "metric_values_changed": {
         "max": 18,
         "mean": 16.972973,
@@ -3474,7 +3695,7 @@
           "q3": 0.0
         }
       },
-      "share_of_game_recomputed": {
+      "share_of_derived_rows_changed": {
         "max": 0.213737,
         "mean": 0.109933,
         "median": 0.107373,
@@ -3483,16 +3704,16 @@
         "q1": 0.061027,
         "q3": 0.158961
       },
-      "share_of_state_rows_recomputed": {
-        "max": 0.040638,
-        "mean": 0.017772,
-        "median": 0.01693,
-        "min": 0.000739,
+      "share_of_derived_rows_rewritten": {
+        "max": 0.991688,
+        "mean": 0.984569,
+        "median": 0.984236,
+        "min": 0.981043,
         "n": 111,
-        "q1": 0.009881,
-        "q3": 0.025372
+        "q1": 0.983248,
+        "q3": 0.985257
       },
-      "share_recomputed_below_events": {
+      "share_of_rows_changed_below_events": {
         "max": 0.081265,
         "mean": 0.040824,
         "median": 0.0409,
@@ -3501,7 +3722,7 @@
         "q1": 0.021824,
         "q3": 0.058314
       },
-      "share_recomputed_by_table": {
+      "share_of_rows_changed_by_table": {
         "chances": {
           "max": 0.007092,
           "mean": 0.005888,
@@ -3575,6 +3796,15 @@
           "q3": 1.0
         }
       },
+      "share_of_state_rows_changed": {
+        "max": 0.040638,
+        "mean": 0.017772,
+        "median": 0.01693,
+        "min": 0.000739,
+        "n": 111,
+        "q1": 0.009881,
+        "q3": 0.025372
+      },
       "stages": {
         "box_from_pbp:ok": 111,
         "events_from_pbp:ok": 111,
@@ -3601,6 +3831,7 @@
         "q3": 1.0
       },
       "stat_corrections_equal_full_recompute": 111,
+      "stat_corrections_equal_to_the_clean_build": 111,
       "tables_whose_output_moved": {
         "max": 7,
         "mean": 7.0,
@@ -3612,6 +3843,7 @@
       },
       "trials": 111,
       "trials_that_break_the_machine_gate": 0,
+      "trials_whose_corrected_version_fails_the_gate": 108,
       "trials_with_a_dimension_outside_the_prediction": 0,
       "trials_with_a_new_state_version": 111,
       "trials_with_a_transition_under_a_new_id_with_the_same_content": 0,
@@ -3647,7 +3879,8 @@
   "reach": {
     "change_set_rows_before_the_earliest_change": 0,
     "dimensions_outside_the_prediction": {},
-    "share_of_game_recomputed": {
+    "measure": "share_of_derived_rows_changed = (inserts + retracts + changes) / rows in the union of old and new ids: the size of the change set. share_of_derived_rows_rewritten = rows of the tables whose stage ran / all derived rows: what was computed again.",
+    "share_of_derived_rows_changed": {
       "max": 0.219843,
       "mean": 0.034877,
       "median": 0.010829,
@@ -3656,7 +3889,7 @@
       "q1": 0.00204,
       "q3": 0.026311
     },
-    "share_of_game_recomputed_by_kind": {
+    "share_of_derived_rows_changed_by_kind": {
       "clock_move": {
         "max": 0.011962,
         "mean": 0.005621,
@@ -3730,7 +3963,90 @@
         "q3": 0.158961
       }
     },
-    "share_recomputed_below_events": {
+    "share_of_derived_rows_rewritten": {
+      "max": 0.991688,
+      "mean": 0.950919,
+      "median": 0.981321,
+      "min": 0.881429,
+      "n": 876,
+      "q1": 0.906121,
+      "q3": 0.984297
+    },
+    "share_of_derived_rows_rewritten_by_kind": {
+      "clock_move": {
+        "max": 0.985778,
+        "mean": 0.977576,
+        "median": 0.977684,
+        "min": 0.884749,
+        "n": 111,
+        "q1": 0.97669,
+        "q3": 0.980354
+      },
+      "foul_changes_team": {
+        "max": 0.987654,
+        "mean": 0.982759,
+        "median": 0.984127,
+        "min": 0.894898,
+        "n": 108,
+        "q1": 0.983252,
+        "q3": 0.985205
+      },
+      "insert_substitution": {
+        "max": 0.914024,
+        "mean": 0.908347,
+        "median": 0.908949,
+        "min": 0.889321,
+        "n": 108,
+        "q1": 0.907017,
+        "q3": 0.91081
+      },
+      "insert_turnover": {
+        "max": 0.987718,
+        "mean": 0.984446,
+        "median": 0.984197,
+        "min": 0.981114,
+        "n": 108,
+        "q1": 0.983337,
+        "q3": 0.985266
+      },
+      "recredit_rebound": {
+        "max": 0.898254,
+        "mean": 0.893628,
+        "median": 0.893548,
+        "min": 0.889255,
+        "n": 108,
+        "q1": 0.892221,
+        "q3": 0.894929
+      },
+      "remove_made_shot": {
+        "max": 0.991643,
+        "mean": 0.98448,
+        "median": 0.984141,
+        "min": 0.98091,
+        "n": 111,
+        "q1": 0.983145,
+        "q3": 0.985198
+      },
+      "swap_in_second": {
+        "max": 0.991677,
+        "mean": 0.890611,
+        "median": 0.88745,
+        "min": 0.881429,
+        "n": 111,
+        "q1": 0.885377,
+        "q3": 0.890117
+      },
+      "two_to_three": {
+        "max": 0.991688,
+        "mean": 0.984569,
+        "median": 0.984236,
+        "min": 0.981043,
+        "n": 111,
+        "q1": 0.983248,
+        "q3": 0.985257
+      }
+    },
+    "share_of_rows_changed_below_events": {
       "max": 0.091481,
       "mean": 0.0169,
       "median": 0.010337,
@@ -3739,7 +4055,7 @@
       "q1": 0.002224,
       "q3": 0.020046
     },
-    "share_recomputed_below_events_by_kind": {
+    "share_of_rows_changed_below_events_by_kind": {
       "clock_move": {
         "max": 0.013436,
         "mean": 0.006204,
@@ -3813,7 +4129,7 @@
         "q3": 0.058314
       }
     },
-    "share_recomputed_by_table": {
+    "share_of_rows_changed_by_table": {
       "chances": {
         "max": 0.034884,
         "mean": 0.007541,
@@ -3919,6 +4235,7 @@
       "player_game_pbp"
     ],
     "games": 37,
+    "games_without_a_game_record": [],
     "kinds": [
       "two_to_three",
       "remove_made_shot",
@@ -3948,10 +4265,13 @@
     "control_trials": 37,
     "control_trials_with_a_new_version": 37,
     "correction_rows": 11421,
+    "correction_rows_in_trials_whose_version_is_withdrawn": 6527,
     "rows_expected_published": 3876,
     "rows_for_a_cosmetic_change": 0,
     "rows_marked_published": 3876,
+    "scored_with": "stand-in expressions over the fold's box rows; not the values the query layer serves (ACC-DP-PV-9)",
     "sets_equal": 876,
+    "sets_equal_to_the_clean_build": 876,
     "stages_run_for_a_cosmetic_change": 0,
     "trials": 876,
     "values_in_all": 144912,
@@ -3968,96 +4288,96 @@
   },
   "timing": {
     "build_s": {
-      "max": 1.56,
-      "mean": 0.417432,
-      "median": 0.338,
-      "min": 0.241,
+      "max": 1.78,
+      "mean": 0.355865,
+      "median": 0.249,
+      "min": 0.2,
       "n": 37,
-      "q1": 0.297,
-      "q3": 0.402
+      "q1": 0.231,
+      "q3": 0.325
     },
     "clean_build_s": {
-      "max": 1.4104,
-      "mean": 0.346476,
-      "median": 0.3277,
-      "min": 0.2083,
+      "max": 0.6354,
+      "mean": 0.270334,
+      "median": 0.254,
+      "min": 0.1921,
       "n": 876,
-      "q1": 0.2879,
-      "q3": 0.381725
+      "q1": 0.23385,
+      "q3": 0.293275
     },
     "incremental_s": {
-      "max": 1.5105,
-      "mean": 0.440738,
-      "median": 0.41555,
-      "min": 0.2493,
+      "max": 0.9842,
+      "mean": 0.339477,
+      "median": 0.31515,
+      "min": 0.2118,
       "n": 876,
-      "q1": 0.356725,
-      "q3": 0.49155
+      "q1": 0.2812,
+      "q3": 0.375
     },
     "same_file_again_s": {
-      "max": 0.21,
-      "mean": 0.101378,
-      "median": 0.093,
-      "min": 0.066,
+      "max": 0.17,
+      "mean": 0.084865,
+      "median": 0.076,
+      "min": 0.062,
       "n": 37,
-      "q1": 0.086,
-      "q3": 0.111
+      "q1": 0.072,
+      "q3": 0.094
     },
     "stage_s": {
       "box_from_pbp": {
-        "max": 0.083669,
-        "mean": 0.019107,
-        "median": 0.013836,
-        "min": 0.009919,
+        "max": 0.092813,
+        "mean": 0.016248,
+        "median": 0.00941,
+        "min": 0.0084,
         "n": 37,
-        "q1": 0.012131,
-        "q3": 0.017943
+        "q1": 0.008974,
+        "q3": 0.011446
       },
       "events_from_pbp": {
-        "max": 0.095084,
-        "mean": 0.04414,
-        "median": 0.037509,
-        "min": 0.024704,
+        "max": 0.065091,
+        "mean": 0.032177,
+        "median": 0.027739,
+        "min": 0.021813,
         "n": 37,
-        "q1": 0.03043,
-        "q3": 0.046318
+        "q1": 0.024464,
+        "q3": 0.03736
       },
       "lineup_stints": {
-        "max": 0.09994,
-        "mean": 0.010436,
-        "median": 0.005471,
-        "min": 0.00349,
+        "max": 0.083356,
+        "mean": 0.008402,
+        "median": 0.003624,
+        "min": 0.002884,
         "n": 37,
-        "q1": 0.004596,
-        "q3": 0.007037
+        "q1": 0.003341,
+        "q3": 0.00513
       },
       "possessions_chances": {
-        "max": 0.041311,
-        "mean": 0.015929,
-        "median": 0.015043,
-        "min": 0.010279,
+        "max": 0.029675,
+        "mean": 0.011591,
+        "median": 0.010068,
+        "min": 0.008473,
         "n": 37,
-        "q1": 0.012161,
-        "q3": 0.018323
+        "q1": 0.009428,
+        "q3": 0.011324
       },
       "state_fold": {
-        "max": 0.375083,
-        "mean": 0.160653,
-        "median": 0.136289,
-        "min": 0.097748,
+        "max": 0.382701,
+        "mean": 0.13423,
+        "median": 0.107013,
+        "min": 0.075115,
         "n": 37,
-        "q1": 0.124711,
-        "q3": 0.16667
+        "q1": 0.097114,
+        "q3": 0.144143
       }
     },
     "trial_s": {
-      "max": 2.534,
-      "mean": 0.897807,
-      "median": 0.857,
-      "min": 0.449,
+      "max": 2.351,
+      "mean": 0.867262,
+      "median": 0.821,
+      "min": 0.46,
       "n": 913,
-      "q1": 0.751,
-      "q3": 1.0
+      "q1": 0.731,
+      "q3": 0.958
     }
   },
   "tool": "tools/specgen/platform/pbp_versions.py",

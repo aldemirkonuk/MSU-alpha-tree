@@ -143,10 +143,10 @@ def test_every_stage_execution_has_one_complete_record(lake, fixed):
     assert rr["version_ids"] == rr["version_ids_that_open_to_their_parts"] > 0
     assert rr["by_stage"][L.REGISTER] >= 5                                              # two pulls and three source files
     one = next(r for r in L.RunIndex(lake).docs if r["stage"] == "state_fold" and r["status"] == "ok")
-    assert set(L.RUN_FIELDS) <= set(one) and one["dag_node"] == f"state_fold:{one['game_id']}"
+    assert set(L.run_fields()[0]) <= set(one) and one["dag_node"] == f"state_fold:{one['game_id']}"
     assert one["started_utc"] < one["finished_utc"] and one["cost_usd"] == 0.0 and one["counts"]["untyped_transitions"] == 0
     assert {o["table"] for o in one["outputs"]} == {"state_transitions", "state_segments"} and all(o["bytes"] and o["file_sha256"] for o in one["outputs"])
-    assert {i["name"]: i["kind"] for i in one["inputs"]} == {"events": "slice", "games": "slice"} and all(i["rows"] for i in one["inputs"])
+    assert {i["name"]: i["kind"] for i in one["inputs"]} == {"events": "slice", "games": "slice"} and all(i["n_rows"] for i in one["inputs"])
 
 
 def test_a_version_id_opens_to_the_files_and_the_values_behind_it(lake):
@@ -531,6 +531,53 @@ def test_the_storage_cost_is_counted_per_table_and_the_edge_table_beside_it(root
 
 
 # ------------------------------------------------------------------------------------------- the pack and the results
+# ------------------------------------------------------------------------------------ review loop 1 (2 Dec 2026)
+def test_a_run_record_carries_the_field_names_of_the_change_set(lake):
+    """PT-12. The record named three things otherwise than the spec, and the check read the prototype's own names."""
+    fields, in_fields, out_fields = L.run_fields()
+    spec = {c["column"]: c for c in dplib.load_changes()["new_tables"]["stage_runs"]["columns"]}
+    assert fields == tuple(spec) and "output_key" in fields and "n_code_files_not_at_commit" in fields
+    assert in_fields == ("name", "key", "n_rows", "kind", "source") and out_fields == ("table", "output_key", "n_rows", "bytes", "content_hash", "file_sha256")
+    docs = L.RunIndex(lake).docs
+    assert docs
+    for r in docs:
+        assert set(fields) <= set(r) and isinstance(r["planned"], bool), r["stage"]
+        assert "git_files_not_at_commit" not in r
+        assert all(set(in_fields) <= set(i) and "rows" not in i for i in r["inputs"]), r["stage"]
+        assert all(set(out_fields) <= set(o) and "rows" not in o for o in r["outputs"] if o["table"] in V.TABLES), r["stage"]
+    assert set(PACK["lineage"]["schemas"]["tables"]["stage_runs"]["columns"]) == set(fields)
+
+
+def test_the_run_record_check_counts_a_name_the_spec_does_not_have(root, lake):
+    work = copy_of(lake, root, "record_names")
+    assert L.run_record_check(work, PACK)["records_with_a_missing_field"] == 0
+    path = next(p for p in sorted(work.root.glob("catalog/stage_runs/*/*.json")) if json.loads(p.read_text())["stage"] == "state_fold")
+    doc = json.loads(path.read_text())
+    doc["inputs"] = [{("rows" if k == "n_rows" else k): v for k, v in i.items()} for i in doc["inputs"]]      # the old name of the prototype
+    del doc["planned"]
+    path.write_text(json.dumps(doc))
+    rr = L.run_record_check(work, PACK)
+    assert rr["records_with_a_missing_field"] == 1
+    assert rr["missing_fields"] == {"inputs.n_rows": len(doc["inputs"]), "planned": 1, "planned_is_not_a_bool": 1}
+    assert rr["fields_checked"] == {"record": 22, "of_an_input": 5, "of_an_output": 6, "named_by": "schema/platform_changes.yaml, new table stage_runs"}
+
+
+def test_a_value_that_left_a_row_out_resolves_from_the_rows_it_read(root, lake):
+    """PA-04, read back by lineage: the game without the publisher's possessions was not aggregated, so it is no
+    input of the season value; the components add up again from the one row that was read."""
+    work = copy_of(lake, root, "left_out")
+    session = Q.Session(work)
+    layer = Q.Layer(session)
+    a = next(x for x in layer.metric("M-TEFF-018", "team_season", variant="source_possessions", consumer=L.CONSUMER) if x["keys"]["team_id"] == 11)
+    assert a["n_rows"] == 2 and a["n_rows_left_out"] == 1 and a["value"] is not None
+    values = L.Values(L.Store(work), session, layer)
+    log = next(r for r in work.cat("metric_value_log") if r["lineage_handle"] == a["lineage_handle"])
+    assert values.resolve(log).ok
+    rows, again = values.grain_rows(*values.find(log))
+    assert [r["game_id"] for r in rows] == [G1] and again["points"] == a["components"]["points"]
+
+
+
 def test_the_pack_block_names_what_the_prototype_implements():
     assert LN["prototype"]["tool"].startswith("tools/specgen/platform/lineage.py")
     assert set(ACC) == {f"ACC-DP-LN-{i}" for i in range(1, 11)}

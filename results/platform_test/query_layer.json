@@ -5,7 +5,7 @@
       "status": "met"
     },
     "ACC-DP-QL-10": {
-      "number": "open 0.319557 s median, call 0.003997 s median, largest 0.520015 s; budget 5.0 s",
+      "number": "opening a session: 1.159958 s median, 1.511562 s largest; a call: 0.00496 s median, 0.029415 s largest; budget 5.0 s",
       "status": "met"
     },
     "ACC-DP-QL-12": {
@@ -18,6 +18,10 @@
     },
     "ACC-DP-QL-14": {
       "number": "team cells 1336 of 1360 equal, differing by metric {'M-PASS-001': 23, 'M-FOUL-001': 1}; player cells 6544 of 6562 equal, differing {'M-PASS-001': 18}; 0 answers without a box source",
+      "status": "met"
+    },
+    "ACC-DP-QL-15": {
+      "number": "10 common queries over 2 games: largest 0.001727 s, 0 over the budget of 5.0 s",
       "status": "met"
     },
     "ACC-DP-QL-2": {
@@ -33,7 +37,7 @@
       "status": "met"
     },
     "ACC-DP-QL-5": {
-      "number": "70 bindings, 239 texts compiled, 0 stale; 6265 of 6265 season rows equal the summed game components",
+      "number": "70 bindings, 239 texts compiled, 0 stale; 6265 of 6265 season rows equal the summed game components; 0 game answers hold some components and not others; 81 season rows leave a game row out and say so",
       "status": "met"
     },
     "ACC-DP-QL-6": {
@@ -45,7 +49,7 @@
       "status": "met"
     },
     "ACC-DP-QL-8": {
-      "number": "402 entries: {'served': 69, 'bindable_now': 69, 'needs_missing_table_or_column': 189, 'needs_source_not_held': 75}",
+      "number": "402 entries: {'served': 69, 'bindable_now': 76, 'needs_missing_table_or_column': 182, 'needs_source_not_held': 75}",
       "status": "met"
     },
     "ACC-DP-QL-9": {
@@ -55,7 +59,9 @@
   },
   "answers": {
     "answers": 54830,
+    "answers_that_leave_a_row_out": 231,
     "answers_with_a_null_required_field": 0,
+    "answers_with_a_value_that_leave_a_row_out": 44,
     "by_status": {
       "below_min_n": 11514,
       "no_data": 187,
@@ -91,12 +97,15 @@
     },
     "distinct_binding_hashes": 217,
     "formula_hash_equal": 70,
+    "game_answers_that_leave_their_row_out": 86,
+    "game_answers_with_some_components_and_not_others": 0,
     "parameter_default_differs_from_registry": [],
     "parameter_named_only_in_the_formula_text": [
       "M-DEF-007"
     ],
     "season_components_equal_summed_game_components": 6265,
     "season_rows_checked": 6265,
+    "season_rows_that_leave_a_game_row_out": 81,
     "season_rows_where_the_mean_of_game_values_would_differ": 732,
     "stale_bindings": [],
     "texts": 239,
@@ -125,8 +134,8 @@
           "served": 0
         },
         "pbp": {
-          "bindable_now": 3,
-          "needs_missing_table_or_column": 407,
+          "bindable_now": 4,
+          "needs_missing_table_or_column": 406,
           "needs_source_not_held": 0,
           "served": 1
         }
@@ -184,15 +193,15 @@
       ],
       "needs_missing_with_every_box_input_served": {
         "box": 14,
-        "pbp": 57
+        "pbp": 56
       },
       "strict_rule_on_the_served_ids": {
         "fails": 1,
         "passes": 0
       },
       "total": {
-        "bindable_now": 3,
-        "needs_missing_table_or_column": 421,
+        "bindable_now": 4,
+        "needs_missing_table_or_column": 420,
         "needs_source_not_held": 22,
         "served": 1
       }
@@ -200,8 +209,8 @@
     "computable_now_yes": {
       "by_tier": {
         "box": {
-          "bindable_now": 69,
-          "needs_missing_table_or_column": 170,
+          "bindable_now": 76,
+          "needs_missing_table_or_column": 163,
           "needs_source_not_held": 2,
           "served": 67
         },
@@ -276,7 +285,7 @@
         }
       ],
       "needs_missing_with_every_box_input_served": {
-        "box": 81,
+        "box": 74,
         "pbp": 1
       },
       "strict_rule_on_the_served_ids": {
@@ -284,8 +293,8 @@
         "passes": 15
       },
       "total": {
-        "bindable_now": 69,
-        "needs_missing_table_or_column": 189,
+        "bindable_now": 76,
+        "needs_missing_table_or_column": 182,
         "needs_source_not_held": 75,
         "served": 69
       }
@@ -629,6 +638,7 @@
       "P37"
     ],
     "held": 37,
+    "ingested": 37,
     "per_game": {
       "P01": {
         "lineup_status": "ok",
@@ -854,10 +864,11 @@
       }
     },
     "with_official_player_box": 35,
-    "with_official_team_box": 35
+    "with_official_team_box": 35,
+    "without_a_game_record": []
   },
   "lake": {
-    "bytes": 8549001,
+    "bytes": 8582634,
     "games": 37,
     "partitions": 477,
     "partitions_by_table": {
@@ -890,7 +901,7 @@
   "pack": {
     "item": "query_layer",
     "pack": "data_platform",
-    "version": "0.1.0"
+    "version": "0.1.1"
   },
   "reference_check": {
     "binding_fault_or_unknown": 0,
@@ -2588,35 +2599,190 @@
     "pin_to_the_old_state_version_equals_as_of_before": 37,
     "pin_with_a_missing_downstream_output_raises": 37,
     "snapshot_before_differs_from_latest": 37,
+    "stat_corrections_against_served_values": {
+      "games": 37,
+      "games_where_the_stored_rows_are_exactly_the_served_keys": 9,
+      "games_whose_corrected_version_fails_the_gate": 11,
+      "gate_status_after_the_correction_by_kind": {
+        "clock_move": {
+          "broken_attribution": 1,
+          "ok_with_gaps": 4
+        },
+        "foul_changes_team": {
+          "ok_with_gaps": 4
+        },
+        "insert_substitution": {
+          "ok_with_gaps": 5
+        },
+        "insert_turnover": {
+          "ok_with_gaps": 4
+        },
+        "recredit_rebound": {
+          "ok_with_gaps": 5
+        },
+        "remove_made_shot": {
+          "broken_score": 5
+        },
+        "swap_in_second": {
+          "ok_with_gaps": 4
+        },
+        "two_to_three": {
+          "broken_score": 5
+        }
+      },
+      "ids_with_a_served_change_and_no_stored_row": {
+        "M-DEF-019": 10,
+        "M-FOUL-001": 14,
+        "M-FOUL-002": 17,
+        "M-FOUL-063": 10,
+        "M-FOUL-064": 10,
+        "M-FOUL-065": 10,
+        "M-FOUL-068": 10,
+        "M-IMP-044": 10,
+        "M-PASS-001": 10,
+        "M-PASS-005": 12,
+        "M-PROF-001": 10,
+        "M-PROF-004": 10,
+        "M-PROF-010": 11,
+        "M-PROF-013": 8,
+        "M-REB-001": 11,
+        "M-REB-002": 11,
+        "M-REB-003": 12,
+        "M-REB-010": 10,
+        "M-REB-015": 12,
+        "M-SHOOT-002": 10,
+        "M-SHOOT-003": 10,
+        "M-SHOOT-004": 10,
+        "M-SHOOT-005": 10,
+        "M-SHOOT-006": 10,
+        "M-SHOOT-007": 10,
+        "M-SHOOT-008": 10,
+        "M-SHOOT-009": 10,
+        "M-SHOOT-010": 10,
+        "M-SHOOT-011": 10,
+        "M-SHOOT-012": 10,
+        "M-SHOOT-016": 10,
+        "M-SIT-002": 19,
+        "M-SQ-010": 10,
+        "M-TEFF-001": 15,
+        "M-TEFF-010": 6,
+        "M-TEFF-018": 6,
+        "M-TEFF-019": 6,
+        "M-TEFF-029": 15,
+        "M-TOV-001": 12,
+        "M-TOV-003": 10,
+        "M-TOV-006": 8,
+        "M-TOV-010": 15
+      },
+      "ids_with_a_stored_row_and_no_served_change": {
+        "M-DEF-003": 5,
+        "M-DEF-006": 10,
+        "M-FOUL-001": 4,
+        "M-FOUL-068": 5,
+        "M-IMP-044": 19,
+        "M-PASS-001": 5,
+        "M-PASS-005": 5,
+        "M-PROF-004": 2,
+        "M-PROF-013": 8,
+        "M-REB-010": 3,
+        "M-SHOOT-002": 5,
+        "M-SHOOT-003": 5,
+        "M-SHOOT-004": 5,
+        "M-SHOOT-005": 9,
+        "M-SHOOT-006": 9,
+        "M-SHOOT-007": 9,
+        "M-SHOOT-008": 6,
+        "M-SHOOT-009": 6,
+        "M-SHOOT-010": 6,
+        "M-SHOOT-011": 10,
+        "M-SHOOT-012": 10,
+        "M-SHOOT-016": 10,
+        "M-SIT-015": 9,
+        "M-SQ-010": 10,
+        "M-TEFF-002": 9,
+        "M-TEFF-003": 9,
+        "M-TEFF-031": 5,
+        "M-TOV-001": 10,
+        "M-TOV-002": 9,
+        "M-TOV-006": 3,
+        "M-TOV-011": 4
+      },
+      "note": "The stored rows are those of the change-set stage of item 4 (stand-in expressions over the fold's box rows). The served side is every bound id and variant at the game grains, asked through the entry point before and after.",
+      "served_keys_changed": 3748,
+      "served_keys_with_a_stored_row": 163,
+      "served_keys_without_a_stored_row": 3585,
+      "served_values_by_change": {
+        "moved": 418,
+        "withdrawn": 4128
+      },
+      "served_values_changed": 4546,
+      "stored_keys": 486,
+      "stored_keys_whose_served_value_did_not_change": 323,
+      "stored_rows": 486
+    },
     "values_changed_by_the_correction": 4546,
     "values_compared": 37820
   },
   "timing": {
     "all_calls_s": {
-      "max": 0.043723,
-      "median": 0.004649,
-      "min": 0.002323,
+      "max": 0.082625,
+      "median": 0.005065,
+      "min": 0.002363,
       "n": 869
     },
     "budget_s": 5.0,
-    "build_lake_s": 14.412,
+    "build_lake_s": 17.583,
     "call_all_rows_s": {
-      "max": 0.019903,
-      "median": 0.003997,
-      "min": 0.0037,
+      "max": 0.029415,
+      "median": 0.00496,
+      "min": 0.004354,
       "n": 46
     },
     "call_one_team_one_season_s": {
-      "max": 0.008822,
-      "median": 0.003369,
-      "min": 0.002852,
+      "max": 0.015684,
+      "median": 0.00443,
+      "min": 0.003416,
       "n": 42
     },
     "calls_timed": 869,
+    "common_queries_two_games": {
+      "budget_s": 5.0,
+      "games": 2,
+      "largest_s": 0.001727,
+      "n_rows_per_query": {
+        "chances per possession by team": 6,
+        "effective field-goal percentage": 4,
+        "events by type": 39,
+        "free-throw rate": 4,
+        "lineup stints by team": 4,
+        "offensive rating": 4,
+        "offensive rebound percentage": 4,
+        "points of every player": 37,
+        "possessions per game": 2,
+        "turnover percentage": 4
+      },
+      "open_session_s": 0.027072,
+      "per_query_s": {
+        "chances per possession by team": 0.000272,
+        "effective field-goal percentage": 0.00085,
+        "events by type": 0.000488,
+        "free-throw rate": 0.000985,
+        "lineup stints by team": 0.000133,
+        "offensive rating": 0.001337,
+        "offensive rebound percentage": 0.0014,
+        "points of every player": 0.001727,
+        "possessions per game": 0.000592,
+        "turnover percentage": 0.000797
+      },
+      "queries": 10,
+      "queries_over_budget": 0,
+      "queries_that_return_no_row": [],
+      "sql_texts_outside_the_shared_dialect": 0
+    },
     "open_session_s": {
-      "max": 0.520015,
-      "median": 0.319557,
-      "min": 0.316564,
+      "max": 1.511562,
+      "median": 1.159958,
+      "min": 0.480225,
       "n": 3
     },
     "rows_loaded_into_the_engine": {
@@ -2633,15 +2799,17 @@
       "team_box": 70,
       "team_game_pbp": 74
     },
-    "whole_run_s": 105.5,
+    "whole_run_s": 126.6,
     "within_budget": true
   },
   "views": {
     "focus_macros": {
-      "cells": 50620,
+      "cells": 49310,
       "cells_differ": 0,
       "focus_game_views": 74,
-      "focus_possession_views": 74
+      "focus_possession_rows_of_games_that_failed_the_gate": 0,
+      "focus_possession_views": 74,
+      "games_that_failed_the_gate": 1
     },
     "v_chance": {
       "duplicate_keys": 0,

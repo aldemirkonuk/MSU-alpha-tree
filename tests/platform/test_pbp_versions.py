@@ -431,9 +431,17 @@ def test_the_four_checks_hold_for_every_kind(trials, kind):
     assert t["old_files_changed"] == 0 and t["old_files"] == len(V.CONTENT) + 2 and t["as_of_differs"] == 0 and t["as_of_after_is_new"]
     # (d) the changed rows resolve to the new pull
     assert t["lineage_unresolved"] == 0 and t["retracted_still_current"] == 0 and t["bound_version_is_new"] and t["raw_hash_ok"]
-    assert t["lineage_max_hops"] <= dplib.P("lineage_max_hops", PACK)
-    # the stat corrections are exactly the values that differ between two full computations
-    assert t["stat"]["sets_equal"] and t["stat"]["n_published"] == t["published_expected"]
+    # Hops are counted in the one unit of rule X-18: table-to-table steps from the changed row down to the raw pull.
+    # Until review loop 1 this line compared a count that stopped at the play rows, and walked a stint straight to
+    # its transitions, with lineage_max_hops (5). In the unit of the pack the longest chain of this pipeline has 6
+    # steps (player box row, stint, segment, transition, event, play row, pull): over the bound of R-DQ-04, which is
+    # what ACC-DP-LN-10 reports as failed. The claim was changed, not the count.
+    assert t["lineage_max_hops"] <= V.LONGEST_ROW_CHAIN == 6 and (t["lineage_rows"] == 0) == (t["lineage_max_hops"] == 0)
+    if kind == "insert_substitution":                 # a new stint of a player who came in: the longest chain, over the bound of 5
+        assert t["lineage_max_hops"] == V.LONGEST_ROW_CHAIN > dplib.P("lineage_max_hops", PACK)
+    # the stat corrections are exactly the values that differ between two full computations: inside the incremental
+    # lake, and against the clean build of the corrected file
+    assert t["stat"]["sets_equal"] and t["stat"]["sets_equal_to_clean"] and t["stat"]["n_published"] == t["published_expected"]
     assert t["machine_gate_new"] == 0
 
 
@@ -512,11 +520,94 @@ def test_check_a_catches_a_stage_that_reads_more_than_it_declares(root, monkeypa
     t = V.trial("T02", "recredit_rebound", 0, GAME, lake_dir, body(clean_game()), FETCHED, root / "undeclared" / "trial")
     assert t["stages"]["box_from_pbp"] == "skipped_cached" and t["tables_unequal"] == ["player_game_pbp"]
     assert not t["values_equal_clean"] and t["stat"]["n_rows"] == 0        # the stale player rows went unnoticed downstream
+    # PE-6: the re-score check that reads its newer values from the incremental lake stays green on this fault (the
+    # lake agrees with itself); the check against the clean build turns red.
+    assert t["stat"]["sets_equal"] and not t["stat"]["sets_equal_to_clean"]
 
 
 def test_a_published_value_that_changes_is_marked(root, lake_a):
     t = run_trial(root, lake_a, "remove_made_shot", 1)
     assert t["stat"]["n_published"] == t["published_expected"] > 0 and t["stat"]["n_rows"] > t["stat"]["n_published"]
+
+
+# ------------------------------------------------------------------------------------ review loop 1 (2 Dec 2026)
+def test_a_score_correction_fails_the_game_gate_until_the_game_record_is_pulled_again(trials):
+    """PE-1. The synthetic score kinds move the running score and leave the game row as it was: the gate of item 1
+    marks the corrected version broken_score, so it is withdrawn, not served. With the final score a pull of the
+    game record would give, the same version passes."""
+    for kind in ("two_to_three", "remove_made_shot"):
+        t = trials[kind]
+        assert t["gate_before"] in V.GATE_PASS and t["gate_after"] == "broken_score", kind
+        assert t["gate_after_with_the_record_pulled_again"] in V.GATE_PASS, kind
+    for kind in ("insert_turnover", "recredit_rebound", "insert_substitution", "clock_move", "swap_in_second", "foul_changes_team", V.CONTROL):
+        assert trials[kind]["gate_after"] in V.GATE_PASS, kind                # these kinds leave the score alone: the version stays served
+    assert trials[V.CONTROL]["gate_after"] == trials[V.CONTROL]["gate_before"] == "ok"
+
+
+def test_the_share_of_rows_changed_is_not_the_share_computed_again(trials):
+    """PE-3. The change set of a re-credited rebound is 3 rows; the stages that ran wrote three whole partitions."""
+    t = trials["recredit_rebound"]
+    changed, rewritten = V.game_share(t), V.rewritten_share(t)
+    assert 0 < changed < rewritten < 1
+    moved = [tb for tb in V.DERIVED if t["reach"][tb]["output_moved"]]
+    assert sorted(moved) == ["events", "player_game_pbp", "state_segments", "state_transitions", "team_game_pbp"]
+    assert rewritten == sum(t["reach"][tb]["n_new"] for tb in moved) / sum(t["reach"][tb]["n_new"] for tb in V.DERIVED)
+    assert V.rewritten_share(trials[V.CONTROL]) == 0 == V.game_share(trials[V.CONTROL])
+
+
+def test_a_stint_is_walked_through_its_lineup_segment_and_hops_end_at_the_pull(root, lake_a):
+    """PE-5. One unit for hops: table-to-table steps from the row down to the raw pull row."""
+    sess = V.Session(V.Lake(lake_a[0]), "G1")
+    res = V.Resolver(sess)
+    ev = sess.rows("events")[3]["event_id"]
+    assert V.Resolver.hops_to_the_pull(res.resolve("events", ev)) == 2                       # event, play row, pull
+    tr = next(t for t in sess.rows("state_transitions") if t["source_event_id"] == ev)
+    assert V.Resolver.hops_to_the_pull(res.resolve("state_transitions", tr["transition_id"])) == 3
+    stint = next(s for s in sess.rows("lineup_stints") if s["end_transition_id"])
+    seg = [s for s in sess.rows("state_segments") if s["dimension"] == f"lineup_{stint['side']}" and s["opened_by_transition_id"] == stint["start_transition_id"]]
+    assert len(seg) == 1                                                                     # the segment its opening transition opened
+    assert res.resolve("lineup_stints", stint["stint_key"]) >= 1 + res.resolve("state_segments", seg[0]["segment_id"])
+    came_in = next(p for p in sess.rows("player_game_pbp") if p["player_id"] == 6)          # h6 entered by a substitution row
+    assert V.Resolver.hops_to_the_pull(res.resolve("player_game_pbp", came_in["row_id"])) == V.LONGEST_ROW_CHAIN == 6
+    away = next(p for p in sess.rows("player_game_pbp") if p["player_id"] == 13)            # the away side never substitutes: its one stint
+    assert V.Resolver.hops_to_the_pull(res.resolve("player_game_pbp", away["row_id"])) == 5    # was opened by the game row, one step fewer
+    assert V.Resolver.hops_to_the_pull(0) == 0                                               # an unresolved row has no hop count
+
+
+def test_was_published_is_a_view_and_sees_a_value_shown_after_the_partition_was_written(root):
+    """PT-9. Correct, revert, show a value, correct again: the change-set stage finds its key and is skipped, so a
+    flag stored in the partition would still say that nothing was shown."""
+    lake_dir, _ = V.build_game("T09", GAME, body(clean_game()), None, 200, FETCHED, root / "published")
+    lake = V.Lake(lake_dir)
+    body_b = V.synthetic("T09", "recredit_rebound", 0, body(clean_game()))[0]
+    first = V.register_pull(lake, GAME, body_b, V.utc_plus(FETCHED, days=1))
+    assert first["is_change"] and first["stat"]["n_rows"] > 0 and first["stat"]["n_published"] == 0       # nothing was shown yet
+    (part,) = lake.partitions(["stat_corrections"])
+    stored = lake.read_partition("stat_corrections", part.relative_to(lake.root).parts[3].split("=", 1)[1], "G1")
+    assert "was_published" not in stored[0] and "was_published" not in dict(V.TABLES["stat_corrections"]["schema"])
+    before_hash = dplib.file_sha256(part)
+    V.register_pull(lake, GAME, body(clean_game()), V.utc_plus(FETCHED, days=2))                           # the revert
+    sess_a = V.Session(lake, "G1")
+    keys = [(r["metric_id"], r["grain"], r["team_id"], r["player_id"]) for r in stored]
+    assert V.serve(lake, sess_a, keys, "a_report") == len(keys)                                            # a product shows the old values
+    again = V.register_pull(lake, GAME, body_b, V.utc_plus(FETCHED, days=3))                               # the same correction again
+    runs = [json.loads(q.read_text()) for q in sorted(lake.root.glob("catalog/stage_runs/*/*.json"))]
+    assert sorted(r["status"] for r in runs if r["stage"] == "change_sets") == ["ok", "ok", "skipped_cached"]     # written twice, then found
+    assert len(lake.partitions(["stat_corrections"])) == 2 and dplib.file_sha256(part) == before_hash      # the partition was not written again
+    view = V.v_stat_correction(lake, lake.read_partition("stat_corrections", part.relative_to(lake.root).parts[3].split("=", 1)[1], "G1"))
+    assert all(r["was_published"] for r in view) and again["stat"]["n_published"] == len(stored)
+
+
+def test_a_between_table_holds_its_two_keys_and_nothing_of_a_run():
+    changes = dplib.load_changes()["new_tables"]
+    for t in ("change_sets", "stat_corrections"):
+        assert changes[t]["kind"] == "between"
+        cols = [n for n, _ in V.TABLES[t]["schema"]]
+        assert [c for c in cols if c.endswith(("_utc", "run_id"))] == []
+        assert cols == [c["column"] for c in changes[t]["columns"]]                 # the prototype stores the columns of the change set
+    assert dplib._check_content_rule({"new_tables": {"x": {"kind": "content", "columns": [{"column": "from_output_key"}]}}})
+    assert dplib._check_content_rule({"new_tables": {"x": {"kind": "between", "columns": [{"column": "from_output_key"}]}}})     # a pair, or nothing
+
 
 
 # --------------------------------------------------------------------------------------------- the public result
@@ -546,7 +637,14 @@ def test_the_result_file_holds_the_numbers_the_acceptance_rows_claim():
     assert res["reach"]["trials_with_a_dimension_outside_the_prediction"] == 0
     assert res["old_version"]["old_files_changed"] == 0 and res["as_of_known"]["sessions_that_differ"] == 0            # ACC-DP-PV-5, 6
     assert res["lineage"]["rows_unresolved"] == 0 and res["lineage"]["retracted_rows_still_current"] == 0              # ACC-DP-PV-7
-    assert res["stat_corrections"]["sets_equal"] == n and res["stat_corrections"]["rows_for_a_cosmetic_change"] == 0   # ACC-DP-PV-9
+    sc = res["stat_corrections"]                                         # the re-score mechanism (stand-in bindings), not ACC-DP-PV-9 as a whole
+    assert sc["sets_equal"] == sc["sets_equal_to_the_clean_build"] == n and sc["rows_for_a_cosmetic_change"] == 0
+    assert ACC["ACC-DP-PV-9"]["status"] == "failed"                      # against what the query layer serves the stored rows do not hold
+    g = res["gate"]                                                      # PE-1: the gate of item 1 on every corrected version
+    assert g["trials"] == n == g["trials_whose_corrected_version_stays_served"] + sum(v for k, v in g["by_status_after"].items() if k not in V.GATE_PASS)
+    assert set(g["by_kind"]["two_to_three"]) == {"broken_score"} or "broken_attribution" in g["by_kind"]["two_to_three"]
+    assert res["reach"]["share_of_derived_rows_rewritten"]["median"] >= res["reach"]["share_of_derived_rows_changed"]["median"]
+    assert res["lineage"]["largest_hop_count_to_the_raw_pull"] == V.LONGEST_ROW_CHAIN
     assert set(res["per_kind"]) == set(V.KINDS) | {V.CONTROL}
 
 

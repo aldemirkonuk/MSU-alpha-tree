@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import copy
 import json
+import subprocess
 import sys
 from pathlib import Path
 
@@ -20,7 +21,11 @@ import dplib  # noqa: E402
 import fold_all as F  # noqa: E402
 
 PACK = dplib.load_pack()
-PARAMS = F.gate_params(PACK)
+PACK_PARAMS = {k: dplib.P(k, PACK) for k in F.gate_params(PACK)}      # the gate params as the pack gives them (real pulls)
+# The hand-built games have 27 rows over two halves: their clock has stretches of up to 1,127 s without a row. The
+# clock-gap cap is lifted for them (see conftest.py); every other gate step runs as written. The cap itself is
+# tested with the pack's value in the coverage tests below.
+PARAMS = dict(PACK_PARAMS, gate_max_clock_gap_s=1200)
 CLASSES = F.break_classes(PACK)
 RESULT = ROOT / "results" / "platform_test" / "team_neutral.json"
 
@@ -522,6 +527,152 @@ def test_public_result_meets_every_acceptance_row_the_pack_marks_met():
         assert p["breaks_after"] < p["breaks_before"] and p["games_machine_gate_holds"] == p["games_final_score_equal"] == p["games"]
 
 
+# ------------------------------------------------------- ALG-TN-4 steps 3 and 5: coverage and credit (review loop 1)
+CONST = F.harness()[1]
+
+
+def clock_rows(*periods, step=30):
+    """Rows that hold a period and a clock only: one every `step` seconds from the full clock down to 0."""
+    out = []
+    for p in periods:
+        full = CONST["half_length_s"] if p <= 2 else CONST["extra_period_length_s"]
+        out += [{"period": p, "secondsRemaining": sec} for sec in range(full, -1, -step)]
+    return out
+
+
+def test_coverage_measures_the_longest_stretch_of_clock_without_a_row():
+    cap = PACK_PARAMS["gate_max_clock_gap_s"]
+    assert F.coverage(clock_rows(1, 2), CONST) == {"periods_missing": 0, "clock_gap_max_s": 30}
+    assert F.coverage(clock_rows(1, 2, 3), CONST) == {"periods_missing": 0, "clock_gap_max_s": 30}       # an extra period is 300 s long
+    assert F.coverage(clock_rows(2), CONST) == {"periods_missing": 1, "clock_gap_max_s": 1200}           # period 1 is gone
+    assert F.coverage(clock_rows(1), CONST) == {"periods_missing": 1, "clock_gap_max_s": 1200}           # a game has two halves at least
+    assert F.coverage(clock_rows(1, 3), CONST)["periods_missing"] == 1                                   # a hole between two periods
+    rows = clock_rows(1, 2)
+    middle = [r for r in rows if not (r["period"] == 2 and 300 < r["secondsRemaining"] < 900)]         # the middle of a half removed
+    assert F.coverage(middle, CONST) == {"periods_missing": 0, "clock_gap_max_s": 600} and 600 > cap
+    tail = [r for r in rows if not (r["period"] == 2 and r["secondsRemaining"] < 400)]                  # the end of the game removed
+    assert F.coverage(tail, CONST)["clock_gap_max_s"] == 420 > cap
+    late = [r for r in rows if not (r["period"] == 1 and r["secondsRemaining"] > 1000)]                 # the start of the game removed
+    assert F.coverage(late, CONST)["clock_gap_max_s"] == 210 > cap
+    shuffled = list(reversed(rows))                                                                      # file order is not the clock
+    assert F.coverage(shuffled, CONST) == {"periods_missing": 0, "clock_gap_max_s": 30}
+
+
+def test_gate_a_game_with_a_period_removed_is_broken_coverage():
+    """The attack of review loop 1 (PA-01): the running score of the last row stays right when rows are gone, so the
+    score check cannot see it. Before the coverage step this game passed the gate."""
+    plays = [r for r in clean_game() if r["period"] != 1]
+    f = fold(plays)
+    assert f.checks["final_score_equal"] and f.checks["periods_missing"] == 1
+    assert F.game_gate(f, f.poss, PARAMS, CLASSES)["pbp_status"] == "broken_coverage"
+    only_first = [r for r in clean_game() if r["period"] == 1]
+    f = fold(only_first, record(5, 4))
+    assert f.checks["final_score_equal"] and F.game_gate(f, f.poss, PARAMS, CLASSES)["pbp_status"] == "broken_coverage"
+
+
+def test_gate_the_clock_gap_cap_of_the_pack():
+    cap = PACK_PARAMS["gate_max_clock_gap_s"]
+    f = fold()
+    assert f.checks["periods_missing"] == 0 and f.checks["clock_gap_max_s"] > cap             # the hand-built game is sparse
+    assert F.game_gate(f, f.poss, PACK_PARAMS, CLASSES)["pbp_status"] == "broken_coverage"    # the pack's cap does fire
+    f.checks["clock_gap_max_s"] = cap
+    assert F.game_gate(f, f.poss, PACK_PARAMS, CLASSES)["pbp_status"] == "ok"                 # at the cap: passes
+    f.checks["clock_gap_max_s"] = cap + 1
+    g = F.game_gate(f, f.poss, PACK_PARAMS, CLASSES)
+    assert g["pbp_status"] == "broken_coverage" and g["clock_gap_max_s"] == cap + 1 and g["periods_missing"] == 0
+    assert not F.passes_gate(g)
+
+
+def to_home(r):
+    r.update(isHomeTeam=True, team=HOME_NAME, teamId=HOME_ID, opponent=AWAY_NAME, opponentId=AWAY_ID)
+
+
+def test_gate_a_basket_credited_to_the_other_side_is_broken_attribution():
+    """The attack of review loop 2 of the reviewers (PA-02): flag and label of a made basket moved to the other side,
+    the running score untouched. The label map stays valid and the final score stays right; only the credit differs."""
+    plays = clean_game()
+    to_home(by_source(plays, "S013"))                                         # the away dunk, now a home row
+    assert F.label_map(plays)[1] == []
+    f = fold(plays)
+    c = f.checks
+    assert c["final_score_equal"] and not c["points_credited_equal"]
+    assert (c["points_credited_home"], c["points_credited_away"]) == (11, 2) and c["periods_credit_differs"] == 1
+    g = F.game_gate(f, f.poss, PARAMS, CLASSES)
+    assert g["pbp_status"] == "broken_attribution" and g["points_credited_equal"] is False
+    clean = fold()
+    assert clean.checks["points_credited_equal"] and (clean.checks["points_credited_home"], clean.checks["points_credited_away"]) == (9, 4)
+
+
+def test_the_credit_check_is_per_period_and_side_and_says_what_it_cannot_see():
+    plays = clean_game()
+    base = F.credited_points(plays)
+    assert base == {"points_credited_home": 9, "points_credited_away": 4, "periods_credit_differs": 0}
+    # a scoring row without a side: its points are credited to nobody
+    p2 = clean_game()
+    by_source(p2, "S021").update(isHomeTeam=None)
+    assert F.credited_points(p2) == {"points_credited_home": 7, "points_credited_away": 4, "periods_credit_differs": 1}
+    # the stated limit: two baskets of equal value exchanged between the sides inside one period keep every sum
+    p3 = clean_game()
+    to_home(by_source(p3, "S013"))                                            # away 2 -> home
+    by_source(p3, "S017").update(isHomeTeam=False, team=AWAY_NAME, teamId=AWAY_ID)        # home 2 -> away, same period
+    assert F.credited_points(p3) == base
+
+
+def test_every_row_of_a_side_credited_play_type_carries_a_side():
+    f = fold()
+    a = f.adapter
+    assert a["side_credited_rows_without_a_side"] == 0 and a["side_credited_rows"] == 27 - 5       # two jump-ball rows, two period ends, the game end
+    plays = clean_game()
+    by_source(plays, "S005").update(isHomeTeam=None)                           # a rebound credited to nobody
+    assert fold(plays).adapter["side_credited_rows_without_a_side"] == 1
+    assert set(F.NO_SIDE_TYPES) == {"OfficialTVTimeOut", "End Period", "End Game", "Jumpball"}
+
+
+def test_a_focus_view_gives_no_row_of_a_game_that_failed_the_gate():
+    f = fold()
+    g = F.neutral_game(record())
+    ok, bad = {"pbp_status": "ok_with_gaps"}, {"pbp_status": "broken_attribution"}
+    assert len(F.focus_possession(g, f.poss, HOME_ID, gate_row=ok)) == len(F.focus_possession(g, f.poss, HOME_ID)) > 0
+    assert F.focus_possession(g, f.poss, HOME_ID, gate_row=bad) == [] and F.focus_second(g, F.instants(f), HOME_ID, gate_row=bad) == []
+    assert len(F.focus_game(g, HOME_ID)) == 1                                  # the game row itself is not the fold's
+
+
+# -------------------------------------------------------------- the loader names no programme (review loop 1, PE-2)
+def private_root(tmp_path, games_file: str | None):
+    day = tmp_path / "data" / "licensed" / "cbbd" / "2030-01-02"
+    day.mkdir(parents=True)
+    plays = clean_game()
+    for r in plays:
+        r["gameId"] = 1
+    (day / "03_plays_game.json").write_text(json.dumps(plays), encoding="utf-8")
+    if games_file:
+        (day / games_file).write_text(json.dumps([dict(record(), status="final", season=2030)]), encoding="utf-8")
+    return tmp_path
+
+
+@pytest.mark.parametrize("name", ["02_games_all.json", "07_games_of_two_other_teams.json", "02_games_msu.json"])
+def test_a_game_record_is_found_by_game_id_in_any_games_file(tmp_path, name):
+    games = dplib.discover_games(private_root(tmp_path, name))
+    assert len(games) == 1 and games[0].code == "P01"
+    rec = games[0].load_record()
+    assert (rec["homePoints"], rec["awayPoints"]) == (9, 4) and F.game_record(games[0]) == rec
+
+
+def test_a_game_without_a_record_is_a_gate_status_not_a_crash(tmp_path, monkeypatch):
+    root = private_root(tmp_path, None)
+    monkeypatch.setenv(dplib.PRIVATE_ENV, str(root))
+    games = dplib.discover_games()
+    assert len(games) == 1 and games[0].load_record(missing_ok=True) is None and F.game_record(games[0]) is None
+    with pytest.raises(KeyError):
+        games[0].load_record()
+    _, res = F.run_all(write=False)
+    assert res["games_held"] == 1 and res["games_folded"] == 0 and res["games_without_a_game_record"] == ["P01"]
+    assert res["gate"]["status"] == {"P01": {"pbp_status": "missing_record", "lineup_status": "missing"}}
+    assert res["gate"]["by_pbp_status"] == {"missing_record": 1}
+    dplib.assert_public_safe(res)
+
+
+
 # ----------------------------------------------------------------------------- real data (skipped when it is absent)
 REAL = dplib.discover_games()
 needs_private = pytest.mark.skipif(not REAL or not RESULT.exists(), reason="private play-by-play or the results file not present")
@@ -531,7 +682,7 @@ needs_private = pytest.mark.skipif(not REAL or not RESULT.exists(), reason="priv
 @pytest.mark.parametrize("code", ["P01", "P03", "P36"])
 def test_real_game_gives_the_numbers_of_the_results_file(code):
     ref = REAL.by_code(code)
-    got = F.run_game(code, F.game_record(ref), ref.load_plays(), PARAMS, CLASSES)
+    got = F.run_game(code, F.game_record(ref), ref.load_plays(), PACK_PARAMS, CLASSES)
     want = json.loads(RESULT.read_text(encoding="utf-8"))["games"][code]
     got = json.loads(json.dumps({k: v for k, v in got.items() if k in want}))
     assert got == want
@@ -550,3 +701,17 @@ def test_the_latest_game_record_is_the_final_one():
     assert rec["homePoints"] + rec["awayPoints"] > 0
     plays = ref.load_plays()
     assert (plays[-1]["homeScore"], plays[-1]["awayScore"]) == (rec["homePoints"], rec["awayPoints"])
+
+
+def test_the_gate_params_of_a_run_are_those_of_the_pack():
+    """The tests lift the clock-gap cap for the hand-built games through fold_all.GATE_PARAM_OVERRIDES (conftest.py).
+    Nothing else is lifted, a run of a prototype starts with the table empty, and the results file of item 1 shows
+    the params its run used."""
+    assert F.GATE_PARAM_OVERRIDES == {"gate_max_clock_gap_s": 1200}
+    assert {k: v for k, v in F.gate_params(PACK).items() if k != "gate_max_clock_gap_s"} == {k: v for k, v in PACK_PARAMS.items() if k != "gate_max_clock_gap_s"}
+    assert PACK_PARAMS["gate_max_clock_gap_s"] == PACK["team_neutral"]["params"]["gate_max_clock_gap_s"]["value"] == 120
+    if RESULT.exists():
+        assert json.loads(RESULT.read_text(encoding="utf-8"))["gate"]["params"] == PACK_PARAMS
+    out = subprocess.run([sys.executable, "-c", "import sys; sys.path.insert(0, sys.argv[1]); import fold_all as F; print(F.GATE_PARAM_OVERRIDES, F.gate_params()['gate_max_clock_gap_s'])",
+                          str(ROOT / "tools" / "specgen" / "platform")], capture_output=True, text=True, check=True).stdout.split()
+    assert out == ["{}", "120"]                                              # a fresh process: empty table, the pack's cap

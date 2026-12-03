@@ -7,10 +7,10 @@ Usage:
   python tools/specgen/platform/query_layer.py --emit-duckdb        # write the session script DuckDB would run (private; never run here)
 
 What it proves (config/data_platform.yaml, block query_layer):
-  N-EN-22   the lake is plain Parquet in the layout of cross_item.layout, with a manifest per partition and an
+  N-EN-27   the lake is plain Parquet in the layout of cross_item.layout, with a manifest per partition and an
             append-only pointer; two builds into two empty folders give equal files;
   ALG-QL-1  a session binds one output per (table, game, pass) once, from the pointer log, and names it (snapshot_id);
-  N-EN-23   one SQL view per grain, text in sql/views/; team-keyed and focus forms are views and table macros;
+  N-EN-28   one SQL view per grain, text in sql/views/; team-keyed and focus forms are views and table macros;
   ALG-QL-2  a metric binding (sql/metric_bindings.yaml) is compiled to one SQL text per (grain view, grain, variant);
   ALG-QL-3  the one entry point metric(metric_id, grain, keys, filters, parameters, as_of_event, variant);
   ALG-QL-4  n, interval and status of every answer row;
@@ -100,7 +100,7 @@ def scratch() -> Path:
     return d
 
 
-# ================================================================================================ the lake (N-EN-22)
+# ================================================================================================ the lake (N-EN-27)
 # Tables this prototype adds to the lake of pbp_versions.py (hook: its table list is extended, nothing is replaced).
 EXTRA_TABLES = {
     "games": {"stage": "games_ingest", "order": lambda r: r["game_id"], "json": (), "id": "game_id"},
@@ -185,8 +185,10 @@ def _file_fetched(path) -> str:
     return PV.fetched_at(headers, path)
 
 
-def load_inputs(codes=None) -> list:
-    """The held games as GameInput (private). Empty when the private data is absent."""
+def load_inputs(codes=None, no_record: list | None = None) -> list:
+    """The held games as GameInput (private). Empty when the private data is absent.
+    no_record: a list that takes the codes of games no games file names. Such a game has no games row, so it is not
+    ingested (pbp_status missing_record in item 1); it is listed, never a crash."""
     refs = D.discover_games()
     if codes:
         refs = [r for r in refs if r.code in set(codes)]
@@ -200,6 +202,10 @@ def load_inputs(codes=None) -> list:
     out = []
     for ref in refs:
         record = F.game_record(ref)
+        if record is None:
+            if no_record is not None:
+                no_record.append(ref.code)
+            continue
         game = F.neutral_game(record)
         gid = game["game_id"]
         path = ref.plays_path
@@ -421,7 +427,7 @@ def lake_games(lake: PV.Lake) -> list:
 
 
 def lake_checks(lake: PV.Lake) -> dict:
-    """N-EN-22: a manifest on every partition, a pointer for every (table, game), rows of the file = rows of the manifest."""
+    """N-EN-27: a manifest on every partition, a pointer for every (table, game), rows of the file = rows of the manifest."""
     import pyarrow.parquet as pq
 
     parts = lake.partitions()
@@ -600,9 +606,9 @@ BASE = {
                           "view_cells_differ", "final_score_equal", "possession_diff_max"],
     "events": ["game_id", "pass", "event_id", "period", "seconds_remaining", "order_index", "play_type", "side", "home_score", "away_score",
                "scoring_play", "score_value"],
-    "possessions": ["game_id", "pass", "possession_key", "possession_num", "side", "period", "from_gc_ds", "to_gc_ds", "score_home_start",
+    "possessions": ["game_id", "pass", "possession_key", "possession_id", "side", "period", "from_gc_ds", "to_gc_ds", "score_home_start",
                     "score_away_start", "points_home", "points_away", "n_chances"],
-    "chances": ["game_id", "pass", "chance_key", "chance_num", "possession_key", "side", "period", "from_gc_ds", "to_gc_ds", "points_home", "points_away"],
+    "chances": ["game_id", "pass", "chance_key", "chance_id", "possession_key", "side", "period", "from_gc_ds", "to_gc_ds", "points_home", "points_away"],
     "lineup_stints": ["game_id", "pass", "stint_key", "stint_num", "side", "lineup", "n_players", "from_period", "from_gc_ds", "to_period",
                       "to_gc_ds", "duration_ds"],
     "team_game_pbp": ["game_id", "pass", "team_id", "side", *BOX_STATS, "team_tov", "possessions", "largest_lead", "game_seconds"],
@@ -704,6 +710,8 @@ class Session:
                 raise NotBuilt(f"E-NOT-BUILT: {table} output {key} has no manifest or no file")
             if pq.ParquetFile(path).metadata.num_rows != man["n_rows"]:
                 raise NotBuilt(f"E-MANIFEST: {table} output {key}: the file holds another number of rows than its manifest says")
+            if D.file_sha256(path) != man["file_sha256"]:       # the snapshot id names content: a file that changed is not that content
+                raise NotBuilt(f"E-MANIFEST: {table} output {key}: the file does not hash to what its manifest says")
 
     # -- step 7
     def files(self, table) -> list:
@@ -951,11 +959,13 @@ class Compiler:
         a, b = self._expr_sql(t[1]), self._expr_sql(t[2])
         return f"(CAST({a} AS DOUBLE) / NULLIF({b}, 0))" if t[0] == "/" else f"({a} {t[0]} {b})"
 
-    def _component_sql(self, name, agg, expr, columns, pars) -> str:
+    def _component_sql(self, name, agg, expr, columns, pars, complete="") -> str:
+        """complete: the SQL condition "every component of this text is there on the row" (ALG-QL-2 step 5). A row
+        that fails it enters no component, the row count included, so numerator and denominator read the same rows."""
         if agg not in AGGS:
             raise BindingError(f"component {name}: aggregation {agg} is not one of {sorted(AGGS)}")
         if agg == "count_rows":
-            return "COUNT(*)"
+            return f"SUM(CASE WHEN {complete} THEN 1 ELSE 0 END)" if complete else "COUNT(*)"
         if "/" in expr:
             raise BindingError(f"component {name}: a division belongs in the value expression, where it is guarded")
         for word in re.findall(r"\$?[A-Za-z_][A-Za-z0-9_]*", expr):
@@ -964,7 +974,8 @@ class Compiler:
                     raise BindingError(f"component {name}: {word} is no parameter of the binding")
             elif word.upper() not in _SQL_WORDS and word not in columns:
                 raise BindingError(f"component {name}: {word} is no column of the grain view")
-        return AGGS[agg].format(re.sub(r"\$([A-Za-z_][A-Za-z0-9_]*)", r"$p_\1", expr))
+        text = re.sub(r"\$([A-Za-z_][A-Za-z0-9_]*)", r"$p_\1", expr)
+        return AGGS[agg].format(f"CASE WHEN {complete} THEN {text} END" if complete else text)
 
     def filterable(self, base, grain) -> list:
         v = self.views[base]
@@ -1000,11 +1011,15 @@ class Compiler:
             where.append(f"($a_before_tip_utc IS NULL OR {view['cut']} < $a_before_tip_utc)")
         has_box = "box_source" in cols
         official = ["SUM(CASE WHEN box_source = 'official' THEN 1 ELSE 0 END) AS n_official"] if has_box else []
-        inner = ", ".join([*keys, "COUNT(*) AS n_rows", *official]
-                          + [f"{self._component_sql(k, a, e, cols, pars)} AS c_{k}" for k, (a, e) in sorted(comps.items())])
+        # the complete-row rule: one condition for the whole text, over every component expression the value or n names
+        exprs = sorted({re.sub(r"\$([A-Za-z_][A-Za-z0-9_]*)", r"$p_\1", e) for a, e in comps.values() if a != "count_rows"})
+        complete = " AND ".join(f"({e}) IS NOT NULL" for e in exprs)
+        left_out = f"SUM(CASE WHEN {complete} THEN 0 ELSE 1 END) AS n_rows_left_out" if complete else "0 AS n_rows_left_out"
+        inner = ", ".join([*keys, "COUNT(*) AS n_rows", left_out, *official]
+                          + [f"{self._component_sql(k, a, e, cols, pars, complete)} AS c_{k}" for k, (a, e) in sorted(comps.items())])
         value = self._expr_sql(tree)
-        outer = ", ".join([*keys, f"{s['scale']} * {value} AS value" if s["scale"] != 1 else f"{value} AS value", f"c_{s['n']} AS n", "n_rows"]
-                          + (["n_official"] if has_box else []) + [f"c_{k}" for k in sorted(comps)])
+        outer = ", ".join([*keys, f"{s['scale']} * {value} AS value" if s["scale"] != 1 else f"{value} AS value", f"c_{s['n']} AS n", "n_rows",
+                           "n_rows_left_out"] + (["n_official"] if has_box else []) + [f"c_{k}" for k in sorted(comps)])
         sql = (f"WITH c AS (SELECT {inner} FROM {view['name']} WHERE {' AND '.join(where)} GROUP BY {', '.join(keys)}) "
                f"SELECT {outer} FROM c ORDER BY {', '.join(keys)}")
         sql = re.sub(r"\s+", " ", sql).strip()
@@ -1086,10 +1101,10 @@ class Layer:
         out = []
         for r in rows:
             a = dict(head, keys={k: r[k] for k in q["keys"]}, value=r["value"], n=r["n"],
-                     components={k: r[f"c_{k}"] for k in q["components"]}, n_rows=r["n_rows"])
+                     components={k: r[f"c_{k}"] for k in q["components"]}, n_rows=r["n_rows"], n_rows_left_out=r["n_rows_left_out"])
             if q["has_box"]:                                                     # DD-QL-4: the source is on the answer
                 a["box_source"] = "official" if r["n_official"] == r["n_rows"] else "pbp_fold" if r["n_official"] == 0 else "mixed"
-            if any(r[f"c_{k}"] is None for k in q["value_components"]):         # an input column is null on every row
+            if any(r[f"c_{k}"] is None for k in q["value_components"]):         # no row read has every component
                 a.update(value=None, status="no_data")
             elif r["value"] is None:                                             # step 2: a zero denominator
                 a["status"] = "undefined"
@@ -1244,6 +1259,35 @@ def second_player_frame(fr: dict, team):
     return p.merge(ctx, on=["game_id", "team_id"], how="inner")
 
 
+class _Spy:
+    """Stands in for the frame of summed columns: answers 1 to every column and writes down which were asked for.
+    The second computation uses it to learn which columns one of its own formulas reads."""
+
+    def __init__(self):
+        self.seen = set()
+
+    def _one(self, name):
+        import pandas as pd
+
+        self.seen.add(name)
+        return pd.Series([1.0])
+
+    def __getattr__(self, name):
+        if name.startswith("_"):
+            raise AttributeError(name)
+        return self._one(name)
+
+    def __getitem__(self, name):
+        return self._one(name)
+
+
+def formula_columns(fn, pars) -> list:
+    """The columns of the row frame a formula of the second computation reads (rows, the row count, left out)."""
+    spy = _Spy()
+    fn(spy, pars or {})
+    return sorted({"largest_lead" if c == "largest_lead_max" else c for c in spy.seen} - {"rows"})
+
+
 def _dv(a, b):
     """a / b, undefined (NaN) where b is 0 or missing."""
     import numpy as np
@@ -1370,6 +1414,11 @@ def second_values(session: Session, compiler: Compiler, calls: list) -> dict:
                     if col not in _SECOND_TEXT and d[col].dtype == object:
                         d[col] = pd.to_numeric(d[col], errors="coerce")
                 num = [col for col in d.columns if col not in keys and col not in _SECOND_TEXT and pd.api.types.is_numeric_dtype(d[col])]
+                # a row that lacks a column the formula reads enters nothing, the row count included (ALG-QL-4 step 1)
+                read = [col for col in formula_columns(X[(who, mid, v)], pars) if col in d.columns]
+                lacking = d[read].isna().any(axis=1) if read else pd.Series(False, index=d.index)
+                d.loc[lacking, num] = np.nan
+                d.loc[lacking, "rows"] = 0
                 gsum = d.groupby(keys, dropna=False)[num].sum(min_count=1)
                 if "largest_lead" in d:
                     gsum["largest_lead_max"] = d.groupby(keys, dropna=False)["largest_lead"].max()
@@ -1547,20 +1596,26 @@ def check_focus(session: Session, inputs: list) -> dict:
 
 
 def check_focus_possession(session: Session, lake: PV.Lake, inputs: list) -> dict:
-    cells = differ = views = 0
+    """The focus_possession macro against the focus view of item 1, cell for cell. A game that failed the gate gives
+    no row in either (DD-QL-8): the reference is built with the game's gate status, so the test sees a served row."""
+    cells = differ = views = failed_games = failed_rows = 0
+    status = {r["game_id"]: r["pbp_status"] for r in session.sql("SELECT game_id, pbp_status FROM v_game")}
     for gi in inputs:
         g, gid = gi.game, gi.game["game_id"]
         poss = lake.read_partition("possessions", session.bound[("possessions", gid)], gid)
+        failed_games += int(status.get(gid) not in GATE_PASS)
         for tid in (g["home_team_id"], g["away_team_id"]):
-            ref = {r["possession_key"]: r for r in F.focus_possession(g, poss, tid)}
+            ref = {r["possession_key"]: r for r in F.focus_possession(g, poss, tid, gate_row={"pbp_status": status.get(gid)})}
             got = {r["possession_key"]: r for r in session.macro("focus_possession", focus_team_id=tid) if r["game_id"] == gid}
+            failed_rows += len(got) if status.get(gid) not in GATE_PASS else 0
             views += 1
             differ += len(set(ref) ^ set(got))
             for k in set(ref) & set(got):
-                for c in ("ball_focus", "points", "margin_start_focus", "duration_s", "possession_num"):
+                for c in ("ball_focus", "points", "margin_start_focus", "duration_s", "possession_id"):
                     cells += 1
                     differ += int(ref[k][c] != got[k][c])
-    return {"focus_possession_views": views, "cells": cells, "cells_differ": differ}
+    return {"focus_possession_views": views, "cells": cells, "cells_differ": differ, "games_that_failed_the_gate": failed_games,
+            "focus_possession_rows_of_games_that_failed_the_gate": failed_rows}
 
 
 def check_bindings(compiler: Compiler, session: Session, layer: Layer) -> dict:
@@ -1587,7 +1642,7 @@ def check_bindings(compiler: Compiler, session: Session, layer: Layer) -> dict:
     par_only_in_text = sorted(mid for mid, b in compiler.bindings.items() for k in (b.get("parameters") or {})
                               if k not in {p.get("key") for p in compiler.reg.by_id.get(mid, {}).get("parameters") or []})
     # ratio of sums at the season grain
-    ratio_checked = ratio_ok = mean_differs = 0
+    ratio_checked = ratio_ok = mean_differs = part_rows = left_out = season_left = 0
     tol = params()["value_abs_tolerance"]
     for mid in compiler.bindings:
         for base, season in (("team_game", "team_season"), ("player_game", "player_season")):
@@ -1605,6 +1660,9 @@ def check_bindings(compiler: Compiler, session: Session, layer: Layer) -> dict:
                 for a in games:
                     src = look[tuple(a["keys"][k] for k in qg["keys"])]
                     sk = tuple(src[k] for k in qs["keys"])
+                    there = [a["components"][c] is not None for c in qg["value_components"]]
+                    part_rows += int(any(there) and not all(there))
+                    left_out += int(bool(a.get("n_rows_left_out")))
                     for c, x in a["components"].items():
                         if x is None:
                             nulls[sk].add(c)
@@ -1619,6 +1677,7 @@ def check_bindings(compiler: Compiler, session: Session, layer: Layer) -> dict:
                                (a["components"][c] is not None and abs(a["components"][c] - sums[sk].get(c, 0)) <= 1e-6)
                                for c in qs["components"])
                     ratio_ok += int(same)
+                    season_left += int(bool(a.get("n_rows_left_out")))
                     if a["value"] is not None and len(vals[sk]) > 1 and abs(a["value"] - statistics.fmean(vals[sk])) > tol:
                         mean_differs += 1
     sql_texts = [v["sql"] for v in sql_views()] + [m["sql"] for m in sql_macros().values()] + texts
@@ -1627,6 +1686,8 @@ def check_bindings(compiler: Compiler, session: Session, layer: Layer) -> dict:
             "parameter_default_differs_from_registry": sorted(set(par_differs)), "parameter_named_only_in_the_formula_text": par_only_in_text,
             "season_rows_checked": ratio_checked, "season_components_equal_summed_game_components": ratio_ok,
             "season_rows_where_the_mean_of_game_values_would_differ": mean_differs,
+            "game_answers_with_some_components_and_not_others": part_rows, "game_answers_that_leave_their_row_out": left_out,
+            "season_rows_that_leave_a_game_row_out": season_left,
             "dialect": {"texts": len(sql_texts), "texts_outside_the_shared_dialect": sum(1 for t in sql_texts if dialect_problems(t))},
             "_texts": sql_texts}
 
@@ -1811,12 +1872,14 @@ def check_served(layer: Layer, pack=None) -> dict:
 
 def check_answers(layer: Layer, compiler: Compiler) -> dict:
     """ACC-DP-QL-6 over every answer of the prototype: required fields; a null value always carries a stated status."""
-    n = null_fields = null_value_ok_status = zero_den = zero_den_undefined = 0
+    n = null_fields = null_value_ok_status = zero_den = zero_den_undefined = left = left_value = 0
     status = Counter()
     for mid, g, v in all_calls(compiler):
         q = compiler.compile(mid, g, v)
         for a in layer.metric(mid, g, variant=v):
             n += 1
+            left += int(bool(a.get("n_rows_left_out")))
+            left_value += int(bool(a.get("n_rows_left_out")) and a["value"] is not None)
             status[a["status"]] += 1
             null_fields += sum(1 for f in REQUIRED_FIELDS if a.get(f) is None)
             if a["value"] is None and a["status"] in ("ok", "below_min_n"):
@@ -1825,6 +1888,7 @@ def check_answers(layer: Layer, compiler: Compiler) -> dict:
                 zero_den += 1
                 zero_den_undefined += int(a["status"] == "undefined")
     return {"answers": n, "by_status": {k: status[k] for k in STATUSES}, "answers_with_a_null_required_field": null_fields,
+            "answers_that_leave_a_row_out": left, "answers_with_a_value_that_leave_a_row_out": left_value,
             "null_value_with_status_ok": null_value_ok_status, "zero_denominator_cases": zero_den,
             "zero_denominator_cases_not_answered_undefined": zero_den - zero_den_undefined}
 
@@ -1931,6 +1995,7 @@ def check_sessions(inputs: list, root: Path, n_games: int | None = None) -> dict
     kinds = PV.KINDS
     out = Counter()
     by_kind = Counter()
+    corr, corr_change, corr_missed, corr_false, corr_kind = Counter(), Counter(), Counter(), Counter(), defaultdict(Counter)
     todo = inputs if n_games is None else inputs[:n_games]
     compiler = Compiler()
     for i, gi in enumerate(todo):
@@ -1976,6 +2041,21 @@ def check_sessions(inputs: list, root: Path, n_games: int | None = None) -> dict
         out["pin_to_the_old_state_version_equals_as_of_before"] += int(v_pin == v_before and s_pin.snapshot_id == s_before.snapshot_id)
         out["values_changed_by_the_correction"] += sum(1 for k in set(v0) | set(v_latest) if v0.get(k) != v_latest.get(k))
         out["values_compared"] += len(set(v0) | set(v_latest))
+        # N-DQ-22 against what is served: the stored stat_corrections of the correction and the answers that changed
+        cmp_ = compare_corrections(served_corrections(v0, v_latest), stored_stat_corrections(inc, gid))
+        gate_after = s_latest.sql("SELECT pbp_status FROM v_game WHERE game_id = $g", {"g": gid})[0]["pbp_status"]
+        corr["games"] += 1
+        corr["games_where_the_stored_rows_are_exactly_the_served_keys"] += int(
+            cmp_["served_keys_without_a_stored_row"] == 0 and cmp_["stored_keys_whose_served_value_did_not_change"] == 0)
+        corr["games_whose_corrected_version_fails_the_gate"] += int(gate_after not in GATE_PASS)
+        for k in ("served_values_changed", "served_keys_changed", "stored_rows", "stored_keys", "served_keys_with_a_stored_row",
+                  "served_keys_without_a_stored_row", "stored_keys_whose_served_value_did_not_change"):
+            corr[k] += cmp_[k]
+        for k, n_ in cmp_["by_change"].items():
+            corr_change[k] += n_
+        corr_missed.update(cmp_["ids_missed"])
+        corr_false.update(cmp_["ids_false"])
+        corr_kind[kind][gate_after] += 1
         out["games_where_latest_differs_from_before"] += int(v_latest != v0)
         try:
             Session(inc, pins={gid: "sv-" + "0" * D.ID_HEX_LEN})
@@ -1992,16 +2072,71 @@ def check_sessions(inputs: list, root: Path, n_games: int | None = None) -> dict
         finally:
             hidden.rename(gone)
         shutil.rmtree(work)
-    return {**{k: out[k] for k in sorted(out)}, "kinds": dict(sorted(by_kind.items()))}
+    served = {**{k: corr[k] for k in sorted(corr)}, "served_values_by_change": dict(sorted(corr_change.items())),
+              "ids_with_a_served_change_and_no_stored_row": dict(sorted(corr_missed.items())),
+              "ids_with_a_stored_row_and_no_served_change": dict(sorted(corr_false.items())),
+              "gate_status_after_the_correction_by_kind": {k: dict(sorted(v.items())) for k, v in sorted(corr_kind.items())},
+              "note": "The stored rows are those of the change-set stage of item 4 (stand-in expressions over the fold's box rows). The served "
+                      "side is every bound id and variant at the game grains, asked through the entry point before and after."}
+    return {**{k: out[k] for k in sorted(out)}, "kinds": dict(sorted(by_kind.items())), "stat_corrections_against_served_values": served}
 
 
-def _values(layer: Layer, calls: list) -> dict:
+def _values(layer: Layer, calls: list, game_id=None) -> dict:
+    """{(metric id, grain, variant, keys): (value, n, status)} of every answer row behind which rows were read.
+    game_id: only the rows of one game (the grains of a game hold game_id as a key)."""
     out = {}
     for mid, g, v in calls:
-        for a in layer.metric(mid, g, variant=v):
+        for a in layer.metric(mid, g, variant=v, keys=None if game_id is None else {"game_id": game_id}):
             if a.get("components"):
                 out[(mid, g, v, tuple(sorted((k, str(x)) for k, x in a["keys"].items())))] = (a["value"], a["n"], a["status"])
     return out
+
+
+GAME_GRAINS = ("team_game", "player_game", "game")
+
+
+def served_corrections(before: dict, after: dict) -> list:
+    """N-DQ-22 as the query layer defines it: one row for every served value of the game grains that is not the
+    same answer in the snapshot before and in the snapshot after. before, after: _values() of the two sessions.
+    change: moved (both have a value and value or n differ), withdrawn (a value before, none after: the row is gone
+    or answers no_data, as when the corrected game fails the gate), appeared (the reverse), status (only the status
+    differs). The official box is served first, so a value that reads it does not move when the play-by-play does."""
+    rows = []
+    for k in sorted(set(before) | set(after), key=repr):
+        a, b = before.get(k), after.get(k)
+        if a == b:
+            continue
+        va, vb = (a or (None, None, "no_row")), (b or (None, None, "no_row"))
+        change = ("withdrawn" if va[0] is not None and vb[0] is None else "appeared" if va[0] is None and vb[0] is not None
+                  else "moved" if va[:2] != vb[:2] else "status")
+        keys = dict(k[3])
+        rows.append({"metric_id": k[0], "grain": k[1], "variant": k[2], "game_id": keys.get("game_id"), "team_id": keys.get("team_id"),
+                     "player_id": keys.get("player_id"), "old_value": va[0], "new_value": vb[0], "old_n": va[1], "new_n": vb[1],
+                     "old_status": va[2], "new_status": vb[2], "change": change})
+    return rows
+
+
+def stored_stat_corrections(lake: PV.Lake, game_id) -> list:
+    """The stat_corrections rows the change-set stage of item 4 wrote for a game (every partition of the lake)."""
+    out = []
+    for p in lake.partitions(["stat_corrections"]):
+        rel = p.relative_to(lake.root).parts
+        key, gid = rel[3].split("=", 1)[1], rel[4].split("=", 1)[1]
+        if gid == str(game_id):
+            out += lake.read_partition("stat_corrections", key, gid)
+    return out
+
+
+def compare_corrections(served: list, stored: list) -> dict:
+    """What the stored table holds against what the query layer served, by (metric id, grain, team, player): the
+    served keys with a stored row, the served keys without one (missed), the stored keys whose served value did not
+    change (false rows)."""
+    sk = lambda r: (r["metric_id"], r["grain"], str(r.get("team_id")), str(r.get("player_id")))          # noqa: E731
+    a, b = {sk(r) for r in served}, {sk(r) for r in stored}
+    return {"served_values_changed": len(served), "by_change": dict(sorted(Counter(r["change"] for r in served).items())),
+            "served_keys_changed": len(a), "stored_rows": len(stored), "stored_keys": len(b), "served_keys_with_a_stored_row": len(a & b),
+            "served_keys_without_a_stored_row": len(a - b), "stored_keys_whose_served_value_did_not_change": len(b - a),
+            "ids_missed": sorted({k[0] for k in a - b}), "ids_false": sorted({k[0] for k in b - a})}
 
 
 def check_neutrality(texts: list, forbidden=()) -> dict:
@@ -2031,6 +2166,33 @@ def check_timing(lake: PV.Lake, layer: Layer) -> dict:
             "within_budget": max(opens + calls + season_calls) <= budget}
 
 
+def common_queries(pack=None) -> list:
+    """The ten queries of the Shall timing test of R-EN-18 (query_layer.schemas.common_queries of the pack)."""
+    return (pack or D.load_pack())["query_layer"]["schemas"]["common_queries"]["queries"]
+
+
+def check_common_queries(inputs: list, root: Path, pack=None) -> dict:
+    """ACC-DP-QL-15: each of the ten common queries over two games, on a lake that holds two games only."""
+    two = inputs[:2]
+    if len(two) < 2:
+        return {"games": len(two), "queries": 0, "note": "fewer than two games: not timed"}
+    lake = build_lake(root / "two_games", two)
+    session = Session(lake)
+    layer = Layer(session, Compiler())
+    budget, times, n_rows, problems = params()["query_time_budget_s"], {}, {}, []
+    for q in common_queries(pack):
+        t0 = time.perf_counter()
+        rows = layer.metric(q["metric"], q["grain"]) if q.get("metric") else session.sql(q["sql"])
+        times[q["name"]] = round(time.perf_counter() - t0, 6)
+        n_rows[q["name"]] = len(rows)
+        if q.get("sql"):
+            problems += dialect_problems(q["sql"])
+    shutil.rmtree(lake.root)
+    return {"games": len(two), "queries": len(times), "open_session_s": round(session.open_s, 6), "per_query_s": times, "n_rows_per_query": n_rows,
+            "largest_s": max(times.values()), "budget_s": budget, "queries_over_budget": sum(1 for t in times.values() if t > budget),
+            "queries_that_return_no_row": sorted(k for k, n_ in n_rows.items() if not n_), "sql_texts_outside_the_shared_dialect": len(problems)}
+
+
 # =========================================================================================================== the run
 def load_l4() -> dict:
     """{check name: [[our value, published value, match], ...]} of the private L4 reproduction, when held."""
@@ -2046,7 +2208,8 @@ def load_l4() -> dict:
 def run_all(codes=None, write=True) -> dict:
     t_all = time.perf_counter()
     pack = D.load_pack()
-    inputs = load_inputs(codes)
+    no_record = []
+    inputs = load_inputs(codes, no_record)
     if not inputs:
         raise SystemExit("the private play-by-play is absent: nothing to run")
     root = scratch() if codes is None else scratch() / "part"       # a part never touches the lake of the full run
@@ -2080,6 +2243,7 @@ def run_all(codes=None, write=True) -> dict:
            "registry_count_block_says_yes": (compiler.reg.count_block.get("by_computable_now") or {}).get("yes")}
     neutral = check_neutrality(texts, forbidden)
     timing = check_timing(lake, layer)
+    timing["common_queries_two_games"] = check_common_queries(inputs, root, pack)
     timing.update({"build_lake_s": round(build_s, 3), "whole_run_s": round(time.perf_counter() - t_all, 1), "rows_loaded_into_the_engine": session.rows_loaded,
                    "calls_timed": len(layer.timings), "all_calls_s": dist(layer.timings)})
     gates = {gi.code: None for gi in inputs}
@@ -2095,7 +2259,8 @@ def run_all(codes=None, write=True) -> dict:
                                           "a named parameter $name is written :name",
                                           "a table macro is run as its body with the parameter bound"],
                    "duckdb_script_statements": session.duckdb_script().count(";\n"), "duckdb_script_executed": False},
-        "games": {"held": len(inputs), "codes": [gi.code for gi in inputs], "with_official_team_box": sum(bool(gi.team_box) for gi in inputs),
+        "games": {"held": len(inputs) + len(no_record), "ingested": len(inputs), "without_a_game_record": sorted(no_record),
+                  "codes": [gi.code for gi in inputs], "with_official_team_box": sum(bool(gi.team_box) for gi in inputs),
                   "with_official_player_box": sum(bool(gi.player_box) for gi in inputs), "per_game": gates},
         "lake": lk, "views": {**views, "focus_macros": focus}, "bindings": bindings, "served": served, "answers": answers, "same_text": same,
         "reference_check": reference, "as_of_event": cuts, "fold_vs_official": recon, "sessions": sessions, "coverage": cov,
@@ -2132,12 +2297,15 @@ def acceptance(r: dict) -> dict:
                         f"{lk['partitions']} partitions: {lk['partitions_with_manifest']} with a manifest, {lk['partitions_without_a_pointer']} without a pointer, "
                         f"{lk['partitions_with_equal_path_and_file_hash_in_two_builds']} equal in two builds"),
         "ACC-DP-QL-4": (all(x["duplicate_keys"] == 0 and x.get("rows_minus_table_rows", 0) == 0 and x.get("rows_minus_expected", 0) == 0 for x in served_views)
-                        and v["focus_macros"]["cells_differ"] == 0,
+                        and v["focus_macros"]["cells_differ"] == 0 and v["focus_macros"]["focus_possession_rows_of_games_that_failed_the_gate"] == 0,
                         f"{len(served_views)} served views, {sum(x['duplicate_keys'] for x in served_views)} duplicate keys, "
                         f"{sum(abs(x.get('rows_minus_table_rows', 0)) + abs(x.get('rows_minus_expected', 0)) for x in served_views)} rows off"),
-        "ACC-DP-QL-5": (b["texts_failed"] == 0 and not b["stale_bindings"] and b["season_rows_checked"] == b["season_components_equal_summed_game_components"],
+        "ACC-DP-QL-5": (b["texts_failed"] == 0 and not b["stale_bindings"] and b["season_rows_checked"] == b["season_components_equal_summed_game_components"]
+                        and b["game_answers_with_some_components_and_not_others"] == 0,
                         f"{b['bindings']} bindings, {b['texts_compiled']} texts compiled, {len(b['stale_bindings'])} stale; "
-                        f"{b['season_components_equal_summed_game_components']} of {b['season_rows_checked']} season rows equal the summed game components"),
+                        f"{b['season_components_equal_summed_game_components']} of {b['season_rows_checked']} season rows equal the summed game components; "
+                        f"{b['game_answers_with_some_components_and_not_others']} game answers hold some components and not others; "
+                        f"{b['season_rows_that_leave_a_game_row_out']} season rows leave a game row out and say so"),
         "ACC-DP-QL-6": (a["answers_with_a_null_required_field"] == 0 and a["zero_denominator_cases_not_answered_undefined"] == 0 and a["null_value_with_status_ok"] == 0,
                         f"{a['answers']} answers: {a['answers_with_a_null_required_field']} null required fields, {a['zero_denominator_cases']} zero denominators "
                         f"all undefined, {a['by_status']['no_data']} no_data"),
@@ -2149,8 +2317,8 @@ def acceptance(r: dict) -> dict:
         "ACC-DP-QL-8": (cov["computable_now_yes"]["every_entry_in_exactly_one_class"] and cov["computable_now_after_pbp"]["every_entry_in_exactly_one_class"],
                         f"{cov['computable_now_yes']['entries']} entries: {cov['computable_now_yes']['total']}"),
         "ACC-DP-QL-9": (r["neutrality"]["team_literals_or_names"] == 0, f"{r['neutrality']['texts']} texts, {r['neutrality']['team_literals_or_names']} hard-wired teams"),
-        "ACC-DP-QL-10": (t["within_budget"], f"open {t['open_session_s'].get('median')} s median, call {t['call_all_rows_s'].get('median')} s median, "
-                         f"largest {max(t['open_session_s'].get('max', 0), t['call_all_rows_s'].get('max', 0))} s; budget {t['budget_s']} s"),
+        "ACC-DP-QL-10": (t["within_budget"], f"opening a session: {t['open_session_s'].get('median')} s median, {t['open_session_s'].get('max')} s largest; "
+                         f"a call: {t['call_all_rows_s'].get('median')} s median, {t['call_all_rows_s'].get('max')} s largest; budget {t['budget_s']} s"),
     }
     st, cu, fo = r["same_text"], r["as_of_event"], r["fold_vs_official"]
     over = cu["cut_over_games"]
@@ -2165,6 +2333,11 @@ def acceptance(r: dict) -> dict:
                            f"halftime margin equal in {cu['halftime_margin_equals_first_half_points']} of {cu['games_with_a_halftime_margin']} games; "
                            f"{over.get('season_rows_equal_to_the_games_before_the_cut', 0)} of {over.get('season_rows', 0)} season rows equal the games before the cut; "
                            f"{cu['cuts_refused_where_the_view_cannot_cut']} of {cu['cuts_that_must_be_refused']} impossible cuts refused")
+    cq = t.get("common_queries_two_games") or {}
+    out["ACC-DP-QL-15"] = (cq.get("queries", 0) == len(common_queries()) and cq.get("queries_over_budget") == 0 and not cq.get("queries_that_return_no_row")
+                           and cq.get("sql_texts_outside_the_shared_dialect") == 0,
+                           f"{cq.get('queries', 0)} common queries over {cq.get('games', 0)} games: largest {cq.get('largest_s')} s, "
+                           f"{cq.get('queries_over_budget')} over the budget of {t['budget_s']} s")
     tr, pr = fo["team_rows"], fo["player_rows"]
     differ = {m: p["differ"] for m, p in tr["per_metric"].items() if p["differ"]}
     pdiffer = {m: p["differ"] for m, p in pr["per_metric"].items() if p["differ"]}
@@ -2179,7 +2352,7 @@ VOLATILE = ("timing",)
 
 def comparable(result: dict) -> dict:
     out = {k: v for k, v in result.items() if k not in VOLATILE}
-    out["acceptance"] = {k: v for k, v in result["acceptance"].items() if k != "ACC-DP-QL-10"}
+    out["acceptance"] = {k: v for k, v in result["acceptance"].items() if k not in ("ACC-DP-QL-10", "ACC-DP-QL-15")}     # their numbers are times
     return json.loads(json.dumps(out, sort_keys=True))
 
 

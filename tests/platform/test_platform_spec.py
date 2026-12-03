@@ -54,7 +54,7 @@ def test_final_mode_reports_rows_that_wait_for_a_prototype():
 
 
 def test_the_four_items_and_their_parts_are_there():
-    assert PACK["pack"] == "data_platform" and PACK["version"] == "0.1.0"
+    assert PACK["pack"] == "data_platform" and PACK["version"] == "0.1.1"
     for item in dplib.ITEMS:
         for part in dplib.ITEM_PARTS:
             assert part in PACK[item], f"{item}.{part}"
@@ -498,7 +498,7 @@ def test_stage_run_writes_one_record_with_duration_cost_and_keys(tmp_path, monke
     assert doc["status"] == "ok" and doc["stage"] == "state_fold" and doc["run_id"] == files[0].stem
     assert doc["duration_s"] >= 0 and doc["cost"]["cpu_s"] >= 0 and doc["cost"]["api_calls"] == 0
     assert doc["config_hash"].startswith("cf-") and doc["code_version"].startswith("cv-")
-    assert doc["inputs"][0] == {"name": "events", "key": "h1", "rows": 470, "kind": "slice"}
+    assert doc["inputs"][0] == {"name": "events", "key": "h1", "n_rows": 470, "kind": "slice"}      # the field name of the spec (stage_runs.inputs)
     assert doc["outputs"][0]["output_key"] == key and key.startswith("ok-")
     assert doc["counts"] == {"TRN-03": 2} and doc["started_utc"] <= doc["finished_utc"]
     # the key does not depend on the run: a second run with the same inputs gives the same key and a new record
@@ -562,6 +562,169 @@ def test_discover_games_gives_stable_codes_and_never_names(tmp_path):
     with pytest.raises(dplib.PublicResultError):
         dplib.assert_public_safe({"note": "home college 2 won"}, forbidden)
     assert dplib.discover_games(tmp_path / "nothing_here") == []
+
+
+# ------------------------------------------------------------------------------------ review loop 1 (2 Dec 2026)
+def test_the_pack_says_which_live_revision_its_ids_were_checked_against():
+    req = PACK["requirement"]
+    assert "rev 759" in req["checked_against"] and req["live_max"]["EN"] == 26 and req["live_max"]["SY"] == 21
+    assert req["merged_rows"]["R-SY-12"] == "R-SY-20" and req["merged_rows"]["R-EN-17"] == "R-EN-11"
+    ids = [r["id"] for i in dplib.ITEMS for r in PACK[i]["requirements"]]
+    assert not set(ids) & set(req["merged_rows"])                               # no merged row is rewritten under its old id
+    for fam, top in req["live_max"].items():                                    # a proposed row shares a number with no live row
+        assert all(int(i[-2:]) > top for i in ids if i.startswith(f"N-{fam}-")), fam
+    assert {"R-MD-35", "R-EN-18", "R-EN-19", "R-SY-20", "R-EN-11"} == {r["id"] for i in dplib.ITEMS for r in PACK[i]["requirements"] if r["kind"] == "sharpens"}
+
+
+def test_lint_catches_a_proposed_id_that_shares_its_number_with_a_live_row():
+    def clash(p):
+        p["query_layer"]["requirements"][1]["id"] = "N-EN-23"                   # R-EN-23 is live in the revision checked against
+    assert any("shares its number with a live row" in x for x in mutated(clash))
+
+    def hole(p):
+        p["requirement"]["live_max"]["SY"] = 20                                 # the numbering must start right above the live rows
+    assert any("not numbered on from" in x for x in mutated(hole))
+
+    def no_revision(p):
+        del p["requirement"]["checked_against"]
+    assert any("checked_against" in x for x in mutated(no_revision))
+
+
+def test_lint_catches_a_merged_row_that_is_rewritten_split_or_served():
+    def rewritten(p):
+        p["pbp_versions"]["requirements"][1].update(id="R-SY-12", kind="sharpens")
+        p["pbp_versions"]["requirements"][1].pop("from", None)
+    assert any("merged this row into R-SY-20" in x for x in mutated(rewritten))
+
+    def split(p):
+        p["query_layer"]["requirements"][-1]["from"] = "R-EN-13"
+    assert any("splits R-EN-13, which the live text has merged into R-EN-18" in x for x in mutated(split))
+
+    def served(p):
+        p["cross_item"]["rules"][0]["serves"].append("R-EN-17")
+    assert any("names R-EN-17, which the live text has merged into R-EN-11" in x for x in mutated(served))
+
+    def in_changes(c):
+        c["new_tables"]["stat_corrections"]["requirements"].append("R-SY-12")
+    assert any("names R-SY-12" in x for x in mutated(in_changes, "changes"))
+
+    def text_fix(c):
+        c["requirement_text_fixes"][0]["row"] = "R-MD-22"
+    assert any("rewrites R-MD-22" in x for x in mutated(text_fix, "changes"))
+
+
+def test_every_new_table_has_a_kind_and_a_content_table_holds_no_key():
+    kinds = {t: spec["kind"] for t, spec in CHANGES["new_tables"].items()}
+    assert set(kinds.values()) == set(dplib.TABLE_KINDS)
+    assert {t for t, k in kinds.items() if k == "between"} == {"change_sets", "stat_corrections"}
+    assert CHANGES["new_tables"]["game_gate_results"]["declared_key_columns"].keys() == {"state_version"}        # the one declared breach (FU-5)
+
+    def back_to_content(c):
+        c["new_tables"]["change_sets"]["kind"] = "content"
+    got = mutated(back_to_content, "changes")
+    assert any("change_sets.from_output_key: a content table holds no key" in x for x in got) and any("change_sets.to_output_key" in x for x in got)
+
+    def undeclared(c):
+        del c["new_tables"]["game_gate_results"]["declared_key_columns"]
+    assert any("game_gate_results.state_version: a content table holds no key" in x for x in mutated(undeclared, "changes"))
+
+    def half_pair(c):
+        c["new_tables"]["stat_corrections"]["columns"] = [x for x in c["new_tables"]["stat_corrections"]["columns"] if x["column"] != "to_snapshot_id"]
+    assert any("from_snapshot_id and to_snapshot_id come as a pair" in x for x in mutated(half_pair, "changes"))
+
+    def a_time(c):
+        c["new_tables"]["stat_corrections"]["columns"].append({"column": "seen_utc", "type": "timestamp", "definition": "when it was seen"})
+    assert any("a between table holds no run id and no wall time" in x for x in mutated(a_time, "changes"))
+
+    def no_kind(c):
+        del c["new_tables"]["pbp_plays"]["kind"]
+    assert any("pbp_plays: kind is not one of" in x for x in mutated(no_kind, "changes"))
+
+
+def test_a_count_is_named_n_rows_in_tables_views_and_structs():
+    assert dplib.struct_fields("list<struct<name, key, n_rows, kind, source>>") == ["name", "key", "n_rows", "kind", "source"]
+    assert dplib.struct_fields("string") == []
+    assert "n_rows" in CHANGES["views"]["v_lineage"]["columns"]
+
+    def view(c):
+        c["views"]["v_lineage"]["columns"].append("rows")
+    assert any("views.v_lineage: a count column is named n_rows, not rows" in x for x in mutated(view, "changes"))
+
+    def struct(c):
+        col = next(x for x in c["new_tables"]["stage_runs"]["columns"] if x["column"] == "outputs")
+        col["type"] = "list<struct<table, output_key, rows, bytes>>"
+    assert any("stage_runs.outputs: a count field of a struct is named n_rows" in x for x in mutated(struct, "changes"))
+
+
+def test_the_gate_status_is_a_view_column_and_no_stored_column_of_games():
+    added = {c["column"] for c in CHANGES["column_additions"]["games"]}
+    assert added == {"home_away_source"}                                         # no stage writes a gate status into games (rule X-15)
+    assert {"pbp_status", "lineup_status"} <= set(CHANGES["views"]["v_game"]["columns"])
+    gate = {c["column"]: c for c in CHANGES["new_tables"]["game_gate_results"]["columns"]}
+    assert {"periods_missing", "clock_gap_max_s", "points_credited_equal"} <= set(gate)
+    assert "broken_coverage" in gate["pbp_status"]["type"] and "missing_record" in gate["pbp_status"]["type"]
+
+    def text(p):
+        p["team_neutral"]["requirements"][4]["requirement"] += " The gate writes games.pbp_status."
+    assert any("column games.pbp_status is in neither" in x for x in mutated(text))
+
+
+def test_one_disposition_for_the_score_at_the_start_of_a_possession():
+    renames = {e["column"]: e["to"] for e in CHANGES["team_neutral"]["other_renames"]["possessions"]}
+    assert renames["margin_start"] == ["score_home_start", "score_away_start"]
+    redef = next(e for e in CHANGES["column_redefinitions"] if (e["table"], e["column"]) == ("possessions", "margin_start"))
+    assert "score_home_start" in redef["fix"] and "margin_start_off" not in renames.values()
+    assert set(CHANGES["views"]["v_event"]["reads"]) >= {"events", "possessions", "chances", "state_transitions"}       # what it serves, it declares
+
+
+def test_a_game_record_is_found_in_any_games_file_and_a_box_file_is_not_a_record(tmp_path):
+    _fake_private(tmp_path)
+    cbbd = tmp_path / "data" / "licensed" / "cbbd"
+    (cbbd / "2026-01-01" / "02_games_msu.json").rename(cbbd / "2026-01-01" / "02_games_all.json")
+    (cbbd / "2026-02-01" / "01_games_msu_2027.json").rename(cbbd / "2026-02-01" / "01_games_two_other_teams.json")
+    (cbbd / "2026-01-01" / "07_games_teams.json").write_text(json.dumps([{"gameId": 900, "teamId": 1, "teamStats": {}}]))     # a box file: no record
+    (cbbd / "2026-01-01" / "08_games_players.json").write_text(json.dumps({"not": "a list"}))
+    games = dplib.discover_games(tmp_path)
+    assert [g.code for g in games] == ["P01", "P02", "P03", "P04"] and all(g.record_file for g in games)
+    assert [g.load_record()["id"] for g in games] == [902, 900, 901, 903]
+    assert "msu" not in dplib.GAMES_FILE_GLOB
+
+
+def test_a_game_without_a_record_gives_none_when_asked_and_raises_otherwise(tmp_path):
+    _fake_private(tmp_path)
+    cbbd = tmp_path / "data" / "licensed" / "cbbd"
+    (cbbd / "2026-02-01" / "01_games_msu_2027.json").unlink()                    # the record of game 903 is gone
+    games = dplib.discover_games(tmp_path)
+    lost = games.by_code("P04")
+    assert lost.load_record(missing_ok=True) is None and games.by_code("P01").load_record(missing_ok=True)["id"] == 902
+    with pytest.raises(KeyError):
+        lost.load_record()
+    assert len(games.forbidden_strings()) > 0                                    # the guard still knows the other games
+
+
+def test_the_shall_timing_test_of_r_en_18_names_ten_queries():
+    qs = PACK["query_layer"]["schemas"]["common_queries"]["queries"]
+    assert len(qs) == 10 and len({q["name"] for q in qs}) == 10
+    assert all(q["metric"] in dplib.metric_ids() for q in qs if q.get("metric"))
+    row = next(r for r in PACK["query_layer"]["requirements"] if r["id"] == "R-EN-18")
+    assert row["tier"] == "Shall" and "ACC-DP-QL-15" in row["acceptance"] and "ten common queries" in row["test"]
+    assert "Shall" in PACK["query_layer"]["acceptance"]["ACC-DP-QL-15"]["threshold"]
+
+
+def test_the_clauses_of_the_live_rows_are_carried_or_declared():
+    rows = {r["id"]: r for i in dplib.ITEMS for r in PACK[i]["requirements"]}
+    sy = rows["R-SY-20"]
+    assert "official box" in sy["requirement"] and "rerun_within_days" in sy["requirement"] and "ACC-DP-PV-10" in sy["acceptance"]
+    assert dplib.P("rerun_within_days", PACK) == 7 and dplib.P("box_repull_interval_days", PACK) == 7
+    assert PACK["pbp_versions"]["acceptance"]["ACC-DP-PV-10"]["status"] == "not_yet_testable"
+    assert "0 nulls in team-relative state" in rows["R-MD-35"]["test"] and "replaces the live test" in rows["R-MD-35"]["test"]
+    assert "side-credited play type without a side" in rows["N-MD-36"]["test"]
+    assert "v_game serves pbp_status" in rows["N-DQ-19"]["requirement"] and "The gate writes games." not in rows["N-DQ-19"]["requirement"]
+    fixes = [e for e in CHANGES["requirement_text_fixes"] if e["row"] == "R-SY-20"]
+    assert any("declared departures" in e["fix"] and "7 days" in e["fix"] for e in fixes)
+    hop = next(r for r in PACK["cross_item"]["rules"] if r["id"] == "X-18")
+    assert "raw pull" in hop["rule"]
+
 
 
 # ----------------------------------------------------------------------------- real data (skipped when it is absent)

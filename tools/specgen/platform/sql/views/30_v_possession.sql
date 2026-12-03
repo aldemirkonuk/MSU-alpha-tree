@@ -13,7 +13,7 @@
 SELECT
   p.game_id,
   p.possession_key,
-  p.possession_num,
+  p.possession_id,
   CASE p.side WHEN 'home' THEN g.home_team_id WHEN 'away' THEN g.away_team_id END AS team_id,
   CASE p.side WHEN 'home' THEN g.away_team_id WHEN 'away' THEN g.home_team_id END AS defense_team_id,
   p.side,
