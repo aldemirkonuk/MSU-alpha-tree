@@ -108,7 +108,7 @@ counts:
     internal: 49
     harvest_only: 5
   with_parameters: 185
-  parameter_keys: 288
+  parameter_keys: 287
   parameter_key_conflicts: 0
   schema_change_needed: 15
   alias_or_cross_reference_stubs: 8
@@ -3620,7 +3620,7 @@ categories:
     formula: 't_first_paint_touch = (min(touches.start_ts_ms where (touches.catch_x_m, touches.catch_y_m) in lane polygon) - state_frame.frontcourt_established_ts_ms) / 1000; t_first_paint_entry = (min(that
       touch ts, drives.end_ts_ms where (drives.end_x_m, drives.end_y_m) in lane polygon) - state_frame.frontcourt_established_ts_ms) / 1000. Both timestamps are video ms of the same video_id; equivalent
       route: (min ts - possessions.start_video_ts_ms)/1000 - possessions.frontcourt_entry_s only when no clock stoppage lies between control and frontcourt (frontcourt_entry_s is game-clock s since control).
-      Lane polygon: rectangle 3.66 m wide x 5.79 m deep from the baseline (lane_width_m; rim_centre_from_baseline_m 1.60 + free_throw_line_from_rim_centre_m 4.19 in config/court_ncaa_men.yaml).'
+      Lane polygon: rectangle 3.6576 m wide x 5.7912 m deep from the end line (lane_width_m; rim_centre_from_end_line_m 1.6002 + free_throw_line_far_edge_y_m 4.191 in the court block of config/vocab/rules_edition.yaml).'
     inputs:
     - touches.start_ts_ms
     - touches.catch_x_m
@@ -3650,9 +3650,9 @@ categories:
     - PPP with vs without paint touch
     parameters:
     - key: lane_polygon
-      default: 3.66 m x 5.79 m rectangle from baseline, centred on rim
+      default: 3.6576 m x 5.7912 m rectangle from the end line, centred on the rim
       unit: m
-      source: config/court_ncaa_men.yaml
+      source: court block of config/vocab/rules_edition.yaml (home of the court constants since 2026-12-02; owner decision 6 of 11 Nov 2026)
       registry: R-CX-29
       declared_in: parameters
     related_requirements:
@@ -3666,7 +3666,7 @@ categories:
       url: https://www.nba.com/stats/help/glossary
     notes:
     - 'MSU Alpha 3 metric; NBA.com ''paint touch'' (catch in the lane) is the related public term. Frontcourt columns are proposed (N-SR-03 -> live R-SR-18; new-MD-6; schema/tables_proposed_changes.yaml),
-      not yet in schema/tables. config/court_ncaa_men.yaml is itself marked verified: false (rulebook check pending).'
+      not yet in schema/tables. The lane constants are read from the court block of config/vocab/rules_edition.yaml (config/court_ncaa_men.yaml is retired, owner decision 6 of 11 Nov 2026); the sign-off of R-CG-01 is pending.'
     - '2026-10-19 depth pass: none'
     provenance:
       covers_groups:
@@ -4447,7 +4447,7 @@ categories:
     - ratings_baseline_evanmiya
     - ratings_baseline_massey_consensus
     - ratings_blend
-    why: blends and accuracy comparisons across systems (M-TRAT-025, 050, 052, 065) cannot be stored or filtered with the current four values
+    why: 'blends and accuracy comparisons across systems (M-TRAT-025, 050, 052, 065) cannot be stored or filtered with the current four values. ratings_baseline_massey_consensus is held: Kaggle Massey Ordinals are reference only until permission is granted (R-DS-10, R-DS-12, D11), so no prediction, blend or model reads them before that'
   - table: program_seasons (new)
     column: team_id, season, conference_id, conf_w, conf_l, conf_regular_title enum[outright, shared, none], conf_tourn_seed, conf_tourn_finish, conf_tourn_title (bool), bid_type enum[automatic, at_large,
       none], ncaa_appeared (bool), ncaa_seed, ncaa_region, round_reached enum[none, first_four, r64, r32, s16, e8, f4, final, champion], ncaa_w, ncaa_l, vacated (bool), event_skipped (bool, e.g. 2020),
@@ -6733,8 +6733,8 @@ categories:
     - name: Kaggle March Machine Learning Mania 2026 data page (URL as reported in the repo research doc; JS-rendered, not opened in fix pass)
       url: https://www.kaggle.com/competitions/march-machine-learning-mania-2026/data
     notes:
-    - 'Kaggle columns and terms come from the repo research doc (Kaggle data page read there, not opened in the fix pass), so verified = false. Massey site terms bar AI/ML use without consent: internal
-      use under Kaggle rules only, never redistributed.'
+    - 'Kaggle columns and terms come from the repo research doc (Kaggle data page read there, not opened in the fix pass), so verified = false. Massey site terms bar AI/ML use without consent: reference
+      only until permission is granted (R-DS-10, R-DS-12; D11, owner decision 7 of 11 Nov 2026). Until then it is never a model input, a blend member or a training feature; never redistributed.'
     - '2026-10-19 verification: The mean or median of ordinals is our definition. Kaggle MMasseyOrdinals columns could not be confirmed (the Kaggle data page rendered no content). The arithmetic is sound;
       store n_systems with each value.'
     provenance:
@@ -16748,10 +16748,6 @@ categories:
     - 1.8288
     unit: m (per basis b)
     source: 'Franks et al. arXiv 1405.0231 sec. 4.3: D_n capped at an inferred maximum of ~5-6 ft by region'
-  - key: SQ.TIGHT_HAND_BALL_M
-    default: 1.07
-    unit: m
-    source: R-EV-19 contest class 'tight'
   - key: SQ.HEAT_K
     default: 4
     unit: shots
@@ -20519,8 +20515,9 @@ categories:
     - hand up
     - hand-to-ball distance
     definition: 'Closest defender''s contest form at release from pose: hand up, contesting hand, minimum hand-to-ball distance, hand height relative to the ball, contest angle, vision interference, airborne,
-      arrival time, and contest class (none, late, soft, tight <= 1.07 m, smothered, block attempt).'
-    formula: class = rule set over pose features (tight if hand-to-ball <= 1.07 m); each feature stored separately.
+      arrival time, and contest class (none, late, soft, tight, smothered, block attempt) with distance bins 0-0.6 / 0.6-1.2 / 1.2-1.83 / > 1.83 m stored continuously (K22).'
+    formula: 'class = rule set over pose features and the closest-defender distance bin (edges SQ.CONTEST_BAND_EDGES_M = 0.6 / 1.2 / 1.83 m, K22; the distance itself is stored continuously); each feature
+      stored separately.'
     inputs:
     - player_positions.hands_up
     - player_positions.airborne
@@ -20539,17 +20536,20 @@ categories:
     direction: neutral
     data_tier: tracking_broadcast
     computable_now: after_tracking
-    min_sample: 'n/a per shot; acceptance: hand-up correct >= 85% on 300 labelled shots.'
+    min_sample: 'n/a per shot; acceptance: hand-up correct >= 85% on 300 labelled shots (pose-based; Should until pose error is measured, D23).'
     as_of_rule: 'Per shot: IN_GAME, known at the release frame (video_ts_ms / game clock); live models may use it from release on. Aggregates: profile_snapshots / player_shooting_sector_ring rows built
       only from games with tip strictly before as_of_date.'
     variants:
     - class rate distribution per defender (defense)
     - eFG by contest class
     parameters:
-    - key: SQ.TIGHT_HAND_BALL_M
-      default: 1.07
+    - key: SQ.CONTEST_BAND_EDGES_M
+      default:
+      - 0.6
+      - 1.2
+      - 1.83
       unit: m
-      source: R-EV-19 contest class 'tight'
+      source: K22 bins 0-0.6 / 0.6-1.2 / 1.2-1.83 / > 1.83 m (conflicts_ab.md; owner decision 7 of 11 Nov 2026); shared with M-SQ-051. Replaces SQ.TIGHT_HAND_BALL_M (1.07 m), withdrawn 2026-12-02
       registry: R-CX-29
       declared_in: parameters
     related_requirements:
@@ -20565,6 +20565,8 @@ categories:
     - Hand-to-ball distance, contesting hand and hand height need wrist/hand keypoints (detections.body_keypoints_ref) lifted to 3-D with the ball; this lift must pass the R-CG-11 accuracy gate, otherwise
       those features stay 'proposed' and only hands_up / airborne / jump_height_m are used. Vision interference is proposed only.
     - '2026-10-19 depth pass: The rule set is not fully specified beyond the 1.07 m tight rule.'
+    - '2026-12-02 (owner decision 7 of 11 Nov 2026; D23, K22): R-EV-19 is Should until pose error at broadcast distance is measured, then Shall if the error gate passes. The 1.07 m tight edge is withdrawn;
+      the classes use the K22 distance bins. Which class goes with which bin is not fixed yet (config/vocab/actions_extra.yaml contest_classes still carries the 1.07 m and 0.61 m edges).'
     proposed_columns:
     - column: shots.contest_class
       type: enum[none, late, soft, tight, smothered, block_attempt, unknown]
@@ -83552,10 +83554,9 @@ categories:
     - date_of_birth
     - age_at_tip_years
     definition: 'Player age in years: at tip for game use; at a fixed reference date for season tables (SR CBB: January 1 of the season; BR NBA: January 31).'
-    formula: age_at_tip = (games.tip_scheduled_utc - players.birth_date) / 365.2425 d; age_season = (Jan 1 of season - birth_date) / 365.2425 d.
+    formula: 'age_at_tip = player_game_context.age_at_tip_years, computed once at load as (tip date - public birth date) / 365.2425 d; the birth date itself is not stored (D14). age_season = age_at_tip
+      - (games.tip_scheduled_utc - 1 January of the season) / 365.2425 d.'
     inputs:
-    - players.birth_date
-    - players.birth_date_flag
     - games.tip_scheduled_utc
     - player_game_context.age_at_tip_years
     - external:espn.date_of_birth
@@ -83591,7 +83592,8 @@ categories:
       supports: NBA age reference date differs (January 31)
       opened: '2026-10-19'
     notes:
-    - BR (NBA) uses January 31, SR CBB uses January 1; we store exact birth date and compute both.
+    - BR (NBA) uses January 31, SR CBB uses January 1; both are derived from the stored age at tip.
+    - '2026-12-02 (owner decision 7 of 11 Nov 2026, D14): only the age at tip is stored; players.birth_date and players.birth_date_flag are dropped from the schema. How the age is known (public birth date or class) has no column any more.'
     - '2026-10-19 depth pass: age_at_tip ours; season label of ''Jan 1 of season'' must be the calendar year inside the season.'
     provenance:
       merged_inputs:
@@ -83610,9 +83612,10 @@ categories:
     aliases:
     - Team Age
     definition: Minutes-weighted mean age of a team's players at the target game's tip.
-    formula: 'SR variant: age_i = floor(years from birth_date to 31 January of the season), team_age = sum_i age_i*MP_i / sum_i MP_i. The primary (exact age at tip, MP-weighted over prior games) is fine.'
+    formula: 'SR variant: age_i = floor(age on 31 January of the season, from player_game_context.age_at_tip_years: age_at_tip - (tip date - 31 January) / 365.2425 d), team_age = sum_i age_i*MP_i / sum_i
+      MP_i. The primary (exact age at tip, MP-weighted over prior games) is fine.'
     inputs:
-    - players.birth_date
+    - player_game_context.age_at_tip_years
     - player_box.minutes
     - player_box.team_id
     - games.tip_scheduled_utc
@@ -83652,6 +83655,7 @@ categories:
     - BR shows a team Age column; its weighting is not stated (harvest). Minutes weighting is ours.
     - '2026-10-19 verification: The MP-weighting is confirmed numerically. The registry''s variant reference date (1 January) is wrong: SR uses 31 January and integer ages.'
     - 2026-10-19 formula replaced (F16, approved by Aldemir); old formula kept in formula_before_2026_10_19
+    - '2026-12-02 (owner decision 7 of 11 Nov 2026, D14): players.birth_date is not stored; the SR variant reads the stored age at tip. Same value as the F16 formula.'
     provenance:
       merged_inputs:
       - '112: Team Age (Basketball-Reference)'
@@ -84073,7 +84077,7 @@ categories:
     - profile_snapshots.value
     - profile_snapshots.n
     - rosters.class_year
-    - players.birth_date
+    - player_game_context.age_at_tip_years
     unit: units of the stat per class step
     level: population (class transition)
     direction: neutral
@@ -84107,6 +84111,7 @@ categories:
     notes:
     - EvanMiya confirms class-step growth in projections; DARKO uses an independent aging curve per stat. The survivor-bias weighting is our specification.
     - '2026-10-19 depth pass: Weighting ours. Range ''>= 0'' wrong.'
+    - '2026-12-02 (owner decision 7 of 11 Nov 2026, D14): the by-age variant reads player_game_context.age_at_tip_years; players.birth_date is not stored.'
     provenance:
       merged_inputs:
       - '132: Year-over-year development growth (EvanMiya (evanmiya.com / blog.evanmiya.com, Evan Miyakawa))'
@@ -85473,8 +85478,7 @@ categories:
     - rosters.class_year
     - rosters.season
     - rosters.transfer_origin_team_id
-    - players.birth_date
-    - players.birth_date_flag
+    - player_game_context.age_at_tip_years
     - player_box.minutes
     - player_box.game_id
     - proposed:players.first_full_time_enrolment_term
@@ -85522,6 +85526,8 @@ categories:
       from class_year and eligibility_year; the exact value needs enrolment term and the exception log (proposed columns). Litigation (for example suits by the high-school class of 2022) may change values;
       seen only in search results (unverified).'
     - '2026-10-19 depth pass: New-model clock mechanics not detailed on page.'
+    - '2026-12-02 (owner decision 7 of 11 Nov 2026, D14): players.birth_date is not stored. The age-based window (19th birthday, 1 September cutoff) can only be derived from the stored age at tip and the tip date; whether that is wanted is open
+      for the owner (an age at tip to the day gives the birthday back).'
     provenance:
       merged_inputs: []
     value_range: seasons 0-5
@@ -85631,8 +85637,7 @@ categories:
       class_mismatch = class_year index (fr 1 ... gr 5) != eligibility_year; extra_seasons = seasons_used (M-PROF-093) - (eligibility_year - 1). Flags: older_for_class if age_resid >= +1.0 years, younger_for_class
       if <= -1.0 years (thresholds are registered parameters).'
     inputs:
-    - players.birth_date
-    - players.birth_date_flag
+    - player_game_context.age_at_tip_years
     - rosters.class_year
     - rosters.eligibility_year
     - rosters.season
@@ -85667,6 +85672,7 @@ categories:
     notes:
     - Our derived metric; no public source defines it. Age reference date and dictionary caveats as in M-PROF-059 and M-PROF-061. The plus/minus 1.0 year flags are a proposal.
     - '2026-10-19 depth pass: Ours.'
+    - '2026-12-02 (owner decision 7 of 11 Nov 2026, D14): reads age_season of M-PROF-059, which comes from the stored age at tip; players.birth_date is not stored.'
     provenance:
       merged_inputs: []
     value_range: years signed (about -3..+5)
@@ -107494,7 +107500,7 @@ parameter_index:
   used_by:
   - M-TEFF-035
 - key: lane_polygon
-  default: 3.66 m x 5.79 m rectangle from baseline, centred on rim
+  default: 3.6576 m x 5.7912 m rectangle from the end line, centred on the rim
   unit: m
   used_by:
   - M-TEFF-047
@@ -107998,6 +108004,7 @@ parameter_index:
   unit: m
   used_by:
   - M-SQ-051
+  - M-SQ-056
 - key: SQ.C_CONTEST_M
   default: 1.2
   unit: m
@@ -108019,11 +108026,6 @@ parameter_index:
   unit: s
   used_by:
   - M-SQ-055
-- key: SQ.TIGHT_HAND_BALL_M
-  default: 1.07
-  unit: m
-  used_by:
-  - M-SQ-056
 - key: SQ.CQ_D0_M
   default: 1.0
   unit: m
@@ -109144,3 +109146,10 @@ registry_change_log:
   by: Mac session (msu-colab)
   change: 'Resolved the 14 unconfirmed stats (3 research agents + skeptic). {''confirm'': 5, ''formula fixed'': 7, ''fix'': 7, ''internal'': 2}. None retired; Brick Index found (ESPN NBA) and kept as partial,
     reverse-engineered.'
+- version: 0.7.0
+  date: '2026-12-02'
+  by: Mac session (msu-colab)
+  change: 'Owner decisions of 11 Nov 2026 applied, no version bump: the data platform pins registry 0.7.0 (tools/specgen/platform/sql/metric_bindings.yaml, tests/platform/test_query_layer.py), so the
+    number moves together with that pin. No formula of a bound metric changed. Decision 6: M-TEFF-047 reads the lane from the court block of config/vocab/rules_edition.yaml (exact values). Decision 7:
+    age at tip only (M-PROF-059, 060, 068, 093, 095 no longer read players.birth_date); M-SQ-056 uses the K22 contest bins, SQ.TIGHT_HAND_BALL_M withdrawn, pose contest form is Should (D23); Kaggle Massey
+    Ordinals are reference only until permission (M-TRAT-024, D11). The counts block and docs/stats/*.md were not rebuilt.'

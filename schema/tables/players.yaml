@@ -21,6 +21,8 @@ notes:
 - Body, origin, recruiting, laterality detail and every card field are defined by W1 in docs/data/dictionary_players.md (player_cards);
   this table holds identity only.
 - 'Excluded by design (R-PC-15): race, ethnicity or proxies, face data, private health, private social media.'
+- 'Columns birth_date and birth_date_flag removed on 2026-12-02 (decision D14 of 19 Oct 2026, folded by owner decision 7 of 11 Nov 2026;
+  R-PC-01): only the age at tip is stored, in player_game_context.age_at_tip_years. No birth date is stored in any table.'
 columns:
   player_id:
     type: string
@@ -174,47 +176,6 @@ columns:
       <= T.'
     requirements:
     - new-DS-1
-  birth_date:
-    type: date
-    unit: null
-    range: 1990-01-01 .. 2012-12-31
-    nullable: true
-    definition: Birth date when public; else null and age_flag set.
-    sources:
-      CBBD: teams/roster dateOfBirth
-      ESPN files already pulled: none
-      hoopR ESPN releases: date_of_birth
-      hoopR NCAA engine: none
-      Torvik: none
-      KenPom: none
-      Kaggle archive: none
-      EvanMiya exports: none
-    licence: 'hoopR ESPN releases: model input allowed (hoopR release; R-DS-02 allowed channel); CBBD: model input allowed'
-    as_of: 'STATIC: Entity attribute versioned by valid_from/valid_to; a model for a game at tip T uses the version with valid_from
-      <= T.'
-    requirements:
-    - R-PC-01
-  birth_date_flag:
-    type: enum[public, from_class, unknown]
-    unit: null
-    range: enum
-    nullable: false
-    definition: How birth date / age is known (R-PC-01 exception).
-    sources:
-      CBBD: none
-      ESPN files already pulled: none
-      hoopR ESPN releases: none
-      hoopR NCAA engine: none
-      Torvik: none
-      KenPom: none
-      Kaggle archive: none
-      EvanMiya exports: none
-      computed by us: rule
-    licence: 'computed by us: own (model input allowed; inherits the strictest class of its inputs)'
-    as_of: 'STATIC: Entity attribute versioned by valid_from/valid_to; a model for a game at tip T uses the version with valid_from
-      <= T.'
-    requirements:
-    - R-PC-01
   shooting_hand:
     type: enum[right, left, unknown]
     unit: null

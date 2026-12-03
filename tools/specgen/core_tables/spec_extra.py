@@ -145,7 +145,7 @@ TABLES.append(T("source_register", G, "one row per data source x check date", ["
 G2 = "Player-game links (requested by W1)"
 TABLES.append(T("player_game_context", G2, "one row per player x game (game-specific values the W1 card does not hold)", ["game_id", "player_id"], [
     game_id(), player_id(req=["R-PC-01", "R-PC-03"]), team_id(),
-    C("age_at_tip_years", "float32", "years", "[16, 30]", True, "Age at tip ((tip date - birth date) / 365.2425); from class when birth date is not public (flagged).", CV, ["R-PC-01"]),
+    C("age_at_tip_years", "float32", "years", "[16, 30]", True, "Age at tip ((tip date - birth date) / 365.2425), computed at load; the birth date itself is not stored (D14). From class when the birth date is not public; the flag for that case has no column since players.birth_date_flag was removed (2026-12-02), open for the schema owner.", CV, ["R-PC-01"]),
     C("dist_hometown_to_venue_km", "float32", "km", "[0, 20000]", True, "Great-circle distance from the player's hometown (W1 card coordinates) to the venue.", CV, ["R-PC-03"]),
     C("dist_hometown_to_campus_km", "float32", "km", "[0, 20000]", True, "Hometown to campus (repeated from the card for joins).", CV, ["R-PC-03"]),
     C("card_snapshot_ref", "string", None, "player_cards key (W1)", True, "Card snapshot valid at this tip (R-PC-14).", CV, ["R-PC-14"]),

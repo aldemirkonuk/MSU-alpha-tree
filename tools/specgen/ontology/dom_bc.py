@@ -3,21 +3,21 @@ from core import D, L, G, X
 # ======================================================================== B
 D("B", "Court, equipment and venue", "The physical game: court geometry and markings, basket and ball, clocks and displays, uniforms, cameras and the arena.")
 
-D("B.01", "Court geometry and markings", "Dimensions and markings of Rule 1 and the project's metric frame (config/court_ncaa_men.yaml, src/msu_alpha/geometry.py).")
-L("B.01.01", "Court dimensions (28.65 m x 15.24 m)", "Sidelines 94 ft, end lines 50 ft, inside edges.", r="1-2", req="R-CG-01", t="config/court_ncaa_men.yaml", s="C")
+D("B.01", "Court geometry and markings", "Dimensions and markings of Rule 1 and the project's metric frame (court block of config/vocab/rules_edition.yaml, src/msu_alpha/geometry.py).")
+L("B.01.01", "Court dimensions (28.65 m x 15.24 m)", "Sidelines 94 ft, end lines 50 ft, inside edges.", r="1-2", req="R-CG-01", t="config/vocab/rules_edition.yaml", s="C")
 L("B.01.02", "Boundary lines and the out-of-bounds plane", "Boundary lines (5.08 cm wide) are out of bounds; their width decides close out-of-bounds calls.",
-  r="1-3, 4-6", req="R-CG-01 R-BL-07", t="config/court_ncaa_men.yaml", s="P",
+  r="1-3, 4-6", req="R-CG-01 R-BL-07", t="config/vocab/rules_edition.yaml", s="P",
   gap=G("CG", "Shall", "Court config holds every line width and mark of Rule 1 with its citation: boundary lines 0.0508 m, centre circle radius 1.83 m, lane space marks and neutral zones, coaching box, backboard face 1.22 m from the end line, backboard 1.83 m x 1.07 m, ring inner diameter 0.4572 m, 28-ft throw-in marks (8.53 m), designated-spot width 0.91 m.",
         "Each constant present with a rule citation and `verified: true`; geometry unit tests reproduce each mark within 0.01 m.",
-        "Add keys to config/court_ncaa_men.yaml (line_width_m, centre_circle_radius_m, lane_space_marks_m, backboard_face_from_end_line_m, backboard_width_m, backboard_height_m, ring_inner_diameter_m, throw_in_mark_from_end_line_m, coaching_box_m).", prio=1))
+        "Add keys to the court block of config/vocab/rules_edition.yaml (line_width_m, centre_circle_radius_m, lane_space_marks_m, backboard_face_from_end_line_m, backboard_width_m, backboard_height_m, ring_inner_diameter_m, throw_in_mark_from_end_line_m, coaching_box_m).", prio=1))
 L("B.01.03", "Centre circle", "1.83 m radius circle for jump balls; non-jumpers stay outside.", r="1-4, 6-2", req="R-DT-15", t="jump_balls.circle_formation", s="P",
   gap=X("(see B.01.02 proposal)", note="Covered by the court-constants proposal under B.01.02."))
-L("B.01.04", "Division line and half-court distance", "Division line 12.73 m from the rim centre; frontcourt and backcourt.", r="1-5", req="R-CG-01", t="config/court_ncaa_men.yaml player_positions.court_half", s="C")
+L("B.01.04", "Division line and half-court distance", "Division line 12.73 m from the rim centre; frontcourt and backcourt.", r="1-5", req="R-CG-01", t="config/vocab/rules_edition.yaml player_positions.court_half", s="C")
 L("B.01.05", "Free-throw lane, line and lane spaces", "Lane 3.66 m wide; FT line 4.19 m from rim centre; lane-space marks for FT positions.",
-  r="1-6, 8-4", req="R-CG-01 R-DT-13", t="config/court_ncaa_men.yaml free_throws.lane_occupant_ids", s="P",
+  r="1-6, 8-4", req="R-CG-01 R-DT-13", t="config/vocab/rules_edition.yaml free_throws.lane_occupant_ids", s="P",
   note="Lane width and FT line in config; lane-space marks missing (see B.01.02).", gap=X("(see B.01.02 proposal)"))
-L("B.01.06", "Three-point line (6.75 m, 6.60 m corners)", "Arc and straight corner sections.", r="1-7", req="R-CG-01 R-IV-12", t="config/court_ncaa_men.yaml", s="C")
-L("B.01.07", "Restricted-area arc (1.22 m)", "Arc for the secondary-defender charge rule.", r="1-8, 4-31", req="R-CG-01", t="config/court_ncaa_men.yaml", s="C")
+L("B.01.06", "Three-point line (6.75 m, 6.60 m corners)", "Arc and straight corner sections.", r="1-7", req="R-CG-01 R-IV-12", t="config/vocab/rules_edition.yaml", s="C")
+L("B.01.07", "Restricted-area arc (1.22 m)", "Arc for the secondary-defender charge rule.", r="1-8, 4-31", req="R-CG-01", t="config/vocab/rules_edition.yaml", s="C")
 L("B.01.08", "Coaching box", "Area where the head coach may stand.", r="1-9", req="", t="", s="M",
   gap=G("CC", "Should", "Measure head-coach position relative to the coaching box when visible (inside, outside, distance in m) as part of sideline behaviour.",
         "Box geometry in config; position flag agrees with labels on >= 80% of 100 visible clips (proposal).",
@@ -25,7 +25,7 @@ L("B.01.08", "Coaching box", "Area where the head coach may stand.", r="1-9", re
 L("B.01.09", "28-ft throw-in marks and designated spots", "Sideline marks 8.53 m from the end line; end-line spots 0.91 m outside the lane.",
   r="7-3.2.b (2025-26), 7-6.8", req="R-DT-19 R-SR-08", t="restarts.throw_in_spot", s="P", note="Live doc says 'Add to config'; not in config yet.", gap=X("(see B.01.02 proposal)"))
 L("B.01.10", "Backboard and basket geometry", "Backboard face 1.22 m inside the end line, 1.83 x 1.07 m; ring 3.05 m high, 0.4572 m inner diameter, centre 1.60 m from the end line.",
-  r="1-10, 1-13, 1-14, 1-15", req="R-CG-01 R-CG-11 R-MB-01", t="config/court_ncaa_men.yaml", s="P", note="Rim height and centre in config; backboard and ring diameter missing.", gap=X("(see B.01.02 proposal)"))
+  r="1-10, 1-13, 1-14, 1-15", req="R-CG-01 R-CG-11 R-MB-01", t="config/vocab/rules_edition.yaml", s="P", note="Rim height and centre in config; backboard and ring diameter missing.", gap=X("(see B.01.02 proposal)"))
 L("B.01.11", "Coordinate frame and mirroring", "Origin under the attacked rim, x along the baseline, theta from the right baseline, other half mirrored.", req="R-CG-02 R-CG-08", t="player_positions.x_m player_positions.theta_deg", s="C")
 L("B.01.12", "Named spots and landmarks", "Corner, wing, slot, top, elbow, block, nail, dunker spot, restricted area, paint.", req="R-CG-05 R-MD-10", t="player_positions.spot player_positions.landmark", v="config/vocabulary_map.yaml", s="C")
 L("B.01.13", "Undefined spots (short corner, one pass away)", "Terms still 'to be defined from film'.", req="R-MD-10", t="config/vocabulary_map.yaml", s="P",
@@ -34,11 +34,11 @@ L("B.01.13", "Undefined spots (short corner, one pass away)", "Terms still 'to b
         "config/vocabulary_map.yaml: add the definitions; geometry.spot() returns short_corner.", prio=2))
 L("B.01.14", "Sectors, rings, rays and grid", "15-degree sectors, 0.5 m rings, named rays, 0.25 m grid.", req="R-CG-05", t="player_positions.sector_15deg player_positions.ring_0p5m", s="C")
 L("B.01.15", "Post zones (low, high) and cut-off checks", "Post-zone boundaries checked against film.", req="R-CG-05 R-CG-09", t="player_positions.post_zone", s="C")
-L("B.01.16", "Court constants verification status", "config/court_ncaa_men.yaml says verified: false.", req="R-CG-01", t="config/court_ncaa_men.yaml", s="P",
+L("B.01.16", "Court constants verification status", "The court block of config/vocab/rules_edition.yaml (home of the court constants since 2026-12-02; config/court_ncaa_men.yaml is retired) is a proposal without a verified flag; its check record config/vocab/court_constants_proposed.yaml says verified_against_book: true, with four values read from the diagram still to check.", req="R-CG-01", t="config/vocab/rules_edition.yaml", s="P",
   gap=X("(Aldemir sign-off)", note="Live doc says every constant matches the 2026-27 book; the file still needs `verified: true` and rule citations (R-CG-01 fails today)."))
 
 D("B.02", "Equipment and displays", "Ball, scoreboard, shot clocks, possession indicator, benches and table, uniforms and apparel (Rule 1-16 to 1-26).")
-L("B.02.01", "Ball specification", "Size, weight and colour; 0.24 m diameter used for the size check.", r="1-16", req="R-BL-01", t="ball_states.size_check_pass config/court_ncaa_men.yaml", s="C")
+L("B.02.01", "Ball specification", "Size, weight and colour; 0.24 m diameter used for the size check.", r="1-16", req="R-BL-01", t="ball_states.size_check_pass config/vocab/rules_edition.yaml", s="C")
 L("B.02.02", "Game ball model per game", "Ball manufacturer/model in use (affects bounce and shooting feel).", r="1-16", req="", t="", s="M",
   gap=G("FD", "Should", "Game registry records the game-ball manufacturer and model where public.", "Field filled or 'not public' for 100% of games.", "New column games.ball_model.", prio=3))
 L("B.02.03", "Scoreboard and game-clock display", "Arena scoreboard; tenths under one minute.", r="1-18", req="R-SY-01 R-SR-01", t="scoreboard_ocr.display scoreboard_ocr.game_clock_raw", s="C")
@@ -54,7 +54,7 @@ L("B.02.08", "Uniform colours and numbers", "Jersey colours, number legibility, 
 L("B.02.09", "Supplemental apparel, headbands, sleeves", "Sleeves, tights, headbands (up to 4 in from 2025-26).", r="1-23, 1-24", req="R-ID-12", t="appearance_cards.sleeves appearance_cards.headband", s="C")
 L("B.02.10", "Player equipment (goggles, masks, braces)", "Protective equipment visible on video.", r="1-26", req="R-ID-12", t="appearance_cards.tape", s="P",
   gap=G("ID", "Should", "Appearance card records protective equipment (face mask, goggles, knee brace, ankle brace) as re-identification cues; no health inference is drawn from it.",
-        "Field present on every card; used only as an ID tie-breaker (ablation per R-ID-13).", "New column appearance_cards.protective_equipment.", prio=3))
+        "Field present on every card; used only as an ID tie-breaker (ablation per R-ID-13).", "None: withdrawn (owner decision 5 of 11 Nov 2026). The column appearance_cards.protective_equipment is not added.", prio=3))
 L("B.02.11", "Court logos and floor graphics", "Logos (two 10 ft x 10 ft boxes; end-line advertising from 2026-27).", r="1-17.6 (2026-27)", req="R-CG-10", t="venues.floor_template_id", s="C")
 L("B.02.12", "Rim type and stiffness", "Rim make and stiffness by arena (context list mentions 'rim type').", r="1-15", req="", t="", s="M",
   gap=G("CX", "Should", "Arena registry stores the rim type where known, for shooting-by-arena tests.", "Field filled or 'unknown' for every venue.", "New column venues.rim_type.", prio=3))
@@ -90,7 +90,7 @@ L("C.01.02", "Roster per season", "", req="R-FD-03", t="rosters.player_id roster
 L("C.01.03", "Jersey number history", "", req="R-FD-03 R-ID-04", t="jersey_history.jersey_number jersey_history.valid_from", s="C")
 L("C.01.04", "Listed position and played position", "", req="R-PC-01", t="rosters.listed_position player_card.listed_vs_played_position", s="C")
 L("C.01.05", "Body (height, weight, wingspan, reach, hands)", "Listed vs measured with source.", req="R-PC-04 R-FD-04 R-DQ-09", t="rosters.listed_height_cm player_card.wingspan_cm player_card.standing_reach_cm", s="C")
-L("C.01.06", "Age, class, eligibility", "", req="R-PC-01", t="players.birth_date player_game_context.age_at_tip_years rosters.class_year", s="C")
+L("C.01.06", "Age, class, eligibility", "", req="R-PC-01", t="player_game_context.age_at_tip_years rosters.class_year", s="C")
 L("C.01.07", "Origin (hometown, schools, AAU)", "", req="R-PC-02 R-PC-03", t="player_card.hometown_lat player_card.aau_program player_game_context.dist_hometown_to_venue_km", s="C")
 L("C.01.08", "Laterality (shooting, dribble, finishing hand, drive side)", "", req="R-PC-11", t="players.shooting_hand player_card.dominant_dribble_hand player_card.finishing_hand_left_share", s="C")
 L("C.01.09", "Athletic profile from tracking", "Top speed, acceleration, lateral slide, change of direction, jump height.", req="R-PC-05", t="player_card.trk_top_speed_ms_max player_card.trk_lateral_slide_ms player_card.trk_cod_time_s", s="C")

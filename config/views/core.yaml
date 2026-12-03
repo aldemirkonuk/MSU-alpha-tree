@@ -1041,6 +1041,10 @@ journal:
       - 'Not applied, with the reason: an audience per element (only two elements hold an owner-only line; they say so in their notes); a by_grade rule for views other than the live panel.'
       - 'Court orientation fixed in the contract (visual_standard.court_drawing): overhead, rim at the top. The named-spots picture is a mirrored plot; see OQ-VW-40 and FU-VW-13.'
       - 'Scale stops (cividis, purple-orange) compared again with the published listings from memory; no tool in the test environment can confirm them, so they stay tagged assumed.'
+  - date: '2026-12-02'
+    step: follow-up
+    entries:
+      - 'FU-VW-2 done: the column rosters.headshot_url is removed from schema/tables/rosters.yaml (owner decision of 11 Nov 2026). schema/views_changes.yaml lists no removal any more; the note of player_card.identity_block says that no birth date and no headshot link is stored. No view, id or limit changed.'
 
 open_questions:
   - id: OQ-VW-1
@@ -1295,7 +1299,7 @@ open_questions:
 # Edits this baseline asks of other files. None is made here.
 follow_ups:
   - {id: FU-VW-1, owner: 'requirements session', where: 'schema/views_changes.yaml', what: 'Approve or reject the proposed tables and columns the views need.', why: 'Until then those inputs resolve only as proposals.'}
-  - {id: FU-VW-2, owner: 'schema owner', where: 'schema/tables/rosters.yaml', what: 'Remove the column headshot_url, or mark it never read.', why: 'Decision of 11 Nov 2026: no headshots anywhere. The lint already bans the column as an input.'}
+  - {id: FU-VW-2, owner: 'schema owner', where: 'schema/tables/rosters.yaml', what: 'Done on 2026-12-02: the column headshot_url is removed.', why: 'Decision of 11 Nov 2026: no headshots anywhere. The lint still bans any such column as an input.'}
   - {id: FU-VW-3, owner: 'requirements keeper', where: 'R-PR-17', what: 'Say "one pack with one generated page" instead of "one file".', why: 'The catalogue is four YAML files; one page is generated and checked (OQ-VW-11).'}
   - {id: FU-VW-4, owner: 'requirements keeper', where: 'R-VZ-03', what: 'Read the test as: no estimate without n and interval, no official value without source and as-of.', why: 'A score or a foul count has neither n nor interval (OQ-VW-12).'}
   - {id: FU-VW-5, owner: 'requirements keeper', where: 'R-PR-12', what: 'Name where the live win probability and the swing plays are stored.', why: 'The row names wp_live and swing_plays; neither exists. The views read the predictions columns of schema/live_state_changes.yaml and the proposed table swing_plays.'}

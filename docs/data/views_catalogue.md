@@ -3083,7 +3083,7 @@ None of these is made by this baseline.
 | Id | Owner | Where | What | Why |
 |---|---|---|---|---|
 | FU-VW-1 | requirements session | `schema/views_changes.yaml` | Approve or reject the proposed tables and columns the views need. | Until then those inputs resolve only as proposals. |
-| FU-VW-2 | schema owner | `schema/tables/rosters.yaml` | Remove the column headshot_url, or mark it never read. | Decision of 11 Nov 2026: no headshots anywhere. The lint already bans the column as an input. |
+| FU-VW-2 | schema owner | `schema/tables/rosters.yaml` | Done on 2026-12-02: the column headshot_url is removed. | Decision of 11 Nov 2026: no headshots anywhere. The lint still bans any such column as an input. |
 | FU-VW-3 | requirements keeper | R-PR-17 | Say "one pack with one generated page" instead of "one file". | The catalogue is four YAML files; one page is generated and checked (OQ-VW-11). |
 | FU-VW-4 | requirements keeper | R-VZ-03 | Read the test as: no estimate without n and interval, no official value without source and as-of. | A score or a foul count has neither n nor interval (OQ-VW-12). |
 | FU-VW-5 | requirements keeper | R-PR-12 | Name where the live win probability and the swing plays are stored. | The row names wp_live and swing_plays; neither exists. The views read the predictions columns of schema/live_state_changes.yaml and the proposed table swing_plays. |
@@ -3144,8 +3144,8 @@ None of these is made by this baseline.
 
 | Column | Decision | Why |
 |---|---|---|
-| `rosters.headshot_url` | owner decision of 11 Nov 2026: no headshots anywhere | No view may show or need a face image. The lint of this pack already refuses the column as an input (display_contract.identity.banned_column_pattern); the column itself still invites a pull of face images. |
 
+- Applied on 2026-12-02: the column rosters.headshot_url is removed from schema/tables/rosters.yaml (owner decision of 11 Nov 2026: no headshots anywhere; R-PR-19). No removal is pending. The lint of this pack still refuses any headshot, face, portrait or photo column as an input (display_contract.identity.banned_column_pattern).
 - The views also read columns that exist only as proposals of the sister baselines (live state, identity, platform, named spots). The catalogue page counts them per change file. They are not repeated here.
 - Pipeline quality scores (HOTA, IDF1, identity accuracy, kappa) are read from run_requirement_results by requirement id and metric name. They have no registry id; that is a registry follow-up, not a schema change.
 
@@ -3187,3 +3187,7 @@ None of these is made by this baseline.
 - Not applied, with the reason: an audience per element (only two elements hold an owner-only line; they say so in their notes); a by_grade rule for views other than the live panel.
 - Court orientation fixed in the contract (visual_standard.court_drawing): overhead, rim at the top. The named-spots picture is a mirrored plot; see OQ-VW-40 and FU-VW-13.
 - Scale stops (cividis, purple-orange) compared again with the published listings from memory; no tool in the test environment can confirm them, so they stay tagged assumed.
+
+**2026-12-02, step follow-up**
+
+- FU-VW-2 done: the column rosters.headshot_url is removed from schema/tables/rosters.yaml (owner decision of 11 Nov 2026). schema/views_changes.yaml lists no removal any more; the note of player_card.identity_block says that no birth date and no headshot link is stored. No view, id or limit changed.

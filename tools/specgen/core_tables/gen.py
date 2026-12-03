@@ -263,7 +263,7 @@ def md_doc():
         "### 2.3 Court frame and positions",
         "",
         "- Attacked-rim frame (R-CG-02, `src/msu_alpha/geometry.py`): origin on the floor under the centre of the rim being attacked; x along the baseline, positive to the attacker's right; y from the baseline toward half-court (baseline at y = -1.60 m, half-court at y = 12.73 m). r = sqrt(x^2 + y^2) in metres; theta = atan2(y, x) in degrees, 0 = right baseline, 90 = top of the key, 180 = left baseline. The other half is mirrored. Positions are stored to 1 cm (R-CG-08).",
-        "- Derived labels recompute from x, y with `geometry.describe()`: `spot` (restricted_area, paint, mid_range_*, corner_three_*, wing_three_*, slot_three_*, top_three), `post_zone` (low_post, high_post, none), `landmark` (elbow, nail, block within 0.9 m), `sector_15deg` (0-11), `ring_0p5m`. Court constants: `config/court_ncaa_men.yaml`; term meanings: `config/vocabulary_map.yaml`.",
+        "- Derived labels recompute from x, y with `geometry.describe()`: `spot` (restricted_area, paint, mid_range_*, corner_three_*, wing_three_*, slot_three_*, top_three), `post_zone` (low_post, high_post, none), `landmark` (elbow, nail, block within 0.9 m), `sector_15deg` (0-11), `ring_0p5m`. Court constants: the court block of `config/vocab/rules_edition.yaml`; term meanings: `config/vocabulary_map.yaml`.",
         "- `player_positions` also keeps an unmirrored full-court frame (`x_fc_m`, `y_fc_m`, origin at centre court) so no information is lost by mirroring.",
         "",
         "### 2.4 Controlled vocabularies (taxonomy-valued columns hold codes, not free text)",

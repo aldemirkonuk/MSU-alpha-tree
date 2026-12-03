@@ -325,7 +325,7 @@ nodes:
     tier: Shall
     text: Every game row carries a rules_edition_id that points to a versioned rules configuration (config/rules_ncaa_men_<season>.yaml) holding every rule-derived constant (clock lengths, shot-clock values, foul limits, timeout allotments, court marks, challenge rules) with its rule citation; every check and simulation reads constants from that edition only.
     acceptance: 100% of games have a rules_edition_id; a test changes one constant in a copy of the edition and every dependent check changes result; 0 rule constants hard-coded in code (grep test).
-    implies: New config files config/rules_ncaa_men_<season>.yaml (merge of court_ncaa_men.yaml constants and invariants.yaml constants); new column games.rules_edition_id.
+    implies: New config files config/rules_ncaa_men_<season>.yaml (merge of the court constants, held since 2026-12-02 in the court block of config/vocab/rules_edition.yaml, and the invariants.yaml constants); new column games.rules_edition_id.
     priority: 1
 - id: A.02
   name: Game clock
@@ -2131,7 +2131,7 @@ nodes:
 - id: B.01
   name: Court geometry and markings
   parent: B
-  definition: Dimensions and markings of Rule 1 and the project's metric frame (config/court_ncaa_men.yaml, src/msu_alpha/geometry.py).
+  definition: Dimensions and markings of Rule 1 and the project's metric frame (court block of config/vocab/rules_edition.yaml, src/msu_alpha/geometry.py).
   leaf: false
 - id: B.01.01
   name: Court dimensions (28.65 m x 15.24 m)
@@ -2141,7 +2141,7 @@ nodes:
   rule_ref: 1-2
   vocab: []
   tables:
-  - config/court_ncaa_men.yaml
+  - config/vocab/rules_edition.yaml
   requirement_ids:
   - R-CG-01
   status: covered
@@ -2153,7 +2153,7 @@ nodes:
   rule_ref: 1-3, 4-6
   vocab: []
   tables:
-  - config/court_ncaa_men.yaml
+  - config/vocab/rules_edition.yaml
   requirement_ids:
   - R-CG-01
   - R-BL-07
@@ -2163,7 +2163,7 @@ nodes:
     tier: Shall
     text: 'Court config holds every line width and mark of Rule 1 with its citation: boundary lines 0.0508 m, centre circle radius 1.83 m, lane space marks and neutral zones, coaching box, backboard face 1.22 m from the end line, backboard 1.83 m x 1.07 m, ring inner diameter 0.4572 m, 28-ft throw-in marks (8.53 m), designated-spot width 0.91 m.'
     acceptance: 'Each constant present with a rule citation and `verified: true`; geometry unit tests reproduce each mark within 0.01 m.'
-    implies: Add keys to config/court_ncaa_men.yaml (line_width_m, centre_circle_radius_m, lane_space_marks_m, backboard_face_from_end_line_m, backboard_width_m, backboard_height_m, ring_inner_diameter_m, throw_in_mark_from_end_line_m, coaching_box_m).
+    implies: Add keys to the court block of config/vocab/rules_edition.yaml (line_width_m, centre_circle_radius_m, lane_space_marks_m, backboard_face_from_end_line_m, backboard_width_m, backboard_height_m, ring_inner_diameter_m, throw_in_mark_from_end_line_m, coaching_box_m).
     priority: 1
 - id: B.01.03
   name: Centre circle
@@ -2188,7 +2188,7 @@ nodes:
   rule_ref: 1-5
   vocab: []
   tables:
-  - config/court_ncaa_men.yaml
+  - config/vocab/rules_edition.yaml
   - player_positions.court_half
   requirement_ids:
   - R-CG-01
@@ -2201,7 +2201,7 @@ nodes:
   rule_ref: 1-6, 8-4
   vocab: []
   tables:
-  - config/court_ncaa_men.yaml
+  - config/vocab/rules_edition.yaml
   - free_throws.lane_occupant_ids
   requirement_ids:
   - R-CG-01
@@ -2219,7 +2219,7 @@ nodes:
   rule_ref: 1-7
   vocab: []
   tables:
-  - config/court_ncaa_men.yaml
+  - config/vocab/rules_edition.yaml
   requirement_ids:
   - R-CG-01
   - R-IV-12
@@ -2232,7 +2232,7 @@ nodes:
   rule_ref: 1-8, 4-31
   vocab: []
   tables:
-  - config/court_ncaa_men.yaml
+  - config/vocab/rules_edition.yaml
   requirement_ids:
   - R-CG-01
   status: covered
@@ -2278,7 +2278,7 @@ nodes:
   rule_ref: 1-10, 1-13, 1-14, 1-15
   vocab: []
   tables:
-  - config/court_ncaa_men.yaml
+  - config/vocab/rules_edition.yaml
   requirement_ids:
   - R-CG-01
   - R-CG-11
@@ -2365,18 +2365,18 @@ nodes:
 - id: B.01.16
   name: Court constants verification status
   parent: B.01
-  definition: 'config/court_ncaa_men.yaml says verified: false.'
+  definition: 'The court block of config/vocab/rules_edition.yaml (home of the court constants since 2026-12-02; config/court_ncaa_men.yaml is retired) is a proposal without a verified flag; its check record config/vocab/court_constants_proposed.yaml says verified_against_book: true, with four values read from the diagram still to check.'
   leaf: true
   rule_ref: null
   vocab: []
   tables:
-  - config/court_ncaa_men.yaml
+  - config/vocab/rules_edition.yaml
   requirement_ids:
   - R-CG-01
   status: partial
   gaps:
   - see: Aldemir sign-off
-    note: 'Live doc says every constant matches the 2026-27 book; the file still needs `verified: true` and rule citations (R-CG-01 fails today).'
+    note: 'Live doc says every constant matches the 2026-27 book; the court block still needs the sign-off (`verified: true`); the rule citations are in the check record (R-CG-01 is not met until the sign-off).'
 - id: B.02
   name: Equipment and displays
   parent: B
@@ -2391,7 +2391,7 @@ nodes:
   vocab: []
   tables:
   - ball_states.size_check_pass
-  - config/court_ncaa_men.yaml
+  - config/vocab/rules_edition.yaml
   requirement_ids:
   - R-BL-01
   status: covered
@@ -2529,8 +2529,9 @@ nodes:
     tier: Should
     text: Appearance card records protective equipment (face mask, goggles, knee brace, ankle brace) as re-identification cues; no health inference is drawn from it.
     acceptance: Field present on every card; used only as an ID tie-breaker (ablation per R-ID-13).
-    implies: New column appearance_cards.protective_equipment.
+    implies: 'None: withdrawn. The column appearance_cards.protective_equipment is not added.'
     priority: 3
+    withdrawn: '2026-12-02. Owner decision 5 of 11 Nov 2026: protective equipment is health-adjacent and is not an identity cue; requirement row R-ID-16 is dropped. config/identity_pack.yaml (reference_pack; forbidden_cues) keeps shoe colour, headband and tights and drops tape, wraps, braces, knee sleeves and arm sleeves. The leaf stays partial: the equipment is visible on video and is deliberately not recorded.'
 - id: B.02.11
   name: Court logos and floor graphics
   parent: B.02
@@ -2830,7 +2831,6 @@ nodes:
   rule_ref: null
   vocab: []
   tables:
-  - players.birth_date
   - player_game_context.age_at_tip_years
   - rosters.class_year
   requirement_ids:

@@ -105,7 +105,9 @@ columns:
     unit: years
     range: '[16, 30]'
     nullable: true
-    definition: Age at tip ((tip date - birth date) / 365.2425); from class when birth date is not public (flagged).
+    definition: 'Age at tip ((tip date - birth date) / 365.2425), computed at load; the birth date itself is not stored (D14). From
+      class when the birth date is not public; the flag for that case has no column since players.birth_date_flag was removed
+      (2026-12-02), open for the schema owner.'
     sources:
       CBBD: none
       ESPN files already pulled: none

@@ -745,7 +745,7 @@ T(table="made_basket_events",
                 {"columns": ["review_id"], "references": "reviews.review_id"}],
   requirements=["R-MB-01", "R-MB-02", "R-MB-03", "R-MB-04", "R-MB-05", "R-MB-06", "R-MB-07", "R-SB-01", "R-BL-05", "R-IV-04", "R-IV-12"],
   notes=["Decision rule (R-MB-01): confirmed = (cue 3 or cue 4) and (cue 1 or cue 2); vision_only (blind pass) = cue 1 and cue 2; not_seen_confirmed = camera cut, confirmed by cues 3 and 4; anything else flagged. Cue 5 is context, never decisive.",
-         "Rim geometry: rim height 3.05 m, inner diameter 45.72 cm (18 in, Rule 1-14/1-15; check against config/court_ncaa_men.yaml)."],
+         "Rim geometry: rim height 3.05 m, inner diameter 45.72 cm (18 in, Rule 1-14/1-15; the exact rim height is rim_height_m in the court block of config/vocab/rules_edition.yaml)."],
   columns=[
       C("make_id", "string", "game_id + pass + make_seq.", src="pipeline", lic=L_US, asof="n/a", req=["R-MB-01"]),
       GAME, PASS,

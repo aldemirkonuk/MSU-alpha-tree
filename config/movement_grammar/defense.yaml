@@ -3,8 +3,8 @@
 # Tests: tests/movement/test_defense.py (synthetic scenarios, validation tier V0).
 family: DEFENSIVE MOVEMENT
 id: defense
-version: 0.3.4
-date: 2026-11-11
+version: 0.3.5
+date: 2026-12-02
 ownership: config/movement_grammar/ownership.yaml (one owner per event kind and item id across the eight families)
 owner: Mac session
 status: proposal
@@ -1147,7 +1147,7 @@ items:
       - "Onset by acceleration (M-1(b) 1.5 m/s^2, about 1 sigma under correlated noise) replaced by a displacement onset."
     sources:
       - {url: "repo:docs/taxonomy/defense_full.md M-5, M-1(b)", supports: "0.5 / 1.0 m jump; latency target"}
-    acceptance: "latency within +-80 ms of hand timing on the R-DF-08 gold set (offline)"
+    acceptance: "latency within +-0.10 s of hand timing on 80 % of the R-DF-08 gold set (offline; K16)"
     status: proposal
     detectability: xy
     detector: detect_jump_to_ball
@@ -2580,3 +2580,14 @@ changes_audit_nov11:
     what: "version 0.3.3 -> 0.3.4, date 2026-11-11."
     why: "Two label rules changed (trap location, tag origin), 25 params added and 3 removed, rule texts corrected."
     evidence: "test_audit_nov11_changes_recorded."
+
+changes_decisions_nov11:
+  # Owner decisions of 11 Nov 2026 ("yes to all" on the list of the requirements keeper), applied on 2 Dec 2026.
+  - id: OD-10 reaction timing tolerance (jump_to_ball)
+    what: "acceptance of jump_to_ball: 'latency within +-80 ms of hand timing on the R-DF-08 gold set' -> 'latency within +-0.10 s of hand timing on 80 % of the R-DF-08 gold set (offline; K16)'."
+    why: "Owner decision 10 of 11 Nov 2026: reaction timing is judged at +-0.10 s on 80 % of the gold set (conflict K16, requirement R-DF-08), not at +-80 ms. Text of one acceptance line only; no detector, param or label rule changed."
+    evidence: "test_decisions_nov11_reaction_tolerance_recorded."
+  - id: version-0.3.5
+    what: "version 0.3.4 -> 0.3.5, date 2026-12-02."
+    why: "One acceptance text changed (OD-10)."
+    evidence: "test_decisions_nov11_reaction_tolerance_recorded."

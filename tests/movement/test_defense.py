@@ -2432,7 +2432,7 @@ def test_changes_loop5_recorded():
     """L5-DEF-T22: shared BLAS setup (tests/movement/conftest.py) and the batched RTS inverse are journalled."""
     ch = DF.SPEC["changes_loop5"]
     assert [c["id"].split()[0] for c in ch] == ["L5-DEF-T22"] and all(ch[0][k] for k in ("what", "why", "evidence"))
-    assert str(DF.SPEC["version"]) in ("0.3.1", "0.3.2", "0.3.3", "0.3.4")  # 0.3.2: changes_decisions_oct25 (OD-6); 0.3.3 / 0.3.4: changes_audit_nov11
+    assert str(DF.SPEC["version"]) in ("0.3.1", "0.3.2", "0.3.3", "0.3.4", "0.3.5")  # 0.3.2: changes_decisions_oct25 (OD-6); 0.3.3 / 0.3.4: changes_audit_nov11; 0.3.5: changes_decisions_nov11
 
 
 def test_od6_switch_definition_pending_recorded():
@@ -2440,7 +2440,7 @@ def test_od6_switch_definition_pending_recorded():
     the owner); no behaviour change - the switch intensity params are the 0.3.1 values."""
     ch = {c["id"].split()[0]: c for c in DF.SPEC["changes_decisions_oct25"]}
     assert set(ch) == {"OD-6", "version"} and all(ch["OD-6"][k] for k in ("what", "why", "evidence"))
-    assert "25 Oct" in ch["OD-6"]["why"] and str(DF.SPEC["version"]) in ("0.3.2", "0.3.3", "0.3.4")
+    assert "25 Oct" in ch["OD-6"]["why"] and str(DF.SPEC["version"]) in ("0.3.2", "0.3.3", "0.3.4", "0.3.5")
     sw = next(it for it in DF.SPEC["items"] if it["id"] == "switch")
     assert {k: sw["params"][k]["value"] for k in ("hard_window_s", "hard_from_min", "hard_to_max", "soft_hold_s",
                                                   "soft_cushion_min", "soft_lambda_min")} == \
@@ -2537,11 +2537,24 @@ def test_audit_coverage_rule_and_band_text():
 
 
 def test_audit_nov11_changes_recorded():
-    assert str(DF.SPEC["version"]) == "0.3.4" and str(DF.SPEC["date"]) == "2026-11-11"
+    assert str(DF.SPEC["version"]) in ("0.3.4", "0.3.5")  # 0.3.5: changes_decisions_nov11 (one acceptance text)
     assert DF.SPEC["ownership"].startswith("config/movement_grammar/ownership.yaml")
     ch = {c["id"].split()[0]: c for c in DF.SPEC["changes_audit_nov11"]}
     assert set(ch) == {"MD-04", "MD-08", "MD-01", "MB-04", "version", "MD-05", "MD-06", "MD-07", "MD-09", "version-0.3.4"}
     assert all(c[k] for c in ch.values() for k in ("what", "why", "evidence"))
+
+
+def test_decisions_nov11_reaction_tolerance_recorded():
+    """Owner decision 10 of 11 Nov 2026 (K16, R-DF-08): reaction timing is accepted at +-0.10 s on 80 % of the gold
+    set, not at +-80 ms. One acceptance text; no param of jump_to_ball changed."""
+    assert str(DF.SPEC["version"]) == "0.3.5" and str(DF.SPEC["date"]) == "2026-12-02"
+    ch = {c["id"].split()[0]: c for c in DF.SPEC["changes_decisions_nov11"]}
+    assert set(ch) == {"OD-10", "version-0.3.5"} and all(c[k] for c in ch.values() for k in ("what", "why", "evidence"))
+    jb = next(it for it in DF.SPEC["items"] if it["id"] == "jump_to_ball")
+    assert "+-0.10 s" in jb["acceptance"] and "80 %" in jb["acceptance"] and "R-DF-08" in jb["acceptance"]
+    assert "80 ms" not in jb["acceptance"]
+    assert {k: jb["params"][k]["value"] for k in ("onset_slack_s", "total_min", "onset_disp")} == \
+        {"onset_slack_s": 0.1, "total_min": 1.0, "onset_disp": 0.3}
 
 
 # --------------------------------------------------------------------------------------

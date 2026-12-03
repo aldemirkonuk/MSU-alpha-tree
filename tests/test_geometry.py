@@ -1,12 +1,43 @@
 import math
+import re
 import sys
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "src"))
+import yaml
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
 
 from msu_alpha.geometry import Court, describe, elbow, is_three, polar, ring, sector, spot  # noqa: E402
 
 COURT = Court.load()
+
+# named-spots constant -> key of the court block of the rules-edition file (owner decision 6 of 11 Nov 2026)
+NS_TO_COURT = {"RIM_Y_FROM_END": "rim_centre_from_end_line_m", "END_Y": "end_line_y_m", "BOARD_Y": "backboard_face_y_m",
+               "LANE_X": "lane_half_width_m", "FT_Y": "free_throw_line_far_edge_y_m", "ARC_R": "three_point_arc_m",
+               "CORNER_X": "three_point_corner_m", "BREAK_Y": "three_point_break_y_m", "BREAK_T": "three_point_break_theta_deg",
+               "RA_R": "restricted_area_outer_edge_m", "HALF_Y": "frontcourt_boundary_y_m", "SIDE_X": "sideline_x_m",
+               "FAR_END_Y": "far_end_line_y_m", "LINE_W": "line_width_m"}
+
+
+def test_court_constants_have_one_home_filled_from_named_spots():
+    """R-CG-01 / R-RL-01: the court block of the rules-edition file is the home of the court constants. Every constant
+    of config/named_spots.yaml is copied there exactly; the retired file holds no number; the geometry module reads
+    the home."""
+    text = (ROOT / "config" / "named_spots.yaml").read_text(encoding="utf-8")
+    block = re.search(r"^constants:\n((?:  .*\n)+)", text, re.M).group(1)   # the block only: the file is large
+    ns = yaml.safe_load(block)
+    ns.pop("source")
+    doc = yaml.safe_load((ROOT / "config" / "vocab" / "rules_edition.yaml").read_text(encoding="utf-8"))
+    court = next(e for e in doc["editions"] if e["rules_edition_id"] == "ncaa_m_2026_27")["court"]
+    assert set(ns) == set(NS_TO_COURT), "a named-spots constant has no key in the court block (or the reverse)"
+    for name, key in NS_TO_COURT.items():
+        assert court[key] == ns[name], f"{key} = {court[key]} differs from named_spots {name} = {ns[name]}"
+    retired = yaml.safe_load((ROOT / "config" / "court_ncaa_men.yaml").read_text(encoding="utf-8"))
+    assert list(retired) == ["retired"] and "rules_edition.yaml" in retired["retired"]
+    assert (COURT.lane_half_width_m, COURT.free_throw_line_m, COURT.arc_radius_m, COURT.corner_three_m,
+            COURT.restricted_radius_m, COURT.half_court_m) == (ns["LANE_X"], ns["FT_Y"], ns["ARC_R"], ns["CORNER_X"],
+                                                               ns["RA_R"], ns["HALF_Y"])
 
 
 def test_elbow_is_about_66_degrees_not_45():

@@ -14,7 +14,9 @@ from pathlib import Path
 
 import yaml
 
-CONFIG = Path(__file__).resolve().parents[2] / "config" / "court_ncaa_men.yaml"
+# Court constants live in the court block of the rules-edition file (owner decision 6 of 11 Nov 2026; R-CG-01, R-RL-01).
+CONFIG = Path(__file__).resolve().parents[2] / "config" / "vocab" / "rules_edition.yaml"
+EDITION = "ncaa_m_2026_27"
 
 
 @dataclass(frozen=True)
@@ -27,15 +29,16 @@ class Court:
     half_court_m: float
 
     @classmethod
-    def load(cls, path: Path = CONFIG) -> "Court":
-        c = yaml.safe_load(path.read_text())
+    def load(cls, path: Path = CONFIG, edition: str = EDITION) -> "Court":
+        doc = yaml.safe_load(path.read_text())
+        c = next(e for e in doc["editions"] if e["rules_edition_id"] == edition)["court"]
         return cls(
-            lane_half_width_m=c["lane_width_m"] / 2,
-            free_throw_line_m=c["free_throw_line_from_rim_centre_m"],
-            arc_radius_m=c["three_point_arc_radius_m"],
-            corner_three_m=c["corner_three_distance_m"],
-            restricted_radius_m=c["restricted_area_radius_m"],
-            half_court_m=c["half_court_from_rim_centre_m"],
+            lane_half_width_m=c["lane_half_width_m"],
+            free_throw_line_m=c["free_throw_line_far_edge_y_m"],
+            arc_radius_m=c["three_point_arc_m"],
+            corner_three_m=c["three_point_corner_m"],
+            restricted_radius_m=c["restricted_area_outer_edge_m"],
+            half_court_m=c["frontcourt_boundary_y_m"],
         )
 
     @property

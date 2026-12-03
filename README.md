@@ -11,7 +11,7 @@ Status: requirements and research phase. No video has been processed yet.
 | `docs/requirements.md` | Master requirements (exported from the live doc; the doc is the source of truth) |
 | `docs/research/` | Literature review, open-source audit, odds and prediction-market research, first-pass set taxonomy |
 | `docs/taxonomy/` | Full offense and defense taxonomies with detection signatures |
-| `config/court_ncaa_men.yaml` | Court constants in metres (verify against the current NCAA rulebook) |
+| `config/vocab/rules_edition.yaml` | Rules editions; the court block holds the court constants in metres, filled from `config/named_spots.yaml` (`config/court_ncaa_men.yaml` is retired and only points here) |
 | `config/vocabulary_map.yaml` | Common basketball terms linked to measured definitions |
 | `config/hypotheses.yaml` | Hypothesis registry, written before testing |
 | `schema/global_metadata.yaml` | Fields stamped on every record, with units |

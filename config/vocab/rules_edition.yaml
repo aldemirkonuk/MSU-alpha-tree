@@ -1,7 +1,9 @@
 # Rules layer (R-RL): one record per rules edition, NCAA Division I men's basketball.
 # Status: PROPOSAL (2026-10-18), not adopted. Lands in: games.rules_edition_id (new-RL-1, inbox 007),
 # and every config/check that today hard-codes a rule constant (config/invariants.yaml,
-# config/court_ncaa_men.yaml, simulation code) reads the edition selected by game date.
+# simulation code) reads the edition selected by game date.
+# Court constants (2026-12-02; owner decision 6 of 11 Nov 2026, R-CG-01 and R-RL-01): the court block of each edition
+# is their one home, filled from the exact values of config/named_spots.yaml. config/court_ncaa_men.yaml is retired.
 #
 # Sources opened (all local, docs/rules/):
 #   RB  = PRMBB_RulesBook.pdf, 2026-27 NCAA Men's Rules Book (dated August 2026). printed page = pdf page - 3.
@@ -24,7 +26,7 @@
 schema_version: 1
 status: proposal
 date: 2026-10-18
-requirements: [new-RL-1, new-RL-2, R-IV-08, R-SY-09, R-MD-06, R-RF-03, R-CG-01]
+requirements: [new-RL-1, new-RL-2, R-RL-01, R-IV-08, R-SY-09, R-MD-06, R-RF-03, R-CG-01]
 units: {time: s, length: m, count: count}
 
 editions:
@@ -165,14 +167,36 @@ editions:
       oob_voluntary_review_last_2_min: false   # removed by CHG proposal 10 (2025-26)
 
     court:
-      constants_file: config/vocab/court_constants_proposed.yaml   # values checked in docs/data/court_constants_check.md
-      three_point_arc_m: 6.7501       # 22 ft 1.75 in to outside edge, RB 1-7.1, pdf 23 / printed 20
-      three_point_corner_m: 6.6008    # 21 ft 7.875 in
+      # Home of the court constants (owner decision 6 of 11 Nov 2026; R-CG-01, R-RL-01). config/court_ncaa_men.yaml is
+      # retired. A value marked NS is the constant of that name in config/named_spots.yaml 0.3.4, copied exactly
+      # (tests/test_geometry.py checks the copy); the others are rules-book values taken from the check record.
+      # Frame: origin on the floor under the rim centre; x along the end line; y toward half court. Each value names
+      # the edge it measures. src/msu_alpha/geometry.py reads this block.
+      values_from: config/named_spots.yaml constants (version 0.3.4)
+      check_record: config/vocab/court_constants_proposed.yaml   # rule and page of every value; docs/data/court_constants_check.md
+      court_length_m: 28.6512         # 94 ft, inside edges, RB 1-2.2
+      court_width_m: 15.24            # 50 ft, inside edges, RB 1-2.2
+      line_width_m: 0.0508            # NS LINE_W; 2 in
+      rim_centre_from_end_line_m: 1.6002   # NS RIM_Y_FROM_END; 63 in, RB 1-13.1, 1-15.2
+      end_line_y_m: -1.6002           # NS END_Y
+      far_end_line_y_m: 27.051        # NS FAR_END_Y; 28.6512 - 1.6002
+      sideline_x_m: 7.62              # NS SIDE_X; inside edge of the sideline
+      backboard_face_y_m: -0.381      # NS BOARD_Y
+      rim_height_m: 3.048             # 10 ft to the upper edge of the ring, RB 1-15.2
+      lane_half_width_m: 1.8288       # NS LANE_X; outer edge of the lane line
+      lane_width_m: 3.6576            # 12 ft to the outside of the lane lines, RB 1-6.1
+      free_throw_line_far_edge_y_m: 4.191   # NS FT_Y; far edge, 15 ft from the backboard face, RB 1-6.5
+      three_point_arc_m: 6.7501       # NS ARC_R; 22 ft 1.75 in to outside edge, RB 1-7.1, pdf 23 / printed 20
+      three_point_corner_m: 6.6008    # NS CORNER_X; 21 ft 7.875 in
+      three_point_break_y_m: 1.4118   # NS BREAK_Y; where the straight corner section meets the arc
+      three_point_break_theta_deg: 12.073   # NS BREAK_T
       restricted_area_inner_radius_m: 1.2192   # 4 ft to inner edge, RB 1-8 (pdf 23), 4-31 (pdf 63)
-      restricted_area_outer_edge_m: 1.2700     # area bounded by the OUTER edge of the 2-in arc line (RB 4-31)
-      lane_width_m: 3.6576
+      restricted_area_outer_edge_m: 1.2700     # NS RA_R; area bounded by the OUTER edge of the 2-in arc line (RB 4-31)
+      frontcourt_boundary_y_m: 12.7   # NS HALF_Y; nearer edge of the division line; the line itself is backcourt, RB 9-12
+      division_line_centre_y_m: 12.7254   # centre of the division line
       throw_in_28ft_mark_from_end_line_m: 8.5344   # RB 7-3.2.a (pdf 84), court diagram pdf 18-19
       designated_spot_width_m: 0.9144              # RB 7-6.8.b, pdf 88
+      ball_diameter_m: {min: 0.2385, max: 0.2426, nominal: 0.24}   # circumference 0.7493-0.7620 m / pi, RB 1-16.8; nominal = working value of the size check
 
     restarts:
       designated_spot_frontcourt_rule: "FT line extended to both sidelines: below -> end line 3 ft outside lane; above -> nearest 28-ft mark"   # RB 7-3.2.b + diagram pdf 85; CHG proposal 6

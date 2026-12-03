@@ -19,7 +19,7 @@ design: >-
   (parameter registry, export log, alerts, JEV calibration). read_by names the view and element that show the value
   (view.element). Most of these elements describe the value in their shows text today and do not list the column as an
   input yet; the column joins their inputs when the proposal is approved.
-counts: {column_additions: 19, tables_touched: 8, new_tables: 11, new_table_columns: 109, removals: 1}
+counts: {column_additions: 19, tables_touched: 8, new_tables: 11, new_table_columns: 109, removals: 0}
 
 # ---------------------------------------------------------------------------------------------------------------------
 column_additions:
@@ -263,9 +263,9 @@ new_tables:
       - {column: consultant_version, type: string, unit: n/a, definition: 'Model and prompt version of the consultant.'}
 
 # ---------------------------------------------------------------------------------------------------------------------
-removals:
-  - {table: rosters, column: headshot_url, requirement: [R-PR-19], decision: 'owner decision of 11 Nov 2026: no headshots anywhere', why: 'No view may show or need a face image. The lint of this pack already refuses the column as an input (display_contract.identity.banned_column_pattern); the column itself still invites a pull of face images.', status: 'not applied: proposal for the requirements session'}
+removals: []   # rosters.headshot_url was the one removal; applied to schema/tables/rosters.yaml on 2026-12-02 (see cross_file_notes)
 
 cross_file_notes:
+  - 'Applied on 2026-12-02: the column rosters.headshot_url is removed from schema/tables/rosters.yaml (owner decision of 11 Nov 2026: no headshots anywhere; R-PR-19). No removal is pending. The lint of this pack still refuses any headshot, face, portrait or photo column as an input (display_contract.identity.banned_column_pattern).'
   - 'The views also read columns that exist only as proposals of the sister baselines (live state, identity, platform, named spots). The catalogue page counts them per change file. They are not repeated here.'
   - 'Pipeline quality scores (HOTA, IDF1, identity accuracy, kappa) are read from run_requirement_results by requirement id and metric name. They have no registry id; that is a registry follow-up, not a schema change.'
