@@ -1212,7 +1212,7 @@ views:
         kind: tile
         shows: 'The stage output the row belongs to: output key, table, stage, content hash, schema version, rows and bytes, the run that first wrote it, and the pointer that makes it current.'
         inputs:
-          tables: [stage_outputs.output_key, stage_outputs.table_name, stage_outputs.stage, stage_outputs.pass, stage_outputs.content_hash, stage_outputs.file_sha256, stage_outputs.schema_version, stage_outputs.rows, stage_outputs.bytes, stage_outputs.first_run_id, stage_outputs.created_utc, stage_outputs.code_version, stage_outputs.config_hash, current_pointers.output_key, current_pointers.set_by_run_id, current_pointers.set_at_utc, current_pointers.supersedes_output_key, current_pointers.reason]
+          tables: [stage_outputs.output_key, stage_outputs.table_name, stage_outputs.stage, stage_outputs.pass, stage_outputs.content_hash, stage_outputs.file_sha256, stage_outputs.schema_version, stage_outputs.n_rows, stage_outputs.bytes, stage_outputs.first_run_id, stage_outputs.created_utc, stage_outputs.code_version, stage_outputs.config_hash, current_pointers.output_key, current_pointers.set_by_run_id, current_pointers.set_at_utc, current_pointers.supersedes_output_key, current_pointers.reason]
         requirements: [R-EN-19, R-RR-01]
         number_rule: {class: measurement, unit: rows and bytes, error: 'exact, counted when the output was written', link: rows}
         grade_rule: contract
@@ -1434,7 +1434,7 @@ views:
         kind: table
         shows: 'Per table: rows, and the share of filled values per field. Fields under the flag line are listed first.'
         inputs:
-          tables: [dq_reports.table_name, dq_reports.field, dq_reports.check, dq_reports.value, dq_reports.flag, dq_reports.note, stage_outputs.rows]
+          tables: [dq_reports.table_name, dq_reports.field, dq_reports.check, dq_reports.value, dq_reports.flag, dq_reports.note, stage_outputs.n_rows]
         requirements: [R-DQ-07]
         number_rule: {class: descriptive, n: rows of the table in this game, descriptive_mark: 'an exact share for this game, not an estimate', link: rows}
         grade_rule: contract
@@ -1587,7 +1587,7 @@ views:
         kind: table
         shows: 'One row per stage: its node in the dependency graph, the output keys of its inputs and outputs, row counts, duration, cost, status, and the error text of a failed stage.'
         inputs:
-          tables: [stage_runs.stage, stage_runs.dag_node, stage_runs.inputs, stage_runs.outputs, stage_runs.counts, stage_runs.duration_s, stage_runs.cost_usd, stage_runs.status, stage_runs.error, stage_runs.code_version, stage_runs.config_hash, stage_outputs.output_key, stage_outputs.content_hash, stage_outputs.rows]
+          tables: [stage_runs.stage, stage_runs.dag_node, stage_runs.inputs, stage_runs.outputs, stage_runs.counts, stage_runs.duration_s, stage_runs.cost_usd, stage_runs.status, stage_runs.error, stage_runs.code_version, stage_runs.config_hash, stage_outputs.output_key, stage_outputs.content_hash, stage_outputs.n_rows]
         requirements: [R-RR-01, R-EN-19]
         number_rule: {class: measurement, unit: 'rows, seconds, US dollars', error: 'as logged by each stage run', link: rows}
         grade_rule: contract
@@ -1706,7 +1706,7 @@ views:
         kind: table
         shows: 'Per table and game: row volume, null rates, freshness, and the drift verdict of each key field once a baseline exists.'
         inputs:
-          tables: [dq_reports.table_name, dq_reports.game_id, dq_reports.field, dq_reports.check, dq_reports.value, dq_reports.flag, stage_outputs.table_name, stage_outputs.rows, stage_outputs.created_utc]
+          tables: [dq_reports.table_name, dq_reports.game_id, dq_reports.field, dq_reports.check, dq_reports.value, dq_reports.flag, stage_outputs.table_name, stage_outputs.n_rows, stage_outputs.created_utc]
         requirements: [R-DQ-18, R-DQ-08]
         number_rule: {class: descriptive, n: rows of the table in the game, descriptive_mark: 'exact counts and shares per game; a drift verdict only from game 11 (K17)', link: rows}
         grade_rule: contract
