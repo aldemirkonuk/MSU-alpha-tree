@@ -20,8 +20,10 @@ What the lint checks (validate):
           for; default: all of them); the R-SR rows of the inventory are cited.
   whole   (require_all) every index entry has a record, every Shall row R-SR-01..20 is cited, and - once the reference
           code exists - every param is read by it or listed under production_only_params.
-  rules   a dropout rule has only known keys and its steps can be timed (conventions.grade_path_timing, step_at);
-          max_dwell_by_value and computed_from name existing things.
+  rules   a dropout rule has only known keys; every rule with a step writes step_at, no two steps share an age, and a
+          set of possible grades is marked path_kind range (conventions.grade_path_timing); next_value is a value of
+          the field; a field with a closed list of values bounds its dwell per value; a param has only known keys;
+          invariants resolve to one check each (invariant_id_map); consumers come from a closed list.
 """
 from __future__ import annotations
 
@@ -55,12 +57,21 @@ REQUIRED = ["id", "group", "name", "type", "unit", "domain", "none_value", "stor
             "profile", "consumers"]
 SHOULD_SR = (12, 19)  # Should rows of the live requirements; every other R-SR-01..20 is a Shall row
 SHALL_SR = [f"R-SR-{n:02d}" for n in range(1, 21) if n not in SHOULD_SR]
+PACK_WIDE_SR = ("R-SR-21", "R-SR-22", "R-SR-23")  # Shall rows about every field at once (rev 759): met by the pack and its lint
 GROUP_CODE = {"keys": "KEY", "time": "TIME", "score": "SCORE", "counts": "COUNT", "possession_ball": "POSS",
               "personnel": "PERS", "tactics": "TAC", "situation": "SIT", "observability": "OBS", "fixed": "FIX"}
 PARAM_KEYS = ("value", "unit", "why", "evidence")
-DROPOUT_KEYS = {"when", "rule", "grade_path", "limits", "on_return", "evidence", "next_value", "step_at", "note"}
-ON_RETURN = "on_return"  # a step that happens when the condition of the rule ends
-LIVE_DOC_INVARIANTS = {f"R-IV-{n:02d}" for n in range(17, 50)}  # in the live requirements; config/invariants.yaml names them new-IV-NN
+PARAM_ALLOWED = set(PARAM_KEYS) | {"mirrors", "counts_in", "rule", "measured_key", "measured_round", "measured_plus"}
+DROPOUT_KEYS = {"when", "rule", "grade_path", "limits", "on_return", "evidence", "next_value", "step_at", "note",
+                "path_kind", "condition"}
+ON_RETURN = "on_return"        # a step that happens when the condition of the rule ends
+ON_CONDITION = "on_condition"  # a step that waits on the named condition of the rule (key `condition`), not on a time
+AT_MAX_DWELL = "max_dwell"     # a step taken when the value is older than its max-dwell bound
+START = "start"                # not a step: one more grade the value may hold when the condition starts
+STEP_WORDS = (ON_RETURN, ON_CONDITION, AT_MAX_DWELL)
+NEXT_AT = ("start", "last_step", "condition")
+NEXT_KEYS = {"value", "at", "grade", "note"}
+ENUM_TYPES = ("enum",)         # a field of this type has a closed list of values: a max-dwell bound is written per value
 
 
 class _UniqueKeyLoader(yaml.SafeLoader):
@@ -242,11 +253,50 @@ def _proposed_columns():
     return out
 
 
-def invariant_ids():
-    """Ids a field may name under `invariants`."""
+def invariant_ids(core=None):
+    """Ids a field may name under `invariants`: the checks of config/invariants.yaml and of the state-machine integrity
+    rules, and the live-requirement ids that core.yaml invariant_id_map resolves to one of those checks."""
     ids = {x["id"] for x in _yaml(INVARIANTS)["invariants"]}
     ids |= {x["id"] for x in _state_machine()["integrity"]}
-    return ids | LIVE_DOC_INVARIANTS
+    return ids | set(invariant_map(core))
+
+
+def invariant_map(core=None):
+    """{live-requirement id R-IV-NN: the check of config/invariants.yaml (new-IV-NN) that carries it}."""
+    core = core or load_core()
+    return dict((core.get("invariant_id_map") or {}).get("map") or {})
+
+
+def invariant_check(inv_id, core=None):
+    """The check an invariant id stands for: itself, or the new-IV check its R-IV id maps to."""
+    return invariant_map(core).get(inv_id, inv_id)
+
+
+def consumer_names(core, fields):
+    """The closed list of names a record may write under `consumers`: the fields of the pack, the view surfaces and the
+    named downstream users of core.yaml conventions.consumer_names."""
+    cn = (core.get("conventions") or {}).get("consumer_names") or {}
+    return set(fields) | set(core.get("field_index") or {}) | set(cn.get("view_surfaces") or []) | set(cn.get("downstream") or {})
+
+
+def domain_values(rec):
+    """The closed set of values of a field, when the state machine gives one (an enum dimension); else None."""
+    dim = (_state_machine()["dimensions"].get(rec.get("dimension")) or {}) if rec.get("dimension") else {}
+    if dim.get("value_type") != "enum" or not dim.get("values"):
+        return None
+    return {"off" if v is False else "on" if v is True else str(v) for v in dim["values"]}   # an unquoted off loads as False (FU-LS-04)
+
+
+def lslib_expand(ids):
+    """A requirements list with ranges written R-XX-01..20 -> the set of single ids."""
+    out = set()
+    for x in ids or []:
+        m = re.fullmatch(r"(R-[A-Z]+-)(\d+)\.\.(\d+)", str(x))
+        if m:
+            out |= {f"{m.group(1)}{n:02d}" for n in range(int(m.group(2)), int(m.group(3)) + 1)}
+        else:
+            out.add(str(x))
+    return out
 
 
 def evidence_ok(text, core):
@@ -271,49 +321,74 @@ def _num(x):
     return isinstance(x, (int, float)) and not isinstance(x, bool)
 
 
-def path_steps(grade_path):
-    """(start grades, later grades). confirmed, observed at the head of a path is one start, not a step."""
-    gp = list(grade_path or [])
-    n = 2 if gp[:2] == ["confirmed", "observed"] else 1
+def _base_starts(gp):
+    return 2 if list(gp)[:2] == ["confirmed", "observed"] else 1
+
+
+def path_steps(rule):
+    """(start grades, later grades) of a dropout rule (or of a bare grade_path). confirmed, observed at the head of a
+    path is one start, not a step; a step_at entry `start` makes its grade one more start."""
+    if isinstance(rule, dict):
+        gp, step_at = list(rule.get("grade_path") or []), list(rule.get("step_at") or [])
+    else:
+        gp, step_at = list(rule or []), []
+    n = _base_starts(gp)
+    for s in step_at:
+        if s != START:
+            break
+        n += 1
     return gp[:n], gp[n:]
 
 
+def _is_zero(s):
+    return _num(s) and s == 0
+
+
 def step_ages(d, allp):
-    """Ages (s since the condition started) at which a dropout rule moves one grade down; ON_RETURN for a step taken
-    when the condition ends. core.yaml conventions.grade_path_timing. Raises ValueError when the rule cannot be read."""
-    _, later = path_steps(d.get("grade_path"))
+    """When a dropout rule moves one grade down, one entry per later grade (path_steps): an age in seconds since the
+    condition started, or ON_RETURN (when the condition ends), ON_CONDITION (when the named condition of the rule
+    holds), AT_MAX_DWELL (when the value passes its max-dwell bound). core.yaml conventions.grade_path_timing.
+    Every rule with a step writes step_at; a rule with path_kind range has no timing of its own. Raises ValueError
+    when the rule cannot be read."""
+    gp = list(d.get("grade_path") or [])
+    tail = gp[_base_starts(gp):]
     limits = d.get("limits") or {}
-    if "step_at" in d:
-        out = []
-        for s in d["step_at"]:
-            if s == ON_RETURN or s == 0:
-                out.append(s)
-            elif s in limits and s in allp and allp[s].get("unit") == "s":
-                out.append(float(allp[s]["value"]))
-            else:
-                raise ValueError(f"step_at entry {s!r} must be 0, {ON_RETURN} or a limit of the rule whose unit is s")
-        if len(out) != len(later):
-            raise ValueError(f"step_at has {len(out)} entries for {len(later)} steps")
-    else:
-        times = [float(allp[k]["value"]) for k in limits if k in allp and allp[k].get("unit") == "s"]
-        if not later:
-            return []
-        if len(times) > len(later):
-            raise ValueError(f"{len(times)} time limits for {len(later)} steps: write step_at")
-        out = [0] * (len(later) - len(times)) + times
-    nums = [x for x in out if x != ON_RETURN]
-    if nums != sorted(nums):
-        raise ValueError(f"step ages {out} are not in rising order")
+    if d.get("path_kind") == "range":
+        if "step_at" in d:
+            raise ValueError("a rule with path_kind range has no step_at (its inputs give the grade)")
+        return []
+    if "step_at" not in d:
+        if tail:
+            raise ValueError("step_at missing: a rule with a step says when each step is taken (0, a limit, "
+                             f"{ON_RETURN}, {ON_CONDITION}, {AT_MAX_DWELL}; or path_kind range)")
+        return []
+    sa = list(d["step_at"])
+    if len(sa) != len(tail):
+        raise ValueError(f"step_at has {len(sa)} entries for {len(tail)} grades after the start")
+    out = []
+    for s in sa:
+        if s == START:
+            if out:
+                raise ValueError(f"step_at: {START} comes before every step")
+        elif s in STEP_WORDS or _is_zero(s):
+            out.append(s)
+        elif isinstance(s, str) and s in limits and s in allp and allp[s].get("unit") == "s":
+            out.append(float(allp[s]["value"]))
+        else:
+            raise ValueError(f"step_at entry {s!r} must be 0, {START}, {', '.join(STEP_WORDS)} or a limit of the rule whose unit is s")
+    if ON_CONDITION in out and not d.get("condition"):
+        raise ValueError(f"step_at uses {ON_CONDITION} but the rule names no condition")
+    nums = [x for x in out if _num(x)]
+    words = [x for x in out if not _num(x)]
+    if nums != sorted(nums) or len(set(nums)) != len(nums) or len(set(words)) != len(words):
+        raise ValueError(f"step ages {out} must rise strictly: two steps at one age leave a grade that is never held")
     return out
 
 
 def step_params(d, allp):
     """Names of the limits of a dropout rule that are step ages (what fuse.GradeTrack reads through step_ages)."""
     limits = d.get("limits") or {}
-    if "step_at" in d:
-        return [s for s in d["step_at"] if s in limits]
-    _, later = path_steps(d.get("grade_path"))
-    return [k for k in limits if k in allp and allp[k].get("unit") == "s"] if later else []
+    return [s for s in d.get("step_at") or [] if isinstance(s, str) and s in limits]
 
 
 def machine_params(core, fields):
@@ -332,13 +407,39 @@ def machine_params(core, fields):
     return out & set(allp)
 
 
-def _check_dropout(where, d, core, allp, rank, problems):
+def _check_dropout(where, d, core, allp, rank, problems, rec=None):
     for k in set(d) - DROPOUT_KEYS:
         problems.append(f"{where}: unknown key {k!r} (a `when` text with a comma must be quoted)")
+    ages = []
     try:
-        step_ages(d, allp)
+        ages = step_ages(d, allp)
     except ValueError as e:
         problems.append(f"{where}: {e}")
+    if d.get("path_kind") not in (None, "range"):
+        problems.append(f"{where}: path_kind {d.get('path_kind')!r} must be range (or left out)")
+    nv = d.get("next_value")
+    if nv is not None:
+        if not isinstance(nv, dict) or set(nv) - NEXT_KEYS or "value" not in nv or nv.get("at") not in NEXT_AT:
+            problems.append(f"{where}: next_value must be {{value, at: {' | '.join(NEXT_AT)}, grade, note}} - the value is a value of the field, the text goes to note")
+        else:
+            if nv.get("grade", "inferred") not in ("inferred", "carried"):
+                problems.append(f"{where}: next_value grade {nv.get('grade')!r} must be inferred or carried (a value a rule gives is never observed)")
+            if nv["at"] == "last_step" and not ages:
+                problems.append(f"{where}: next_value at last_step on a rule without a step")
+            if nv["at"] == "condition" and not d.get("condition"):
+                problems.append(f"{where}: next_value at condition but the rule names no condition")
+            if rec is not None:
+                dom = domain_values(rec)
+                vals = list(nv["value"].keys()) + list(nv["value"].values()) if isinstance(nv["value"], dict) else [nv["value"]]
+                for v in vals:
+                    if dom is not None and str(v) not in dom:
+                        problems.append(f"{where}: next_value {v!r} is not a value of the field ({sorted(dom)})")
+                    elif dom is None and v != rec.get("none_value"):
+                        problems.append(f"{where}: next_value {v!r} must be the none_value of the field ({rec.get('none_value')!r}); the field has no closed list of values")
+            else:
+                problems.append(f"{where}: next_value belongs on a field rule, not on a profile")
+    if d.get("condition") and ON_CONDITION not in ages and not (isinstance(nv, dict) and nv.get("at") == "condition"):
+        problems.append(f"{where}: condition is named but no step and no next_value waits on it")
     ladder, rules = core["grades"]["ladder"], set(core["rules"])
     for k in ("when", "rule", "grade_path", "on_return", "evidence"):
         if d.get(k) in (None, "", []):
@@ -415,6 +516,8 @@ def _validate_core(core, allp, problems):
         for k in PARAM_KEYS:
             if p.get(k) in (None, ""):
                 problems.append(f"param {name} ({p['_where']}): missing {k}")
+        for k in sorted(set(map(str, p)) - PARAM_ALLOWED - {"_where"}):
+            problems.append(f"param {name} ({p['_where']}): unknown key {k[:40]!r} (a text with a comma must be quoted)")
         if p.get("evidence") and not evidence_ok(p["evidence"], core):
             problems.append(f"param {name}: evidence must start with a tag of conventions.evidence_tags")
         if p.get("mirrors"):
@@ -549,6 +652,12 @@ def _validate_core(core, allp, problems):
         if "." in k and k.split(".")[0] in INVENTORY_TABLES and k.split(".", 1)[1] not in schema.get(k.split(".")[0], []):
             problems.append(f"out_of_scope: {k} is not a column of schema/tables")
     reqs = inv.get("requirements") or {}
+    pack_wide = inv.get("pack_wide") or {}
+    for rid in PACK_WIDE_SR:
+        if not pack_wide.get(rid):
+            problems.append(f"inventory.pack_wide: {rid} is missing (a Shall row about every field: say what meets it)")
+        if rid not in lslib_expand(core["requirement"]["requirements"]):
+            problems.append(f"requirement.requirements: {rid} is not listed")
     for n in range(1, 21):
         rid = f"R-SR-{n:02d}"
         if rid not in reqs:
@@ -598,7 +707,10 @@ def validate(core=None, fields=None, require_all=True):
     schema = {t: set(c) for t, c in _schema_columns().items()}
     proposed = _proposed_columns()
     inv = core.get("inventory") or {}
-    inv_ids = invariant_ids()
+    inv_ids = invariant_ids(core)
+    inv_map = invariant_map(core)
+    twin = {v: k for k, v in inv_map.items()}
+    consumers_ok = consumer_names(core, fields)
 
     try:
         allp = params(core, fields)
@@ -629,6 +741,9 @@ def validate(core=None, fields=None, require_all=True):
             problems.append(f"{key}: stored {rec.get('stored')!r} not in {sorted(STORED)}")
         if not rec.get("consumers"):
             problems.append(f"{key}: consumers is empty")
+        for c in rec.get("consumers") or []:
+            if c not in consumers_ok:
+                problems.append(f"{key}: consumer {c!r} is not a field, a view surface or a downstream user of conventions.consumer_names")
         for c in rec.get("freshness_needed_s") or {}:
             if c not in (rec.get("consumers") or []):
                 problems.append(f"{key}: freshness_needed_s names {c!r}, which is not a consumer of the field")
@@ -674,9 +789,17 @@ def validate(core=None, fields=None, require_all=True):
         for rid, fs in (inv.get("requirements") or {}).items():
             if key in (fs or []) and rid not in cited:
                 problems.append(f"{key}: requirements lacks {rid} (core.yaml inventory.requirements gives it to this field)")
+        named = {}
         for inv_id in rec.get("invariants") or []:
             if inv_id not in inv_ids:
-                problems.append(f"{key}: invariant {inv_id!r} is not an id of config/invariants.yaml or of the state-machine integrity rules")
+                problems.append(f"{key}: invariant {inv_id!r} is not an id of config/invariants.yaml, of the state-machine integrity rules or of invariant_id_map")
+                continue
+            if inv_id in twin:
+                problems.append(f"{key}: invariant {inv_id} is {twin[inv_id]} in the live requirements; cite that id (invariant_id_map)")
+            chk = inv_map.get(inv_id, inv_id)
+            if chk in named:
+                problems.append(f"{key}: invariants name one check twice ({named[chk]} and {inv_id})")
+            named[chk] = inv_id
         # sources
         for s in rec.get("sources") or []:
             if s.get("sensor") not in sensors:
@@ -715,7 +838,7 @@ def validate(core=None, fields=None, require_all=True):
         if not rec.get("dropout"):
             problems.append(f"{key}: no dropout rule")
         for d in rec.get("dropout") or []:
-            _check_dropout(f"{key}: dropout '{d.get('when')}'", d, core, allp, rank, problems)
+            _check_dropout(f"{key}: dropout '{d.get('when')}'", d, core, allp, rank, problems, rec=rec)
         # conflict
         for c in rec.get("conflict") or []:
             _check_conflict(key, c, sensors, logs, problems)
@@ -728,9 +851,23 @@ def validate(core=None, fields=None, require_all=True):
                 problems.append(f"{key}: inline max_dwell needs value, unit, rule, why, evidence")
             elif not evidence_ok(md["evidence"], core):
                 problems.append(f"{key}: max_dwell evidence must start with a tag of conventions.evidence_tags")
+        dom = domain_values(rec)
         for val, entry in (rec.get("max_dwell_by_value") or {}).items():
             if entry not in core["max_dwell"]:
                 problems.append(f"{key}: max_dwell_by_value {val} -> {entry!r} is not in core.yaml max_dwell")
+            if dom is not None and str(val) not in dom:
+                problems.append(f"{key}: max_dwell_by_value names {val!r}, which is not a value of the field")
+            if val in NONE_VALUES or val == rec.get("none_value"):
+                problems.append(f"{key}: max_dwell_by_value binds {val!r}: a field that holds nothing has no value that can outlast a bound")
+        if md is not None and (dom is not None or rec.get("type") in ENUM_TYPES):
+            problems.append(f"{key}: max_dwell on a field with a closed list of values binds every value; write max_dwell_by_value "
+                            "for the values the rule bounds")
+        if md is not None and rec.get("max_dwell_by_value"):
+            problems.append(f"{key}: both max_dwell and max_dwell_by_value are written; keep one")
+        if not (md is not None or rec.get("max_dwell_by_value")):
+            for d in rec.get("dropout") or []:
+                if AT_MAX_DWELL in (d.get("step_at") or []):
+                    problems.append(f"{key}: dropout '{d.get('when')}': step_at max_dwell on a field with no max-dwell bound")
         for inp in rec.get("computed_from") or []:
             if inp not in index:
                 problems.append(f"{key}: computed_from {inp!r} is not a field")

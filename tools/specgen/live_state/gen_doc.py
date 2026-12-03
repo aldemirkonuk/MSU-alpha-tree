@@ -131,6 +131,7 @@ def five_numbers(m, h):
     wh = {r["withheld_s"]: r["last_status"]["within_1s"] for r in m["clock_carry_on_withheld_readings"]}
     lag = m["score"]["made_fg_lag_vs_pbp_clock_s"]
     foul = m["bug_fields"]["team_foul_lag_vs_pbp_clock_s"]
+    lag_all, foul_all = m["score"]["made_fg_lag_all_tested"], m["bug_fields"]["team_foul_lag_all_tested"]
     rows = [
         [f"**{pct(c['availability_in_period']['pooled'], 0)}**", "of in-period seconds show a readable game clock",
          f"Median game {pct(c['availability_in_period']['median'], 0)}, worst {pct(c['availability_in_period']['min'], 0)}, best "
@@ -141,21 +142,29 @@ def five_numbers(m, h):
          + f". The spec calls the value inferred for {pv('clock_inferred_max_s')}, carried up to {pv('clock_carried_max_s')}, then unknown."],
         [f"**{pv('make_to_bug_p50_s')}** and **{num(lag['p50'])} s**", "a made basket reaches the scorebug",
          f"{pv('make_to_bug_p50_s')} median from the ball through the net (frame precision, n = 10, largest {pv('make_to_bug_p95_s')}). Against the play-by-play "
-         f"clock second: median {num(lag['p50'])} s, p95 {num(lag['p95'])} s, p99 {num(lag['p99'])} s (n = {num(lag['n'])}). Two different windows: "
-         f"{pv('make_confirm_window_s')} (K02) and {pv('pbp_to_bug_window_s')}."],
-        [f"**{num(foul['p50'])} s** and **{num(foul['p95'])} s**", "median and p95 from a foul to the team-foul count on the bug",
-         f"n = {num(foul['n'])}; {foul['not_seen_within_45_s']} of {foul['tested']} not seen within 45 s. Shown as a number in "
-         f"{m['bug_fields']['games_with_text_foul_counts']} of {m['games']} broadcasts. Far slower than the score, so it has its own window ({pv('foul_to_bug_window_s')}, OQ-LS-4)."],
+         f"clock second: median {num(lag['p50'])} s, p95 {num(lag['p95'])} s, p99 {num(lag['p99'])} s among the {num(lag['n'])} makes the bug showed within 15 s "
+         f"({lag['not_seen_within_15_s']} of {num(lag['tested'])} were not). Two different windows: {pv('make_confirm_window_s')} (K02) and {pv('pbp_to_bug_window_s')}; "
+         f"{pct(lag_all['share_within_s'][str(int(PARAMS['pbp_to_bug_window_s']['value']))])} of all tested makes are on the bug inside the second one."],
+        [f"**{num(foul_all['p50'])} s** and **{num(foul_all['p90'])} s**", "median and p90 from a foul to the team-foul count on the bug, over all tested fouls",
+         f"n = {num(foul_all['tested'])}, searched for {foul_all['search_s']} s; the p95 is {num(foul_all['p95'])} s. Among the {num(foul['n'])} fouls seen within 45 s the p95 is {num(foul['p95'])} s. "
+         f"{pct(foul_all['share_within_s'][str(int(PARAMS['foul_to_bug_window_s']['value']))])} of all tested fouls are on the bug inside the window ({pv('foul_to_bug_window_s')}), so about one foul in ten closes it unconfirmed. "
+         f"Shown as a number in {m['bug_fields']['games_with_text_foul_counts']} of {m['games']} broadcasts."],
     ]
     if h:
         s = h["summary"][NO_CUE]
         ok = all(v["pass"] for v in h["verdicts"].values())
         viol = sum(len(v) for v in h["verdicts"]["ACC-LS-H2"]["violations"].values())
         ret = s["returns"]
-        rows.append([f"**{pct(s['clock_by_grade']['inferred']['within_tolerance'])}**", "of the clock values the spec calls inferred are within 1 s in the real-data replay",
-                     f"Worst game {pct(s['inferred_clock_per_game']['min'])}; the promise is {pct(PARAMS['clock_inferred_promise']['value'], 0)}. "
-                     f"{viol} impossible values; {num(ret['miss_beyond_tolerance'])} misses at {num(ret['n'])} bug returns, {ret['miss_log_mismatch']} without a log row. "
-                     f"The same test cut the shot clock to {pv('shot_clock_inferred_max_s')} of trust. All checks {'pass' if ok else 'DO NOT pass'}."])
+        a3 = h["late_game"]["inferred"]["all"]["3"]
+        fr = h["summary"].get("real_raw", {}).get("full_read")
+        rows.append([f"**{pct(a3['within_tolerance'])}**", "of the clock values the spec calls inferred are within 1 s at 3 s, the edge of the horizon (real-data replay)",
+                     f"95 % interval {pct(a3['ci95'][0])} to {pct(a3['ci95'][1])} (n = {num(a3['n'])}, resampling games); the promise is {pct(PARAMS['clock_inferred_promise']['value'], 0)}. "
+                     f"Pooled over ages 1 to 3 it is {pct(s['clock_by_grade']['inferred']['within_tolerance'])}, worst game {pct(s['inferred_clock_per_game']['min'])}; age 1 cannot miss. "
+                     f"In the last minute of a period the claim ends after {pv('clock_inferred_max_last_minute_s')}. "
+                     f"{viol} impossible values; {num(ret['miss_beyond_tolerance'])} misses at {num(ret['n'])} bug returns, {ret['miss_without_log_row']} without a log row. "
+                     + (f"Shown every parsed read, with no hindsight filter, the fuser graded {fr['claim_wrong_observed'] + fr['raw_only_claim_wrong_observed']} wrong clocks observed in "
+                        f"{num(fr['scored_s'])} s that show a read ({num(fr['raw_only_s'])} of them show only a read the filter dropped). " if fr else "")
+                     + f"All checks {'pass' if ok else 'DO NOT pass'}."])
     return table(["Number", "What it is", "What it means for the spec"], rows)
 
 
@@ -284,10 +293,24 @@ def limits_text(lim):
 
 
 def path_text(d):
+    if d.get("path_kind") == "range":
+        return x("one of " + ", ".join(d["grade_path"]) + " (the worst grade of its inputs)")
     p = " > ".join(d["grade_path"])
     if d.get("step_at"):
         p += " (steps at " + ", ".join(str(s) for s in d["step_at"]) + ")"
+    if d.get("condition"):
+        p += f"; condition: {d['condition']}"
     return x(p)
+
+
+def next_text(d):
+    nv = d.get("next_value")
+    if not nv:
+        return ""
+    v = nv["value"]
+    what = ", ".join(f"{a} becomes {b}" for a, b in v.items()) if isinstance(v, dict) else ("off" if v is False else str(v))
+    when = {"start": "when the condition starts", "last_step": "at the last step", "condition": "when the condition holds"}[nv["at"]]
+    return x(f"; then {what} ({nv.get('grade', 'inferred')}, {when}): {nv.get('note', '')}".rstrip(": "))
 
 
 def src_text(sources):
@@ -418,8 +441,8 @@ def drop_cell(rec, full):
         lines.append(f"Rules of profile {code(rec['profile'])}.")
     for d in (own or []) + (rec.get("dropout_extra") or []):
         lim = limits_text(d["limits"])
-        nxt = f"; then {x(d['next_value'])}" if d.get("next_value") else ""
-        lines.append(f"- {x(d['when'])}: {path_text(d)}" + (f" ({lim})" if lim else "") + f"; {code(d['rule'])}; back {code(d['on_return'])}{nxt} [{tag(d['evidence'])}]")
+        note = f" Note: {x(d['note'])}" if d.get("note") else ""
+        lines.append(f"- {x(d['when'])}: {path_text(d)}" + (f" ({lim})" if lim else "") + f"; {code(d['rule'])}; back {code(d['on_return'])}{next_text(d)}{note} [{tag(d['evidence'])}]")
     md = rec.get("max_dwell")
     if isinstance(md, str):
         lines.append("Max dwell: " + dwell_text(md))
@@ -450,7 +473,7 @@ def out_of_scope():
     b = table(["Field added to the 19 Oct page", "Where it comes from"], [[code(k), x(v)] for k, v in inv["added_by_this_pack"].items()])
     n_cols = len({c for cols in inv["columns"].values() for c in cols})
     return (f"The audit behind ACC-LS-2 is kept in `core.yaml` (`inventory`) and run by the lint: the 32 state-machine dimensions, {n_cols} columns of "
-            f"`state_frame` and `state_second`, the rows R-SR-01..20 and every row of the 19 Oct page map to a field or to the table below.\n\n{a}\n\n{b}")
+            f"`state_frame` and `state_second`, the rows R-SR-01..23 and every row of the 19 Oct page map to a field or to the table below.\n\n{a}\n\n{b}")
 
 
 # --------------------------------------------------------------------------------------------------- reconciliation
@@ -472,6 +495,10 @@ def reconciliation():
 def cfg_note(c):
     if c["mode"] == "slot":
         return f"only the shot-clock slot hidden; reset cue at {num(c['reset'])}"
+    if c["mode"] == "nohide":
+        return "nothing hidden on purpose; " + ("every parsed clock read, kept or not" if c.get("raw") else "the kept readings (real hidden stretches score the returns)")
+    if c.get("raw"):
+        return "bug hidden; every parsed clock read, kept or not; no cue, no feed"
     if c["feed"] is not None:
         return f"bug hidden; score rows of made field goals arrive {num(c['feed'])} s late"
     if not (c["stop"] or c["start"] or c["reset"]):
@@ -488,7 +515,7 @@ def replay(h):
         return "_The replay has not been run yet (`python tools/specgen/live_state/harness.py`; it needs the private recordings)._"
     s, v = h["summary"], h["verdicts"]
     none = s[NO_CUE]
-    cues = [c["name"] for c in h["configs"] if c["mode"] == "bug" and c["feed"] is None]
+    cues = [c["name"] for c in h["configs"] if c["mode"] == "bug" and c["feed"] is None and not c.get("raw")]
     feeds = [c["name"] for c in h["configs"] if c["feed"] is not None]
     hidden = none["counts"]["hidden_s"]
     stale = stale_limits(h)
@@ -501,16 +528,27 @@ def replay(h):
     out.append(table(["Configuration", "What it is"], [[code(c["name"]), cfg_note(c)] for c in h["configs"]]))
     h1, h3 = v["ACC-LS-H1"]["game_clock_inferred"], v["ACC-LS-H3"]["returns"][NO_CUE]
     sc = v["shot_clock_inferred"]["by_config"]
+    H1, lg = v["ACC-LS-H1"], h["late_game"]
+    other_low = sum(len(r["ages_below_promise"]) + (r["pooled"] < H1["other_fields_promise"]) for f in H1["other_fields_inferred"].values() for r in f.values())
+    h5 = v["ACC-LS-H5"]["runs"]
 
     def verdict(k):
         return "pass" if v[k]["pass"] else "**FAIL**"
     out.append("**Verdicts.**\n\n" + table(["Check", "Result", "Numbers"], [
         ["ACC-LS-H1", verdict("ACC-LS-H1"), f"inferred game-clock seconds within {pv('clock_tolerance_s')}: " + ", ".join(f"{pct(h1[c]['pooled'])} ({code(c)})" for c in cues if c in h1)
-         + f"; ages below the promise of {pct(v['ACC-LS-H1']['promise'], 0)}: {sum(len(r['ages_below_promise']) for r in h1.values())}"],
+         + f"; ages below the promise of {pct(v['ACC-LS-H1']['promise'], 0)}: {sum(len(r['ages_below_promise']) for r in h1.values())}; "
+         f"late-game cells below it: {sum(len(r) for r in H1['late_game_ages_below_promise'].values())}; real-return ages below it: {len(H1['real_return_ages_below_promise'])}; "
+         f"other fields ({len(H1['other_fields_inferred'])}) below {pct(H1['other_fields_promise'], 0)}: {other_low}"],
         ["ACC-LS-H2", verdict("ACC-LS-H2"), f"{sum(len(r) for r in v['ACC-LS-H2']['violations'].values())} impossible values in {len(v['ACC-LS-H2']['violations'])} configurations"],
-        ["ACC-LS-H3", verdict("ACC-LS-H3"), f"{num(h3['n'])} bug returns; second reading observed and equal in {num(h3['second_reading_observed_and_equal'])} of {num(h3['second_reading'])}; "
-         f"{num(h3['miss_beyond_tolerance'])} misses beyond the tolerance, {h3['miss_log_mismatch']} without a log row"],
-        ["ACC-LS-H4", verdict("ACC-LS-H4"), f"ages where the spec rule is below plain last-status: {sum(len(r) for r in v['ACC-LS-H4']['ages_where_spec_is_below_last_status'].values())}"],
+        ["ACC-LS-H3", verdict("ACC-LS-H3"), f"{num(h3['n'])} bug returns; second reading observed and equal in {num(h3['second_reading_observed_and_equal'])} of {num(h3['second_reading'])}, "
+         f"equal on an unconfirmed clock in {num(h3.get('second_reading_unconfirmed_and_equal', 0))}; "
+         f"{num(h3['miss_beyond_tolerance'])} misses beyond the tolerance, {h3['miss_without_log_row']} without a log row"],
+        ["ACC-LS-H4", verdict("ACC-LS-H4"), f"ages where the spec rule is more than {pct(v['ACC-LS-H4']['margin'])} below plain last-status on every reading shown: "
+         f"{sum(len(r) for r in v['ACC-LS-H4']['ages_where_spec_is_below_last_status_by_more_than_the_margin'].values())}. With no cue this tests only what refusing readings costs"],
+        ["ACC-LS-H5", verdict("ACC-LS-H5") if v["ACC-LS-H5"]["pass"] is not None else "not run",
+         "; ".join(f"{code(n)}: {r['claim_wrong_observed'] + r['raw_only_claim_wrong_observed']} observed and wrong, {r['claim_wrong_inferred'] + r['raw_only_claim_wrong_inferred']} inferred and wrong "
+                   f"in {num(r['scored_s'])} s that show a read; longest stretch with another value held {r['longest_stretch_without_the_right_value_s']} s, without a right claim "
+                   f"{r['longest_stretch_without_a_right_claim_s']} s" for n, r in h5.items())],
         ["shot clock (ACC-LS-H1)", verdict("shot_clock_inferred"), "inferred shot-clock seconds within 1 s: " + ", ".join(f"{pct(sc[c]['pooled'])} ({code(c)})" for c in sc if c in cues or c.startswith("slot"))],
     ]))
     ages = [a for a in AGES if a in none["clock_by_age"]]
@@ -527,6 +565,71 @@ def replay(h):
                + table(["Run", "Inferred seconds", "Within 1 s", "At 1 s", "At 2 s", "At 3 s", "Worst game", "Carried: within 1 s", "Graded unknown (s)"], hon)
                + f"\n\nThe guaranteed interval held the true clock in {pct(none['clock_interval_holds_truth'], 2)} of hidden seconds. The running flag graded inferred was right in "
                f"{pct(none['running_flag_inferred_right']['share'])} with no cue.")
+    seg_name = {"all": "whole game", "h2_last_60": "second half, last 1:00", "h2_last_60_running": "second half, last 1:00, clock running at the last reading",
+                "h2_last_120": "second half, last 2:00", "h1_last_60": "first half, last 1:00", "overtime": "overtime", "rest": "rest of the game"}
+
+    def ci(r):
+        return f"{pct(r['ci95'][0])} to {pct(r['ci95'][1])}" if r.get("ci95") else "-"
+    out.append(f"**Late in the game** (no cue, {lg['seeds']} seeds; 95 % intervals from resampling whole games). Inferred seconds by where they fall. A cell under "
+               f"{H1['min_n_per_age']} seconds is shown, not held to the promise. Overtime rests on two games.\n\n"
+               + table(["Segment", "Age (s)", "Inferred seconds", "Within 1 s", "95 % interval", "Games below the promise"],
+                       [[seg_name[g], b, num(r["n"]), pct(r["within_tolerance"]), ci(r), f"{r['games_below_promise']} of {r['games']}"]
+                        for g in seg_name for b, r in sorted(lg["inferred"].get(g, {}).items())])
+               + "\n\nThe estimate itself, whatever its grade (why the claim is shorter once the clock shows tenths):\n\n"
+               + table(["Segment", "1 s", "2 s", "3 s", "4 s", "5 s"],
+                       [[seg_name[g]] + [pct(lg["estimate"][g][b]["within_tolerance"]) if b in lg["estimate"][g] else "-" for b in ("1", "2", "3", "4", "5")]
+                        for g in seg_name if g in lg["estimate"] and g != "all"]))
+    rr = h.get("real_returns") or {}
+    if rr.get("inferred"):
+        out.append("**Real hidden stretches** (run `real_kept`: nothing hidden on purpose; the held clock against the first reading after each real stretch). "
+                   "Inside the horizon real stretches are harder than the ones made on purpose: short real gaps fall on a running clock more often.\n\n"
+                   + table(["Grade held", "Age (s)", "Returns", "Within 1 s", "95 % interval"],
+                           [[g, b, num(r["n"]), pct(r["within_tolerance"]), ci(r)] for g in ("inferred", "carried") for b, r in rr.get(g, {}).items() if b in ("1", "2", "3", "4", "5")]))
+    orows = [[code(f), code(n), num(r["n"]), pct(r["pooled"]), ", ".join(r["ages_below_promise"]) or "none"]
+             for f, runs_ in H1["other_fields_inferred"].items() for n, r in runs_.items() if n in cues[:3]]
+    out.append(f"**Other fields graded inferred** (held to `inferred_promise`, {pct(H1['other_fields_promise'], 0)}; team fouls and timeouts are inferred only where a whistle stand-in runs). "
+               "Fields that need pixels are not scored by the replay: their inferred grades are not proven here.\n\n"
+               + table(["Field", "Run", "Inferred seconds", "Right", "Ages below the promise"], orows))
+    rs = h.get("raw_stream")
+    if rs and h5:
+        kinds = (("fast", "fall faster than time, held inferred"), ("jump", "another clock, held carried"), ("back", "the old track back, held carried"))
+        out.append(f"**The full read stream.** The kept readings are chosen with hindsight; a live reader also gets the reads that filter dropped ({num(rs['dropped_reads_in_span'])} of "
+                   f"{num(rs['parsed_reads'])} parsed reads, in {num(rs['runs_of_dropped_reads'])} runs; {num(rs['runs_further_than_clock_correction_max_s'])} runs sit further than "
+                   f"{pv('clock_correction_max_s')} from the kept track and {pct(rs['far_runs_share_shorter_than_clock_relock_after_s'])} of those last under {pv('clock_relock_after_s')}). "
+                   "The fuser is shown all of them and scored at every second that shows a read: against the kept reading where one is on screen, and against the kept readings before and after "
+                   "where only a dropped read is on screen. Those are the seconds a misread that persists is taken in.\n\n"
+                   + table(["Run", "Seconds with a kept reading", "Observed and wrong", "Inferred and wrong", "No claim while readable", "Longest stretch with another value held (s)",
+                            "Longest stretch without a right claim (s)", "Readings refused"],
+                           [[code(n), num(r["kept_s"]), r["claim_wrong_observed"], r["claim_wrong_inferred"], num(r["no_claim_while_readable"]),
+                             r["longest_stretch_without_the_right_value_s"], r["longest_stretch_without_a_right_claim_s"], num(s[n]["counts"]["rejected_reads"])] for n, r in h5.items()])
+                   + "\n\n"
+                   + table(["Run", "Seconds with only a dropped read", "Observed and wrong", "Inferred and wrong", "No claim", "Ran on, then put back (observed, inferred)",
+                            "Steps up without a log row", "Wrong claims of all scored seconds"],
+                           [[code(n), num(r["raw_only_s"]), r["raw_only_claim_wrong_observed"], r["raw_only_claim_wrong_inferred"], num(r["raw_only_no_claim"]),
+                             f"{r['raw_only_ran_on_observed']}, {r['raw_only_ran_on_inferred']}", f"{r['raw_only_steps_up_without_log_row']} of {r['raw_only_steps_up']}",
+                             f"{r['claims_wrong']} of {num(r['scored_s'])} ({pct(r['claim_wrong_share'], 3)})"] for n, r in h5.items() if r["raw_only_s"]])
+                   + f"\n\nRan on, then put back: the read on screen ticked on below the next kept reading and the clock then stepped up by at most {pv('clock_correction_max_s')}. "
+                   "A clock that ran on after a whistle and was put back looks like this, and so does a misread close to the track; the kept readings cannot tell them apart, so these seconds "
+                   "are counted apart and each step up must have its row.\n\n"
+                   f"**A clock taken against the held track is unconfirmed.** A fall faster than time (at most {pv('clock_correction_max_s')}) is held inferred, another clock that stood for "
+                   f"{pv('clock_relock_after_s')} is held carried, both with no guaranteed interval, until it has been read for {pv('clock_relock_confirm_after_s')} with no reading of the old "
+                   "track in between, a scorebook row backs it, or a review answer sets the clock. Readings that fit the old track again withdraw the step. "
+                   "The table is the evidence of the two grades and of the limit.\n\n"
+                   + table(["Run", "Step", "Taken", "Withdrawn", "Confirmed by standing", "Longest read time of a withdrawn step (s)", "Scored seconds held", "Right value"],
+                           [[code(n), label, st.get("taken", "-") if k != "back" else "-", st.get("withdrawn", 0), st.get("confirmed_by_standing", 0),
+                             st.get("longest_read_time_of_a_withdrawn_step_s", 0) if k != "back" else "-", num(st.get("seconds_held", 0)), pct(st.get("share_right"))]
+                            for n in h5 for k, label in kinds for st in [s[n]["unconfirmed_steps"].get(k)] if st]))
+        ev = lslib.REPO / "results" / "live_state_test" / "full_read_earlier.json"
+        if ev.exists():
+            e, now = json.loads(ev.read_text()), h5["real_raw"]
+            out.append("**Earlier versions on the same seconds** (run `real_raw`, scored the same way). Scored only where a kept reading is on screen every version shows 0 seconds observed and "
+                       "wrong; the defect sat at the seconds with only a dropped read.\n\n"
+                       + table(["Version", "Kept reading: observed and wrong", "Dropped read only: observed and wrong", "Dropped read only: inferred and wrong",
+                                "Longest stretch with another value held (s)"],
+                               [[x(name), r["claim_wrong_observed"], r["raw_only_claim_wrong_observed"], r["raw_only_claim_wrong_inferred"], num(r["longest_stretch_without_the_right_value_s"])]
+                                for name, r in list(e["real_raw"].items()) + [(f"{h['pack_version']} now", now)]])
+                       + "\n\n" + x(e["note"]))
+        out.append("The replay has no stand-in for the replay detector or the break detector, so the freeze rules are proven by the synthetic rule tests only.")
     srows = []
     for c in [NO_CUE] + feeds:
         t = s[c]["by_grade"]["score_total"]["carried"]
@@ -535,7 +638,7 @@ def replay(h):
     out.append("**Score total while the bug is hidden and nothing watches the rim** (always carried: no claim).\n\n"
                + table(["Run", "Carried seconds", "Equal to the hidden bug reading", "Equal now or within the confirm window"], srows))
     sh = [a for a in ("1", "2", "3", "4", "5", "6-10")]
-    runs = [c["name"] for c in h["configs"] if c["feed"] is None]
+    runs = [c["name"] for c in h["configs"] if c["feed"] is None and c["mode"] != "nohide" and not c.get("raw")]
     out.append("**Shot clock: share within 1 s, by seconds since its last reading.** Only the first second is called inferred.\n\n"
                + table(["Run"] + [f"{a} s" for a in sh], [[code(c)] + [pct(s[c]["by_age"]["shot_clock_s"][a]["equal"]) if a in s[c]["by_age"]["shot_clock_s"] else "-" for a in sh] for c in runs]))
     orow = []

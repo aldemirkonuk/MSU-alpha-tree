@@ -11,9 +11,8 @@
 # Checked by: python tools/specgen/live_state/lslib.py --check config/live_state/fields_scoreboard.yaml
 # Twin fields (home / away) share their blocks through YAML anchors: the home record defines &name, the away
 # record reuses *name. Merge keys (<<) are not used; the strict loader refuses them.
-# Shot-clock limits rest on a side run of 11 Nov 2026 (withheld shot-clock readings of the same 33 broadcasts as
-# results/live_state_test/measured_sensors.json; aggregates in the notes of shot_clock_s). The run is to be folded
-# into tools/specgen/live_state/measure_real.py so that the lint can re-check the numbers.
+# Shot-clock limits rest on tools/specgen/live_state/measure_real.py (shot_clock.withheld and shot_clock.slot_gaps of
+# results/live_state_test/measured_sensors.json) and on the replay harness; the lint and the tests re-check the numbers.
 fields:
   period:
     id: LS-TIME-01
@@ -41,10 +40,10 @@ fields:
       confirmed: {by: scorebug_ocr, p50_s: 1.1, p95_s: 2.1}
       evidence: 'assumed: provisional = the toss or the throw-in seen by CV (cv_make_confirm_s and cv_event_delay_p95_s stand in for every CV event). Confirmed = the first tick of the game clock below the period length: the bug shows whole seconds above 60 s, so the tick can come up to 1 s after the start, plus frame_to_state_s. The label itself changes during the intermission, before the event, so it cannot time the start. Replaced by the clock-start delay that R-SR-17 stores for every start.'
     dropout:
-      - {when: scorebug hidden, rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed, inferred, carried], limits: {}, on_return: SNAP_AND_LOG,
+      - {when: scorebug hidden, rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed, inferred, carried], limits: {}, step_at: [0, on_condition], condition: 'the lower bound of the game-clock interval has reached 0', on_return: SNAP_AND_LOG,
          evidence: 'rule: 5-7 and 5-6.1 - a period ends only when time expires, and the next one starts no sooner than the intermission (60 s before an extra period, 900 s at half time). While the lower bound of the game-clock interval (see game_clock_s) is above 0 the period cannot have changed, so the value is held as inferred at any age. Once the bound reaches 0 it is carried until the bug or a period start is seen.'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 - a bug inside a replay shows a past state; it is stored raw and never used'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE,
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 - a bug inside a replay shows a past state; it is stored raw and never used'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE,
          evidence: 'rule: 5-6.1 - one break can hide at most one period start (a period is at least 300 s of game clock). On return the label and the clock are re-read. A label one higher than the held value with the clock already below the period length means the start was not seen: the T01 instant is then inferred as no earlier than the first reading minus (period length - clock read) and logged. A label that moved by more than one is quarantined.'}
       - {when: feed stale, rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed], limits: {}, on_return: LATE_CORRECTION, evidence: 'definition: the bug label and the clock carry the period without the feed'}
     conflict:
@@ -58,7 +57,9 @@ fields:
       at half time; no play-by-play is needed. pbp_only: the period of the rows. Availability, measured on the two
       tournament broadcasts at one frame per 60 s: the period label was readable in 81.4 % of samples
       (results/w3_intake/README.md). The state machine names T21 in the summary line of this dimension, but only T01
-      carries period in its changes list (the authoritative one); this record follows the changes list.
+      carries period in its changes list (the authoritative one); this record follows the changes list. A label read
+      with a clock that is an unconfirmed step is graded no better than that clock (game_clock_s,
+      clock_relock_confirm_after_s): a label that comes with another clock is carried, not observed.
   period_phase:
     id: LS-TIME-02
     group: time
@@ -88,13 +89,12 @@ fields:
       confirmed: {by: audio, p50_s: 0.2, p95_s: 0.6}
       evidence: 'assumed: provisional = the bug clock read at 0.0 (frame_to_state_s; how far the bug trails the arena clock is not measured, R-SY-14). Confirmed = the horn (audio_delay_p50_s and audio_delay_p95_s plus frame_to_state_s). Written for the period end; final is confirmed only by the "FINAL" label or the feed. Replaced by the horn-against-bug offset measured with OQ-LS-3.'
     dropout:
-      - {when: scorebug hidden, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {}, on_return: SNAP_AND_LOG,
+      - {when: scorebug hidden, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {}, step_at: [0, on_condition], condition: 'the lower bound of the game-clock interval has reached 0 and no horn was heard', on_return: SNAP_AND_LOG,
          evidence: 'rule: 5-7 - a period cannot end while time is left. While the lower bound of the game-clock interval is above 0 the phase period is held as inferred at any age; the horn is a second change detector while audio is present. Once the bound reaches 0 with no horn heard the value is carried until the bug returns.'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 - a buzzer-beater replay shows the horn again; the phase changes once, at the live horn'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried, unknown], limits: {max_dwell.pre_overtime: 60, max_dwell.halftime: 900}, step_at: [0, max_dwell.halftime], on_return: REACQUIRE,
-         evidence: 'rule: 5-6.1 - the break after a period end is the intermission itself: 60 s before an extra period, 900 s at half time (1,200 s in the NCAA tournament, max_dwell.halftime_tournament). Carried up to that bound in real time; past it the next period may have started unseen and the value is unknown until the bug or play is seen. A recording with shortened breaks has no real time across the cut: the bound is not applied and the return is a full re-acquire.'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 - a buzzer-beater replay shows the horn again; the phase changes once, at the live horn'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE,
+         evidence: 'rule: 5-6.1 - the break after a period end is the intermission itself. The book gives its length (60 s before an extra period, 900 s at half time, 1,200 s in the NCAA tournament), but no timer ends it here: the one full half time on our recordings ran 1,032 s from the last reading of the first half to the first of the second, and the tournament replay ran 1,284 s (config/state_machine.yaml T21). The value is carried through the break until the bug or play is seen; the book length is the earliest moment the next period can start, never the latest (OQ-LS-29).'}
       - {when: feed stale, rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed], limits: {}, on_return: LATE_CORRECTION, evidence: 'definition: the clock, the horn and the labels carry the phase without the feed; only the scorebook confirmation of final arrives late'}
-    max_dwell: halftime
     conflict:
       - {between: [scorebug_ocr, audio], tolerance: 1.0, value_winner: scorebug_ocr, timing_winner: audio, log_to: scoreboard_flags,
          note: 'The horn comes straight from the arena; the bug clock trails the arena clock by a lag that is not measured yet. A gap above 1 s between the bug at 0.0 and the horn is logged.'}
@@ -120,7 +120,7 @@ fields:
     dimension: game_clock
     lands_in: ['clock_map:game', state_frame.game_clock_s, state_second.game_clock_s, state_frame.clock_inferred]
     lands_in_proposed: [state_frame.game_clock_age_s, state_frame.game_clock_lo_s, state_frame.game_clock_hi_s]
-    requirements: [R-SR-01, R-SR-17, R-SY-01, R-SY-14, R-SY-15, R-IV-05, R-IV-06, R-IV-16]
+    requirements: [R-SR-01, R-SR-17, R-SY-01, R-SY-14, R-SY-15, R-IV-05, R-IV-06, R-IV-16, R-MD-08]
     profile: clock
     sources:
       - {sensor: scorebug_ocr, role: value, modes: [live, post_blind, post_anchored], resolution: '1 s; 0.1 s under 60 s. Read on every frame near a change and at >= 2 readings per second otherwise (R-SY-01)'}
@@ -137,13 +137,15 @@ fields:
       confirmed: {by: scorebug_ocr, p50_s: 0.1, p95_s: 0.3}
       evidence: 'assumed: one OCR read per frame near changes (one frame is 33 ms at 29.97 fps). How far the broadcast bug trails the arena clock is not measured; R-SY-14 asks for it per game.'
     dropout:
-      - {when: scorebug hidden, rule: DEAD_RECKON, grade_path: [observed, inferred, carried, unknown], limits: {clock_inferred_max_s: 3, clock_carried_max_s: 30}, on_return: SNAP_AND_LOG,
+      - {when: scorebug hidden, rule: DEAD_RECKON, grade_path: [observed, inferred, carried, unknown], limits: {clock_inferred_max_s: 3, clock_carried_max_s: 30}, step_at: [0, clock_inferred_max_s, clock_carried_max_s], on_return: SNAP_AND_LOG,
          evidence: 'measured: on withheld readings of 33 broadcasts the last-status estimate is within 1 s in 96.6 % after 2 s, 93.8 % after 3 s, 88.2 % after 5 s, 76.4 % after 10 s, 59.2 % after 20 s, 44.8 % after 30 s. In real hidden stretches the clock was stopped in 72-80 % of those lasting 6-20 s, so the same rule is within 1 s in 86-87 % of them.'}
-      - {when: scorebug hidden and a stop or start cue arrives, rule: CUE_RECKON, grade_path: [inferred, carried, unknown], limits: {clock_inferred_max_s: 3, clock_carried_max_s: 30}, on_return: SNAP_AND_LOG,
-         evidence: 'assumed: an unseen stop or start is the main error of blind reckoning (after 2 s without a reading the estimate is off by more than 1 s in 2.6 % of cases when the clock was running and in 4.6 % when it was stopped: measured_sensors.json clock_carry_on_withheld_readings). The gain of cues is swept in the replay harness (ACC-LS-H4): with stand-in stop, start and reset cues at recall 0.8 the estimate is within 1 s in 94.7 % at 4 s, 92.3 % at 6-10 s and 88.2 % at 11-20 s after the last reading, against 90.6 %, 81.7 % and 70.0 % with no cue (results/live_state_test/harness.json). A cue re-anchors the estimate and restarts the carried limit; the inferred limit stays tied to the last reading (a claim restarted at the cue fell below the promise in the replay). Measured once audio is (OQ-LS-3)'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 - a clock visible inside a replay is a past clock: stored raw, never used. The live clock is stopped during most replays (dead ball); when a replay runs over live play the held value keeps its interval'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'rule: 5-11.3 - the clock is stopped when a timeout is granted (media or charged); the pre-break value is exact until play resumes'}
-      - {when: period end reached while hidden, rule: MAX_DWELL, grade_path: [inferred, unknown], limits: {}, on_return: SNAP_AND_LOG, evidence: 'definition: a dead-reckoned clock is floored at 0; at 0 without an observed horn (T20) the value is unknown, never a negative or a new period'}
+      - {when: scorebug hidden and a stop or start cue arrives, rule: CUE_RECKON, grade_path: [inferred, carried, unknown], limits: {clock_inferred_max_s: 3, clock_carried_max_s: 30}, step_at: [clock_inferred_max_s, clock_carried_max_s], on_return: SNAP_AND_LOG,
+         evidence: 'assumed: an unseen stop or start is the main error of blind reckoning (after 2 s without a reading the estimate is off by more than 1 s in 2.6 % of cases when the clock was running and in 4.6 % when it was stopped: measured_sensors.json clock_carry_on_withheld_readings). The gain of cues is swept in the replay harness (ACC-LS-H4): with stand-in stop, start and reset cues at recall 0.8 the estimate is within 1 s in 96.7 % at 4 s, 94.3 % at 6-10 s and 90.3 % at 11-20 s after the last reading, against 90.6 %, 81.6 % and 69.9 % with no cue (results/live_state_test/harness.json). A cue re-anchors the estimate and restarts the carried limit; the inferred limit stays tied to the last reading (a claim restarted at the cue fell below the promise in the replay). Measured once audio is (OQ-LS-3)'}
+      - {when: scorebug hidden after a reading below one minute (the clock shows tenths), rule: DEAD_RECKON, grade_path: [observed, inferred, carried, unknown], limits: {clock_inferred_max_last_minute_s: 1, clock_carried_max_s: 30}, step_at: [0, clock_inferred_max_last_minute_s, clock_carried_max_s], on_return: SNAP_AND_LOG,
+         evidence: 'measured: results/live_state_test/harness.json late_game.estimate - in the last minute of the second half the reckoned clock is within 1 s in 99.4 % at 1 s, 92.4 % at 2 s and 88.8 % at 3 s after the last reading, and in 87.1 % and 80.3 % at 2 s and 3 s when the clock was running at that reading. The claim ends after clock_inferred_max_last_minute_s; the estimate, its guaranteed interval and the carried limit are the same as above one minute.'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 - a clock visible inside a replay is a past clock: stored raw, never used. The live clock is stopped during most replays (dead ball); when a replay runs over live play the held value keeps its interval'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'rule: 5-11.3 - the clock is stopped when a timeout is granted (media or charged); the pre-break value is exact until play resumes'}
+      - {when: period end reached while hidden, rule: MAX_DWELL, grade_path: [inferred, unknown], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'definition: a dead-reckoned clock is floored at 0; at 0 without an observed horn (T20) the value is unknown, never a negative or a new period'}
     conflict:
       - {between: [scorebug_ocr, pbp_final], tolerance: 1.0, value_winner: scorebug_ocr, timing_winner: scorebug_ocr, log_to: scoreboard_flags,
          note: 'The scorebook gives a whole second typed by the scorer (entry jitter 1.05 s); the bug is the direct display. A gap above 1 s is logged, never averaged.'}
@@ -154,6 +156,10 @@ fields:
     freshness_needed_s: {win_probability: 1.0, live_panel: 0.5, end_of_period_windows: 0.5}
     params:
       clock_upward_confirm_reads: {value: 2, unit: readings, why: 'an upward step of the clock is an official correction only when it persists for this many consecutive readings; a single higher read is an OCR misread and is rejected (R-IV-05: every upward step needs a state_corrections row)', evidence: 'assumed: two reads, as for scorebug_up_after_reads (1.7 % of reads are rejected, so two wrong reads in a row are near 0.03 % if misreads are independent). One real correction seen so far (4:06 then 4:07, results/w3_intake/README.md). Replaced by the count of upward steps in the replay harness (ACC-LS-H2)'}
+      clock_correction_max_s: {value: 10.0, unit: s, why: 'the largest step of the game clock that is taken as a correction or as a fall the bug shows (up, or down faster than time). A reading further off than this is another clock - a misread digit, a replayed bug, a cut in the recording: it is refused, and taken only when it has stood for clock_relock_after_s. A fall faster than time inside this bound is taken after scorebug_up_after_reads readings, but it is unconfirmed too (clock_relock_confirm_after_s)', evidence: 'assumed: time put back by the officials is a few seconds (the one correction on record is 1 s, results/w3_intake/README.md); 10 s is a round bound above that. Replaced by the largest correction found on gold-v1'}
+      clock_relock_after_s: {value: 10.0, unit: s, why: 'a clock reading that the held clock cannot have reached (further off than clock_correction_max_s, or a period label that is not the held one or the next one in time) is refused until readings that agree with each other have shown it for this long; the fuser then takes it and writes a state_corrections row. Until then the held value ages like a hidden clock. The clock taken this way is unconfirmed: carried, never observed, until clock_relock_confirm_after_s. When such a step is withdrawn, the track held before it is carried for this long, with readings, before it is observed again', evidence: 'measured: results/live_state_test/harness.json raw_stream - 344 runs of reads the hindsight filter dropped sit further than clock_correction_max_s from the kept track, and 325 of them (94.5 %) last under clock_relock_after_s. A misread that lasts longer is taken as a carried value, logged, and withdrawn when readings fit the old track again; ACC-LS-H5 bounds what that costs'}
+      clock_relock_confirm_after_s: {value: 240.0, unit: s, why: 'a clock reading taken against the held track - a fall faster than time of at most clock_correction_max_s, or another clock that stood for clock_relock_after_s - is unconfirmed: nothing but its own persistence backs it. A fall is held inferred and another clock carried, both with no guaranteed interval, and the period label and the running flag read with it are graded no better. It is confirmed when it has been read for this long with no reading of the old track in between (only time in which it is read counts), or when a scorebook row lies on a clock taken by relock that the old track cannot have reached, or by a review answer. Readings that fit the old track again withdraw the step with a state_corrections row', evidence: 'assumed: about twice the longest read time of a step that did not stand - 10 steps taken against the held track were withdrawn again in the run real_raw and 26 in raw_hidden; the one read longest had been read for 115 s and 115 s (results/live_state_test/harness.json summary.<run>.unconfirmed_steps). The two grades are measured: held unconfirmed, a fall is the right clock in 99.5 % of the seconds that can be scored and another clock in 80.9 % (run real_raw; 98.8 % and 83.0 % in raw_hidden). A claim must be right in clock_inferred_promise of its seconds, so only the fall is one (ACC-LS-H5). The limit rests on few steps in 33 games. Re-set from more games with a live reader (FU-LS-14)'}
+      clock_tenths_step_s: {value: 0.1, unit: s, why: 'one display step of the game clock below clock_tenths_below_s. Above it one step is clock_tolerance_s. An upward step of more than half a display step is a correction and needs clock_upward_confirm_reads readings and a state_corrections row (R-IV-05)', evidence: 'rule: 1-18.2 - tenths of a second are displayed in the last minute; seen on the bug (results/w3_intake/scorebug_summary.md)'}
       clock_tenths_below_s: {value: 60.0, unit: s, why: 'below this the bug shows tenths and the tolerance of a reading is 0.1 s; above it the tolerance is 1 s', evidence: 'measured: results/w3_intake/scorebug_summary.md (tenths shown under 1:00; Rule 1-18.2)', mirrors: 'config/invariants.yaml:constants.tenths_display_below_s'}
     notes: >-
       The estimate always carries a guaranteed interval [lo, hi] = [last reading - elapsed video time, last reading]
@@ -161,7 +167,10 @@ fields:
       that can use an interval (win probability) read it when the grade is carried. In pbp_only the clock is known
       only at play rows and is unknown between them. Real hidden stretches: median 6 s, p90 19 s, p99 110 s, about 73
       per game; 4.5 % of game-clock time (median game) is never shown on the bug. Blind pass: fully known
-      wherever the bug shows it; the play-by-play adds only a check.
+      wherever the bug shows it; the play-by-play adds only a check. A reading taken against the held track (a fall
+      faster than time, or another clock that stood for clock_relock_after_s) is unconfirmed until
+      clock_relock_confirm_after_s: inferred or carried, never observed, and with no interval, because the reading
+      the interval would start from is not backed. The track held before stays the other hypothesis for that long.
   game_clock_running:
     id: LS-TIME-04
     group: time
@@ -190,13 +199,13 @@ fields:
       confirmed: {by: scorebug_ocr, p50_s: 1.1, p95_s: 2.1}
       evidence: 'assumed: provisional = the whistle (audio_delay_p50_s and audio_delay_p95_s plus frame_to_state_s); a start seen by CV comes at 0.5 s and 1.0 s (cv_make_confirm_s, cv_event_delay_p95_s). Confirmed = the digits: a start shows within one display step and a stop needs one missed step, 1 s above 60 s and 0.1 s below, plus frame_to_state_s. Replaced by the clock-start delay of R-SR-17 and the whistle timing of OQ-LS-3.'
     dropout:
-      - {when: scorebug hidden, rule: CARRY, grade_path: [observed, inferred, carried, unknown], limits: {clock_inferred_max_s: 3, clock_carried_max_s: 30}, on_return: SNAP_AND_LOG,
+      - {when: scorebug hidden, rule: CARRY, grade_path: [observed, inferred, carried, unknown], limits: {running_flag_inferred_max_s: 2, clock_carried_max_s: 30}, step_at: [0, running_flag_inferred_max_s, clock_carried_max_s], on_return: SNAP_AND_LOG,
          evidence: 'measured: keeping the last status is what the dead-reckoned clock does, and on withheld readings it is within 1 s in 96.6 % after 2 s, 93.8 % after 3 s and 88.2 % after 5 s (measured_sensors.json clock_carry_on_withheld_readings). In real hidden stretches the clock was stopped in 27 % of those lasting 1-2 s, 46 % of 3-5 s, 72 % of 6-10 s and 80 % of 11-20 s: a hidden bug is itself a sign of a dead ball, but not one strong enough to flip the flag without a cue.'}
-      - {when: scorebug hidden and a stop or start cue arrives, rule: CUE_RECKON, grade_path: [inferred, carried, unknown], limits: {clock_inferred_max_s: 3, clock_carried_max_s: 30}, on_return: SNAP_AND_LOG,
-         evidence: 'assumed: a whistle sets stopped and a seen touch or tap sets running at the cue frame; for this flag the inferred limit restarts there (the cue observes the flag; with stand-in cues the inferred flag was right in 91.6 % with no cue and 96.0 % with cues at recall 0.8 of hidden seconds in the replay harness). Whistle recall is a planning value (whistle_recall). Replaced by the measured recall and timing of OQ-LS-3 and by the cue sweep of the replay harness (ACC-LS-H4).'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 - a clock ticking inside a replay is a past clock. Most replays run during a dead ball, so the held value is usually stopped.'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'rule: 5-11.3 - the clock is stopped when a timeout is granted and stays stopped until the next legal start; on return the flag is re-read from two readings'}
-      - {when: 'running held until the clock interval reaches 0', rule: MAX_DWELL, grade_path: [inferred, carried, unknown], limits: {}, on_return: SNAP_AND_LOG, evidence: 'rule: 5-7.3 - the clock cannot run past 0.0. When the lower bound of the game-clock interval reaches 0 a held running flag ends: the value is unknown until the horn or the bug is seen.'}
+      - {when: scorebug hidden and a stop or start cue arrives, rule: CUE_RECKON, grade_path: [inferred, carried, unknown], limits: {running_flag_inferred_max_s: 2, clock_carried_max_s: 30}, step_at: [running_flag_inferred_max_s, clock_carried_max_s], on_return: SNAP_AND_LOG,
+         evidence: 'assumed: a whistle sets stopped and a seen touch or tap sets running at the cue frame; for this flag the inferred limit restarts there (the cue observes the flag; with stand-in cues the inferred flag was right in 92.6 % with no cue and 97.6 % with cues at recall 0.8 of hidden seconds in the replay harness). Whistle recall is a planning value (whistle_recall). Replaced by the measured recall and timing of OQ-LS-3 and by the cue sweep of the replay harness (ACC-LS-H4).'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 - a clock ticking inside a replay is a past clock. Most replays run during a dead ball, so the held value is usually stopped.'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, next_value: {value: stopped, at: start, grade: carried, note: 'Rule 5-11.3: the clock is stopped in a timeout or an intermission. Carried, not a claim: a frozen picture or a full-screen graphic is a break too'}, evidence: 'rule: 5-11.3 - the clock is stopped when a timeout is granted and stays stopped until the next legal start; on return the flag is re-read from two readings'}
+      - {when: 'running held until the clock interval reaches 0', rule: MAX_DWELL, grade_path: [inferred, carried, unknown], limits: {}, step_at: [start, on_condition], condition: 'the lower bound of the game-clock interval has reached 0', on_return: SNAP_AND_LOG, evidence: 'rule: 5-7.3 - the clock cannot run past 0.0. When the lower bound of the game-clock interval reaches 0 a held running flag ends: the value is unknown until the horn or the bug is seen.'}
     conflict:
       - {between: [scorebug_ocr, audio], tolerance: 1.0, value_winner: scorebug_ocr, timing_winner: audio, log_to: scoreboard_flags,
          note: 'A whistle with the bug clock still ticking more than 1 s later is flag type (g) of R-SB-01 (game clock not stopped): a timing-mistake candidate under Rule 5-12, kept as a flag.'}
@@ -206,6 +215,7 @@ fields:
     consumers: [game_clock_s, live_panel, lineup_home, lineup_away, stint_length_s, win_probability, clock_map]
     freshness_needed_s: {game_clock_s: 0.5, live_panel: 1.0}
     params:
+      running_flag_inferred_max_s: {value: 2.0, unit: s, why: 'the running flag is graded inferred only this long after the pair of readings or the cue that last set it; then it is carried (to clock_carried_max_s). It is shorter than the limit of the clock value: a wrong flag is a wrong claim at once, a clock reckoned from it is still within clock_tolerance_s for a second', evidence: 'measured: results/live_state_test/harness.json inferred_by_age.game_clock_running - the flag graded inferred is right in 93.4 % at 1 s and 91.4 % at 2 s with no cue. With the limit at 3 s (first replay of 0.1.1) it was right in 88.9 % at 3 s, below inferred_promise'}
       clock_start_flag_delay_s: {value: 1.0, unit: s, why: 'a clock that starts or stops more than this long after its trigger is flagged as a timing-mistake candidate', evidence: 'requirement: R-SR-17 (delays above 1.0 s are flagged; Rule 5-12)'}
     notes: >-
       Measured base rate, 33 broadcasts: of 119,909 pairs of consecutive seconds with a reading, the clock ran in
@@ -214,7 +224,8 @@ fields:
       needs the play-by-play. pbp_only: inferred - running between two rows on different clock seconds. Open point
       for the state machine: the start on a missed free throw is the touch (Rule 5-10.2.c), but the nearest
       transitions that list this dimension are the rebounds T06 and T08 (control), which come later; and T17 can
-      follow live play without a transition that stops the clock.
+      follow live play without a transition that stops the clock. A flag read from the digits of a clock that is an
+      unconfirmed step is graded no better than that clock (game_clock_s, clock_relock_confirm_after_s).
   shot_clock_s:
     id: LS-TIME-05
     group: time
@@ -227,7 +238,7 @@ fields:
     dimension: shot_clock
     lands_in: ['clock_map:shot', state_frame.shot_clock_s, state_second.shot_clock_s, scoreboard_ocr.shot_clock_parsed_s, shot_clock_resets.value_after_s, shot_clock_resets.cause]
     lands_in_proposed: [state_frame.shot_clock_age_s]
-    requirements: [R-SR-01, R-SY-01, R-SY-14, R-IV-07, R-IV-20, R-IV-21, R-IV-22, R-MB-07, R-SB-01]
+    requirements: [R-SR-01, R-SY-01, R-SY-14, R-IV-07, R-IV-20, R-IV-21, R-IV-22, R-MB-07, R-SB-01, R-SY-08, R-SY-09]
     profile: clock
     sources:
       - {sensor: scorebug_ocr, role: value, modes: [live, post_blind, post_anchored], resolution: '1 s; 0.1 s below 5 s. Readable in 79 % of the seconds that have a game clock (82 % with more than 30 s left in the period)'}
@@ -244,35 +255,35 @@ fields:
       confirmed: {by: scorebug_ocr, p50_s: 0.1, p95_s: 0.3}
       evidence: 'assumed: one read of the frame (frame_to_state_s, frame_to_state_p95_s). How late the bug shows a reset is not measured on the broadcasts and is counted as 0; R-SY-14 asks it per game and field. The arena shot clock, where the camera shows it, reset between 0.97 s before and 0.47 s after the ball was through the net on 9 makes, at ring contact (measured: results/w3_intake/made_basket_lag.md). Measured per run (K23).'
     dropout:
-      - {when: 'scorebug hidden, CV watching the ball', rule: DEAD_RECKON, grade_path: [observed, inferred, carried, unknown], limits: {shot_clock_inferred_max_s: 1, shot_clock_carried_max_s: 10}, on_return: SNAP_AND_LOG,
-         evidence: 'measured: side run of 11 Nov 2026 on withheld shot-clock readings of the same 33 broadcasts (numbers in the notes below; not yet in measured_sensors.json). With no reset inside the window the last-status estimate is within 1 s in 94.9 % after 2 s, 91.2 % after 3 s and 85.0 % after 5 s, so 3 s meets clock_inferred_promise only while a reset would be seen. That CV sees every reset is itself assumed until R-IV-07 is checked on gold-v1.'}
-      - {when: scorebug hidden and a reset cause or a stop or start cue is seen, rule: CUE_RECKON, grade_path: [inferred, carried, unknown], limits: {shot_clock_inferred_max_s: 1, shot_clock_carried_max_s: 10}, on_return: SNAP_AND_LOG,
-         evidence: 'assumed: a seen cause sets the value the reset table gives (Rule 2-11.6) at the cause frame and restarts the inferred limit; a whistle stops it. CV event timing is not measured on MSU film. Replaced by the reset-time error against the bug on gold-v1 (R-IV-07) and the cue sweep of the replay harness (ACC-LS-H4).'}
-      - {when: 'scorebug hidden, nothing watching for a reset (tight shot, bench, ball lost)', rule: DEAD_RECKON, grade_path: [observed, inferred, carried, unknown], limits: {shot_clock_inferred_max_s: 1, shot_clock_carried_max_s: 10}, on_return: SNAP_AND_LOG,
-         evidence: 'measured: replay harness (run cues_0.0_0.0_0.0) - with the whole bug hidden and no cue the reckoned shot clock is within 1 s in 96.0 % after 1 s, 81.5 % after 2 s and 76.6 % after 3 s. One second is a claim even with nothing watching for a reset; from the second second on the value is carried. The side run of 11 Nov gave 88.1 % after 2 s and 49.3 % after 10 s.'}
-      - {when: shot slot unreadable while the game clock is read, rule: FOLLOW_FIELD, grade_path: [observed, inferred, carried, unknown], limits: {shot_clock_inferred_max_s: 1, shot_clock_carried_max_s: 10}, on_return: SNAP_AND_LOG,
-         evidence: 'measured: replay harness, 33 broadcasts (results/live_state_test/harness.json, runs slot_*) - following the game clock is within 1 s in 96.0 % of hidden slot seconds after 1 s with no reset cue at all, and in 84.9 % after 2 s and 81.4 % after 3 s; with every reset the bug shows delivered as a cue 99.3 %, 91.5 % and 89.5 %. The side run of 11 Nov gave 92.8 % after 2 s and 90.4 % after 5 s for windows with no reset inside; the replay counts every window. Beyond 1 s it reaches the promise only at 2 s and only if every reset the bug shows is delivered as a cue (an assumption), so one limit of 1 s is kept for the slot and for the whole bug.'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 - a shot clock inside a replay is a past clock'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'rule: 2-11.6.a.3 - a charged or media timeout does not reset the shot clock; the value before the break is exact until play resumes'}
-      - {when: held value older than a full shot-clock period, rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.shot_clock_period: 30}, on_return: SNAP_AND_LOG, evidence: 'rule: 2-11.1 and 9-11.1 - no value can stand for more than 30 s of running clock without a reset, a horn or a whistle; a chain of cue-based estimates that reaches this age has missed one of them'}
+      - {when: 'scorebug hidden, CV watching the ball', rule: DEAD_RECKON, grade_path: [observed, inferred, carried, unknown], limits: {shot_clock_inferred_max_s: 1, shot_clock_carried_max_s: 10}, step_at: [0, shot_clock_inferred_max_s, shot_clock_carried_max_s], on_return: SNAP_AND_LOG,
+         evidence: 'measured: measured_sensors.json shot_clock.withheld - with a shot-clock reading withheld the last-status estimate is within 1 s in 95.6 % after 1 s, 81.7 % after 2 s and 76.1 % after 3 s; the resets are what breaks it. One second meets clock_inferred_promise whether or not a reset is seen; that CV sees every reset is itself assumed until R-IV-07 is checked on gold-v1.'}
+      - {when: scorebug hidden and a reset cause or a stop or start cue is seen, rule: CUE_RECKON, grade_path: [inferred, carried, unknown], limits: {shot_clock_inferred_max_s: 1, shot_clock_carried_max_s: 10}, step_at: [shot_clock_inferred_max_s, shot_clock_carried_max_s], on_return: SNAP_AND_LOG,
+         evidence: 'assumed: a seen cause sets the value the reset table gives (Rule 2-11.6) at the cause frame and restarts the carried limit only - the inferred limit still counts from the last reading (shot_clock_inferred_max_s); a whistle stops it. CV event timing is not measured on MSU film. Replaced by the reset-time error against the bug on gold-v1 (R-IV-07) and the cue sweep of the replay harness (ACC-LS-H4).'}
+      - {when: 'scorebug hidden, nothing watching for a reset (tight shot, bench, ball lost)', rule: DEAD_RECKON, grade_path: [observed, inferred, carried, unknown], limits: {shot_clock_inferred_max_s: 1, shot_clock_carried_max_s: 10}, step_at: [0, shot_clock_inferred_max_s, shot_clock_carried_max_s], on_return: SNAP_AND_LOG,
+         evidence: 'measured: replay harness (run cues_0.0_0.0_0.0) - with the whole bug hidden and no cue the reckoned shot clock is within 1 s in 96.1 % after 1 s, 80.8 % after 2 s and 76.0 % after 3 s. One second is a claim even with nothing watching for a reset; from the second second on the value is carried. On withheld readings (measured_sensors.json shot_clock.withheld) the last-status rule gives 81.7 % after 2 s and 45.1 % after 10 s.'}
+      - {when: shot slot unreadable while the game clock is read, rule: FOLLOW_FIELD, grade_path: [observed, inferred, carried, unknown], limits: {shot_clock_inferred_max_s: 1, shot_clock_carried_max_s: 10}, step_at: [0, shot_clock_inferred_max_s, shot_clock_carried_max_s], on_return: SNAP_AND_LOG,
+         evidence: 'measured: replay harness, 33 broadcasts (results/live_state_test/harness.json, runs slot_*) - following the game clock is within 1 s in 96.0 % of hidden slot seconds after 1 s with no reset cue at all, and in 84.1 % after 2 s and 80.7 % after 3 s; with every reset the bug shows delivered as a cue 99.3 %, 90.8 % and 88.9 %. On withheld readings (measured_sensors.json shot_clock.withheld) following the true game clock gives 85.0 % after 2 s and 73.8 % after 5 s; every window is counted, with or without a reset inside. Beyond 1 s it reaches the promise only at 2 s and only if every reset the bug shows is delivered as a cue (an assumption), so one limit of 1 s is kept for the slot and for the whole bug.'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 - a shot clock inside a replay is a past clock'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'rule: 2-11.6.a.3 - a charged or media timeout does not reset the shot clock; the value before the break is exact until play resumes'}
+      - {when: held value older than a full shot-clock period, rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.shot_clock_period: 30}, step_at: [max_dwell], on_return: SNAP_AND_LOG, evidence: 'rule: 2-11.1 and 9-11.1 - no value can stand for more than 30 s of running clock without a reset, a horn or a whistle; a chain of cue-based estimates that reaches this age has missed one of them'}
     max_dwell: shot_clock_period
     conflict:
       - {between: [scorebug_ocr, cv_events], tolerance: 1.0, value_winner: scorebug_ocr, timing_winner: cv_events, log_to: scoreboard_flags,
          note: 'A reset on the bug with no cause seen, or a cause with no reset, is flag type (h) of R-SB-01. R-MB-07: a reset to 20 after a miss says the try touched the ring when CV could not see it.'}
       - {between: [scorebug_ocr, pbp_final], tolerance: 1.0, value_winner: scorebug_ocr, timing_winner: scorebug_ocr, log_to: scoreboard_flags, note: 'The scorebook does not record the shot clock; it only explains resets.'}
-    invariants: [R-IV-07, new-IV-01, new-IV-02, new-IV-03, new-IV-04, new-IV-05, R-IV-22, CLK-02]
+    invariants: [R-IV-07, R-IV-18, R-IV-19, R-IV-20, R-IV-21, R-IV-22, CLK-02]
     consumers: [live_panel, shot_clock_status, shot_clock_off, end_of_period_windows, win_probability, possession_team, expected_points, possession_engine]
     freshness_needed_s: {live_panel: 0.5, expected_points: 1.0}
     params:
-      shot_clock_carried_max_s: {value: 10.0, unit: s, why: 'a held or reckoned shot clock is dropped to unknown this long after the last reading or cue: by then a blind estimate is right less than half the time', evidence: 'measured: side run of 11 Nov 2026 on the 33 broadcasts - within 1 s in 49.3 % after 10 s and 27.9 % after 20 s (withheld shot-clock readings; not yet in measured_sensors.json)'}
-      shot_clock_inferred_max_s: {value: 1.0, unit: s, why: 'a shot clock that follows the game clock (slot unreadable) or is dead-reckoned (bug away) is graded inferred only this long after its last READING, whether or not CV watches for a reset cause; a reset cue re-anchors the estimate but does not restart this limit. Was 5 s (slot) and 3 s (bug away) until the replay of 20 Nov', evidence: 'measured: replay harness on the 33 broadcasts (results/live_state_test/harness.json) - within 1 s after 1 s in 96.0 % (bug hidden, no cue) and 96.0 % (slot hidden, no cue); after 2 s in 81.5 % and 84.9 %, and with every visible reset delivered as a cue still only 88.7 % and 91.5 %; after 3 s 86.7 % and 89.5 %. The promise is clock_inferred_promise (0.90) at every age'}
-      shot_slot_follow_max_s: {value: 5.0, unit: s, why: 'while only the shot-clock slot is unreadable, the STATUS of the shot clock (running, stopped) follows the game-clock digits and is graded inferred this long. The shot-clock VALUE has its own, shorter limit (shot_clock_inferred_max_s)', evidence: 'measured: side run of 11 Nov 2026 on the 33 broadcasts - slot gaps are short (82 % last 3 s or less). The status claim itself is not scored by the replay harness yet (the bug gives no direct reading of it)'}
+      shot_clock_carried_max_s: {value: 10.0, unit: s, why: 'a held or reckoned shot clock is dropped to unknown this long after the last reading or cue: by then a blind estimate is right less than half the time', evidence: 'measured: measured_sensors.json shot_clock.withheld - with a shot-clock reading withheld the last-status rule is within 1 s in 45.1 % after 10 s and 23.3 % after 20 s (n = 83,185 and 79,296)'}
+      shot_clock_inferred_max_s: {value: 1.0, unit: s, why: 'a shot clock that follows the game clock (slot unreadable) or is dead-reckoned (bug away) is graded inferred only this long after its last READING, whether or not CV watches for a reset cause; a reset cue re-anchors the estimate but does not restart this limit. Was 5 s (slot) and 3 s (bug away) until the replay of 20 Nov', evidence: 'measured: replay harness on the 33 broadcasts (results/live_state_test/harness.json) - within 1 s after 1 s in 96.1 % (bug hidden, no cue) and 96.0 % (slot hidden, no cue); after 2 s in 80.8 % and 84.1 %, and with every visible reset delivered as a cue still only 90.3 % and 90.8 %; after 3 s 88.4 % and 88.9 %. The promise is clock_inferred_promise (0.90) at every age'}
+      shot_slot_follow_max_s: {value: 5.0, unit: s, why: 'while only the shot-clock slot is unreadable, the STATUS of the shot clock (running, stopped) follows the game-clock digits and is graded inferred this long. The shot-clock VALUE has its own, shorter limit (shot_clock_inferred_max_s)', evidence: 'measured: measured_sensors.json shot_clock.slot_gaps - slot gaps are short (81.0 % of 625 last 3 s or less). The status claim itself is not scored by the replay harness yet (the bug gives no direct reading of it)'}
       shot_clock_tenths_below_s: {value: 5, unit: s, why: 'below this the shot clock shows tenths and a reading is good to 0.1 s; above it to 1 s', evidence: 'rule: 5-10.3.d - tenths are displayed with less than five seconds on the shot clock; seen on the bug (results/w3_intake/scorebug_summary.md)', mirrors: 'config/invariants.yaml:constants.shot_clock_tenths_below_s'}
     notes: >-
       The shot clock is much harder to reckon than the game clock, because a reset comes about every half minute of
-      play and a blind system cannot see it. Side run (33 broadcasts, 1 s resolution, status from the last two
-      readings, n = 86,084 at 2 s and 77,393 at 10 s): blind last-status within 1 s in 88.1 / 81.5 / 70.2 / 49.3 /
-      27.9 % after 2 / 3 / 5 / 10 / 20 s. The slot was read in 81.8 % of the seconds with more than 30 s left in the
+      play and a blind system cannot see it. Withheld readings (measured_sensors.json shot_clock.withheld; 33 broadcasts,
+      1 s resolution, status from the last two readings, n = 92,530 at 2 s and 83,185 at 10 s): blind last-status
+      within 1 s in 81.7 / 76.1 / 65.7 / 45.1 / 23.3 % after 2 / 3 / 5 / 10 / 20 s. In a side run of 11 Nov (not in the result file) the slot was read in 81.8 % of the seconds with more than 30 s left in the
       period and in 14.7 % of the seconds with 30 s or less, where it is mostly off by rule. Blind pass: fully known
       where the bug shows it; between readings the reset table gives the value at each seen cause. pbp_only: a
       reconstruction graded inferred. The arena shot clock above the backboard is a possible second display, not used
@@ -303,19 +314,19 @@ fields:
       confirmed: {by: scorebug_ocr, p50_s: 1.1, p95_s: 2.1}
       evidence: 'assumed: as for game_clock_running - the whistle first, then the digits (one display step of 1 s, or 0.1 s below 5 s, plus frame_to_state_s). off is known at once by rule when the game clock is read. Replaced by the reset and start delays measured per game (R-SY-14) and the whistle timing of OQ-LS-3.'
     dropout:
-      - {when: shot slot unreadable while the game clock is read, rule: FOLLOW_FIELD, grade_path: [observed, inferred, carried], limits: {shot_slot_follow_max_s: 5}, on_return: SNAP_AND_LOG,
-         evidence: 'rule: 5-10 and 5-11 - both clocks stop on the same whistles and start on the same touch, so the game-clock digits are a change detector for this status. The two differ after a made field goal (the game clock runs on, the shot clock waits for the throw-in) and when the shot clock is off; both follow from seen events. Slot gaps are short: 82 % last 3 s or less (side run of 11 Nov 2026).'}
-      - {when: scorebug hidden, rule: CARRY, grade_path: [observed, inferred, carried, unknown], limits: {clock_inferred_max_s: 3, shot_clock_carried_max_s: 10}, on_return: SNAP_AND_LOG,
-         evidence: 'measured: the game-clock status held blind is right within 1 s in 93.8 % after 3 s (measured_sensors.json clock_carry_on_withheld_readings); the shot clock adds its resets, and after 10 s a blind estimate is right less than half the time (side run of 11 Nov 2026)'}
-      - {when: scorebug hidden and a stop or start cue arrives, rule: CUE_RECKON, grade_path: [inferred, carried, unknown], limits: {clock_inferred_max_s: 3, shot_clock_carried_max_s: 10}, on_return: SNAP_AND_LOG,
+      - {when: shot slot unreadable while the game clock is read, rule: FOLLOW_FIELD, grade_path: [observed, inferred, carried], limits: {shot_slot_follow_max_s: 5}, step_at: [0, shot_slot_follow_max_s], on_return: SNAP_AND_LOG,
+         evidence: 'rule: 5-10 and 5-11 - both clocks stop on the same whistles and start on the same touch, so the game-clock digits are a change detector for this status. The two differ after a made field goal (the game clock runs on, the shot clock waits for the throw-in) and when the shot clock is off; both follow from seen events. Slot gaps are short: 81.0 % last 3 s or less (measured_sensors.json shot_clock.slot_gaps).'}
+      - {when: scorebug hidden, rule: CARRY, grade_path: [observed, inferred, carried, unknown], limits: {clock_inferred_max_s: 3, shot_clock_carried_max_s: 10}, step_at: [0, clock_inferred_max_s, shot_clock_carried_max_s], on_return: SNAP_AND_LOG,
+         evidence: 'measured: the game-clock status held blind is right within 1 s in 93.8 % after 3 s (measured_sensors.json clock_carry_on_withheld_readings); the shot clock adds its resets, and after 10 s a blind estimate of the shot clock is right less than half the time (45.1 %, measured_sensors.json shot_clock.withheld)'}
+      - {when: scorebug hidden and a stop or start cue arrives, rule: CUE_RECKON, grade_path: [inferred, carried, unknown], limits: {clock_inferred_max_s: 3, shot_clock_carried_max_s: 10}, step_at: [clock_inferred_max_s, shot_clock_carried_max_s], on_return: SNAP_AND_LOG,
          evidence: 'assumed: a whistle sets stopped, a seen start sets running, at the cue frame. Replaced by the measured recall and timing of OQ-LS-3 and the cue sweep of the replay harness (ACC-LS-H4).'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'rule: 5-11.3 and 2-11.6.a.3 - stopped through a timeout, with no reset'}
-      - {when: running held for a full shot-clock period, rule: MAX_DWELL, grade_path: [inferred, carried, unknown], limits: {max_dwell.shot_clock_period: 30}, on_return: SNAP_AND_LOG, evidence: 'rule: 2-11.1 - running cannot last more than 30 s without a reset, a horn or a whistle'}
-    max_dwell: shot_clock_period
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'rule: 5-11.3 and 2-11.6.a.3 - stopped through a timeout, with no reset'}
+      - {when: running held for a full shot-clock period, rule: MAX_DWELL, grade_path: [inferred, carried, unknown], limits: {max_dwell.shot_clock_period: 30}, step_at: [start, max_dwell], on_return: SNAP_AND_LOG, evidence: 'rule: 2-11.1 - running cannot last more than 30 s without a reset, a horn or a whistle'}
+    max_dwell_by_value: {running: shot_clock_period}
     conflict:
       - {between: [scorebug_ocr, cv_events], tolerance: 1.0, value_winner: scorebug_ocr, timing_winner: cv_events, log_to: scoreboard_flags, note: 'Flag type (h) of R-SB-01. A blank slot with more game clock left than a full shot clock is a hidden slot or a graphics change, not off.'}
-    invariants: [R-IV-07, new-IV-01, new-IV-02, new-IV-05, R-IV-21, R-IV-22, SEG-01, SEG-02]
+    invariants: [R-IV-07, R-IV-18, R-IV-19, R-IV-22, R-IV-21, SEG-01, SEG-02]
     consumers: [shot_clock_s, shot_clock_off, live_panel, end_of_period_windows, possession_engine]
     freshness_needed_s: {shot_clock_s: 0.5}
     notes: >-
@@ -346,11 +357,11 @@ fields:
       confirmed: {by: stream, p50_s: 0.0, p95_s: 0.0}
       evidence: 'definition: the time stamp is part of the frame; it is known when the frame is. capture_to_frame_s sits outside this block (latency_budget.composition).'
     dropout:
-      - {when: stream lost or decoder gap, rule: CARRY, grade_path: [observed, unknown], limits: {}, on_return: REACQUIRE, evidence: 'definition: without a frame there is no video time; level D5_no_video. A frame time is never invented.'}
-      - {when: picture frozen or frames repeated, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'measured: one of the two tournament replays holds a 2.3 s frozen picture during live play (results/w3_intake/README.md). The time stamps go on while the picture does not: game state is frozen as in a break and re-acquired after it.'}
+      - {when: stream lost or decoder gap, rule: CARRY, grade_path: [observed, unknown], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'definition: without a frame there is no video time; level D5_no_video. A frame time is never invented.'}
+      - {when: picture frozen or frames repeated, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'measured: one of the two tournament replays holds a 2.3 s frozen picture during live play (results/w3_intake/README.md). The time stamps go on while the picture does not: game state is frozen as in a break and re-acquired after it.'}
     conflict: []
     invariants: []
-    consumers: [clock_map, est_utc, state_frame, latency_report, every_event_table]
+    consumers: [clock_map, est_utc, state_frame, latency_report, every_event_table, live_panel]
     notes: >-
       Video time is file time. A recording with shortened breaks removes real time at its cuts, so a difference of
       video_ts_ms across a cut is not a duration (half time kept 3.2 of 21.4 minutes in one tournament replay); the
@@ -391,17 +402,17 @@ fields:
       confirmed: {by: pbp_feed, p50_s: 20.0, p95_s: 60.0}
       evidence: 'assumed: live, the estimate exists as soon as the frame does (derived_compute_s); it is confirmed when a feed row with a wallclock for the same clock second arrives (feed_delay_p50_s, feed_delay_p95_s). Replaced by the live capture of OQ-LS-1 and OQ-LS-2.'
     dropout:
-      - {when: stream delay not measured, rule: VALID_IF, grade_path: [observed, inferred], limits: {}, on_return: SNAP_AND_LOG,
+      - {when: stream delay not measured, rule: VALID_IF, grade_path: [observed, inferred], limits: {}, step_at: [0], on_return: SNAP_AND_LOG,
          evidence: 'assumed: live, the whole error of est_utc is the error of stream_delay_s, which is not measured (OQ-LS-2). Until it is, the live value is inferred and its error is the planning range of the delay; no market join is made on it.'}
-      - {when: play-by-play wallclock missing or running backward, rule: VALID_IF, grade_path: [observed, inferred, unknown], limits: {est_utc_join_max_err_s: 30}, on_return: LATE_CORRECTION,
+      - {when: play-by-play wallclock missing or running backward, rule: VALID_IF, grade_path: [observed, inferred, unknown], limits: {est_utc_join_max_err_s: 30}, step_at: [0, est_utc_join_max_err_s], on_return: LATE_CORRECTION,
          evidence: 'measured: 13 % of rows carry a wallclock earlier than one already seen, by up to 3,008 s (measured_sensors.json pbp_wallclock). The map uses the running maximum and stores the gap as the error; a stretch whose error is above 30 s is kept but never joined to prices.'}
-      - {when: recording with shortened breaks, rule: VALID_IF, grade_path: [observed, inferred], limits: {}, on_return: SNAP_AND_LOG,
+      - {when: recording with shortened breaks, rule: VALID_IF, grade_path: [observed, inferred], limits: {}, step_at: [0], on_return: SNAP_AND_LOG,
          evidence: 'measured: video time is not real time across a cut (results/w3_intake/README.md, point 4), so UTC is never interpolated on video time across one; inside a running-clock stretch it is interpolated on the game clock'}
-      - {when: game clock unknown, rule: VALID_IF, grade_path: [inferred, carried, unknown], limits: {clock_carried_max_s: 30}, on_return: SNAP_AND_LOG,
+      - {when: game clock unknown, rule: VALID_IF, grade_path: [inferred, carried, unknown], limits: {clock_carried_max_s: 30}, step_at: [0, clock_carried_max_s], on_return: SNAP_AND_LOG,
          evidence: 'definition: on a recording the map runs through the game clock, so the estimate takes the grade of game_clock_s (rule WORST_INPUT) and is unknown when the clock is. Live, the receive time needs no clock.'}
     conflict: []
     invariants: []
-    consumers: [market_join, stamp_known_at_utc, win_probability, latency_report]
+    consumers: [market_join, stamp_known_at_utc, win_probability, latency_report, live_panel]
     freshness_needed_s: {market_join: 1.0}
     params:
       est_utc_join_max_err_s: {value: 30.0, unit: s, why: 'a market price is joined to game state only when the UTC error of the state is at most this', evidence: 'requirement: R-MK-03'}
@@ -439,12 +450,12 @@ fields:
       confirmed: {by: inputs, p50_s: 20.1, p95_s: 60.1}
       evidence: 'assumed: provisional = the whistle at the first dead ball at or after a mark, which makes a media timeout due by rule (stoppage plus derived_compute_s; graded inferred). Confirmed = the timeout row of the feed (feed_delay_p50_s, feed_delay_p95_s plus derived_compute_s), or earlier when the broadcast is seen to leave for a break. Replaced by the live capture of OQ-LS-1 and by the share of marks at which the first dead ball was the media timeout on the 33 broadcasts.'
     dropout:
-      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {}, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT'}
-      - {when: feed stale and a break of unknown kind, rule: VALID_IF, grade_path: [inferred, carried], limits: {feed_stale_after_s: 90}, on_return: LATE_CORRECTION,
+      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {}, path_kind: range, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT'}
+      - {when: feed stale and a break of unknown kind, rule: VALID_IF, grade_path: [inferred, carried], limits: {feed_stale_after_s: 90}, step_at: [on_condition], condition: 'the mark rule cannot tell the kind of the break (a team timeout near a media mark can be either)', on_return: LATE_CORRECTION,
          evidence: 'assumed: without the feed a media timeout is told from a team timeout by the mark rule and by the length of the break; a team timeout near a mark can be either. Replaced by the agreement of the mark rule with the play-by-play media timeouts on the 33 broadcasts (R-SR-04 asks at least 95 %).'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'definition: the break is the event; the step is made when it is granted, and the game clock on return shows which mark it served'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'definition: the break is the event; the step is made when it is granted, and the game clock on return shows which mark it served'}
     conflict: []
-    invariants: [new-IV-13, R-IV-28]
+    invariants: [R-IV-28]
     consumers: [failure_analysis_slices, possession_engine, studio, live_panel]
     params:
       media_pre_mark_window_s: {value: 30, unit: s, why: 'a team timeout, review or challenge that creates a dead ball this close before a mark becomes that media timeout', evidence: 'rule: 5-14.10 (R-IV-28)', mirrors: 'config/invariants.yaml:constants.media_pre_mark_window_s'}
@@ -481,12 +492,12 @@ fields:
       confirmed: {by: inputs, p50_s: 0.2, p95_s: 0.4}
       evidence: 'assumed: the game clock plus derived_compute_s. Measured per run (K23).'
     dropout:
-      - {when: game clock carried across a window boundary, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {clock_carried_max_s: 30}, on_return: SNAP_AND_LOG,
+      - {when: game clock carried across a window boundary, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {clock_carried_max_s: 30}, path_kind: range, on_return: SNAP_AND_LOG,
          evidence: 'definition: the guaranteed interval of the clock decides it - the window is exact unless the interval contains 900, 600 or 300 s. Real hidden stretches are short (median 6 s, p95 29 s: measured_sensors.json clock.hidden_runs), so the doubt lasts seconds, three times per half.'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'rule: 5-11.3 - the clock is stopped during a break, so the window cannot change'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'rule: 5-11.3 - the clock is stopped during a break, so the window cannot change'}
     conflict: []
     invariants: []
-    consumers: [win_probability, possession_engine, failure_analysis_slices, studio]
+    consumers: [win_probability, possession_engine, failure_analysis_slices, studio, live_panel]
     params:
       five_min_window_s: {value: 300, unit: s, why: 'length of one window; four windows make a half, so the windows sum to the halves and the halves to the game exactly', evidence: 'requirement: R-MD-13 and R-PR-01'}
     notes: >-
@@ -505,7 +516,7 @@ fields:
     dimension: score_home
     lands_in: ['state_segments:score_home', state_frame.score_msu, state_frame.score_opp, state_frame.last_score_event_id, state_second.score_msu, state_second.score_opp, score_events.delta_points, score_events.board_lag_s, scoreboard_ocr.score_home_parsed]
     lands_in_proposed: [score_events.known_at_utc]
-    requirements: &score_reqs [R-SR-02, R-IV-04, R-IV-40, R-IV-42, R-SB-01, R-SB-03, R-MB-01, R-MB-04, R-SY-01, R-SY-14, R-SY-15, R-MD-22]
+    requirements: &score_reqs [R-SR-02, R-IV-04, R-IV-40, R-IV-42, R-SB-01, R-SB-03, R-MB-01, R-MB-04, R-SY-01, R-SY-14, R-SY-15, R-MD-35]
     profile: counter
     sources: &score_sources
       - {sensor: cv_events, role: timing, modes: [live, post_blind, post_anchored], resolution: 'per frame: the ball through the net, within 2 frames (K07). Live and blind it also gives the first value: the make adds 2 or 3 by the spot of the shooter, 1 for a free throw, at grade inferred'}
@@ -521,16 +532,16 @@ fields:
       confirmed: {by: scorebug_ocr, p50_s: 2.0, p95_s: 3.0}
       evidence: 'measured: confirmed = the make-to-bug lag, median 1.93 s and largest 2.60 s of 10 frame-precise makes (results/w3_intake/made_basket_lag.md), plus frame_to_state_s; a real p95 needs about 60 makes. The provisional value is assumed (cv_make_confirm_s, cv_event_delay_p95_s) until the emit delay is measured on gold-v1. The scorebook value arrives with the feed (planning 20 s and 60 s, OQ-LS-1).'
     dropout: &score_dropout
-      - {when: 'scorebug hidden, CV watching the ball and the rim', rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed, inferred], limits: {}, on_return: SNAP_AND_LOG,
+      - {when: 'scorebug hidden, CV watching the ball and the rim', rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed, inferred], limits: {}, step_at: [0], on_return: SNAP_AND_LOG,
          evidence: 'measured: the score changed during 4-7 % of real hidden stretches up to 20 s (measured_sensors.json score.changed_during_real_hidden_run); these are the changes CV has to catch. No make seen = no change, and the value keeps its grade; a make seen adds its points at grade inferred until the bug returns. How often CV is right here is the R-MB-03 target (recall at least 97 % at precision at least 98 % with the rim in view), not yet measured on MSU film.'}
       - {when: 'scorebug hidden, nothing watching the rim (tight shot, bench, ball lost)', rule: CARRY, grade_path: [confirmed, observed, carried], limits: {scorebug_down_after_s: 1, counter_stale_after_s: 20}, step_at: [scorebug_down_after_s], on_return: SNAP_AND_LOG,
          evidence: 'measured: with the bug withheld at random moments the score changed within 2 s in 4 % of cases, 5 s in 10 %, 10 s in 19 % and 20 s in 36 % (measured_sensors.json score.changed_within_withheld_window). With no change detector the value is carried from the first missed second and marked stale after 20 s; it is never guessed.'}
       - {when: 'not main camera, scorebug visible', rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed], limits: {}, on_return: SNAP_AND_LOG,
          evidence: 'measured: the bug is the change detector; the make instant is then inferred as the digit change minus make_to_bug_p50_s (1.93 s, range 1.50-2.60 s, results/w3_intake/made_basket_lag.md), good to about 0.5 s. A change with the camera on the court and no make seen is flag type (a) of R-SB-01.'}
-      - {when: bug step that is not +1 +2 or +3 or a fall, rule: QUARANTINE, grade_path: [observed, carried], limits: {scorebug_up_after_reads: 2}, on_return: SNAP_AND_LOG,
+      - {when: bug step that is not +1 +2 or +3 or a fall, rule: QUARANTINE, grade_path: [observed, carried], limits: {scorebug_up_after_reads: 2}, step_at: [0], on_return: SNAP_AND_LOG,
          evidence: 'measured: the score total on the bug equals the play-by-play total in 89 % (median game) of stable samples; the rest are digit misreads or scorer corrections (measured_sensors.json score.total_matches_pbp_share). A step that breaks R-IV-04 is held out and the last good value carried; if it stands for 2 readings in a row it is a correction candidate (flag type (i)), otherwise a misread.'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 and R-SR-10 - a make inside a replay never scores; no make is confirmed before replay_guard_s has passed'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'rule: 5-11.3 - the ball is dead during a timeout, so no goal can be scored. A different value on return is a correction made during the break (flag type (i) of R-SB-01): it is written as T18 with a state_corrections row.'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 and R-SR-10 - a make inside a replay never scores; no make is confirmed before replay_guard_s has passed'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'rule: 5-11.3 - the ball is dead during a timeout, so no goal can be scored. A different value on return is a correction made during the break (flag type (i) of R-SB-01): it is written as T18 with a state_corrections row.'}
       - {when: feed stale, rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed], limits: {}, on_return: LATE_CORRECTION, evidence: 'definition: CV and the bug keep the value confirmed; the scorebook value arrives late and, if it differs, opens a new state_version'}
     conflict: &score_conflict
       - {between: [cv_events, scorebug_ocr], tolerance: 0, value_winner: scorebug_ocr, timing_winner: cv_events, log_to: scoreboard_flags,
@@ -539,7 +550,7 @@ fields:
          note: 'Against the play-by-play clock second the window is pbp_to_bug_window_s (12 s: measured p95 7 s, p99 11 s, 31 of 1,375 makes not seen within 15 s). It is a different window from the make window because the clock second of the scorer is itself about 1 s early and spread.'}
       - {between: [cv_events, pbp_final], tolerance: 0, value_winner: pbp_final, timing_winner: cv_events, log_to: cv_events_unmatched, note: 'A CV make with no scorebook row is kept in the unmatched stream (principle 4); its points leave the fused score in the anchored pass.'}
       - {between: [pbp_final, human], tolerance: 0, value_winner: human, timing_winner: cv_events, log_to: state_corrections, note: 'review answers (R-SB-02); the raw reading stays'}
-    invariants: &score_invariants [R-IV-04, R-IV-36, R-IV-37, R-IV-40, R-IV-42, new-IV-31, new-IV-33, SEG-01, SEG-02, TRN-04]
+    invariants: &score_invariants [R-IV-04, R-IV-36, R-IV-37, R-IV-40, R-IV-42, SEG-01, SEG-02, TRN-04]
     consumers: &score_consumers [live_panel, win_probability, margin, current_run, clutch, garbage_time, end_of_period_windows, expected_points, possession_engine, market_join, studio]
     freshness_needed_s: &score_fresh {win_probability: 1.0, live_panel: 1.0, market_join: 1.0}
     notes: >-
@@ -583,7 +594,7 @@ fields:
     stored: derived
     dimension: null
     lands_in: [state_frame.margin, state_second.margin, possessions.margin_start]
-    requirements: [R-MD-17, R-MD-22]
+    requirements: [R-MD-17, R-MD-35]
     profile: derived
     derived_from: [score_home, score_away]
     recompute_on: 'any change of value or grade of either score'
@@ -599,7 +610,7 @@ fields:
       confirmed: {by: inputs, p50_s: 2.1, p95_s: 3.1}
       evidence: 'assumed: the scores plus derived_compute_s (0.1 s). Measured per run (K23).'
     dropout:
-      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {}, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT - the worse grade and the older age of the two scores'}
+      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {}, path_kind: range, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT - the worse grade and the older age of the two scores'}
     conflict: []
     invariants: [R-IV-04]
     consumers: [live_panel, lead_changes, ties, largest_lead, close_game_measure, clutch, garbage_time, end_of_period_windows, leverage, studio]
@@ -634,8 +645,8 @@ fields:
       confirmed: {by: inputs, p50_s: 2.1, p95_s: 3.1}
       evidence: 'assumed: the scores plus derived_compute_s. Measured per run (K23).'
     dropout:
-      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {counter_stale_after_s: 20}, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT. A score carried for more than 20 s with nothing watching may hide a basket (measured: 36 % of withheld 20 s windows hold a score change), and a run is made of baskets.'}
-      - {when: game clock carried at the window edge, rule: VALID_IF, grade_path: [observed, carried], limits: {clock_carried_max_s: 30}, on_return: SNAP_AND_LOG, evidence: 'definition: the clock interval decides whether the oldest score event is still inside the window; outside that doubt the value does not depend on the clock grade'}
+      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {counter_stale_after_s: 20}, path_kind: range, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT. A score carried for more than 20 s with nothing watching may hide a basket (measured: 36 % of withheld 20 s windows hold a score change), and a run is made of baskets.'}
+      - {when: game clock carried at the window edge, rule: VALID_IF, grade_path: [observed, carried], limits: {clock_carried_max_s: 30}, step_at: [on_condition], condition: 'the guaranteed clock interval contains the edge of the run window', on_return: SNAP_AND_LOG, evidence: 'definition: the clock interval decides whether the oldest score event is still inside the window; outside that doubt the value does not depend on the clock grade'}
     conflict: []
     invariants: []
     consumers: [live_panel, studio, hypothesis_register, possession_engine]
@@ -659,7 +670,7 @@ fields:
     stored: derived
     dimension: null
     lands_in: [state_second.lead_changes]
-    requirements: [R-MD-17, R-MD-25, R-MD-33]
+    requirements: [R-MD-17, R-MD-33]
     profile: derived
     derived_from: [margin]
     recompute_on: 'every score event'
@@ -677,10 +688,10 @@ fields:
       confirmed: {by: inputs, p50_s: 2.2, p95_s: 3.2}
       evidence: 'assumed: the margin plus derived_compute_s. Measured per run (K23).'
     dropout: &order_dropout
-      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {}, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT'}
-      - {when: score events missed while nothing watched, rule: VALID_IF, grade_path: [observed, carried], limits: {}, on_return: LATE_CORRECTION,
+      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {}, path_kind: range, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT'}
+      - {when: score events missed while nothing watched, rule: VALID_IF, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: LATE_CORRECTION,
          evidence: 'definition: this value depends on the order of score events, not only on the scores now. Play-by-play rows inside one second are not reliably ordered (results/state_machine_test/README.md), so even the feed fixes the order only to the second; the fold sorts by score total.'}
-      - {when: an inferred make is withdrawn, rule: VALID_IF, grade_path: [inferred, carried], limits: {make_confirm_window_s: 4}, on_return: LATE_CORRECTION, evidence: 'decision: K02 - a CV make that the bug does not confirm inside 4.0 s is flagged; a count that rose on it is recomputed in a new state_version when the flag is answered'}
+      - {when: an inferred make is withdrawn, rule: VALID_IF, grade_path: [inferred, carried], limits: {make_confirm_window_s: 4}, step_at: [make_confirm_window_s], on_return: LATE_CORRECTION, evidence: 'decision: K02 - a CV make that the bug does not confirm inside 4.0 s is flagged; a count that rose on it is recomputed in a new state_version when the flag is answered'}
     conflict: []
     invariants: []
     consumers: [close_game_measure, live_panel, studio]
@@ -697,7 +708,7 @@ fields:
     dimension: null
     lands_in: [view]
     lands_in_proposed: [state_second.times_tied]
-    requirements: [R-MD-17, R-MD-25, R-MD-33]
+    requirements: [R-MD-17, R-MD-33]
     profile: derived
     derived_from: [margin]
     recompute_on: 'every score event'
@@ -723,7 +734,7 @@ fields:
     dimension: null
     lands_in: [team_box.largest_lead]
     lands_in_proposed: [state_second.largest_lead_home, state_second.largest_lead_away]
-    requirements: [R-MD-17, R-MD-25]
+    requirements: [R-MD-17]
     profile: derived
     derived_from: [margin]
     recompute_on: 'every score event'
@@ -766,11 +777,11 @@ fields:
       confirmed: {by: inputs, p50_s: 2.3, p95_s: 3.3}
       evidence: 'assumed: lead_changes and ties plus derived_compute_s. Measured per run (K23).'
     dropout:
-      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {}, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT'}
-      - {when: game clock carried, rule: VALID_IF, grade_path: [observed, inferred, carried], limits: {clock_carried_max_s: 30}, on_return: SNAP_AND_LOG, evidence: 'definition: the seconds counters use game-clock time between score events, whose clock times are known; a carried clock only blurs the running total by the width of its interval'}
+      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {}, path_kind: range, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT'}
+      - {when: game clock carried, rule: VALID_IF, grade_path: [observed, inferred, carried], limits: {clock_carried_max_s: 30}, step_at: [0, clock_carried_max_s], on_return: SNAP_AND_LOG, evidence: 'definition: the seconds counters use game-clock time between score events, whose clock times are known; a carried clock only blurs the running total by the width of its interval'}
     conflict: []
     invariants: []
-    consumers: [leverage, studio, possession_engine, hypothesis_register]
+    consumers: [leverage, studio, possession_engine, hypothesis_register, live_panel]
     params:
       close_game_max_margin_pts: {value: 6, unit: points, why: 'a game is in the close class while its largest absolute margin after the opening stretch stays at or under this', evidence: 'requirement: R-MD-33 (initial value, to calibrate). Replaced by the value that best separates late-game leverage on the season set'}
       close_game_skip_first_s: {value: 300.0, unit: s, why: 'the opening stretch that the close class ignores (an early 8-0 start does not unmake a close game)', evidence: 'requirement: R-MD-33 (initial value, to calibrate)'}
@@ -792,7 +803,7 @@ fields:
     stored: segment
     dimension: team_fouls_home
     lands_in: ['state_segments:team_fouls_home', state_frame.team_fouls_msu, state_frame.team_fouls_opp, state_second.team_fouls_msu, state_second.team_fouls_opp, foul_state.fouls_team_total, fouls.team_fouls_half_after, scoreboard_ocr.team_fouls_home_parsed]
-    requirements: &tf_reqs [R-SR-03, R-IV-09, R-IV-24, R-IV-33, R-IV-41, R-SB-03, R-SB-05, R-SY-01, R-SY-14, R-MD-22]
+    requirements: &tf_reqs [R-SR-03, R-IV-09, R-IV-24, R-IV-33, R-IV-41, R-SB-03, R-SB-05, R-SY-01, R-SY-14, R-MD-35]
     profile: counter
     sources: &tf_sources
       - {sensor: pbp_final, role: value, modes: [post_anchored, pbp_only], resolution: 'one row per foul with its type and the fouler; the authority for the count'}
@@ -811,19 +822,19 @@ fields:
       - {when: bug count not shown or unreadable while the feed is healthy, rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed], limits: {}, on_return: SNAP_AND_LOG,
          evidence: 'measured: the count is on the bug as text in 28 of 33 broadcasts and readable in 54 % of the seconds that have a clock (measured_sensors.json bug_fields). The feed is the change detector; the value is observed from the feed alone and confirmed again when the bug shows the same number.'}
       - {when: feed stale or absent and a whistle of unknown cause, rule: CONFIRM_WINDOW, grade_path: [observed, carried], limits: {foul_to_bug_window_s: 42}, step_at: [0], on_return: LATE_CORRECTION,
-         evidence: 'measured: the bug count follows a foul by a median of 7 s, p95 31 s, p99 41 s. After a whistle the cause of which is not known the count is carried (it may be one low) until the bug shows a number: the same number after 42 s means no foul was added. In 9 % of fouls the bug did not show the new count within 45 s, so a blind count can stay carried through a whole stoppage.'}
-      - {when: feed stale or absent and no whistle heard, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {}, on_return: LATE_CORRECTION,
+         evidence: 'measured: the bug count follows a foul by a median of 7 s, p95 31 s, p99 41 s among the fouls it shows within 45 s (89.8 % of all tested fouls are on the bug within 42 s). After a whistle the cause of which is not known the count is carried (it may be one low) until the bug shows a number: the same number after 42 s means no foul was added. In 9 % of fouls the bug did not show the new count within 45 s, so a blind count can stay carried through a whole stoppage.'}
+      - {when: feed stale or absent and no whistle heard, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {no_whistle_inferred_max_s: 30}, step_at: [0, no_whistle_inferred_max_s], on_return: LATE_CORRECTION,
          evidence: 'assumed: a foul needs a whistle (Rule 5-11.1.a), so with audio present and no whistle the count is inferred unchanged; with audio away it is carried. Whistle recall is a planning value (whistle_recall 0.8). Replaced by the measured recall of OQ-LS-3.'}
       - {when: count at or above the cap of the bug, rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed], limits: {team_foul_bug_cap: 10}, on_return: SNAP_AND_LOG,
          evidence: 'measured: both tournament broadcasts stop the number at 10 ("10+"), so from the 10th foul the bug can no longer confirm a step (results/state_machine_test/README.md; R-SB-05 compares against the smaller of the count and 10)'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 - a whistle heard inside a replay is not a new foul'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE,
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 - a whistle heard inside a replay is not a new foul'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE,
          evidence: 'assumed: only a technical foul can be charged during a break, which is rare; the count is re-read on return. At half time the reset to 0 is applied by rule at T21 (R-IV-09) and confirmed by the first reading of the second half. Replaced by the count of fouls charged during breaks in the play-by-play of the 33 broadcasts.'}
     conflict: &tf_conflict
       - {between: [pbp_final, scorebug_ocr], tolerance: 0, value_winner: pbp_final, timing_winner: audio, log_to: scoreboard_flags,
          note: 'The bug count must follow inside foul_to_bug_window_s (42 s); a count that never follows, or runs ahead, is a flag. Measured on the two tournament games: the bug equals the fold at 60 of 67 and 61 of 70 samples strictly, and at 67 of 67 and 66 of 70 inside 1 s of game clock.'}
       - {between: [pbp_feed, pbp_final], tolerance: 0, value_winner: pbp_final, timing_winner: audio, log_to: state_corrections, note: 'A row changed after the game (R-SY-20) opens a new state_version.'}
-    invariants: &tf_invariants [R-IV-09, new-IV-07, new-IV-20, R-IV-24, R-IV-41, SEG-01, SEG-02]
+    invariants: &tf_invariants [R-IV-09, R-IV-24, R-IV-33, R-IV-41, SEG-01, SEG-02]
     consumers: &tf_consumers [bonus_home, bonus_away, fouls_to_give, live_panel, win_probability, free_throw_state, possession_engine]
     freshness_needed_s: &tf_fresh {live_panel: 5.0, win_probability: 10.0}
     params:
@@ -887,14 +898,14 @@ fields:
       confirmed: {by: inputs, p50_s: 20.1, p95_s: 60.1}
       evidence: 'measured: the team-foul count of the opponent plus derived_compute_s - the bug count comes a median of 7 s and a p95 of 31 s after the foul (measured_sensors.json bug_fields.team_foul_lag_vs_pbp_clock_s). The confirmed value rests on the planning feed delay (assumed, OQ-LS-1).'
     dropout: &bonus_dropout
-      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {}, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT'}
-      - {when: opponent count carried at one below a threshold, rule: VALID_IF, grade_path: [carried, unknown], limits: {}, on_return: SNAP_AND_LOG,
+      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {}, path_kind: range, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT'}
+      - {when: opponent count carried at one below a threshold, rule: VALID_IF, grade_path: [carried, unknown], limits: {}, step_at: [0], on_return: SNAP_AND_LOG,
          evidence: 'definition: team fouls only rise inside a half (R-IV-09), so a carried count of 6 or 9 cannot rule out the foul that brings the bonus. A free-throw award seen meanwhile (a one-and-one, or two shots for a common foul) settles it at grade inferred.'}
-      - {when: bug label disagrees with the count, rule: QUARANTINE, grade_path: [observed, carried], limits: {scorebug_up_after_reads: 2}, on_return: SNAP_AND_LOG,
+      - {when: bug label disagrees with the count, rule: QUARANTINE, grade_path: [observed, carried], limits: {scorebug_up_after_reads: 2}, step_at: [0], on_return: SNAP_AND_LOG,
          evidence: 'measured: on the two tournament broadcasts the label "BONUS" appears once the opponent has 6 fouls and "BONUS+" at 9 - it tells what the next foul brings, one foul ahead of this field (results/w3_intake/scorebug_summary.md). The label is compared through the offset of the template; a disagreement that stands for 2 readings is flagged, and the count wins.'}
     conflict: &bonus_conflict
       - {between: [scorebug_ocr, pbp_final], tolerance: 0, value_winner: pbp_final, timing_winner: audio, log_to: scoreboard_flags, note: 'The label is a late and coarse copy of the count; it never sets the value on its own when a count is known.'}
-    invariants: &bonus_invariants [R-IV-09, R-IV-24, new-IV-07]
+    invariants: &bonus_invariants [R-IV-09, R-IV-24]
     consumers: &bonus_consumers [live_panel, free_throw_state, possession_engine, expected_points, end_of_period_windows, win_probability]
     params:
       bonus_from_team_foul: {value: 7, unit: fouls, why: 'the team foul of the half from which a common foul awards a one-and-one', evidence: 'rule: 8-2.1 (R-IV-09)', mirrors: 'config/invariants.yaml:constants.bonus_team_foul'}
@@ -946,7 +957,7 @@ fields:
     stored: segment
     dimension: player_fouls
     lands_in: ['state_segments:player_fouls', foul_state.personal_fouls_player_cum, foul_state.flagrant1_player_cum, foul_state.disqualified, fouls.personal_fouls_after, fouls.fouled_out]
-    requirements: [R-SR-03, R-MD-16, R-IV-27, R-IV-15]
+    requirements: [R-SR-03, R-SR-20, R-IV-27, R-IV-15]
     profile: counter
     sources:
       - {sensor: pbp_final, role: value, modes: [post_anchored, pbp_only], resolution: 'one row per foul with the fouler and the type; the authority'}
@@ -962,16 +973,16 @@ fields:
       confirmed: {by: pbp_feed, p50_s: 20.0, p95_s: 60.0}
       evidence: 'assumed: only the scorebook says who fouled, so both grades wait for the feed row (planning values feed_delay_p50_s and feed_delay_p95_s). Replaced by the live capture of OQ-LS-1.'
     dropout:
-      - {when: 'feed late: a foul whistle with no row yet', rule: CARRY, grade_path: [confirmed, carried], limits: {feed_stale_after_s: 90}, on_return: LATE_CORRECTION,
+      - {when: 'feed late: a foul whistle with no row yet', rule: CARRY, grade_path: [confirmed, carried], limits: {feed_stale_after_s: 90}, step_at: [0], on_return: LATE_CORRECTION,
          evidence: 'assumed: between the whistle and its row the count of one player on the floor is one low and it is not known whose. The counts of the ten on the floor are carried until the row arrives; after 90 s without it the feed is treated as away. Replaced by the measured feed delay (OQ-LS-1).'}
-      - {when: no feed at all (blind pass), rule: CARRY, grade_path: [inferred, unknown], limits: {}, on_return: LATE_CORRECTION,
+      - {when: no feed at all (blind pass), rule: CARRY, grade_path: [inferred, unknown], limits: {}, step_at: [0], on_return: LATE_CORRECTION,
          evidence: 'definition: the bug does not show player fouls. A blind pass has the whistle and, at best, a foul graphic or the signal of the official; a count from those is inferred, and where neither is seen it is unknown. The foul-trouble flags follow it.'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'assumed: only a technical foul can be charged during a break, which is rare; the feed row carries it. Replaced by the count of fouls charged during breaks in the play-by-play of the 33 broadcasts.'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'assumed: only a technical foul can be charged during a break, which is rare; the feed row carries it. Replaced by the count of fouls charged during breaks in the play-by-play of the 33 broadcasts.'}
     conflict:
       - {between: [pbp_feed, pbp_final], tolerance: 0, value_winner: pbp_final, timing_winner: audio, log_to: state_corrections, note: 'Wrong credit is a known fault of the live feed; the final file and the box score (foul_state.box_score_match) decide. A changed row opens a new state_version.'}
       - {between: [pbp_final, human], tolerance: 0, value_winner: human, timing_winner: audio, log_to: state_corrections, note: 'review answers'}
-    invariants: [R-IV-27, new-IV-11, R-IV-15, SEG-01, SEG-02]
+    invariants: [R-IV-27, R-IV-15, SEG-01, SEG-02]
     consumers: [foul_trouble, live_panel, possession_engine, lineup_home, lineup_away, studio]
     freshness_needed_s: {live_panel: 30.0}
     params:
@@ -991,7 +1002,7 @@ fields:
     stored: derived
     dimension: null
     lands_in: [state_second.foul_trouble_msu, state_second.foul_trouble_opp, foul_state.foul_trouble]
-    requirements: [R-SR-11, R-SR-20, R-MD-16]
+    requirements: [R-SR-11, R-SR-20]
     profile: derived
     derived_from: [player_fouls, period, game_clock_s]
     recompute_on: 'every foul; the game clock passing 900 s elapsed in the first half and 600 s left in the second; every period start'
@@ -1009,8 +1020,8 @@ fields:
       confirmed: {by: inputs, p50_s: 20.1, p95_s: 60.1}
       evidence: 'assumed: player_fouls (the feed row, planning values) plus derived_compute_s. A change at a clock threshold is known with the clock (0.2 s). Replaced by the live capture of OQ-LS-1.'
     dropout:
-      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {}, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT'}
-      - {when: game clock carried across a threshold instant, rule: VALID_IF, grade_path: [observed, carried, unknown], limits: {clock_carried_max_s: 30}, on_return: SNAP_AND_LOG, evidence: 'definition: the guaranteed interval of the clock decides which threshold applies; outside the two threshold instants the list does not depend on the clock grade'}
+      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {}, path_kind: range, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT'}
+      - {when: game clock carried across a threshold instant, rule: VALID_IF, grade_path: [observed, carried, unknown], limits: {clock_carried_max_s: 30}, step_at: [0, clock_carried_max_s], on_return: SNAP_AND_LOG, evidence: 'definition: the guaranteed interval of the clock decides which threshold applies; outside the two threshold instants the list does not depend on the clock grade'}
     conflict: []
     invariants: []
     consumers: [live_panel, possession_engine, studio, lineup_home, lineup_away]
@@ -1053,11 +1064,11 @@ fields:
       confirmed: {by: inputs, p50_s: 20.1, p95_s: 60.1}
       evidence: 'measured: the team-foul counts plus derived_compute_s (bug count a median of 7 s and a p95 of 31 s after the foul, measured_sensors.json bug_fields.team_foul_lag_vs_pbp_clock_s); the confirmed value rests on the planning feed delay (assumed, OQ-LS-1).'
     dropout:
-      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {}, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT'}
+      - {when: any input below its needed grade, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {}, path_kind: range, on_return: SNAP_AND_LOG, evidence: 'definition: rule WORST_INPUT'}
       - {when: team-foul count carried after a whistle of unknown cause, rule: VALID_IF, grade_path: [observed, carried], limits: {foul_to_bug_window_s: 42}, step_at: [0], on_return: SNAP_AND_LOG,
          evidence: 'measured: the bug needs up to 42 s (p99 41 s plus 1 s) to show a foul. In the last minute of a half that is too slow for the foul-to-give decision, so late in a half this value is trusted only from the feed or from a count the bug has confirmed after the last whistle.'}
     conflict: []
-    invariants: [R-IV-09, new-IV-07]
+    invariants: [R-IV-09, R-IV-24]
     consumers: [end_of_period_windows, live_panel, possession_engine, win_probability]
     freshness_needed_s: {end_of_period_windows: 5.0}
     notes: >-
@@ -1075,7 +1086,7 @@ fields:
     stored: segment
     dimension: timeouts_left_home
     lands_in: &to_lands_home ['state_segments:timeouts_left_home', state_frame.timeouts_msu, state_frame.timeouts_opp, state_frame.to30_left_msu, state_frame.to60_left_msu, state_frame.to75_left_msu, state_frame.to30_left_opp, state_frame.to60_left_opp, state_frame.to75_left_opp, state_second.timeouts_msu, state_second.timeouts_opp, timeouts.left_after_msu, timeouts.left_after_opp, timeouts.halftime_carry_loss, scoreboard_ocr.timeouts_home_parsed]
-    requirements: &to_reqs [R-SR-04, R-IV-10, R-IV-28, R-IV-29, R-IV-39, R-SY-01, R-SY-14, R-MD-22]
+    requirements: &to_reqs [R-SR-04, R-IV-10, R-IV-28, R-IV-29, R-IV-39, R-SY-01, R-SY-14, R-MD-35]
     profile: counter
     sources: &to_sources
       - {sensor: pbp_final, role: value, modes: [post_anchored, pbp_only], resolution: 'one row per timeout with the team and the kind; the authority, and the only source for who called it'}
@@ -1092,18 +1103,20 @@ fields:
     dropout: &to_dropout
       - {when: bug count not shown or unreadable while the feed is healthy, rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed], limits: {}, on_return: SNAP_AND_LOG,
          evidence: 'measured: timeouts are readable in 59 % of the seconds that have a clock (measured_sensors.json bug_fields.timeouts_read_share). A timeout cannot pass unseen: the game stops for at least 30 s. The feed says whose it was.'}
-      - {when: feed stale or absent and a break whose owner is not known, rule: CARRY, grade_path: [observed, inferred, carried], limits: {}, on_return: LATE_CORRECTION,
+      - {when: feed stale or absent and no whistle heard, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {no_whistle_inferred_max_s: 30}, step_at: [0, no_whistle_inferred_max_s], on_return: LATE_CORRECTION,
+         evidence: 'assumed: a timeout is granted with a whistle (Rule 5-14.1), so with audio present and no whistle the count is inferred unchanged for no_whistle_inferred_max_s, then carried; with audio away it is carried at once. Whistle recall is a planning value (whistle_recall 0.8). Replaced by the measured recall of OQ-LS-3.'}
+      - {when: feed stale or absent and a break whose owner is not known, rule: CARRY, grade_path: [observed, inferred, carried], limits: {}, step_at: [0, on_condition], condition: 'the break does not start at the first dead ball at or after a media mark', on_return: LATE_CORRECTION,
          evidence: 'assumed: at the first dead ball at or after a media mark the break is taken to be the media timeout (Rule 5-14.10) and both counts are inferred unchanged; any other break leaves both counts carried until the bug returns. Replaced by the agreement of this rule with the play-by-play timeouts on the 33 broadcasts.'}
-      - {when: review or challenge in progress, rule: CONFIRM_WINDOW, grade_path: [observed, inferred], limits: {}, on_return: SNAP_AND_LOG,
+      - {when: review or challenge in progress, rule: CONFIRM_WINDOW, grade_path: [observed, inferred], limits: {}, step_at: [0], on_return: SNAP_AND_LOG,
          evidence: 'measured: on the tournament bug the bar of the challenging team dropped by one during the challenge and came back when it succeeded (results/w3_intake/scorebug_summary.md). A drop seen during a challenge is held as inferred until the ruling; it is not a correction when it returns.'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE,
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE,
          evidence: 'rule: 5-14 - the break is the event. A second timeout can follow the first inside one break (T16 is allowed from a timeout), so the count is re-read on return and a step of two is accepted when the feed or the length of the break supports it.'}
     conflict: &to_conflict
       - {between: [pbp_final, scorebug_ocr], tolerance: 0, value_winner: pbp_final, timing_winner: audio, log_to: scoreboard_flags,
          note: 'Measured on the two tournament games: the bug equals the fold at 61 of 67 and 66 of 69 samples strictly and at 66 of 67 and 69 of 69 inside 1 s of game clock; every bar change matched a team timeout of the play-by-play.'}
       - {between: [pbp_feed, pbp_final], tolerance: 0, value_winner: pbp_final, timing_winner: audio, log_to: state_corrections, note: 'A changed row opens a new state_version.'}
-    invariants: &to_invariants [R-IV-10, new-IV-12, new-IV-13, new-IV-14, new-IV-28, SEG-01, SEG-02]
+    invariants: &to_invariants [R-IV-10, new-IV-12, R-IV-28, R-IV-29, R-IV-39, SEG-01, SEG-02]
     consumers: &to_consumers [live_panel, win_probability, possession_engine, end_of_period_windows, challenge_available_home, challenge_available_away, studio]
     freshness_needed_s: &to_fresh {live_panel: 30.0, win_probability: 30.0}
     notes: >-
@@ -1145,7 +1158,7 @@ fields:
     stored: segment
     dimension: challenge_available_home
     lands_in: ['state_segments:challenge_available_home', state_frame.challenge_available_msu, state_frame.challenge_available_opp, reviews.challenge_number, reviews.outcome, reviews.timeout_charged, coaches_challenges.second_challenge_earned]
-    requirements: &ch_reqs [R-SR-04, R-IV-29, R-MD-22]
+    requirements: &ch_reqs [R-SR-04, R-IV-29, R-MD-35]
     profile: counter
     sources: &ch_sources
       - {sensor: pbp_final, role: value, modes: [post_anchored, pbp_only], resolution: 'the challenge row and its text (stands or overturned); the text is used where the play type disagrees with it'}
@@ -1160,15 +1173,15 @@ fields:
       confirmed: {by: pbp_feed, p50_s: 20.0, p95_s: 60.0}
       evidence: 'assumed: only the scorebook says that a review was a challenge and how it ended, so both grades wait for the feed row (planning values, OQ-LS-1). The bar of the bug gives the outcome earlier in the blind pass, at grade inferred. Replaced by the live capture of OQ-LS-1.'
     dropout: &ch_dropout
-      - {when: 'feed late: a review seen with no row yet', rule: CARRY, grade_path: [confirmed, carried], limits: {feed_stale_after_s: 90}, on_return: LATE_CORRECTION,
+      - {when: 'feed late: a review seen with no row yet', rule: CARRY, grade_path: [confirmed, carried], limits: {feed_stale_after_s: 90}, step_at: [0], on_return: LATE_CORRECTION,
          evidence: 'assumed: a monitor review is seen on the broadcast, but whether it is a challenge and by whom comes with the row; both values are carried until then. Replaced by the measured feed delay (OQ-LS-1).'}
-      - {when: no feed at all (blind pass), rule: CARRY, grade_path: [observed, inferred, unknown], limits: {}, on_return: LATE_CORRECTION,
+      - {when: no feed at all (blind pass), rule: CARRY, grade_path: [observed, inferred, unknown], limits: {}, step_at: [0, on_condition], condition: 'a review is seen with no challenge bar in view', on_return: LATE_CORRECTION,
          evidence: 'measured: one challenge on the tournament bug - the bar dropped during it and came back after it succeeded (results/w3_intake/scorebug_summary.md). From the bar a blind pass infers the challenge and its outcome; with no bar in view the value is unknown after the first review of the game.'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 - a review is shown through replays; the ruling is taken from live picture only'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'assumed: a broadcast often leaves for a break during a long review; the ruling is then read from the feed row or from the bar on return. Replaced by the share of rulings given off air on the 33 broadcasts.'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7 - a review is shown through replays; the ruling is taken from live picture only'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'assumed: a broadcast often leaves for a break during a long review; the ruling is then read from the feed row or from the bar on return. Replaced by the share of rulings given off air on the 33 broadcasts.'}
     conflict: &ch_conflict
       - {between: [pbp_final, scorebug_ocr], tolerance: 0, value_winner: pbp_final, timing_winner: cv_events, log_to: scoreboard_flags, note: 'Measured: the provider play type said "Stands" for both challenges of one game while the text said overturned and the bar came back; the text and the bar agree and are used (results/state_machine_test/README.md).'}
-    invariants: &ch_invariants [new-IV-14, R-IV-29, SEG-01, SEG-02]
+    invariants: &ch_invariants [R-IV-29, SEG-01, SEG-02]
     consumers: &ch_consumers [live_panel, possession_engine, studio]
     params:
       challenges_per_game: {value: 1, unit: challenges, why: 'each team starts the game with this many challenges', evidence: 'rule: 11-4.1 (R-IV-29)', mirrors: 'config/invariants.yaml:constants.challenges.per_game'}

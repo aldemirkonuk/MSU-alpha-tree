@@ -195,7 +195,7 @@ def test_a_cv_make_just_before_a_replay_is_dropped_by_the_replay_guard():
     assert at(g, 9.5 + guard, "score_home") == {"value": 13, "grade": "inferred", "age_s": 9.5 + guard - 9, "known_at": 9.5 + guard}
 
 
-def test_break_freezes_and_the_return_re_acquires_everything_and_a_changed_count_is_a_correction():
+def test_break_freezes_and_the_return_re_acquires_everything_and_a_charged_timeout_is_the_event():
     f = fuse.Fuser(SPEC)
     stopped(f, 0, 9, clock_s=723, score_home=20, score_away=18, timeouts_left_home=3)
     f.feed_msg({"t": 10, "kind": "meta", "what": "break", "on": True})
@@ -211,8 +211,8 @@ def test_break_freezes_and_the_return_re_acquires_everything_and_a_changed_count
         bug(f, t, 723, score_home=20, score_away=18, timeouts_left_home=2)
     assert at(f, 133)["grade"] == "observed"
     assert at(f, 133, "timeouts_left_home")["value"] == 2
-    assert rows(f, "state_corrections", "timeouts_left_home", "correction_seen_on_return")   # changed over a break
-    assert rows(f, "state_corrections", "score_home") == []
+    assert rows(f, "latency_report", "timeouts_left_home", "changed_while_hidden")
+    assert rows(f, "state_corrections") == []                        # Rule 5-14: the break is the event, not a correction
 
 
 def test_degradation_level_is_first_match_and_a_lost_stream_is_d5():
@@ -384,11 +384,18 @@ def test_team_fouls_follow_the_feed_the_whistle_and_the_half():
     f.feed_msg({"t": 9, "kind": "pbp", "field": "team_fouls_home", "value": 3, "period": 1, "clock_s": 595})
     assert at(f, 30, "team_fouls_home")["grade"] == "confirmed"      # the bug slot is away, the feed is healthy
     stale_t = 9 + P["feed_stale_after_s"] + 1
-    assert at(f, stale_t, "team_fouls_home")["grade"] == "inferred"  # feed stale, no whistle heard: no foul
-    f.feed_msg({"t": stale_t + 1, "kind": "cue", "what": "stop"})    # a whistle of unknown cause
-    assert at(f, stale_t + 2, "team_fouls_home")["grade"] == "carried"
+    assert at(f, stale_t, "team_fouls_home")["grade"] == "carried"   # feed stale, and the no-whistle claim has ended
+    lim = P["no_whistle_inferred_max_s"]
+    h = fuse.Fuser(SPEC, audio=True)                                 # no feed at all, audio present
+    running(h, 0, 9, team_fouls_home=3)
+    assert at(h, 9 + lim, "team_fouls_home")["grade"] == "inferred"  # no whistle heard: no foul - a claim, for lim seconds
+    assert at(h, 9 + lim + 1, "team_fouls_home")["grade"] == "carried"
+    w = fuse.Fuser(SPEC, audio=True)
+    running(w, 0, 9, team_fouls_home=3)
+    w.feed_msg({"t": 11, "kind": "cue", "what": "stop"})             # a whistle of unknown cause
+    assert at(w, 12, "team_fouls_home")["grade"] == "carried"
     g = fuse.Fuser(SPEC)
-    running(g, 0, 9, team_fouls_home=6)
+    running(g, 0, 9, start=9, team_fouls_home=6)                     # the first half runs out
     for t in (10, 11):
         bug(g, t, 1200, period=2, team_fouls_home=6)                 # second half: the count is back at 0 by rule
     s = g.snapshot()
@@ -469,11 +476,24 @@ def test_max_dwell_of_a_throw_in_and_a_free_throw_come_from_the_rules():
     assert late["value"] == "unknown" and late["grade"] == "unknown"  # five seconds are over: it cannot still be pending
 
 
-def test_max_dwell_of_a_charged_timeout():
-    dwell = SPEC.dwell("stoppage", "timeout_team")
-    assert dwell == SPEC.core["max_dwell"]["timeout_75"]["value"]
+def test_no_timer_ends_a_timeout_an_intermission_or_a_possession():
+    """LT-02: a bound the game exceeds is not a bound. A media timeout has no length in the book, the first team timeout
+    of the second half becomes one, a real half time ran 1,032 s, and a possession outlasts a shot-clock period."""
+    for field, value in (("stoppage", "timeout_team"), ("stoppage", "timeout_media"), ("stoppage", "intermission"),
+                         ("period_phase", "intermission"), ("flow_state", "S9"), ("flow_state", "S11"), ("possession_team", "home")):
+        assert SPEC.dwell(field, value) is None, (field, value)
+    assert SPEC.dwell("stoppage", "injury") == SPEC.core["max_dwell"]["replace_player"]["value"]
     t = fuse.GradeTrack(SPEC, "stoppage", "charged timeout older than its length", value="timeout_team", start_grade="carried")
-    assert t.at(dwell)["value"] == "timeout_team" and t.at(dwell + 0.1)["value"] == "unknown"
+    assert t.at(200.0)["value"] == "timeout_team"                    # the length is known only from the feed row
+    assert t.at(200.0, condition=True)["value"] == "unknown"         # that length has passed and no restart was seen
+    h = fuse.HeldValue(SPEC, "period_phase")
+    h.observe(0.0, "intermission")
+    h.drop(1.0, "break")
+    assert h.at(1033.0)["value"] == "intermission" and h.at(1033.0)["grade"] == "carried"
+    p = fuse.HeldValue(SPEC, "possession_team")
+    p.observe(0.0, "home")
+    p.drop(40.0, "replay")                                           # 40 s of one possession: two offensive rebounds
+    assert p.at(40.5)["value"] == "home" and p.at(40.5)["grade"] == "carried"
 
 
 def test_lineup_carried_through_a_break_is_marked_unverified_until_seen_again():
@@ -504,45 +524,145 @@ def test_a_status_carried_through_a_break_is_unknown_on_return():
 ALL_RULES = [(k, i) for k, rec in sorted(SPEC.full.items()) for i in range(len(rec["dropout"]))]
 
 
+def _next(d, old):
+    """The value a rule names for `old` (None when it names nothing for it)."""
+    nv = d.get("next_value")
+    if not isinstance(nv, dict):
+        return None
+    v = nv["value"].get(old) if isinstance(nv["value"], dict) else nv["value"]
+    return "off" if v is False else v
+
+
+def _value_for(field, d):
+    """A value of the field this rule can hold: one its next_value map names, one that has a bound, any other."""
+    rec, nv = SPEC.full[field], d.get("next_value")
+    if isinstance(nv, dict) and isinstance(nv["value"], dict):
+        return sorted(nv["value"])[0]
+    if rec.get("max_dwell_by_value"):
+        return sorted(rec["max_dwell_by_value"])[0]
+    dom = lslib.domain_values(rec)
+    if dom:
+        return sorted(v for v in dom if v not in lslib.NONE_VALUES and v != _next(d, None))[0]
+    return "v"
+
+
 @pytest.mark.parametrize("field,i", ALL_RULES)
 def test_every_grade_path_of_the_spec_runs_on_the_generic_machine(field, i):
-    """Every dropout rule of every field: the grade only moves down the ladder, starts inside the path, ends at its
-    last grade, never yields a null, and unknown always carries the value "unknown"."""
+    """Every dropout rule of every field. The grade only moves down the ladder; each step is taken when its step_at
+    says (an age, the return, the named condition, the max dwell) and not before; a rule-given next value appears when
+    the rule says and is a value of the field; nothing is ever null and unknown always carries the value "unknown"."""
     d = SPEC.full[field]["dropout"][i]
-    starts, later = lslib.path_steps(d["grade_path"])
+    rec = SPEC.full[field]
+    starts, later = lslib.path_steps(d)
     ages = lslib.step_ages(d, SPEC.params)
-    nums = [a for a in ages if a != lslib.ON_RETURN]
+    dom = lslib.domain_values(rec)
+    value = _value_for(field, d)
+    nv, new = d.get("next_value"), _next(d, value)
+    if d.get("path_kind") == "range":                                # the inputs give the grade (WORST_INPUT)
+        assert ages == [] and "step_at" not in d
+        for start in starts:
+            tr = fuse.GradeTrack(SPEC, field, d["when"], value=value, start_grade=start)
+            for g in SPEC.core["grades"]["ladder"]:
+                out = tr.at(7.0, input_grade=g)
+                assert out["grade"] == SPEC.worst(start, g) and (out["value"] == "unknown") == (out["grade"] == "unknown")
+        return
+    assert len(ages) == len(later) and ("step_at" in d) == bool(later)
+    nums = [a for a in ages if isinstance(a, (int, float))]
+    assert nums == sorted(nums) and len(set(nums)) == len(nums), (field, d["when"], ages)   # no written grade is skipped
     horizon = (max(nums) if nums else 0) + 2.0
+    at_start = bool(nv) and nv["at"] == "start" and new is not None
     for start in starts:
-        tr = fuse.GradeTrack(SPEC, field, d["when"], value="v", start_grade=start)
-        tr.dwell_s = None                                            # the path alone; max dwell is tested below
-        seen = [tr.at(a / 4.0) for a in range(0, int(horizon * 4) + 1)] + [tr.at(horizon, returned=True)]
-        ranks = [RANK[s["grade"]] for s in seen]
-        assert ranks == sorted(ranks), (field, d["when"])
-        assert all(s["value"] is not None and (s["value"] == "unknown") == (s["grade"] == "unknown") for s in seen)
-        assert seen[0]["grade"] in ([start] + later)
-        assert seen[-1]["grade"] == SPEC.worst(start, *(later or [start]))
-        for g, a in zip(later, ages):                                 # each step is taken at its age, not before
-            if a != lslib.ON_RETURN and a > 0:
-                assert RANK[tr.at(a)["grade"]] < RANK[SPEC.worst(start, g)] or RANK[start] >= RANK[g]
-                assert RANK[tr.at(a + 0.01)["grade"]] >= RANK[g]
+        tr = fuse.GradeTrack(SPEC, field, d["when"], value=value, start_grade=start)
+        dwell, tr.dwell_s = tr.dwell_s, None                         # the path alone; the bound is switched on below
+        first = nv.get("grade", "inferred") if at_start else start
+        allowed = set(dom or ()) | {"unknown", value, new}
+
+        def run(**flags):
+            seen = [tr.at(a / 4.0, **flags) for a in range(0, int(horizon * 4) + 1)]
+            assert all(s["value"] is not None and (s["value"] == "unknown") == (s["grade"] == "unknown") for s in seen)
+            assert all(s["value"] in allowed for s in seen), (field, d["when"], {s["value"] for s in seen})
+            for part in ([s for s in seen if not s["ended"]], [s for s in seen if s["ended"]]):
+                ranks = [RANK[s["grade"]] for s in part]
+                assert ranks == sorted(ranks), (field, d["when"], flags)   # a grade never moves up inside a track
+            return seen
+        plain = run()
+        timed = [g for g, a in zip(later, ages) if isinstance(a, (int, float))]
+        assert plain[0]["grade"] == SPEC.worst(first, *[g for g, a in zip(later, ages) if a == 0])
+        if not (nv and nv["at"] == "last_step" and new is not None and ages and isinstance(ages[-1], (int, float))):
+            assert plain[-1]["grade"] == SPEC.worst(first, *timed), (field, d["when"])   # no word step was taken
+        if at_start:
+            assert all(s["value"] in (new, "unknown") for s in plain)    # the old value ended when the condition began
+        for g, a in zip(later, ages):
+            if isinstance(a, (int, float)) and a > 0:                # each timed step is taken at its age, not before
+                assert RANK[tr.at(a)["grade"]] < RANK[SPEC.worst(first, g)] or RANK[first] >= RANK[g]
+                after = tr.at(a + 0.01)
+                assert RANK[after["grade"]] >= RANK[g] or after["ended"]
+        for word, flags in ((lslib.ON_RETURN, {"returned": True}), (lslib.ON_CONDITION, {"condition": True})):
+            if word in ages:
+                g = later[ages.index(word)]
+                seen = run(**flags)
+                assert RANK[seen[-1]["grade"]] >= RANK[g] or seen[-1]["ended"], (field, d["when"], word)
+        if lslib.AT_MAX_DWELL in ages:                               # taken when the value passes its bound, not before
+            assert dwell is not None and dwell > 0, (field, d["when"])
+            tr.dwell_s = dwell
+            g = later[ages.index(lslib.AT_MAX_DWELL)]
+            assert RANK[tr.at(dwell)["grade"]] < RANK[SPEC.worst(first, g)] or RANK[first] >= RANK[g]
+            over = tr.at(dwell + 0.01)
+            assert over["ended"] and (RANK[over["grade"]] >= RANK[g] or over["value"] == new)
+            tr.dwell_s = None
+        if nv and new is not None and not at_start:                  # the rule names what follows: exactly that value
+            flags = {"condition": True} if nv["at"] == "condition" else {"returned": True, "condition": True}
+            tr.dwell_s = dwell
+            end = tr.at(horizon + (dwell or 0) + 1.0, **flags)
+            tr.dwell_s = None
+            assert end["ended"] and (end["value"], end["grade"]) == (new, nv.get("grade", "inferred")), (field, d["when"], end)
 
 
-DWELLS = [(k, v) for k, rec in sorted(SPEC.full.items())
-          for v in ([None] if isinstance(rec.get("max_dwell"), (str, dict)) and not rec.get("max_dwell_by_value") else [])
-          + list(rec.get("max_dwell_by_value") or {})]
+BOUNDED = [(k, v) for k, rec in sorted(SPEC.full.items())
+           for v in (list(rec.get("max_dwell_by_value") or {}) or ([None] if rec.get("max_dwell") is not None else []))]
+UNBOUNDED = [(k, v) for k, rec in sorted(SPEC.full.items()) if rec.get("max_dwell_by_value") and lslib.domain_values(rec)
+             for v in sorted(lslib.domain_values(rec) - set(rec["max_dwell_by_value"]))]
 
 
-@pytest.mark.parametrize("field,value", DWELLS)
-def test_every_max_dwell_of_the_spec_ends_a_carried_value(field, value):
+def _timed_rules(field):
+    """The rules under which a held value ages: not a set of possible grades, and not a rule that replaces the value
+    the moment its condition starts."""
+    return [d for d in SPEC.full[field]["dropout"] if d.get("path_kind") != "range"
+            and not (isinstance(d.get("next_value"), dict) and d["next_value"]["at"] == "start")]
+
+
+@pytest.mark.parametrize("field,value", BOUNDED)
+def test_every_max_dwell_of_the_spec_ends_a_value_that_is_no_longer_observed(field, value):
+    """A value older than its bound, under every rule of its field: once it is no longer observed it ends (the rule's
+    next value, or unknown). A value still observed is never ended by the bound, and a young one is not either."""
     dwell = SPEC.dwell(field, value)
     assert dwell and dwell > 0
-    rule = next(d for d in SPEC.full[field]["dropout"] if "carried" in d["grade_path"])
-    tr = fuse.GradeTrack(SPEC, field, rule["when"], value=value or "v", start_grade="carried")
-    assert tr.at(dwell + 0.01)["ended"] and tr.at(dwell + 0.01)["value"] != (value or "v")
-    obs = fuse.GradeTrack(SPEC, field, rule["when"], value=value or "v", start_grade="observed")
-    obs.later, obs.ages = [], []                                      # a value still observed is never ended by the bound
-    assert not obs.at(dwell + 100)["ended"]
+    v = value or "v"
+    for d in _timed_rules(field):
+        frozen = d["rule"] == "FREEZE_ON_BREAK"                      # every count of the rules is stopped in a break
+        for age0 in (0.0, dwell + 5.0):                              # young when the condition starts; already past its bound
+            tr = fuse.GradeTrack(SPEC, field, d["when"], value=v, start_grade="observed", value_age_s=age0)
+            for age in (0.25, dwell + 0.5, dwell + 100.0):
+                out = tr.at(age)
+                old = age0 + age > dwell and not frozen
+                if old and RANK[out["grade"]] > RANK["observed"]:
+                    assert out["value"] != v, (field, d["when"], age0, age, out)
+                if not old:
+                    assert out["value"] == v or out["grade"] == "unknown" or out["ended"], (field, d["when"], age0, age, out)
+                if old and out["value"] == v:
+                    assert out["grade"] in ("confirmed", "observed"), (field, d["when"], out)
+
+
+@pytest.mark.parametrize("field,value", UNBOUNDED)
+def test_a_value_the_rules_do_not_bound_is_never_ended_by_a_bound(field, value):
+    """LT-01: period_phase = period, try_in_flight = none, shot_clock_status = stopped and the like last as long as the
+    game does; the bound of another value of the same field must not end them."""
+    assert SPEC.dwell(field, value) is None
+    for d in _timed_rules(field):
+        tr = fuse.GradeTrack(SPEC, field, d["when"], value=value, start_grade="observed", value_age_s=5000.0)
+        tr.later, tr.ages = [], []                                   # the bound alone: no step of the path
+        out = tr.at(0.5)
+        assert out["value"] == value and not out["ended"], (field, d["when"], out)
 
 
 def test_every_entry_of_the_max_dwell_table_is_used_or_listed_as_not_asked_for():

@@ -1,6 +1,6 @@
 {
  "what": "Measured scorebug and play-by-play sensor behaviour on MSU broadcast recordings (live-state baseline 4)",
- "date": "2026-11-11",
+ "date": "2026-12-02",
  "resolution_s": 1,
  "notes": [
   "One OCR frame per second of the scorebug band; the game clock shows whole seconds above 1:00.",
@@ -756,7 +756,92 @@
      "14": 2,
      "15": 2
     }
+   },
+   "made_fg_lag_all_tested": {
+    "search_s": 120,
+    "tested": 1375,
+    "not_seen": 13,
+    "share_within_s": {
+     "12": 0.9724,
+     "15": 0.9775,
+     "30": 0.9862,
+     "60": 0.9898,
+     "120": 0.9905
+    },
+    "p50": 3,
+    "p90": 6,
+    "p95": 8,
+    "p99": 57
    }
+  },
+  "shot_clock": {
+   "withheld": [
+    {
+     "withheld_s": 1,
+     "n": 94169,
+     "hold": 0.9548,
+     "run": 0.9565,
+     "follow": 0.9563,
+     "last_status": 0.9563,
+     "n_last_status": 92574
+    },
+    {
+     "withheld_s": 2,
+     "n": 92530,
+     "hold": 0.4678,
+     "run": 0.4968,
+     "follow": 0.85,
+     "last_status": 0.8173,
+     "n_last_status": 90968
+    },
+    {
+     "withheld_s": 3,
+     "n": 90969,
+     "hold": 0.4242,
+     "run": 0.4647,
+     "follow": 0.8116,
+     "last_status": 0.7613,
+     "n_last_status": 89423
+    },
+    {
+     "withheld_s": 5,
+     "n": 88088,
+     "hold": 0.3697,
+     "run": 0.4008,
+     "follow": 0.7378,
+     "last_status": 0.6567,
+     "n_last_status": 86578
+    },
+    {
+     "withheld_s": 10,
+     "n": 83185,
+     "hold": 0.3115,
+     "run": 0.257,
+     "follow": 0.5744,
+     "last_status": 0.4515,
+     "n_last_status": 81700
+    },
+    {
+     "withheld_s": 20,
+     "n": 79296,
+     "hold": 0.305,
+     "run": 0.0561,
+     "follow": 0.3479,
+     "last_status": 0.2332,
+     "n_last_status": 77869
+    }
+   ],
+   "slot_gaps": {
+    "n": 625,
+    "share_3_s_or_less": 0.8096,
+    "mean": 21.0,
+    "p50": 1,
+    "p90": 7,
+    "p95": 32,
+    "p99": 317,
+    "max": 2238
+   },
+   "note": "Within 1 s of the withheld reading. last_status = keep running if the game clock was running at the last two readings, else hold. slot_gaps = runs of kept game-clock seconds with no shot-clock read."
   },
   "bug_fields": {
    "seconds_with_clock": 123165,
@@ -782,6 +867,22 @@
      "20": 0.8445,
      "30": 0.947
     }
+   },
+   "team_foul_lag_all_tested": {
+    "search_s": 300,
+    "tested": 625,
+    "not_seen": 12,
+    "share_within_s": {
+     "42": 0.8976,
+     "45": 0.9056,
+     "60": 0.9312,
+     "120": 0.9472,
+     "300": 0.9808
+    },
+    "p50": 7,
+    "p90": 43,
+    "p95": 135,
+    "p99": null
    }
   },
   "pbp_wallclock": {

@@ -30,7 +30,7 @@ fields:
     dimension: possession_team
     lands_in: ['state_segments:possession_team', state_frame.team_in_possession, state_second.team_in_possession, state_frame.possession_dq]
     lands_in_proposed: [state_frame.possession_age_s]
-    requirements: [R-SR-05, R-SR-14, R-MD-04, R-IV-08, R-IV-15, R-SY-04, R-MD-01, R-MD-22]
+    requirements: [R-SR-05, R-SR-14, R-MD-04, R-IV-08, R-IV-15, R-SY-04, R-MD-01, R-MD-35]
     profile: status
     sources:
       - {sensor: cv_events, role: value, modes: [live, post_blind, post_anchored], resolution: 'per frame: the frame a player of the other team gains control (holding or dribbling a live ball)'}
@@ -46,16 +46,15 @@ fields:
       confirmed: {by: pbp_feed, p50_s: 20.0, p95_s: 60.0}
       evidence: 'assumed: the first frames of control give the value at grade inferred; it is promoted to observed when the control has lasted control_secure_min_s (rebound_secure_min_s inside a rebound scramble). After a made basket the value is inferred at the make frame (R-IV-08), before the throw-in is seen. The feed delay is a planning value (OQ-LS-1). Replaced by the emit delay of control changes on the labelled turnover and rebound clips.'
     dropout:
-      - {when: not main camera, rule: CARRY, grade_path: [observed, carried, unknown], limits: {status_carried_max_s: 5}, on_return: REACQUIRE,
+      - {when: not main camera, rule: CARRY, grade_path: [observed, carried, unknown], limits: {status_carried_max_s: 5}, step_at: [0, status_carried_max_s], on_return: REACQUIRE,
          evidence: 'assumed: 5 s is the shortest rule bound on a held ball (throw-in, closely guarded); a possession can change within one pass. To be replaced by the measured share of tight shots during live play on MSU film.'}
-      - {when: not main camera but the shot clock is readable, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {max_dwell.shot_clock_period: 30}, on_return: REACQUIRE,
+      - {when: not main camera but the shot clock is readable, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {max_dwell.shot_clock_period: 30}, step_at: [0, max_dwell.shot_clock_period], on_return: REACQUIRE,
          evidence: 'measured: the shot clock is readable in 79 % of clock-readable seconds and ticks consistently in 99.8 % of second pairs (measured_sensors.json); the bug was readable in 31 of 37 sampled tight shots (results/w3_intake/scorebug_summary.md). While it counts down without a reset to 30 and no whistle is heard, control has not changed (Rule 2-11.6.b) - the value stays inferred'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'requirement: state record principle 7 - a replay never changes game state'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried, unknown], limits: {}, on_return: REACQUIRE, evidence: 'definition: after a timeout the team entitled to the throw-in is known from the pending restart; if the restart was not seen, the value is unknown until the first observed control'}
-      - {when: ball not visible, rule: CARRY, grade_path: [observed, inferred, carried], limits: {status_carried_max_s: 5}, on_return: SNAP_AND_LOG, evidence: 'assumed: a ball hidden behind players for a moment does not change hands; beyond 5 s the value is carried, not claimed. Replaced by the measured share of ball-lost stretches that hide a change of control on MSU film'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'requirement: state record principle 7 - a replay never changes game state'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried, unknown], limits: {}, step_at: [0, on_condition], condition: 'the break has ended and the restart after it was not seen', on_return: REACQUIRE, evidence: 'definition: after a timeout the team entitled to the throw-in is known from the pending restart; if the restart was not seen, the value is unknown until the first observed control'}
+      - {when: ball not visible, rule: CARRY, grade_path: [observed, inferred, carried], limits: {status_carried_max_s: 5}, step_at: [0, status_carried_max_s], on_return: SNAP_AND_LOG, evidence: 'assumed: a ball hidden behind players for a moment does not change hands; beyond 5 s the value is carried, not claimed. Replaced by the measured share of ball-lost stretches that hide a change of control on MSU film'}
       - {when: feed stale or a feed row missing, rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed], limits: {feed_stale_after_s: 90}, on_return: LATE_CORRECTION,
          evidence: 'measured: the play-by-play of one of two pilot games lacks a turnover, so its possession count is one short (results/state_machine_test/README.md). The CV value stays observed; it is never confirmed by a row that does not exist'}
-    max_dwell: shot_clock_period
     conflict:
       - {between: [cv_events, pbp_final], tolerance: 0, value_winner: neither, timing_winner: cv_events, log_to: cv_events_unmatched,
          note: 'Play-by-play is a provider, not the truth (principle 3). The anchored pass must end with possession counts within 1 per half (R-IV-15); each disagreement is a review item, not an overwrite.'}
@@ -100,12 +99,12 @@ fields:
       confirmed: {by: pbp_feed, p50_s: 20.0, p95_s: 60.0}
       evidence: 'assumed: same instant and delay as possession_team; the feed delay is a planning value (OQ-LS-1). Replaced by the emit delay of control changes on labelled clips'
     dropout:
-      - {when: not main camera but the shot clock is readable, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {max_dwell.shot_clock_period: 30}, on_return: REACQUIRE,
+      - {when: not main camera but the shot clock is readable, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {max_dwell.shot_clock_period: 30}, step_at: [0, max_dwell.shot_clock_period], on_return: REACQUIRE,
          evidence: 'measured: shot clock readable in 79 % of clock-readable seconds, ticks consistent in 99.8 % of second pairs (measured_sensors.json). No reset to 30 and no whistle = no new possession (Rule 2-11.6.b)'}
-      - {when: not main camera and no shot clock, rule: CARRY, grade_path: [observed, carried], limits: {status_carried_max_s: 5}, on_return: REACQUIRE,
+      - {when: not main camera and no shot clock, rule: CARRY, grade_path: [observed, carried], limits: {status_carried_max_s: 5}, step_at: [0], on_return: REACQUIRE,
          evidence: 'assumed: a counter is never guessed. It stays carried; on return an observed team different from the carried one adds 1 at grade inferred (an odd number of changes, at least 1), the same team adds 0 and the number stays carried (0 or 2 changes) until the feed rows settle it. Replaced by the count of possessions lost in unseen stretches on MSU film'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'requirement: state record principle 7; TRN-04 - no transition has its frame inside a replay'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'rule: 4-9.4.e - no team control during a dead ball, so no possession can start during a break'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'requirement: state record principle 7; TRN-04 - no transition has its frame inside a replay'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'rule: 4-9.4.e - no team control during a dead ball, so no possession can start during a break'}
       - {when: feed stale or a feed row missing, rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed], limits: {feed_stale_after_s: 90}, on_return: LATE_CORRECTION, evidence: 'measured: one missing turnover row left a pilot game one possession short (results/state_machine_test/README.md)'}
     conflict:
       - {between: [cv_events, pbp_final], tolerance: 2, value_winner: neither, timing_winner: cv_events, log_to: cv_events_unmatched,
@@ -147,19 +146,19 @@ fields:
     dropout:
       - {when: ring contact not seen (rim hidden or ball lost), rule: CONFIRM_WINDOW, grade_path: [observed, inferred], limits: {make_confirm_window_s: 4}, step_at: [0], on_return: SNAP_AND_LOG,
          evidence: 'requirement: R-MB-07 - ring contact not visible is unknown, then inferred from the shot-clock reset (20 = ring contact and a new chance, no reset = airball, same chance). The window is the bug confirm window; measured for the score only (K02)'}
-      - {when: not main camera but the shot clock is readable, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {max_dwell.shot_clock_period: 30}, on_return: REACQUIRE,
+      - {when: not main camera but the shot clock is readable, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {max_dwell.shot_clock_period: 30}, step_at: [0, max_dwell.shot_clock_period], on_return: REACQUIRE,
          evidence: 'measured: shot clock readable in 79 % of clock-readable seconds (measured_sensors.json). Every new chance resets the shot clock (Rule 2-11.6), so a clock that only counts down means no new chance'}
-      - {when: not main camera and no shot clock, rule: CARRY, grade_path: [observed, carried], limits: {status_carried_max_s: 5}, on_return: REACQUIRE, evidence: 'assumed: never guessed; the feed''s offensive-rebound rows repair the count (LATE_CORRECTION). Replaced by the count of chances lost in unseen stretches on MSU film'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'requirement: state record principle 7'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'rule: 4-9.4.e - no control during a dead ball, so no chance can open during a break'}
+      - {when: not main camera and no shot clock, rule: CARRY, grade_path: [observed, carried], limits: {status_carried_max_s: 5}, step_at: [0], on_return: REACQUIRE, evidence: 'assumed: never guessed; the feed''s offensive-rebound rows repair the count (LATE_CORRECTION). Replaced by the count of chances lost in unseen stretches on MSU film'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'requirement: state record principle 7'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'rule: 4-9.4.e - no control during a dead ball, so no chance can open during a break'}
       - {when: feed stale, rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed], limits: {feed_stale_after_s: 90}, on_return: LATE_CORRECTION, evidence: 'definition: the shot clock on the bug confirms a chance without the feed'}
     conflict:
       - {between: [cv_events, pbp_final], tolerance: 0, value_winner: neither, timing_winner: cv_events, log_to: cv_events_unmatched,
          note: 'R-MD-04: chance numbers match every offensive rebound the play-by-play logs. The play-by-play cannot tell T06 from T07 (it logs an airball recovery as an offensive rebound); video decides that split.'}
       - {between: [cv_events, scorebug_ocr], tolerance: 0, value_winner: scorebug_ocr, timing_winner: cv_events, log_to: scoreboard_flags,
          note: 'CV says ring contact but the shot clock was not reset (or the other way round): the reset wins the chance count, the miss is flagged (R-IV-07).'}
-    invariants: [R-IV-07, new-IV-02, SEG-01, TRN-02]
-    consumers: [possession_engine, expected_points, offense_set, studio]
+    invariants: [R-IV-07, R-IV-19, SEG-01, TRN-02]
+    consumers: [possession_engine, expected_points, offense_set, studio, live_panel]
     notes: >-
       Tight shot: held while the shot clock vouches, else carried. Replay: frozen. Break: carried (it cannot change).
       Play-by-play only: one chance per logged offensive rebound; airball recoveries are counted as chances by mistake.
@@ -176,7 +175,7 @@ fields:
     dimension: team_control
     lands_in: ['state_segments:team_control', ball_control_state.control_team_id]
     lands_in_proposed: [state_frame.team_control]
-    requirements: [R-SR-14, R-MD-02, R-BL-02, R-IV-08, R-IV-13, R-MD-22]
+    requirements: [R-SR-14, R-MD-02, R-BL-02, R-IV-08, R-IV-13, R-MD-35]
     profile: status
     sources:
       - {sensor: cv_tracking, role: value, modes: [live, post_blind, post_anchored], resolution: 'per frame: the team of the player holding or dribbling the ball'}
@@ -192,12 +191,12 @@ fields:
       confirmed: {by: scorebug_ocr, p50_s: 1.1, p95_s: 2.1}
       evidence: 'assumed: a hold or dribble needs a few frames to be told from a touch; inferred until control_secure_min_s. Confirmed = the next bug reading after the shot clock starts or resets. Replaced by the control-change delay on labelled clips and the reset-to-bug lag at frame precision'
     dropout_extra:
-      - {when: not main camera but the shot clock is readable, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {max_dwell.shot_clock_period: 30}, on_return: REACQUIRE,
+      - {when: not main camera but the shot clock is readable, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {max_dwell.shot_clock_period: 30}, step_at: [0, max_dwell.shot_clock_period], on_return: REACQUIRE,
          evidence: 'measured: shot clock readable in 79 % of clock-readable seconds; bug readable in 31 of 37 sampled tight shots (measured_sensors.json, results/w3_intake/scorebug_summary.md). A running shot clock without a reset means the same team still controls the ball or has a try in the air (Rule 2-11.6)'}
-      - {when: whistle heard while the play is out of view, rule: MAX_DWELL, grade_path: [inferred, carried, unknown], limits: {status_carried_max_s: 5}, on_return: REACQUIRE, next_value: 'none (inferred at the whistle)',
+      - {when: whistle heard while the play is out of view, rule: MAX_DWELL, grade_path: [inferred, carried, unknown], limits: {status_carried_max_s: 5}, step_at: [status_carried_max_s, on_return], on_return: REACQUIRE, next_value: {value: none, at: start, grade: inferred, note: 'Rule 4-9.4.e: no team control during a dead ball; inferred at the whistle'},
          evidence: 'rule: 4-9.4.e - there is no team control during a dead ball. assumed: whistle recall is not measured (OQ-LS-3)'}
-      - {when: carried control older than one shot-clock period, rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.shot_clock_period: 30}, on_return: REACQUIRE, evidence: 'rule: 2-11.1 and 9-11.1 - control without a try that hits the ring cannot outlast the shot clock'}
-    max_dwell: shot_clock_period
+      - {when: carried control older than one shot-clock period, rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.shot_clock_period: 30}, step_at: [max_dwell], on_return: REACQUIRE, evidence: 'rule: 2-11.1 and 9-11.1 - control without a try that hits the ring cannot outlast the shot clock'}
+    max_dwell_by_value: {home: shot_clock_period, away: shot_clock_period}
     conflict:
       - {between: [cv_tracking, pbp_final], tolerance: 0, value_winner: neither, timing_winner: cv_tracking, log_to: cv_events_unmatched}
       - {between: [cv_tracking, scorebug_ocr], tolerance: 1.0, value_winner: neither, timing_winner: cv_tracking, log_to: scoreboard_flags,
@@ -224,7 +223,7 @@ fields:
     stored: segment
     dimension: ball_status
     lands_in: ['state_segments:ball_status', state_frame.live_ball, restarts.video_ts_ms_dead, restarts.video_ts_ms_live]
-    requirements: [R-SR-01, R-MD-02, R-MM-03, R-IV-05, R-SY-11]
+    requirements: [R-SR-01, R-MD-02, R-RF-01, R-IV-05, R-SY-11]
     profile: status
     sources:
       - {sensor: cv_events, role: value, modes: [live, post_blind, post_anchored], resolution: 'per frame: made basket, ball at the disposal of a thrower-in or free-thrower, toss'}
@@ -240,19 +239,19 @@ fields:
       confirmed: {by: scorebug_ocr, p50_s: 1.1, p95_s: 2.1}
       evidence: 'assumed: whistle onset plus frame_to_state_s (audio_delay_p50_s, audio_delay_p95_s; OQ-LS-3). Confirmed = the next bug reading with the clock stopped or started. A dead ball by a made basket is known at cv_make_confirm_s. Replaced by the measured whistle detection delay and the clock-stop lag on the bug'
     dropout:
-      - {when: not main camera but the game clock is readable, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {clock_carried_max_s: 30}, on_return: REACQUIRE,
+      - {when: not main camera but the game clock is readable, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {clock_carried_max_s: 30}, step_at: [0, clock_carried_max_s], on_return: REACQUIRE,
          evidence: 'measured: game clock readable in 79 % of in-period seconds (measured_sensors.json). requirement: R-IV-05 - a running clock implies a live ball, so live is inferred while the clock runs; a clock that stops implies a dead ball at the stop'}
-      - {when: not main camera and no clock reading, rule: CARRY, grade_path: [observed, carried, unknown], limits: {status_carried_max_s: 5}, on_return: REACQUIRE,
+      - {when: not main camera and no clock reading, rule: CARRY, grade_path: [observed, carried, unknown], limits: {status_carried_max_s: 5}, step_at: [0, status_carried_max_s], on_return: REACQUIRE,
          evidence: 'measured: during real hidden stretches the clock was stopped in 46 % of the 3-5 s ones and 72 % of the 6-10 s ones (measured_sensors.json clock, what the clock did during hidden stretches), so a carried "live" is not safe beyond a few seconds'}
-      - {when: whistle not heard (audio masked or away), rule: CONFIRM_WINDOW, grade_path: [observed, inferred], limits: {clock_inferred_max_s: 3}, on_return: SNAP_AND_LOG,
+      - {when: whistle not heard (audio masked or away), rule: CONFIRM_WINDOW, grade_path: [observed, inferred], limits: {clock_inferred_max_s: 3}, step_at: [clock_inferred_max_s], on_return: SNAP_AND_LOG,
          evidence: 'assumed: the dead ball is then taken from the clock stop on the bug or from CV (players stop, official''s signal), back-dated to the last frame of play; whistle recall is not measured (OQ-LS-3)'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'requirement: state record principle 7. A replay is shown during a dead ball in almost every case, but that is not assumed'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, inferred], limits: {}, on_return: REACQUIRE, next_value: 'dead (inferred)', evidence: 'rule: 5-11 - a broadcast leaves for a break only in a timeout or an intermission, when the ball is dead. assumed for the broadcast habit; replaced by the share of breaks that start on a dead ball in the 33 broadcasts'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'requirement: state record principle 7. A replay is shown during a dead ball in almost every case, but that is not assumed'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, inferred], limits: {}, step_at: [0], on_return: REACQUIRE, next_value: {value: dead, at: start, grade: inferred, note: 'Rule 5-11: a break is a timeout or an intermission, and the ball is dead in both'}, evidence: 'rule: 5-11 - a broadcast leaves for a break only in a timeout or an intermission, when the ball is dead. assumed for the broadcast habit; replaced by the share of breaks that start on a dead ball in the 33 broadcasts'}
     conflict:
       - {between: [audio, scorebug_ocr], tolerance: 1.0, value_winner: scorebug_ocr, timing_winner: audio, log_to: scoreboard_flags,
          note: 'A whistle with no clock stop within 1 s (a whistle from the stands, R-MM-03 failure mode) does not kill the ball: the value returns to live and the cue is logged.'}
       - {between: [cv_events, pbp_final], tolerance: 0, value_winner: neither, timing_winner: cv_events, log_to: cv_events_unmatched}
-    invariants: [R-IV-03, R-IV-05, new-IV-28, SEG-01, SEG-02, TRN-02]
+    invariants: [R-IV-03, R-IV-05, R-IV-39, SEG-01, SEG-02, TRN-02]
     consumers: [game_clock_running, lineup_home, lineup_away, possession_engine, live_panel, movement_grammar]
     freshness_needed_s: {live_panel: 0.5}
     notes: >-
@@ -288,21 +287,21 @@ fields:
       confirmed: {by: scorebug_ocr, p50_s: 1.1, p95_s: 2.1}
       evidence: 'assumed: a release needs a few frames of free flight; p95 = cv_event_delay_p95_s. Confirmed = the shot-clock reset on the next bug reading (ring contact only; a try that misses everything is never confirmed by the bug). measured: the arena shot clock resets at ring contact (results/w3_intake/made_basket_lag.md). Replaced by the release and ring-contact emit delays on gold-v1'
     dropout:
-      - {when: ball not visible during a try, rule: CARRY, grade_path: [observed, inferred, carried], limits: {ball_lost_after_s: 1}, on_return: SNAP_AND_LOG,
+      - {when: ball not visible during a try, rule: CARRY, grade_path: [observed, inferred, carried], limits: {ball_lost_after_s: 1}, step_at: [0, ball_lost_after_s], on_return: SNAP_AND_LOG,
          evidence: 'assumed: a ball in free flight follows its path for about 1 s (a try from the three-point line); after that the value is carried, not claimed. Replaced by the share of ball-lost stretches that hide the end of a try on MSU film'}
       - {when: not main camera (cut to the shooter or the bench during the flight), rule: CARRY, grade_path: [observed, carried], limits: {max_dwell.try_in_flight: 4}, step_at: [0], on_return: REACQUIRE,
          evidence: 'assumed: the result is then read from the bug (score change inside make_confirm_window_s = made; shot clock reset = ring contact). Replaced by the share of tries whose end is not on the main camera on MSU film'}
-      - {when: carried in_flight or ring_contact older than the max dwell, rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.try_in_flight: 4}, on_return: REACQUIRE, next_value: 'none (inferred)',
+      - {when: carried in_flight or ring_contact older than the max dwell, rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.try_in_flight: 4}, step_at: [max_dwell], on_return: REACQUIRE, next_value: {value: none, at: last_step, grade: inferred, note: 'no try stays in the air longer; what ended it is another field'},
          evidence: 'assumed: no try stays in the air longer (core.yaml max_dwell.try_in_flight, physics). The value none is then certain; what ended the try (make, rebound, out of bounds) is a different field and stays unknown until seen'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {replay_guard_s: 1}, on_return: REACQUIRE,
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {replay_guard_s: 1}, step_at: [replay_guard_s], on_return: REACQUIRE,
          evidence: 'requirement: state record principle 7 and TRN-04 - a try seen in a replay never opens T04; a replayed make must never score twice'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, inferred], limits: {}, on_return: REACQUIRE, next_value: 'none (inferred)', evidence: 'rule: 5-1.12 - a try ends when the ball becomes dead; the ball is dead during a break'}
-    max_dwell: try_in_flight
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, inferred], limits: {}, step_at: [0], on_return: REACQUIRE, next_value: {value: none, at: start, grade: inferred, note: 'Rule 5-1.12: a try ends when the ball becomes dead'}, evidence: 'rule: 5-1.12 - a try ends when the ball becomes dead; the ball is dead during a break'}
+    max_dwell_by_value: {in_flight: try_in_flight, ring_contact: try_in_flight}
     conflict:
       - {between: [cv_events, pbp_final], tolerance: 0, value_winner: neither, timing_winner: cv_events, log_to: cv_events_unmatched,
          note: 'A fouled missed try is no field-goal attempt in the scorebook, so a CV try without a shot row is expected there; every other unmatched try is a review item.'}
       - {between: [cv_events, scorebug_ocr], tolerance: 0, value_winner: scorebug_ocr, timing_winner: cv_events, log_to: scoreboard_flags, note: 'Ring contact against the shot-clock reset (R-MB-07, R-IV-07).'}
-    invariants: [R-IV-07, new-IV-06, new-IV-23, TRN-04, SEG-01]
+    invariants: [R-IV-07, R-IV-23, R-IV-36, TRN-04, SEG-01]
     consumers: [chance_seq, ball_control_state, team_control, score_home, score_away, live_panel, movement_grammar]
     freshness_needed_s: {live_panel: 0.2}
     notes: >-
@@ -340,13 +339,12 @@ fields:
       confirmed: {by: pbp_feed, p50_s: 20.0, p95_s: 60.0}
       evidence: 'assumed: the profile values (a few frames to tell a change from noise; cv_event_delay_p95_s). A state opened by a whistle is known at the audio delay. The S4c boundary is known defense_set_dwell_s after it is true. Feed delay is a planning value (OQ-LS-1). Replaced by the transition emit delays on gold-v1'
     dropout_extra:
-      - {when: off-screen defenders make the S4a / S4b / S4c split unsure, rule: VALID_IF, grade_path: [observed, imputed, unknown], limits: {offscreen_imputed_max_s: 10}, on_return: SNAP_AND_LOG, next_value: 'S4 (frontcourt control, split unknown)',
+      - {when: off-screen defenders make the S4a / S4b / S4c split unsure, rule: VALID_IF, grade_path: [observed, imputed, unknown], limits: {offscreen_imputed_max_s: 10}, step_at: [0, offscreen_imputed_max_s], on_return: SNAP_AND_LOG, next_value: {value: {S4a: S4, S4b: S4, S4c: S4}, at: last_step, grade: inferred, note: 'the coarse state S4 is kept; only the letter is withheld. Any other state is not touched by this rule'},
          evidence: 'decision: K15 - off-screen players are estimates with a 95 % region. requirement: R-TR-03 - a weak estimate makes the label uncertain. The coarse state S4 stays observed; only the letter is withheld'}
-      - {when: carried state older than its max dwell, rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.shot_clock_period: 30}, on_return: REACQUIRE,
+      - {when: carried state older than its max dwell, rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.shot_clock_period: 30}, step_at: [max_dwell], on_return: REACQUIRE,
          evidence: 'rule: the bound of each state is in max_dwell_by_value (throw-in 7-6.6, free throw 8-5.1.a, backcourt 9-10, shot clock 2-11.1, timeouts 5-14.4); 30 s is the longest bound of a live state'}
-      - {when: no video (feed only), rule: CARRY, grade_path: [observed, carried], limits: {feed_stale_after_s: 90}, on_return: REACQUIRE, evidence: 'definition: the feed gives the coarse states at its own delay; between rows the state is carried'}
-    max_dwell: shot_clock_period
-    max_dwell_by_value: {S2: throw_in, S3: backcourt_control, S4: shot_clock_period, S4a: shot_clock_period, S4b: shot_clock_period, S4c: shot_clock_period, S5: try_in_flight, S8: free_throw_attempt, S9: timeout_75, S11: halftime}
+      - {when: no video (feed only), rule: CARRY, grade_path: [observed, carried], limits: {feed_stale_after_s: 90}, step_at: [0], on_return: REACQUIRE, evidence: 'definition: the feed gives the coarse states at its own delay; between rows the state is carried'}
+    max_dwell_by_value: {S2: throw_in, S3: backcourt_control, S4: shot_clock_period, S4a: shot_clock_period, S4b: shot_clock_period, S4c: shot_clock_period, S5: try_in_flight, S8: free_throw_attempt}
     conflict:
       - {between: [cv_events, pbp_final], tolerance: 0, value_winner: neither, timing_winner: cv_events, log_to: cv_events_unmatched,
          note: 'TRN-03: a transition from a state outside allowed_from is a review item. The scorebook wins the kind of a stoppage (foul, violation, timeout), video wins the instant.'}
@@ -391,19 +389,18 @@ fields:
       confirmed: {by: pbp_feed, p50_s: 20.0, p95_s: 60.0}
       evidence: 'assumed: after a made basket the restart is known with the make (cv_make_confirm_s). After a whistle the kind needs the official''s signal or the players'' set-up, about 2 s. Feed delay is a planning value (OQ-LS-1). Replaced by the time from whistle to a correct restart kind on gold-v1'
     dropout:
-      - {when: not main camera but the game clock is readable, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {clock_carried_max_s: 30}, on_return: REACQUIRE, next_value: 'none when the clock starts (T15 written as inferred)',
+      - {when: not main camera but the game clock is readable, rule: HOLD_UNTIL_EVENT, grade_path: [observed, inferred, carried], limits: {clock_carried_max_s: 30}, step_at: [0, clock_carried_max_s], condition: 'the game clock starts on the bug (Rule 5-10.2.a: the legal touch that ends the throw-in)', on_return: REACQUIRE, next_value: {value: none, at: condition, grade: inferred, note: 'T15 written as inferred'},
          evidence: 'rule: 5-10.2.a - the clock starts on the legal touch that ends a throw-in, so a stopped clock keeps a pending throw-in and a starting clock ends it. measured: game clock readable in 79 % of in-period seconds (measured_sensors.json)'}
-      - {when: not main camera and no clock reading, rule: CARRY, grade_path: [observed, carried, unknown], limits: {status_carried_max_s: 5}, on_return: REACQUIRE,
+      - {when: not main camera and no clock reading, rule: CARRY, grade_path: [observed, carried, unknown], limits: {status_carried_max_s: 5}, step_at: [0, status_carried_max_s], on_return: REACQUIRE,
          evidence: 'rule: 7-6.6 - a throw-in lasts at most 5 s from the ball at disposal. assumed that the disposal is near; replaced by the time from dead ball to restart measured on MSU film'}
-      - {when: throw-in hidden by a camera cut, rule: CARRY, grade_path: [observed, inferred], limits: {}, on_return: LATE_CORRECTION, evidence: 'requirement: R-DT-14 - side and team then come from the play-by-play; the formation is stored as unseen'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'requirement: state record principle 7. Replays run while a restart is pending; the restart is often live when the main camera returns'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried, unknown], limits: {}, on_return: REACQUIRE, evidence: 'definition: a timeout does not change the pending restart (T26 returns to it), but a review can; after a break it is carried until seen'}
-    max_dwell: throw_in
+      - {when: throw-in hidden by a camera cut, rule: CARRY, grade_path: [observed, inferred], limits: {}, step_at: [0], on_return: LATE_CORRECTION, evidence: 'requirement: R-DT-14 - side and team then come from the play-by-play; the formation is stored as unseen'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'requirement: state record principle 7. Replays run while a restart is pending; the restart is often live when the main camera returns'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried, unknown], limits: {}, step_at: [0, on_condition], condition: 'a monitor review ran during the break (a review can change the restart)', on_return: REACQUIRE, evidence: 'definition: a timeout does not change the pending restart (T26 returns to it), but a review can; after a break it is carried until seen'}
     max_dwell_by_value: {throw_in: throw_in, free_throw: free_throw_attempt}
     conflict:
       - {between: [cv_events, pbp_final], tolerance: 0, value_winner: pbp_final, timing_winner: cv_events, log_to: cv_events_unmatched,
          note: 'The scorebook wins the cause (foul or violation type) and with it the kind and the team; video wins the instant and is the only source of the spot (R-SR-08: order matches the play-by-play 100 %).'}
-    invariants: [R-IV-08, new-IV-16, new-IV-18, new-IV-19, new-IV-32, SEG-01, TRN-02]
+    invariants: [R-IV-08, R-IV-30, R-IV-31, R-IV-32, R-IV-41, SEG-01, TRN-02]
     consumers: [ball_control_state, free_throw_state, offense_set, possession_engine, live_panel, studio]
     freshness_needed_s: {live_panel: 1.0}
     notes: >-
@@ -423,7 +420,7 @@ fields:
     stored: segment
     dimension: stoppage
     lands_in: ['state_segments:stoppage', state_frame.stoppage_kind, timeouts.timeout_type, reviews.review_kind]
-    requirements: [R-SR-04, R-SR-08, R-MM-03, R-SY-11]
+    requirements: [R-SR-04, R-SR-08, R-RF-01, R-SY-11]
     profile: status
     sources:
       - {sensor: audio, role: timing, modes: [live, post_blind, post_anchored], resolution: 'about 0.1 s: whistle (a stoppage starts), horn (period end, timeout end)'}
@@ -439,29 +436,28 @@ fields:
       confirmed: {by: pbp_feed, p50_s: 20.0, p95_s: 60.0}
       evidence: 'assumed: at the whistle the fact of a stoppage is known (audio_delay_p50_s, audio_delay_p95_s plus frame_to_state_s; OQ-LS-3); its kind is inferred from the signal or the play and is settled by the feed row (planning values, OQ-LS-1). Replaced by the whistle detection delay and the feed delay of the live capture'
     dropout:
-      - {when: whistle not heard (audio masked or away), rule: CONFIRM_WINDOW, grade_path: [observed, inferred], limits: {clock_inferred_max_s: 3}, on_return: SNAP_AND_LOG,
+      - {when: whistle not heard (audio masked or away), rule: CONFIRM_WINDOW, grade_path: [observed, inferred], limits: {clock_inferred_max_s: 3}, step_at: [clock_inferred_max_s], on_return: SNAP_AND_LOG,
          evidence: 'assumed: the stoppage is then taken from the clock stop on the bug or from CV, back-dated; its kind is unknown until a signal or a row. Whistle recall is not measured (OQ-LS-3)'}
-      - {when: not main camera, rule: HOLD_UNTIL_EVENT, grade_path: [observed, carried], limits: {clock_carried_max_s: 30}, on_return: REACQUIRE, next_value: 'none when the game clock starts on the bug',
+      - {when: not main camera, rule: HOLD_UNTIL_EVENT, grade_path: [observed, carried], limits: {clock_carried_max_s: 30}, step_at: [clock_carried_max_s], condition: 'the game clock starts on the bug', on_return: REACQUIRE, next_value: {value: none, at: condition, grade: inferred, note: 'a running clock ends the stoppage (R-IV-05)'},
          evidence: 'measured: the bug was readable in 31 of 37 sampled tight shots and 20 of 21 bench or crowd shots (results/w3_intake/scorebug_summary.md). A stopped clock keeps the stoppage; a running clock ends it (R-IV-05)'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'requirement: state record principle 7. A review is not inferred from a replay alone: replays follow most whistles'}
-      - {when: break starts, rule: FREEZE_ON_BREAK, grade_path: [observed, inferred, carried], limits: {feed_delay_p95_s: 60}, on_return: REACQUIRE, next_value: 'timeout (team or media not yet known), or intermission after a period end',
-         evidence: 'assumed: a broadcast leaves for a break only in a timeout or an intermission; the feed row gives team or media and the length. Replaced by the share of breaks in the 33 broadcasts that sit on a play-by-play timeout row'}
-      - {when: charged timeout older than its length, rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.timeout_75: 75}, on_return: REACQUIRE,
-         evidence: 'rule: 5-14.4 - 30, 60 or 75 s; 5-14.6 - play resumes at the second horn. A broadcast that returns late only delays the observation. A media timeout has no bound in the book (5-14.10) and ends only on an observed restart'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'requirement: state record principle 7. A review is not inferred from a replay alone: replays follow most whistles'}
+      - {when: break starts, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], note: 'The break is a timeout (team or media) or the intermission after a period end. The kind is written when the feed row, the mark rule or a seen period end gives it; no value of the field says a timeout of unknown kind, so the held value is carried, never claimed.', on_return: REACQUIRE, evidence: 'assumed: a broadcast leaves for a break only in a timeout or an intermission; the feed row gives team or media and the length. Replaced by the share of breaks in the 33 broadcasts that sit on a play-by-play timeout row'}
+      - {when: charged timeout older than its length, rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.timeout_75: 75}, step_at: [on_condition], condition: 'the feed row gives the length of the timeout and that length has passed with no restart seen', on_return: REACQUIRE,
+         evidence: 'rule: 5-14.4 - 30, 60 or 75 s; 5-14.6 - play resumes at the second horn. The length is known only from the feed row: the video cannot tell a 30 from a 75, and the first team timeout of the second half becomes the media timeout (5-14.9.e.1, 5-14.10.d), which has no length in the book. So no timer runs on timeout_team; with the row, a timeout older than its length with no restart seen is unknown'}
       - {when: feed stale, rule: CARRY, grade_path: [observed, inferred], limits: {feed_stale_after_s: 90}, step_at: [0], on_return: LATE_CORRECTION, evidence: 'definition: the kind stays an inference from video and audio; it is never confirmed without the row'}
-    max_dwell_by_value: {timeout_team: timeout_75, intermission: halftime, injury: replace_player}
+    max_dwell_by_value: {injury: replace_player}
     conflict:
       - {between: [cv_events, pbp_final], tolerance: 0, value_winner: pbp_final, timing_winner: audio, log_to: state_corrections,
          note: 'The scorebook wins the kind; the whistle wins the instant. A stoppage seen and heard with no row stays in cv_events_unmatched (the pilot play-by-play lacks the dead ball that allowed two substitutions per game).'}
-    invariants: [new-IV-12, new-IV-13, new-IV-14, SEG-01, TRN-02]
+    invariants: [new-IV-12, R-IV-28, R-IV-29, SEG-01, TRN-02]
     consumers: [media_segment, lineup_home, lineup_away, ball_control_state, possession_engine, live_panel, studio]
     freshness_needed_s: {live_panel: 1.0}
     notes: >-
       state_frame.stoppage_kind has a different value list (team_timeout, media_timeout, review, injury, intermission,
-      other_dead); recorded for the schema change set. Halftime may be 1,200 s in the NCAA tournament
-      (max_dwell.halftime_tournament); the registry says which applies. A stoppage of kind foul, violation, held_ball
-      or review has no rule bound.
-      Tight shot: held while the bug clock is stopped. Replay: frozen. Break: timeout or intermission, inferred.
+      other_dead); recorded for the schema change set. No timer ends a timeout or an intermission (their book
+      lengths are not upper bounds on a broadcast); only injury has a bound (20 s to replace the player). A stoppage
+      of kind foul, violation, held_ball or review has no rule bound.
+      Tight shot: held while the bug clock is stopped. Replay: frozen. Break: the held value is carried; the kind is written when a row, the mark rule or a period end gives it.
       Play-by-play only: kind and game-clock second from rows; the end of a timeout (T26) is inferred.
 
   arrow:
@@ -475,7 +471,7 @@ fields:
     stored: segment
     dimension: arrow
     lands_in: ['state_segments:arrow', state_frame.possession_arrow, state_second.possession_arrow, restarts.arrow_before, restarts.arrow_after, jump_balls.arrow_after_team_id]
-    requirements: [R-SR-05, R-IV-08, R-MD-22]
+    requirements: [R-SR-05, R-IV-08, R-MD-35, R-MD-12]
     profile: status
     sources:
       - {sensor: cv_events, role: value, modes: [live, post_blind, post_anchored], resolution: 'per frame: control of the opening tip; the end of each alternating-possession throw-in'}
@@ -492,13 +488,13 @@ fields:
     dropout:
       - {when: 'held ball or its throw-in not seen (tight shot, replay, cut)', rule: CARRY, grade_path: [observed, carried], limits: {feed_delay_p95_s: 60}, step_at: [0], on_return: LATE_CORRECTION,
          evidence: 'definition: the arrow changes only at the end of an alternating-possession throw-in, a few times per game, and each one has a held-ball row in the play-by-play. A healthy feed that shows no such row for feed_delay_p95_s after an unseen dead ball returns the value to observed'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: SNAP_AND_LOG, evidence: 'rule: 6-3.2 - the arrow reverses only when a throw-in ends, which cannot happen in a break'}
-      - {when: feed stale, rule: CARRY, grade_path: [confirmed, observed, carried], limits: {feed_stale_after_s: 90}, on_return: LATE_CORRECTION, evidence: 'definition: without the feed an unseen held ball cannot be ruled out; the value is carried after any unseen dead ball'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'requirement: state record principle 7'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'rule: 6-3.2 - the arrow reverses only when a throw-in ends, which cannot happen in a break'}
+      - {when: feed stale, rule: CARRY, grade_path: [confirmed, observed, carried], limits: {feed_stale_after_s: 90}, step_at: [on_condition], condition: 'a dead ball passed that no sensor saw', on_return: LATE_CORRECTION, evidence: 'definition: without the feed an unseen held ball cannot be ruled out; the value is carried after any unseen dead ball'}
     conflict:
       - {between: [cv_events, pbp_final], tolerance: 0, value_winner: pbp_final, timing_winner: cv_events, log_to: state_corrections}
       - {between: [cv_events, scorebug_ocr], tolerance: 0, value_winner: neither, timing_winner: cv_events, log_to: scoreboard_flags, note: 'The bug arrow is an operator display; a disagreement is a flag, never an overwrite.'}
-    invariants: [R-IV-08, new-IV-19, new-IV-20, SEG-01, TRN-02]
+    invariants: [R-IV-08, R-IV-32, R-IV-33, SEG-01, TRN-02]
     consumers: [possession_engine, win_probability, live_panel, studio]
     notes: >-
       The state machine lists T02 and T14 for this dimension; the reversal itself happens at T15 (end of the
@@ -518,7 +514,7 @@ fields:
     stored: segment
     dimension: basket_attacked_home
     lands_in: ['state_segments:basket_attacked_home', state_frame.basket_attacked]
-    requirements: [R-FD-14, R-CG-03, R-MD-22]
+    requirements: [R-FD-14, R-CG-03, R-MD-35]
     profile: status
     sources:
       - {sensor: registry, role: value, modes: [live, post_blind, post_anchored], resolution: 'per game: home bench end and the home team''s first-half basket, set before tracking (R-FD-14)'}
@@ -533,12 +529,12 @@ fields:
       evidence: 'definition: the registry value is known before tip and the half-time change follows by rule. assumed: tracking confirms it in the first frames of each half (each jumper stands in the half farther from his own basket, Rule 6-2; the second half starts with a throw-in toward the attacked basket). Replaced by the time to confirm on MSU film'
     dropout:
       - {when: 'not main camera, replay or break inside a half', rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, observed], limits: {}, on_return: SNAP_AND_LOG, evidence: 'rule: 1-1.3 - baskets change at half time only, so the value cannot change while play is out of view'}
-      - {when: half time (the intermission is cut or shortened), rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, inferred], limits: {}, on_return: SNAP_AND_LOG, next_value: 'the other side (inferred at T21)',
+      - {when: half time (the intermission is cut or shortened), rule: HOLD_UNTIL_EVENT, grade_path: [confirmed, inferred], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, next_value: {value: {left: right, right: left}, at: start, grade: inferred, note: 'Rule 1-1.3: the teams change baskets for the second half; applied by rule at T21 and confirmed by the first play'},
          evidence: 'rule: 1-1.3. measured: one tournament replay kept 3.2 of 21.4 min of half time (config/state_machine.yaml T21), so the change is applied by rule and confirmed by the first play of the half'}
-      - {when: registry row lacks the first-half basket, rule: CARRY, grade_path: [observed, unknown], limits: {}, on_return: SNAP_AND_LOG, evidence: 'requirement: R-FD-14 - filled for every game before tracking; until then the value is unknown and is set by the first confirmed observation'}
+      - {when: registry row lacks the first-half basket, rule: CARRY, grade_path: [observed, unknown], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'requirement: R-FD-14 - filled for every game before tracking; until then the value is unknown and is set by the first confirmed observation'}
     conflict:
       - {between: [registry, cv_tracking], tolerance: 0, value_winner: cv_tracking, timing_winner: n/a, log_to: registry_change_log, note: 'R-FD-14: tracking verifies the registry; a wrong registry value is corrected and logged.'}
-    invariants: [new-IV-20, new-IV-21, new-IV-34, SEG-01]
+    invariants: [R-IV-33, R-IV-34, new-IV-34, SEG-01]
     consumers: [named_spots_frame, player_positions, ball_position, backcourt_count_s, transition_numbers, live_panel]
     notes: >-
       The value is defined on the main camera. state_frame.reverse_angle marks frames where left and right are
@@ -571,15 +567,15 @@ fields:
       confirmed: {by: cv_tracking, p50_s: 0.1, p95_s: 0.3}
       evidence: 'assumed: frame_to_state_s and frame_to_state_p95_s; measured per run (K23)'
     dropout:
-      - {when: ball hidden in the hands of a tracked holder, rule: CARRY, grade_path: [observed, inferred, carried, unknown], limits: {ball_lost_after_s: 1, status_carried_max_s: 5}, on_return: SNAP_AND_LOG,
+      - {when: ball hidden in the hands of a tracked holder, rule: CARRY, grade_path: [observed, inferred, carried, unknown], limits: {ball_lost_after_s: 1, status_carried_max_s: 5}, step_at: [0, ball_lost_after_s, status_carried_max_s], on_return: SNAP_AND_LOG,
          evidence: 'requirement: R-BL-01 - a hidden ball takes the position of the holder''s hands (ball_inferred). assumed: inferred for ball_lost_after_s, carried on the holder up to status_carried_max_s, then unknown. Replaced by the position error against age on gold-v1 ball labels'}
-      - {when: 'ball not visible and no holder (pass, try, loose ball)', rule: CARRY, grade_path: [observed, inferred, unknown], limits: {ball_lost_after_s: 1}, on_return: SNAP_AND_LOG,
+      - {when: 'ball not visible and no holder (pass, try, loose ball)', rule: CARRY, grade_path: [observed, inferred, unknown], limits: {ball_lost_after_s: 1}, step_at: [0, ball_lost_after_s], on_return: SNAP_AND_LOG,
          evidence: 'assumed: a free ball follows its path for about 1 s; after that nothing holds it in place and the position is unknown. Replaced by the same measurement'}
-      - {when: not main camera, rule: CARRY, grade_path: [observed, carried, unknown], limits: {ball_lost_after_s: 1}, on_return: REACQUIRE,
+      - {when: not main camera, rule: CARRY, grade_path: [observed, carried, unknown], limits: {ball_lost_after_s: 1}, step_at: [0, ball_lost_after_s], on_return: REACQUIRE,
          evidence: 'assumed: there is no off-screen model for the ball (K15 covers players); a carried ball position is wrong within a pass. Replaced by the ball displacement over tight shots on MSU film'}
-      - {when: court mapping below its gate, rule: CARRY, grade_path: [observed, unknown], limits: {mapping_min_conf: 0.8}, on_return: REACQUIRE, evidence: 'requirement: R-CG-03 - without a trusted mapping only the image position is stored (ball_states.image_xy_px); the court position is unknown'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, unknown], limits: {}, on_return: REACQUIRE, evidence: 'requirement: state record principle 7 - a position in a replay is a past position'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, unknown], limits: {}, on_return: REACQUIRE, evidence: 'definition: nothing of the court is seen in a break'}
+      - {when: court mapping below its gate, rule: CARRY, grade_path: [observed, unknown], limits: {mapping_min_conf: 0.8}, step_at: [0], on_return: REACQUIRE, evidence: 'requirement: R-CG-03 - without a trusted mapping only the image position is stored (ball_states.image_xy_px); the court position is unknown'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, unknown], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'requirement: state record principle 7 - a position in a replay is a past position'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, unknown], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'definition: nothing of the court is seen in a break'}
     conflict: []
     invariants: [R-IV-13, new-IV-34]
     consumers: [ball_handler, backcourt_count_s, transition_numbers, movement_grammar, expected_points, live_panel, studio]
@@ -615,14 +611,14 @@ fields:
       confirmed: {by: cv_tracking, p50_s: 0.1, p95_s: 0.3}
       evidence: 'assumed: frame_to_state_s and frame_to_state_p95_s for the track that holds the ball; the name of the player follows player_identity (locked or HOLD). Measured per run (K23)'
     dropout:
-      - {when: identity on HOLD, rule: LOCK_OR_HOLD, grade_path: [observed, unknown], limits: {}, on_return: SNAP_AND_LOG,
+      - {when: identity on HOLD, rule: LOCK_OR_HOLD, grade_path: [observed, unknown], limits: {}, step_at: [0], on_return: SNAP_AND_LOG,
          evidence: 'config: config/identity_pack.yaml outputs.live_panel (OD-10) - the value is HOLD with the candidate list, never a guess. The team is still known from the class of the track, so team_control is not affected'}
-      - {when: ball not visible, rule: CARRY, grade_path: [observed, inferred, carried, unknown], limits: {ball_lost_after_s: 1, status_carried_max_s: 5}, on_return: SNAP_AND_LOG,
+      - {when: ball not visible, rule: CARRY, grade_path: [observed, inferred, carried, unknown], limits: {ball_lost_after_s: 1, status_carried_max_s: 5}, step_at: [0, ball_lost_after_s, status_carried_max_s], on_return: SNAP_AND_LOG,
          evidence: 'assumed: a ball hidden for a moment is still with its holder; carried up to status_carried_max_s, then unknown. Replaced by the share of ball-lost stretches that hide a pass on MSU film'}
-      - {when: not main camera, rule: CARRY, grade_path: [observed, carried, unknown], limits: {ball_lost_after_s: 1}, on_return: REACQUIRE,
+      - {when: not main camera, rule: CARRY, grade_path: [observed, carried, unknown], limits: {ball_lost_after_s: 1}, step_at: [0, ball_lost_after_s], on_return: REACQUIRE,
          evidence: 'assumed: a close-up often shows the handler, but identity is locked on the main camera only (identity pack scope); after 1 s out of view the handler is unknown. Replaced by the share of tight shots that hide a pass on MSU film'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, unknown], limits: {}, on_return: REACQUIRE, evidence: 'requirement: state record principle 7'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, unknown], limits: {}, on_return: REACQUIRE, next_value: none, evidence: 'rule: 4-9.1 - player control needs a live ball; there is none in a break'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, unknown], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'requirement: state record principle 7'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, inferred], limits: {}, step_at: [0], on_return: REACQUIRE, next_value: {value: none, at: start, grade: inferred, note: 'Rule 4-9.1: player control needs a live ball'}, evidence: 'rule: 4-9.1 - player control needs a live ball; there is none in a break'}
     conflict:
       - {between: [cv_tracking, pbp_final], tolerance: 0, value_winner: neither, timing_winner: cv_tracking, log_to: identity_review, note: 'A locked handler who is not the player the scorebook names at that event is an identity review item.'}
     invariants: [R-IV-13]
@@ -662,10 +658,10 @@ fields:
       confirmed: {by: inputs, p50_s: 20.1, p95_s: 60.1}
       evidence: 'assumed: possession_team plus derived_compute_s; the game clock is faster (0.1 s). Replaced with the inputs'
     dropout_extra:
-      - {when: game clock dead-reckoned, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {clock_inferred_max_s: 3, clock_carried_max_s: 30}, on_return: SNAP_AND_LOG,
+      - {when: game clock dead-reckoned, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {clock_inferred_max_s: 3, clock_carried_max_s: 30}, step_at: [0, clock_inferred_max_s, clock_carried_max_s], on_return: SNAP_AND_LOG,
          evidence: 'measured: the dead-reckoned clock is within 1 s in 93.8 % after 3 s and 44.8 % after 30 s (measured_sensors.json clock_carry_on_withheld_readings); the value inherits those limits'}
     conflict: []
-    invariants: [new-IV-05]
+    invariants: [R-IV-22]
     consumers: [possession_engine, expected_points, transition_numbers, live_panel]
     notes: >-
       Cross-check, not a source: when the possession began with a full shot clock and had no reset, the value equals
@@ -700,21 +696,20 @@ fields:
       confirmed: {by: pbp_feed, p50_s: 20.0, p95_s: 60.0}
       evidence: 'assumed: a made attempt is emitted like a made basket (cv_make_confirm_s); the award (n and type) is inferred at the whistle from the foul, the shooting act and the team fouls (new-IV-07) and needs about 2 s of set-up to be seen. Feed delay is a planning value (OQ-LS-1). Replaced by the R-SR-09 test of the "free throw coming" prediction on gold-v1'
     dropout:
-      - {when: not main camera (close-up of the shooter), rule: CARRY, grade_path: [observed, inferred, carried, unknown], limits: {make_confirm_window_s: 4, max_dwell.free_throw_attempt: 10}, on_return: REACQUIRE,
+      - {when: not main camera (close-up of the shooter), rule: CARRY, grade_path: [observed, inferred, carried, unknown], limits: {make_confirm_window_s: 4, max_dwell.free_throw_attempt: 10}, step_at: [0, make_confirm_window_s, max_dwell.free_throw_attempt], on_return: REACQUIRE,
          evidence: 'rule: 8-5.1.a - an attempt lasts at most 10 s from the disposal. A made attempt is then inferred from +1 on the bug inside the confirm window; a miss is not visible on the bug and is known from the next state or the feed row. The make-to-bug lag is measured for field goals only (1.93 s median, n = 10); replaced by the same lag for free throws'}
       - {when: award not confirmed (feed late), rule: CONFIRM_WINDOW, grade_path: [observed, inferred], limits: {feed_delay_p95_s: 60}, step_at: [0], on_return: LATE_CORRECTION,
          evidence: 'assumed: n and the award type stay inferred from the rule table until the foul row arrives; a second attempt that does or does not follow settles a one-and-one earlier. Feed delay is a planning value (OQ-LS-1)'}
       - {when: team fouls not up to date at the whistle, rule: VALID_IF, grade_path: [observed, inferred], limits: {foul_to_bug_window_s: 42}, step_at: [0], on_return: LATE_CORRECTION,
          evidence: 'measured: the bug foul count follows the play-by-play foul second by 7 s at the median and 31 s at p95 (measured_sensors.json bug_fields). The bonus used for the prediction is therefore counted from our own whistles and feed rows, and the prediction is graded inferred while a foul of the last 42 s is unconfirmed'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'requirement: state record principle 7. Replays of the foul run between attempts; an attempt can be missed behind one and is then read from the bug or the feed'}
-      - {when: break (timeout between attempts), rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'rule: 8-5 and 5-11 - k of n cannot change while the ball is dead in a timeout; the sub-state returns to ft_pending'}
-    max_dwell: free_throw_attempt
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'requirement: state record principle 7. Replays of the foul run between attempts; an attempt can be missed behind one and is then read from the bug or the feed'}
+      - {when: break (timeout between attempts), rule: FREEZE_ON_BREAK, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'rule: 8-5 and 5-11 - k of n cannot change while the ball is dead in a timeout; the sub-state returns to ft_pending'}
     max_dwell_by_value: {attempt: free_throw_attempt}
     conflict:
       - {between: [cv_events, pbp_final], tolerance: 0, value_winner: pbp_final, timing_winner: cv_events, log_to: state_corrections,
          note: 'The scorebook wins the number of attempts, the shooter and each result; video wins the instants. The pilot play-by-play lists 2 of 2 before 1 of 2 inside one second (ORD-03), so the order of attempts comes from video or from the score.'}
       - {between: [cv_events, scorebug_ocr], tolerance: 0, value_winner: scorebug_ocr, timing_winner: cv_events, log_to: scoreboard_flags}
-    invariants: [R-IV-11, new-IV-07, new-IV-08, new-IV-09, new-IV-10, new-IV-25, new-IV-29]
+    invariants: [R-IV-11, R-IV-24, R-IV-25, R-IV-26, R-IV-43, R-IV-46, R-IV-48]
     consumers: [possession_engine, win_probability, expected_points, live_panel, studio]
     freshness_needed_s: {live_panel: 1.0}
     notes: >-
@@ -753,9 +748,9 @@ fields:
       confirmed: {by: inputs, p50_s: 1.2, p95_s: 2.2}
       evidence: 'assumed: team_control plus derived_compute_s; confirmed when the shot clock on the bug agrees. Replaced by the R-SR-18 test (within 0.2 s of a hand-timed count on 95 % of possessions)'
     dropout_extra:
-      - {when: positions out of view but the shot clock is readable, rule: VALID_IF, grade_path: [observed, inferred, carried], limits: {max_dwell.backcourt_control: 10}, on_return: SNAP_AND_LOG,
+      - {when: positions out of view but the shot clock is readable, rule: VALID_IF, grade_path: [observed, inferred, carried], limits: {max_dwell.backcourt_control: 10}, step_at: [0, max_dwell.backcourt_control], on_return: SNAP_AND_LOG,
          evidence: 'rule: 2-7.9 - the officials administer the count with the shot clock, so the count equals the shot clock at its start minus the shot clock now. measured: shot clock readable in 79 % of clock-readable seconds at 1 s steps (measured_sensors.json); this fallback has 1 s resolution'}
-      - {when: frontcourt entry not seen, rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.backcourt_control: 10}, on_return: SNAP_AND_LOG, next_value: 'off (inferred)',
+      - {when: frontcourt entry not seen, rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.backcourt_control: 10}, step_at: [max_dwell], on_return: SNAP_AND_LOG, next_value: {value: 'off', at: last_step, grade: inferred, note: 'with no violation whistle heard the ball is in the frontcourt'},
          evidence: 'rule: 9-10 - continuous backcourt control cannot pass 10 s without a violation whistle; with no whistle heard the ball is in the frontcourt. assumed: whistle recall not measured (OQ-LS-3)'}
     max_dwell: backcourt_control
     conflict: []
@@ -798,9 +793,9 @@ fields:
       confirmed: {by: inputs, p50_s: 0.5, p95_s: 1.2}
       evidence: 'assumed: team_control (the frame is chosen by it) plus one 10 Hz sample and derived_compute_s. No second sensor exists; confirmed equals provisional. Replaced by the R-TR-03 test on gold-v1'
     dropout_extra:
-      - {when: players off screen, rule: VALID_IF, grade_path: [observed, imputed, unknown], limits: {offscreen_imputed_max_s: 10}, on_return: SNAP_AND_LOG,
+      - {when: players off screen, rule: VALID_IF, grade_path: [observed, imputed, unknown], limits: {offscreen_imputed_max_s: 10}, step_at: [0, offscreen_imputed_max_s], on_return: SNAP_AND_LOG,
          evidence: 'decision: K15 and R-DT-07 - off-screen players count through their estimate and never as observed; in transition the trailing players are the ones off screen'}
-      - {when: not main camera, rule: VALID_IF, grade_path: [observed, unknown], limits: {tracking_up_after_s: 0.5}, on_return: REACQUIRE, evidence: 'assumed: a transition lasts a few seconds and the numbers change every step; a carried label would be wrong. After the cut back the value returns once the mapping has been stable for tracking_up_after_s'}
+      - {when: not main camera, rule: VALID_IF, grade_path: [observed, unknown], limits: {tracking_up_after_s: 0.5}, step_at: [tracking_up_after_s], on_return: REACQUIRE, evidence: 'assumed: a transition lasts a few seconds and the numbers change every step; a carried label would be wrong. After the cut back the value returns once the mapping has been stable for tracking_up_after_s'}
     conflict: []
     invariants: [R-IV-01]
     consumers: [expected_points, possession_engine, live_panel, studio]
@@ -823,7 +818,7 @@ fields:
     stored: derived
     dimension: null
     lands_in: [state_frame.ball_control_state, state_second.share_msu_ball, state_second.share_opponent_ball, state_second.share_contested, state_second.share_in_flight, state_second.share_inbound_pending, state_second.share_dead, ball_control_state.state, ball_control_state.inferred_non_main]
-    requirements: [R-SR-06, R-MD-02, R-MD-03, R-MD-05, R-MD-22]
+    requirements: [R-SR-06, R-MD-02, R-MD-03, R-MD-05, R-MD-35]
     profile: derived
     derived_from: [ball_status, team_control, try_in_flight, restart_pending, stoppage]
     recompute_on: 'every change of an input'
@@ -837,10 +832,10 @@ fields:
       confirmed: {by: inputs, p50_s: 1.2, p95_s: 2.2}
       evidence: 'assumed: the slowest driving input (team_control) plus derived_compute_s. Replaced by the R-MD-02 test (state changes within 0.2 s of gold-v1)'
     dropout_extra:
-      - {when: not main camera, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {status_carried_max_s: 5, max_dwell.shot_clock_period: 30}, on_return: REACQUIRE,
+      - {when: not main camera, rule: VALID_IF, grade_path: [observed, inferred, carried, unknown], limits: {status_carried_max_s: 5, max_dwell.shot_clock_period: 30}, step_at: [0, status_carried_max_s, max_dwell.shot_clock_period], on_return: REACQUIRE,
          evidence: 'requirement: R-MD-02 asks that non-main-camera frames carry the last state marked inferred. This pack is stricter: the state is inferred only while the bug clocks vouch for it (see team_control and ball_status), otherwise carried 5 s and then unknown; ball_control_state.inferred_non_main is set in both cases'}
     conflict: []
-    invariants: [new-IV-28, SEG-01]
+    invariants: [R-IV-39, SEG-01]
     consumers: [possession_engine, live_panel, studio, pace]
     notes: >-
       Stored as home / away (R-MD-22); the schema enum says msu_ball / opponent_ball, recorded for the schema change
@@ -860,7 +855,7 @@ fields:
     stored: segment
     dimension: lineup_home
     lands_in: ['state_segments:lineup_home', state_frame.players_on_floor, lineup_stints.player_ids, lineup_stints.lineup_key, substitutions.player_in_id, substitutions.player_out_id]
-    requirements: &lineup_requirements [R-SR-07, R-IV-01, R-IV-03, R-ID-03, R-DQ-09, R-MD-22]
+    requirements: &lineup_requirements [R-SR-07, R-IV-01, R-IV-03, R-ID-03, R-DQ-16, R-MD-35, R-SY-16]
     profile: roster
     sources: &lineup_sources
       - {sensor: pbp_final, role: value, modes: [post_anchored, pbp_only], resolution: '1 s: substitution rows (player in, player out)'}
@@ -878,16 +873,15 @@ fields:
     dropout_extra: &lineup_dropout_extra
       - {when: 'break (timeout, media timeout, intermission)', rule: FREEZE_ON_BREAK, grade_path: [confirmed, carried], limits: {feed_delay_p95_s: 60, sub_window_s: 8}, step_at: [0], on_return: REACQUIRE,
          evidence: 'requirement: R-IV-03 - a break is a dead ball, so the five may change. The lineup is carried and marked unverified from the start of the break. It is verified again when (a) all five are identity-locked after the return, or (b) a healthy feed has shown the rows of that dead ball, or none, for feed_delay_p95_s plus sub_window_s after the restart. The two limits are planning values (OQ-LS-1)'}
-      - {when: 'a listed player is disqualified or must leave (fifth foul, injury, blood)', rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.replace_player: 20}, on_return: REACQUIRE, next_value: 'his slot becomes unknown (four known ids and one unknown)',
-         evidence: 'rule: 4-12.5 and 3-6.3.a - he must be replaced within 20 s; a lineup that still lists him after the next restart cannot be true'}
-      - {when: lineup unverified and identity must lock, rule: LOCK_OR_HOLD, grade_path: [carried, unknown], limits: {}, on_return: SNAP_AND_LOG,
+      - {when: 'a listed player is disqualified or must leave (fifth foul, injury, blood)', rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.replace_player: 20}, step_at: [max_dwell.replace_player], note: 'his slot becomes unknown (four known ids and one unknown)', on_return: REACQUIRE, evidence: 'rule: 4-12.5 and 3-6.3.a - he must be replaced within 20 s; a lineup that still lists him after the next restart cannot be true'}
+      - {when: lineup unverified and identity must lock, rule: LOCK_OR_HOLD, grade_path: [carried, unknown], limits: {}, step_at: [0], on_return: SNAP_AND_LOG,
          evidence: 'config: config/identity_pack.yaml - identity is chosen among the five the play-by-play puts on the floor (R-ID-03). While the lineup is unverified that set is widened to the dressed roster without the disqualified players, so the lineup is a prior, not a constraint, and an old lineup cannot force a wrong lock'}
-      - {when: feed rows wrong or missing, rule: QUARANTINE, grade_path: [confirmed, carried], limits: {}, on_return: LATE_CORRECTION,
+      - {when: feed rows wrong or missing, rule: QUARANTINE, grade_path: [confirmed, carried], limits: {}, step_at: [0], on_return: LATE_CORRECTION,
          evidence: 'measured: two substitutions per pilot game sit in live play in the play-by-play because the dead-ball row is missing; the lineup built from substitution rows equalled the on-floor list at every instant in both games (results/state_machine_test/README.md). A row that puts a sixth player on, or changes the five in live play, is held for identity review'}
     conflict: &lineup_conflict
       - {between: [pbp_final, cv_tracking], tolerance: 0, value_winner: neither, timing_winner: cv_tracking, log_to: identity_review,
          note: 'Zero-swap design: a scorebook lineup that the identity locks contradict is a review item on both sides; neither overwrites the other. The scorebook wins who entered; video wins when.'}
-    invariants: &lineup_invariants [R-IV-01, R-IV-03, new-IV-11, new-IV-25, new-IV-26, SEG-01, TRN-02]
+    invariants: &lineup_invariants [R-IV-01, R-IV-03, R-IV-27, R-IV-46, R-IV-47, SEG-01, TRN-02]
     consumers: &lineup_consumers [player_identity, stint_length_s, matchups, possession_engine, win_probability, live_panel, studio]
     freshness_needed_s: {live_panel: 5.0}
     notes: >-
@@ -953,15 +947,15 @@ fields:
       confirmed: {by: pbp_feed, p50_s: 20.0, p95_s: 60.0}
       evidence: 'assumed: time from a chain entering the frame to its lock (the value the roster profile uses; p95 = sub_window_s). Confirmed = the lineup of the feed agrees (planning values, OQ-LS-1). Replaced by the time to lock from the identity harness on MSU film'
     dropout:
-      - {when: 'identity on HOLD (CONFIRMING, RECONFIRM, ALARM)', rule: LOCK_OR_HOLD, grade_path: [observed, unknown], limits: {identity_hold_review_s: 10}, on_return: SNAP_AND_LOG,
+      - {when: 'identity on HOLD (CONFIRMING, RECONFIRM, ALARM)', rule: LOCK_OR_HOLD, grade_path: [observed, unknown], limits: {identity_hold_review_s: 10}, step_at: [0], on_return: SNAP_AND_LOG,
          evidence: 'config: config/identity_pack.yaml outputs.live_panel (OD-10) - HOLD with candidates, never a provisional or probable label. A player in view without a label for identity_hold_review_s goes to the review queue. The position of the track stays observed'}
-      - {when: chain ends in a crossing or pile-up (HELD), rule: CARRY, grade_path: [observed, carried, unknown], limits: {identity_link_window_s: 1.5}, on_return: SNAP_AND_LOG,
+      - {when: chain ends in a crossing or pile-up (HELD), rule: CARRY, grade_path: [observed, carried, unknown], limits: {identity_link_window_s: 1.5}, step_at: [0, identity_link_window_s], on_return: SNAP_AND_LOG,
          evidence: 'config: config/identity_pack.yaml chains.params.link_window_s - the identity is reserved for the group for this long, then released; the child chain is HOLD until it is confirmed again'}
-      - {when: player off screen, rule: CARRY, grade_path: [observed, imputed, unknown], limits: {offscreen_imputed_max_s: 10}, on_return: SNAP_AND_LOG,
+      - {when: player off screen, rule: CARRY, grade_path: [observed, imputed, unknown], limits: {offscreen_imputed_max_s: 10}, step_at: [0, offscreen_imputed_max_s], on_return: SNAP_AND_LOG,
          evidence: 'decision: K15 - the off-screen estimate belongs to the lineup member who is not in view; that is known by elimination only while the lineup is verified and the visible teammates are locked. On re-entry the chain starts at ENTER and must lock again'}
-      - {when: not main camera, rule: CARRY, grade_path: [observed, unknown], limits: {}, on_return: REACQUIRE, evidence: 'config: config/identity_pack.yaml state RELEASED - a camera cut frees every identity; no label is carried across a cut (zero-swap design)'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, unknown], limits: {}, on_return: REACQUIRE, evidence: 'requirement: state record principle 7 - labels read in a replay are stored raw and marked replay; they do not feed the live state'}
-      - {when: lineup unverified (after a break or an unseen dead ball), rule: LOCK_OR_HOLD, grade_path: [observed, unknown], limits: {sub_window_s: 8}, on_return: SNAP_AND_LOG,
+      - {when: not main camera, rule: CARRY, grade_path: [observed, unknown], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'config: config/identity_pack.yaml state RELEASED - a camera cut frees every identity; no label is carried across a cut (zero-swap design)'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, unknown], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'requirement: state record principle 7 - labels read in a replay are stored raw and marked replay; they do not feed the live state'}
+      - {when: lineup unverified (after a break or an unseen dead ball), rule: LOCK_OR_HOLD, grade_path: [observed, unknown], limits: {sub_window_s: 8}, step_at: [sub_window_s], on_return: SNAP_AND_LOG,
          evidence: 'config: config/identity_pack.yaml cue lineup - inside the substitution window both players are candidates; while the lineup is unverified the candidate set is the dressed roster, so locks take longer and more tracks show HOLD'}
     conflict:
       - {between: [cv_tracking, pbp_final], tolerance: 0, value_winner: neither, timing_winner: cv_tracking, log_to: identity_review,
@@ -992,7 +986,7 @@ fields:
     dimension: null
     lands_in: [view, lineup_stints.duration_s, lineup_stints.start_game_clock_s, substitutions.game_clock_s]
     lands_in_proposed: [state_second.player_stint_s]
-    requirements: [R-SR-07, R-IV-03, R-DQ-09]
+    requirements: [R-SR-07, R-IV-03, R-DQ-16]
     profile: derived
     derived_from: [lineup_home, lineup_away, game_clock_s, period]
     recompute_on: 'every game-clock reading and every substitution (T22)'
@@ -1010,7 +1004,7 @@ fields:
     dropout_extra:
       - {when: lineup unverified, rule: VALID_IF, grade_path: [observed, carried], limits: {feed_delay_p95_s: 60, sub_window_s: 8}, step_at: [0], on_return: LATE_CORRECTION,
          evidence: 'definition: a stint is only as good as the lineup. When the rows arrive the stints of that dead ball are rewritten as a new state_version; as_of_known keeps what was shown'}
-      - {when: game clock dead-reckoned, rule: VALID_IF, grade_path: [observed, inferred, carried], limits: {clock_inferred_max_s: 3, clock_carried_max_s: 30}, on_return: SNAP_AND_LOG,
+      - {when: game clock dead-reckoned, rule: VALID_IF, grade_path: [observed, inferred, carried], limits: {clock_inferred_max_s: 3, clock_carried_max_s: 30}, step_at: [clock_inferred_max_s, clock_carried_max_s], on_return: SNAP_AND_LOG,
          evidence: 'measured: clock dead-reckoning limits (measured_sensors.json clock_carry_on_withheld_readings); beyond 30 s the value keeps the guaranteed interval of the clock and stays carried - a stint of minutes is not unknown because of a 30 s gap'}
     conflict: []
     invariants: [R-IV-03]
@@ -1045,13 +1039,13 @@ fields:
       confirmed: {by: cv_tracking, p50_s: 0.1, p95_s: 0.3}
       evidence: 'assumed: frame_to_state_s and frame_to_state_p95_s; measured per run (K23)'
     dropout:
-      - {when: player off screen, rule: CARRY, grade_path: [observed, imputed, unknown], limits: {offscreen_imputed_max_s: 10}, on_return: SNAP_AND_LOG,
+      - {when: player off screen, rule: CARRY, grade_path: [observed, imputed, unknown], limits: {offscreen_imputed_max_s: 10}, step_at: [0, offscreen_imputed_max_s], on_return: SNAP_AND_LOG,
          evidence: 'decision: K15 and R-DT-07 - a 10 Hz estimate with a 95 % region and an is_imputed flag. The point estimate is kept for offscreen_imputed_max_s (assumed; replaced by the age at which the region stops covering 95 % on MSU film). After offscreen_weak_after_s only the region is kept, marked weak, and the point is unknown'}
-      - {when: not main camera, rule: CARRY, grade_path: [observed, imputed, unknown], limits: {offscreen_imputed_max_s: 10}, on_return: REACQUIRE, evidence: 'assumed: all ten are then off screen; same limit as one player. Replaced by the error of the estimate against age over tight shots on MSU film'}
-      - {when: court mapping below its gate, rule: CARRY, grade_path: [observed, unknown], limits: {mapping_min_conf: 0.8, tracking_up_after_s: 0.5}, on_return: REACQUIRE, evidence: 'requirement: R-CG-03 - with fewer than four keypoints the mapping is interpolated and flagged; below mapping_min_conf court positions are not written'}
-      - {when: identity on HOLD, rule: LOCK_OR_HOLD, grade_path: [observed, inferred], limits: {}, on_return: SNAP_AND_LOG, evidence: 'config: config/identity_pack.yaml (OD-10) - the position of the track is observed and counts for its team; it is attached to no player id until the lock'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, unknown], limits: {}, on_return: REACQUIRE, evidence: 'requirement: state record principle 7 - positions in a replay are past positions'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, unknown], limits: {}, on_return: REACQUIRE, evidence: 'decision: K15 - estimates are written during live play only; nothing is estimated through a break'}
+      - {when: not main camera, rule: CARRY, grade_path: [observed, imputed, unknown], limits: {offscreen_imputed_max_s: 10}, step_at: [0, offscreen_imputed_max_s], on_return: REACQUIRE, evidence: 'assumed: all ten are then off screen; same limit as one player. Replaced by the error of the estimate against age over tight shots on MSU film'}
+      - {when: court mapping below its gate, rule: CARRY, grade_path: [observed, unknown], limits: {mapping_min_conf: 0.8, tracking_up_after_s: 0.5}, step_at: [tracking_up_after_s], on_return: REACQUIRE, evidence: 'requirement: R-CG-03 - with fewer than four keypoints the mapping is interpolated and flagged; below mapping_min_conf court positions are not written'}
+      - {when: identity on HOLD, rule: LOCK_OR_HOLD, grade_path: [observed, inferred], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'config: config/identity_pack.yaml (OD-10) - the position of the track is observed and counts for its team; it is attached to no player id until the lock'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, unknown], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'requirement: state record principle 7 - positions in a replay are past positions'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, unknown], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'decision: K15 - estimates are written during live play only; nothing is estimated through a break'}
     conflict: []
     invariants: [R-IV-01, R-IV-13, new-IV-34]
     consumers: [transition_numbers, backcourt_count_s, matchups, defense_scheme, offense_set, ball_screen_coverage, movement_grammar, named_spots_frame, live_panel, studio]
@@ -1091,12 +1085,12 @@ fields:
       confirmed: {by: cv_tracking, p50_s: 0.1, p95_s: 0.3}
       evidence: 'assumed: frame_to_state_s for a sampled frame; between samples the age is at most one sampling step (1 s, or 0.1 s near a whistle). Measured per run (K23)'
     dropout:
-      - {when: official off screen, rule: CARRY, grade_path: [observed, carried, unknown], limits: {offscreen_imputed_max_s: 10}, on_return: SNAP_AND_LOG,
+      - {when: official off screen, rule: CARRY, grade_path: [observed, carried, unknown], limits: {offscreen_imputed_max_s: 10}, step_at: [0, offscreen_imputed_max_s], on_return: SNAP_AND_LOG,
          evidence: 'requirement: R-IV-02 - an official not seen is carried as not_seen and still counted. assumed: no motion model exists for officials, so the last position is carried, not estimated; same limit as a player. Replaced by the displacement of officials against time off screen on MSU film'}
-      - {when: whistle not heard (audio masked or away), rule: CARRY, grade_path: [observed, carried], limits: {}, on_return: SNAP_AND_LOG, evidence: 'decision: K24 - without the whistle cue the fast window does not open; positions stay at the base rate. assumed: whistle recall not measured (OQ-LS-3)'}
-      - {when: not main camera, rule: CARRY, grade_path: [observed, carried, unknown], limits: {offscreen_imputed_max_s: 10}, on_return: REACQUIRE, evidence: 'assumed: as for an official off screen. A close-up of an official giving a signal is read for the signal pose only, not for a court position'}
-      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, unknown], limits: {}, on_return: REACQUIRE, evidence: 'requirement: state record principle 7'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, unknown], limits: {}, on_return: REACQUIRE, evidence: 'definition: nothing of the court is seen in a break'}
+      - {when: whistle not heard (audio masked or away), rule: CARRY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'decision: K24 - without the whistle cue the fast window does not open; positions stay at the base rate. assumed: whistle recall not measured (OQ-LS-3)'}
+      - {when: not main camera, rule: CARRY, grade_path: [observed, carried, unknown], limits: {offscreen_imputed_max_s: 10}, step_at: [0, offscreen_imputed_max_s], on_return: REACQUIRE, evidence: 'assumed: as for an official off screen. A close-up of an official giving a signal is read for the signal pose only, not for a court position'}
+      - {when: replay, rule: FREEZE_ON_REPLAY, grade_path: [observed, unknown], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'requirement: state record principle 7'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, unknown], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'definition: nothing of the court is seen in a break'}
     conflict: []
     invariants: [R-IV-02]
     consumers: [restart_pending, stoppage, studio, live_panel]
@@ -1140,10 +1134,10 @@ fields:
       confirmed: {by: inputs, p50_s: 12.0, p95_s: 30.0}
       evidence: 'assumed: a set shows itself after its first two actions, a few seconds after t0; the label is final when the chance ends, at most one shot-clock period later. Replaced by the time to a correct first candidate on the labelled set sample (R-ST-10)'
     dropout_extra:
-      - {when: not main camera, rule: VALID_IF, grade_path: [observed, carried, unknown], limits: {status_carried_max_s: 5}, on_return: REACQUIRE,
+      - {when: not main camera, rule: VALID_IF, grade_path: [observed, carried, unknown], limits: {status_carried_max_s: 5}, step_at: [0, status_carried_max_s], on_return: REACQUIRE,
          evidence: 'assumed: the candidates are carried for status_carried_max_s; actions missed behind a tight shot break the sequence, so on return the match restarts from the compositional name. Replaced by the share of sets with a cut inside them on MSU film'}
-      - {when: chance over or carried set older than one shot-clock period, rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.shot_clock_period: 30}, on_return: REACQUIRE, next_value: none, evidence: 'rule: 2-11.1 - a chance cannot outlast the shot clock, so no set can'}
-      - {when: attackers off screen, rule: VALID_IF, grade_path: [observed, imputed, unknown], limits: {offscreen_imputed_max_s: 10}, on_return: SNAP_AND_LOG, evidence: 'decision: K15 - an estimate may fill one spacer; a screener or cutter that is off screen makes the match unknown'}
+      - {when: chance over or carried set older than one shot-clock period, rule: MAX_DWELL, grade_path: [carried, unknown], limits: {max_dwell.shot_clock_period: 30}, step_at: [max_dwell], on_return: REACQUIRE, next_value: {value: none, at: last_step, grade: inferred, note: 'a chance cannot outlast the shot clock, so no set can'}, evidence: 'rule: 2-11.1 - a chance cannot outlast the shot clock, so no set can'}
+      - {when: attackers off screen, rule: VALID_IF, grade_path: [observed, imputed, unknown], limits: {offscreen_imputed_max_s: 10}, step_at: [0, offscreen_imputed_max_s], on_return: SNAP_AND_LOG, evidence: 'decision: K15 - an estimate may fill one spacer; a screener or cutter that is off screen makes the match unknown'}
     max_dwell: shot_clock_period
     conflict: []
     invariants: []
@@ -1184,10 +1178,10 @@ fields:
       confirmed: {by: inputs, p50_s: 3.0, p95_s: 6.0}
       evidence: 'assumed: one full second of positions plus compute for a first label; a change counts as confirmed after it has held for about 3 s (R-DF-05 asks changes within 2 s). Replaced by the R-DF-04 and R-DF-05 tests on labelled possessions'
     dropout_extra:
-      - {when: fewer than the needed players mapped, rule: CARRY, grade_path: [observed, carried, unknown], limits: {max_dwell.shot_clock_period: 30}, on_return: SNAP_AND_LOG,
+      - {when: fewer than the needed players mapped, rule: CARRY, grade_path: [observed, carried, unknown], limits: {max_dwell.shot_clock_period: 30}, step_at: [0, max_dwell.shot_clock_period], on_return: SNAP_AND_LOG,
          evidence: 'requirement: R-DF-04 - below eight mapped players the scheme is per possession phase, carried and flagged. assumed: carried for at most one shot-clock period, because a defense can change scheme on any new possession; replaced by the rate of scheme changes per possession on MSU film'}
-      - {when: dead ball or replay, rule: CARRY, grade_path: [observed, carried], limits: {}, on_return: REACQUIRE, evidence: 'requirement: R-DF-04 - a dead ball keeps the last state'}
-      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried, unknown], limits: {}, on_return: REACQUIRE, evidence: 'requirement: R-DF-19 - a timeout is a stored trigger of scheme changes, so the scheme carried through a break is unverified until the first valid second after it'}
+      - {when: dead ball or replay, rule: CARRY, grade_path: [observed, carried], limits: {}, step_at: [0], on_return: REACQUIRE, evidence: 'requirement: R-DF-04 - a dead ball keeps the last state'}
+      - {when: break, rule: FREEZE_ON_BREAK, grade_path: [observed, carried, unknown], limits: {}, step_at: [0, on_return], on_return: REACQUIRE, evidence: 'requirement: R-DF-19 - a timeout is a stored trigger of scheme changes, so the scheme carried through a break is unverified until the first valid second after it'}
     conflict: []
     invariants: []
     consumers: [live_panel, studio, expected_points, offense_set]
@@ -1210,7 +1204,7 @@ fields:
     stored: derived
     dimension: null
     lands_in: [screens.coverage_coarse, screens.coverage_fine_code, screens.screen_moment_ts_ms, scheme_states.l2_active_coverages]
-    requirements: [R-DF-06, R-DF-16, R-DF-27, R-ST-17, R-ST-20]
+    requirements: [R-DF-16, R-DF-27, R-ST-17, R-ST-20]
     profile: derived
     derived_from: [player_positions, ball_position, ball_handler, team_control, matchups]
     recompute_on: 'every frame from the screen moment until the coverage is decided; cleared when the screen action ends'
@@ -1227,9 +1221,9 @@ fields:
       confirmed: {by: inputs, p50_s: 3.0, p95_s: 5.0}
       evidence: 'assumed: the coarse class shows about 1.5 s after the screen moment (the screener''s defender commits); it is final when the action ends. Replaced by the decision time on the labelled ball screens of the review tool'
     dropout_extra:
-      - {when: one of the four players off screen or on HOLD, rule: VALID_IF, grade_path: [observed, unknown], limits: {}, on_return: SNAP_AND_LOG,
+      - {when: one of the four players off screen or on HOLD, rule: VALID_IF, grade_path: [observed, unknown], limits: {}, step_at: [0], on_return: SNAP_AND_LOG,
          evidence: 'decision: K15 - an estimate never counts as observed; a coverage read from an estimated defender would be a guess. A player on HOLD does not block the class (roles come from positions) but the screen row carries no player id for him'}
-      - {when: not main camera, rule: VALID_IF, grade_path: [observed, unknown], limits: {tracking_up_after_s: 0.5}, on_return: REACQUIRE, evidence: 'assumed: a ball-screen action is over within seconds; nothing is carried. After the cut back the value returns with the next screen'}
+      - {when: not main camera, rule: VALID_IF, grade_path: [observed, unknown], limits: {tracking_up_after_s: 0.5}, step_at: [tracking_up_after_s], on_return: REACQUIRE, evidence: 'assumed: a ball-screen action is over within seconds; nothing is carried. After the cut back the value returns with the next screen'}
     max_dwell: {value: 4.0, unit: s, rule: none, why: 'a ball-screen action runs from the screen moment to the handler''s read; a value older than this describes a screen that is over', evidence: 'assumed: about two dribbles and a pass. Replaced by the longest screen-to-read time on the labelled ball screens (screens.duration_s)'}
     conflict: []
     invariants: []
@@ -1267,9 +1261,9 @@ fields:
       confirmed: {by: inputs, p50_s: 1.1, p95_s: 2.0}
       evidence: 'assumed: one full second of positions plus derived_compute_s. No second sensor exists; confirmed equals provisional. Replaced by the R-DF-01 test on labelled seconds'
     dropout_extra:
-      - {when: identity on HOLD, rule: LOCK_OR_HOLD, grade_path: [observed, inferred], limits: {}, on_return: SNAP_AND_LOG, evidence: 'config: config/identity_pack.yaml (OD-10) - the pairing of tracks is observed; who the players are waits for the lock'}
-      - {when: players off screen, rule: VALID_IF, grade_path: [observed, imputed, unknown], limits: {offscreen_imputed_max_s: 10}, on_return: SNAP_AND_LOG, evidence: 'decision: K15 and R-DT-07 - pairs with an estimated player carry the imputed mark and never feed a stat'}
-      - {when: not main camera, rule: VALID_IF, grade_path: [observed, carried, unknown], limits: {status_carried_max_s: 5}, on_return: REACQUIRE, evidence: 'assumed: in a man defense the pairs outlast a short cut; carried for status_carried_max_s, then unknown. Replaced by the rate of switches per second on MSU film'}
+      - {when: identity on HOLD, rule: LOCK_OR_HOLD, grade_path: [observed, inferred], limits: {}, step_at: [0], on_return: SNAP_AND_LOG, evidence: 'config: config/identity_pack.yaml (OD-10) - the pairing of tracks is observed; who the players are waits for the lock'}
+      - {when: players off screen, rule: VALID_IF, grade_path: [observed, imputed, unknown], limits: {offscreen_imputed_max_s: 10}, step_at: [0, offscreen_imputed_max_s], on_return: SNAP_AND_LOG, evidence: 'decision: K15 and R-DT-07 - pairs with an estimated player carry the imputed mark and never feed a stat'}
+      - {when: not main camera, rule: VALID_IF, grade_path: [observed, carried, unknown], limits: {status_carried_max_s: 5}, step_at: [0, status_carried_max_s], on_return: REACQUIRE, evidence: 'assumed: in a man defense the pairs outlast a short cut; carried for status_carried_max_s, then unknown. Replaced by the rate of switches per second on MSU film'}
     conflict: []
     invariants: [R-IV-01]
     consumers: [ball_screen_coverage, live_panel, studio, expected_points]

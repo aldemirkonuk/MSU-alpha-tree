@@ -140,7 +140,7 @@ SM = yaml.safe_load((ROOT / "config" / "state_machine.yaml").read_text())
 MEASURED = json.loads((ROOT / "results" / "live_state_test" / "measured_sensors.json").read_text())["summary"]
 LSLIB = ROOT / "tools" / "specgen" / "live_state" / "lslib.py"
 LIVE_DOC = Path(os.environ.get("MSU_LIVE_DOC_SECTIONS",
-                               Path.home() / "MSU-Alpha-3-private" / "work" / "live_doc_export_2026-11-11" / "sections"))
+                               Path.home() / "MSU-Alpha-3-private" / "work" / "live_doc_export_2026-11-11" / "sections_after_batch2"))   # rev 759
 
 
 def _core_problems(change):
@@ -436,3 +436,148 @@ def test_lint_catches_a_timing_sensor_that_is_not_a_source():
     key, rec = _one()
     rec["timing"]["confirmed"]["by"] = "registry"
     assert any("not one of the field's sources" in p for p in _problems(key, rec))
+
+
+# ---------------------------------------------------------------- review round 1: what the lint must catch from 0.1.1 on
+def test_lint_asks_step_at_on_every_rule_with_a_step_and_refuses_two_steps_at_one_age():
+    """LA-13, LT-05: no default convention; a written grade must be held for some time."""
+    key, rec = _one("possession_team")
+    rule = next(d for d in rec["dropout"] if d["when"] == "replay")
+    del rule["step_at"]
+    assert any("step_at missing" in p for p in _problems(key, rec))
+    key, rec = _one("possession_team")
+    rule = next(d for d in rec["dropout"] if d["when"] == "break")
+    rule["step_at"] = [0, 0]
+    assert any("two steps at one age" in p for p in _problems(key, rec))
+    rule["step_at"] = [0, "on_condition"]
+    del rule["condition"]
+    assert any("names no condition" in p for p in _problems(key, rec))
+    key, rec = _one("win_probability")
+    rule = next(d for d in rec["dropout"] if d.get("path_kind") == "range")
+    rule["step_at"] = [0, 0, 0]
+    assert any("path_kind range has no step_at" in p for p in _problems(key, rec))
+
+
+def test_lint_catches_a_next_value_outside_the_values_of_the_field():
+    """LT-03: free text was published as a value."""
+    key, rec = _one("stoppage")
+    rule = next(d for d in rec["dropout"] if d["when"] == "not main camera")
+    rule["next_value"] = "none when the game clock starts on the bug"
+    assert any("next_value must be" in p for p in _problems(key, rec))
+    rule["next_value"] = {"value": "timeout", "at": "condition", "grade": "inferred"}
+    assert any("'timeout' is not a value of the field" in p for p in _problems(key, rec))
+    rule["next_value"] = {"value": "none", "at": "condition", "grade": "observed"}
+    assert any("must be inferred or carried" in p for p in _problems(key, rec))
+    key, rec = _one("basket_attacked_home")
+    rule = next(d for d in rec["dropout"] if d.get("next_value"))
+    rule["next_value"]["value"] = {"left": "the other side"}
+    assert any("is not a value of the field" in p for p in _problems(key, rec))
+
+
+def test_lint_catches_a_bound_on_every_value_of_a_field_with_a_closed_list():
+    """LT-01: max_dwell on period_phase ended the value period."""
+    key, rec = _one("period_phase")
+    rec["max_dwell"] = "halftime"
+    assert any("write max_dwell_by_value" in p for p in _problems(key, rec))
+    key, rec = _one("try_in_flight")
+    rec["max_dwell_by_value"]["none"] = "try_in_flight"
+    assert any("has no value that can outlast a bound" in p for p in _problems(key, rec))
+    rec["max_dwell_by_value"] = {"flying": "try_in_flight"}
+    assert any("'flying', which is not a value of the field" in p for p in _problems(key, rec))
+
+
+def test_lint_catches_a_param_text_cut_at_a_comma():
+    """LE-09: an unquoted why with a comma loads as extra keys."""
+    import yaml
+    cut = yaml.safe_load("{value: 1.0, unit: s, why: commonest gap (1,074 of 3,189 stretches); away after a second, evidence: 'measured: x'}")
+    assert len(cut) > 4
+
+    def broken(core):
+        core["sensors"]["scorebug_ocr"]["params"]["scorebug_down_after_s"] = cut
+    assert any("scorebug_down_after_s" in p and "unknown key" in p for p in _core_problems(broken))
+    assert lslib.params(CORE)["scorebug_down_after_s"]["why"].endswith("without an accepted reading")
+
+
+def test_lint_resolves_invariant_ids_through_the_map_and_refuses_a_check_named_twice():
+    """LT-12."""
+    m = lslib.invariant_map(CORE)
+    assert len(m) == 32 and m["R-IV-18"] == "new-IV-01" and m["R-IV-43"] == "new-IV-10" and m["R-IV-32"] == "new-IV-19"
+    checks = {x["id"] for x in lslib._yaml(lslib.INVARIANTS)["invariants"]}
+    assert set(m.values()) <= checks and len(set(m.values())) == len(m)
+    assert {c for c in checks if c.startswith("new-IV")} - set(m.values()) == {"new-IV-12", "new-IV-34"}
+    key, rec = _one("shot_clock_s")
+    rec["invariants"] = list(rec["invariants"]) + ["new-IV-05"]
+    probs = _problems(key, rec)
+    assert any("name one check twice" in p for p in probs) and any("cite that id" in p for p in probs)
+    rec["invariants"] = ["R-IV-17"]
+    assert any("R-IV-17" in p and "not an id" in p for p in _problems(key, rec))
+    for k, r in FIELDS.items():
+        named = [m.get(i, i) for i in r.get("invariants") or []]
+        assert len(named) == len(set(named)), k
+
+
+def test_consumers_come_from_a_closed_list_and_every_field_names_the_live_panel():
+    """LT-10."""
+    key, rec = _one()
+    rec["consumers"] = list(rec["consumers"]) + ["the_panel"]
+    assert any("consumer 'the_panel'" in p for p in _problems(key, rec))
+    assert all("live_panel" in r["consumers"] for r in FIELDS.values())
+    names = lslib.consumer_names(CORE, FIELDS)
+    assert {c for r in FIELDS.values() for c in r["consumers"]} <= names
+
+
+def test_the_pack_is_traced_against_rev_759():
+    """LT-06: R-SR-21..23 ask for this pack; a row merged into another is cited under the row that carries it."""
+    listed = lslib.lslib_expand(CORE["requirement"]["requirements"])
+    assert {"R-SR-21", "R-SR-22", "R-SR-23", "R-SY-21", "R-MD-35", "R-RF-01"} <= listed and "R-MD-22" not in listed
+    assert set(CORE["inventory"]["pack_wide"]) == set(lslib.PACK_WIDE_SR) and "rev 759" in CORE["requirement"]["ids_note"]
+
+    def no_row(core):
+        del core["inventory"]["pack_wide"]["R-SR-22"]
+    assert any("R-SR-22 is missing" in p for p in _core_problems(no_row))
+    for field, rid in (("arrow", "R-MD-12"), ("game_clock_s", "R-MD-08"), ("shot_clock_s", "R-SY-08"), ("shot_clock_s", "R-SY-09"),
+                       ("lineup_home", "R-SY-16"), ("lineup_away", "R-SY-16"), ("stream_delay_s", "R-SY-21")):
+        assert rid in FIELDS[field]["requirements"], (field, rid)
+    if not LIVE_DOC.exists():
+        pytest.skip("the private export of the live requirements is not on this machine")
+    text = "\n".join(p.read_text() for p in LIVE_DOC.glob("*.md"))
+    merged = set(re.findall(r"^\| \**(R-[A-Z]{2}-\d+)\**[a-c]? \| \w+ \| Merged into", text, re.M))
+    assert len(merged) > 20
+    for key, rec in FIELDS.items():
+        assert not (set(rec["requirements"]) & merged) - {"R-SR-12"}, (key, sorted(set(rec["requirements"]) & merged))
+    tiers = dict(re.findall(r"^\| (R-SR-\d\d)[a-c]? \| (Shall|Should) ", (LIVE_DOC / "19_state_record_and_invariants.md").read_text(), re.M))
+    assert all(tiers[r] == "Shall" for r in lslib.PACK_WIDE_SR)
+
+
+def test_numbers_quoted_from_the_new_measures_equal_measured_sensors_json():
+    """LE-04, LE-08, LE-10: the windows say what they cover; the shot-clock params name their measurement."""
+    prm = lslib.params(CORE, FIELDS)
+    allm, allf = MEASURED["score"]["made_fg_lag_all_tested"], MEASURED["bug_fields"]["team_foul_lag_all_tested"]
+    w = prm["pbp_to_bug_window_s"]
+    assert f"{100 * allm['share_within_s'][str(int(w['value']))]:.1f} % of all tested makes" in w["why"] and f"is {allm['p99']} s" in w["evidence"]
+    assert "not the 99th percentile of all makes" in w["why"]
+    w = prm["foul_to_bug_window_s"]
+    assert f"{100 * allf['share_within_s'][str(int(w['value']))]:.1f} % of all tested fouls" in w["why"]
+    assert f"the 90th percentile is {allf['p90']} s and the 95th {allf['p95']} s" in w["evidence"]
+    assert f"the 95th percentile is {allf['p95']} s" in prm["foul_to_bug_p95_s"]["why"]
+    by = {r["withheld_s"]: r for r in MEASURED["shot_clock"]["withheld"]}
+    ev = prm["shot_clock_carried_max_s"]["evidence"]
+    assert f"{100 * by[10]['last_status']:.1f} % after 10 s and {100 * by[20]['last_status']:.1f} % after 20 s" in ev and "shot_clock.withheld" in ev
+    assert by[10]["last_status"] < 0.5
+    gaps = MEASURED["shot_clock"]["slot_gaps"]
+    assert f"{100 * gaps['share_3_s_or_less']:.1f} % of {gaps['n']}" in prm["shot_slot_follow_max_s"]["evidence"]
+    for name, p in prm.items():
+        if p["evidence"].startswith("measured:"):
+            assert "side run" not in p["evidence"], name              # a measured value names a result file
+    assert prm["pbp_clock_leads_make_s"]["evidence"].startswith("assumed:")
+
+
+def test_no_evidence_tagged_measured_rests_on_a_run_the_repo_does_not_hold():
+    """LE-08, for the rules too: measured names a result file."""
+    for key, rec in lslib.resolve(CORE, FIELDS).items():
+        for d in rec["dropout"]:
+            if d["evidence"].startswith("measured:"):
+                assert "side run" not in d["evidence"] and "not yet in measured_sensors.json" not in d["evidence"], (key, d["when"])
+    by = {r["withheld_s"]: r for r in MEASURED["shot_clock"]["withheld"]}
+    notes = " ".join(FIELDS["shot_clock_s"]["notes"].split())
+    assert " / ".join(f"{100 * by[k]['last_status']:.1f}" for k in (2, 3, 5, 10, 20)) + " % after 2 / 3 / 5 / 10 / 20 s" in notes

@@ -75,9 +75,14 @@ def test_summary_numbers_are_the_measured_ones():
     text = PAGE.read_text()
     lag = m["score"]["made_fg_lag_vs_pbp_clock_s"]
     assert f"**{100 * m['clock']['availability_in_period']['pooled']:.0f} %** | of in-period seconds show a readable game clock" in text
-    assert f"median {lag['p50']} s, p95 {lag['p95']} s, p99 {lag['p99']} s (n = {lag['n']:,})" in text
+    assert f"median {lag['p50']} s, p95 {lag['p95']} s, p99 {lag['p99']} s among the {lag['n']:,} makes the bug showed within 15 s" in text
+    allm, allf = m["score"]["made_fg_lag_all_tested"], m["bug_fields"]["team_foul_lag_all_tested"]
+    assert f"{100 * allm['share_within_s']['12']:.1f} % of all tested makes" in text      # LE-04: what the window covers
+    assert f"{100 * allf['share_within_s']['42']:.1f} % of all tested fouls" in text
     h = gen_doc.harness()
-    assert f"**{100 * h['summary'][gen_doc.NO_CUE]['clock_by_grade']['inferred']['within_tolerance']:.1f} %**" in text
+    a3 = h["late_game"]["inferred"]["all"]["3"]                      # LE-07: the page leads with the edge of the horizon
+    assert f"**{100 * a3['within_tolerance']:.1f} %** | of the clock values the spec calls inferred are within 1 s at 3 s" in text
+    assert f"Pooled over ages 1 to 3 it is {100 * h['summary'][gen_doc.NO_CUE]['clock_by_grade']['inferred']['within_tolerance']:.1f} %" in text
     assert "The replay used the limits on this page." in text and "stale" not in text.split("## Real-data replay")[1].split("## Acceptance")[0]
 
 
@@ -112,7 +117,7 @@ def test_change_set_holds_every_proposed_column_with_type_unit_why_and_requireme
             assert c["status"] == NOT_APPLIED and c["field"] in FIELDS
             assert all(re.fullmatch(r"R-[A-Z]{2}-\d{2}[a-z]?", r) for r in c["requirement"]), c["requirement"]
             assert set(c["requirement"]) <= PACK_IDS, f"{t}.{c['column']}: {sorted(set(c['requirement']) - PACK_IDS)} is cited nowhere in the pack"
-            assert not re.search(r"(^|_)(msu|opp|opponent)(_|$)", c["column"]), f"{t}.{c['column']} is relative to one programme (R-MD-22)"
+            assert not re.search(r"(^|_)(msu|opp|opponent)(_|$)", c["column"]), f"{t}.{c['column']} is relative to one programme (R-MD-35)"
     for t, d in doc["new_tables"].items():
         assert t not in exists and d["status"] == NOT_APPLIED and d["field"] in FIELDS and set(d["primary_key"]) <= {c["column"] for c in d["columns"]}
     for e in doc["enum_changes"] + doc["definition_changes"]:
@@ -153,7 +158,7 @@ def test_open_questions_and_follow_ups_are_complete_and_every_reference_exists()
 
 
 def test_status_line_and_journal_counts():
-    assert CORE["pack"] == "live_state" and CORE["version"] == "0.1.0"
+    assert CORE["pack"] == "live_state" and CORE["version"] == "0.1.1"
     assert CORE["status"].startswith("proposal under the build freeze (baseline 4 of 8)")
     assert all(j["entries"] for j in CORE["journal"]) and [j["date"] for j in CORE["journal"]] == sorted(j["date"] for j in CORE["journal"])
     journal = " ".join(e for j in CORE["journal"] for e in j["entries"])

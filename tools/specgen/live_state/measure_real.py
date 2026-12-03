@@ -46,6 +46,9 @@ WITHHELD_K = [2, 3, 5, 10, 20, 30, 60]
 FG_TYPES = {"JumpShot", "LayUpShot", "DunkShot", "TipShot"}
 SCORE_LAG_WINDOW_S = 15
 FOUL_LAG_WINDOW_S = 45
+SCORE_LAG_LONG_S = 120    # a second, long search: the quantiles of ALL tested events, not only of those seen in the short one
+FOUL_LAG_LONG_S = 300
+SHOT_WITHHELD_K = [1, 2, 3, 5, 10, 20]
 
 
 def period_len(p):
@@ -230,7 +233,21 @@ def exact_time(S, Gs, G, period):
     return s[0], i
 
 
-def score_lag(S, plays):
+def all_tested(lags, tested, search_s, windows):
+    """Lag statistics over ALL tested events. An event the bug did not show inside the search counts as later than
+    every limit: its lag is unknown, not left out. A quantile that falls on such an event is None."""
+    xs = sorted(lags)
+
+    def quant(p):
+        i = int(round(p * (tested - 1))) if tested else None
+        return None if i is None or i >= len(xs) else xs[i]
+    return {"search_s": search_s, "tested": tested, "not_seen": tested - len(xs),
+            "share_within_s": {str(w): share(sum(1 for x in xs if x <= w), tested) for w in windows},
+            "p50": quant(0.5), "p90": quant(0.9), "p95": quant(0.95), "p99": quant(0.99)}
+
+
+def score_lag(S, plays, window=None):
+    window = SCORE_LAG_WINDOW_S if window is None else window
     Gs = [s[3] for s in S]
     lags, unseen, tested = [], 0, 0
     for p in plays:
@@ -244,7 +261,7 @@ def score_lag(S, plays):
         if not before or before[-1] not in (new_total - p["scoreValue"], new_total):
             continue  # the bug total just before the event is not the play-by-play total: unusable
         tested += 1
-        first = next((s[0] for s in S[max(0, i - 4):] if s[0] <= t0 + SCORE_LAG_WINDOW_S and s[0] >= t0 - 4
+        first = next((s[0] for s in S[max(0, i - 4):] if s[0] <= t0 + window and s[0] >= t0 - 4
                       and s[4] == new_total), None)
         if first is None:
             unseen += 1
@@ -327,7 +344,38 @@ def parse_tokens(items, cal):
     return o
 
 
-def token_measures(g, S, plays):
+def shot_clock_measures(S, tok):
+    """M8. The shot clock on withheld readings: a reading is held back for k seconds and estimated by the plain rules
+    (hold, run, last status of the game clock, follow the true game clock). And how long the slot stays unread while
+    the game clock is read. tok = {t: parsed tokens of the kept second t}."""
+    kept = {s[0]: s for s in S}
+    C, gaps, run = Counter(), [], 0
+    for i, a in enumerate(S):
+        sa = (tok.get(a[0]) or {}).get("shot")
+        if sa is None:
+            run += 1
+            continue
+        if run:
+            gaps.append(run)
+        run = 0
+        st = status_before(S, i)
+        for k in SHOT_WITHHELD_K:
+            b = kept.get(a[0] + k)
+            sb = None if b is None else (tok.get(b[0]) or {}).get("shot")
+            if b is None or b[1] != a[1] or sb is None:
+                continue
+            C[k, "n"] += 1
+            C[k, "hold"] += abs(sa - sb) <= 1
+            C[k, "run"] += abs(max(0, sa - k) - sb) <= 1
+            C[k, "follow"] += abs(max(0, sa - (b[3] - a[3])) - sb) <= 1
+            if st != "unknown":
+                C[k, "n_status"] += 1
+                C[k, "last_status"] += abs((max(0, sa - k) if st == "running" else sa) - sb) <= 1
+    return C, gaps
+
+
+def token_measures(g, S, plays, foul_window=None):
+    foul_window = FOUL_LAG_WINDOW_S if foul_window is None else foul_window
     cal = g["state"]["calib"]
     kept = {s[0]: s for s in S}
     tok = {}
@@ -374,7 +422,7 @@ def token_measures(g, S, plays):
             if not prev or prev[-1] != new - 1:
                 continue
             tested += 1
-            first = next((s[0] for s in S[i:] if s[0] <= t0 + FOUL_LAG_WINDOW_S and s[0] in tok
+            first = next((s[0] for s in S[i:] if s[0] <= t0 + foul_window and s[0] in tok
                           and tok[s[0]].get(key) == new), None)
             if first is None:
                 unseen += 1
@@ -384,8 +432,9 @@ def token_measures(g, S, plays):
         cand = {"left_is_home": left_is_home, "tested": tested, "seen": agree, "unseen": unseen, "lags": lags}
         if best is None or cand["seen"] > best["seen"]:
             best = cand
+    shot_c, shot_gaps = shot_clock_measures(S, tok)
     return {"kept": n, "have": dict(have), "shot_pairs": sc_pairs, "shot_pairs_consistent": sc_ok, "fouls": best,
-            "fouls_layout_seen": have["fouls_both"] > 0.2 * n}
+            "fouls_layout_seen": have["fouls_both"] > 0.2 * n, "shot_withheld": shot_c, "shot_slot_gaps": shot_gaps}
 
 
 # ------------------------------------------------------------------------------------------ main
@@ -406,7 +455,8 @@ def main():
          "score_lags": [], "score_tested": 0, "score_unseen": 0, "jitter": [], "foul_lags": [], "foul_tested": 0,
          "foul_unseen": 0, "hidden_runs": [], "wall": Counter(), "wall_behind_max": 0, "wall_back_max": 0,
          "tok": Counter(), "tok_games_with_fouls_layout": 0, "sc_real": defaultdict(lambda: [0, 0]),
-         "sc_held": {k: [0, 0] for k in WITHHELD_K}}
+         "sc_held": {k: [0, 0] for k in WITHHELD_K},
+         "score_lags_long": [], "foul_lags_long": [], "foul_tested_long": 0, "shot_withheld": Counter(), "shot_slot_gaps": []}
     for g in games:
         S = g["align"]["samples"]
         plays = sorted_plays(g["plays"])
@@ -416,6 +466,7 @@ def main():
         hidden = [dT - 1 for _, dT, _ in cs["gaps"]]
         live_unseen = sum(r["live_s_unseen"] for r in real.values())
         lags, tested, unseen = score_lag(S, plays)
+        A["score_lags_long"].extend(score_lag(S, plays, SCORE_LAG_LONG_S)[0])
         sc_real, sc_held = score_change_measures(S)
         for b, (n, c) in sc_real.items():
             A["sc_real"][b][0] += n
@@ -425,6 +476,12 @@ def main():
             A["sc_held"][k][1] += c
         wm = wallclock_measures(g["plays"], S)
         tm = token_measures(g, S, plays)
+        A["shot_withheld"].update(tm["shot_withheld"])
+        A["shot_slot_gaps"].extend(tm["shot_slot_gaps"])
+        if tm["fouls_layout_seen"] and tm["fouls"]:
+            tml = token_measures(g, S, plays, FOUL_LAG_LONG_S)["fouls"]
+            A["foul_lags_long"].extend(tml["lags"])
+            A["foul_tested_long"] += tml["tested"]
         n_total = sum(1 for s in S if s[4] is not None)
         al = g["align"]
         row = {
@@ -551,6 +608,16 @@ def main():
                                            **dist(A["score_lags"], 2),
                                            "share_within_s": {str(k): within(A["score_lags"], k) for k in (2, 4, 6, 8, 10)},
                                            "histogram": {str(k): lag_hist[k] for k in sorted(lag_hist)}},
+            "made_fg_lag_all_tested": all_tested(A["score_lags_long"], A["score_tested"], SCORE_LAG_LONG_S, (12, 15, 30, 60, 120)),
+        },
+        "shot_clock": {
+            "withheld": [{"withheld_s": k, "n": A["shot_withheld"][k, "n"],
+                          **{r: share(A["shot_withheld"][k, r], A["shot_withheld"][k, "n"]) for r in ("hold", "run", "follow")},
+                          "last_status": share(A["shot_withheld"][k, "last_status"], A["shot_withheld"][k, "n_status"]),
+                          "n_last_status": A["shot_withheld"][k, "n_status"]} for k in SHOT_WITHHELD_K],
+            "slot_gaps": {"n": len(A["shot_slot_gaps"]), "share_3_s_or_less": share(sum(1 for x in A["shot_slot_gaps"] if x <= 3), len(A["shot_slot_gaps"])),
+                          **dist(A["shot_slot_gaps"], 0)},
+            "note": "Within 1 s of the withheld reading. last_status = keep running if the game clock was running at the last two readings, else hold. slot_gaps = runs of kept game-clock seconds with no shot-clock read.",
         },
         "bug_fields": {
             "seconds_with_clock": tok["kept"],
@@ -563,6 +630,7 @@ def main():
             "team_foul_lag_vs_pbp_clock_s": {"tested": A["foul_tested"], "not_seen_within_45_s": A["foul_unseen"],
                                              **dist(A["foul_lags"], 2),
                                              "share_within_s": {str(k): within(A["foul_lags"], k) for k in (5, 10, 20, 30)}},
+            "team_foul_lag_all_tested": all_tested(A["foul_lags_long"], A["foul_tested_long"], FOUL_LAG_LONG_S, (42, 45, 60, 120, 300)),
         },
         "pbp_wallclock": {
             "rows": A["wall"]["rows"], "rows_with_wallclock": A["wall"]["rows_with_wallclock"],
