@@ -5,14 +5,16 @@ config/movement_grammar/composition.yaml, which is the single source of truth fo
 threshold used here: the module reads all parameters from that file at import.
 
 Pipeline (one clip = one Scene from mvlib.build_scene):
-  1. Lattice (event_lattice): every action the engine composes, as mvlib.Event objects with a
-     probability (conf). Upstream family detectors can be passed in; until they are wired, a
-     minimal set of documented proxy primitives (holder runs, PASS, DHO, loose screens, cuts,
-     drives, roll/pop) is built here so the engine runs stand-alone.
+  1. Lattice (event_lattice, lattice_map): every action the engine composes, as mvlib.Event objects
+     with a probability (conf). Two modes, never mixed in one run. Families mode: detect_all(scene,
+     events=...) maps the events of the other seven families to lattice tokens through the one table
+     lattice_map of the YAML (lattice_from_families). Proxy mode (no events): a minimal set of
+     documented proxy primitives (holder runs, PASS, DHO, loose screens, cuts, drives, roll/pop) is
+     built here so the engine runs stand-alone.
   2. ALIGN snapshot (align_snapshot): role-free Hungarian match of the 5 attackers to the metric
      alignment templates, mirror-aware, probabilistic (top-3 always), with a separate accept flag.
   3. Set components (iverson ... ram): chunk-level detectors that combine primitives with spot
-     labels (named_spots 0.3.2, never redefined) and continuous coordinates.
+     labels (config/named_spots.yaml, read through spotlib, never redefined) and continuous coordinates.
   4. Matcher (matcher / probability): role-bound, timed, weighted edit distance by beam search
      over the lattice, scored per template and its mirror, one length normalisation C_hat = C / W
      for both ranking and acceptance, plus a hard floor on matched required steps.
@@ -28,6 +30,7 @@ from __future__ import annotations
 import itertools
 import math
 import sys
+from collections import Counter
 from pathlib import Path
 
 import numpy as np
@@ -166,8 +169,9 @@ def _cache(scene):
 
 
 # --------------------------------------------------------------------------------------
-# Event lattice: proxy primitives (event_lattice item). Replaced by the owning families'
-# detectors when they are passed in through build_lattice(events=...).
+# Event lattice: proxy primitives (event_lattice item). Used when no events of the other
+# families are passed in; in families mode (detect_all(scene, events=...)) the action tokens
+# of lattice_map replace them (see 'Lattice from the families' below).
 # --------------------------------------------------------------------------------------
 def _defender_margin(scene):
     """Per-frame distance (m) from the ball to the nearest defender, or None when the scene has no defenders."""
@@ -614,7 +618,12 @@ def _roll_pop_events(scene, screens, p):
 
 
 def primitives(scene, **params):
-    """Proxy primitive lattice for a scene (cached per parameter set)."""
+    """The primitive (action-token) lattice of a scene. Families mode (use_families ran on this scene): the action
+    tokens mapped from the other families' events through lattice_map; params are not read. Proxy mode: the proxy
+    primitives (cached per parameter set)."""
+    fam = _cache(scene).get("families")
+    if fam is not None:
+        return fam["action"]
     p = _prm("event_lattice", params)
     key = ("prims", repr(sorted(p.items())))
     cache = _cache(scene)
@@ -636,20 +645,256 @@ def cold_start_p(e):
     return float(tab.get(e.attrs.get("evidence", "proposal"), tab["proposal"]))
 
 
-def build_lattice(scene, events=None, components=True):
-    """The lattice the matcher consumes: primitives (proxy or upstream) + set-component events.
+# --------------------------------------------------------------------------------------
+# Lattice from the families (lattice_map; audit MD-02 / MD-05 / MD-10): the one mapping
+# (family, kind) -> token. Action tokens replace the proxy primitives; context tokens have
+# named consumers outside the matcher (departure cause, defensive tags and chains, the
+# transition_early window, the storage row).
+# --------------------------------------------------------------------------------------
+LMAP = DOC["lattice_map"]
+MAP_ROWS = LMAP["rows"]
 
-    events: optional upstream Events (other families). When given they replace the proxies.
-    Low-probability events (< p_min_keep) are dropped from the lattice (logged as unmatched).
-    """
-    key = ("lattice", id(events) if events is not None else None, components)
+
+def _row_kinds(row):
+    return row["kind"] if isinstance(row["kind"], list) else [row["kind"]]
+
+
+MAP_TOKENS = {layer: sorted({t for r in MAP_ROWS if r["layer"] == layer
+                             for t in ([r["token"]] if "token" in r else
+                                       list(r["token_by"]["map"].values()) + [r["token_by"]["default"]])})
+              for layer in ("action", "context")}
+_MAP_INDEX = {}
+for _i, _r in enumerate(MAP_ROWS):
+    for _k in _row_kinds(_r):
+        _MAP_INDEX.setdefault((_r["family"], _k), []).append(_i)
+# kinds a row reads only to refine a token of the same action (a named screen kind, skip_pass, a cut label)
+MAP_HELPER_KINDS = {(r["family"], k) for r in MAP_ROWS
+                    for k in list(r.get("refined_by") or {}) + list((r.get("flags") or {}).values())
+                    + list((r.get("label_from") or {}).get("kinds") or {})}
+READ_TOKENS = ("ROLL", "POP", "SHORT_ROLL", "POP_MID", "SLIP")  # what the screener does after the screen
+
+
+def event_family(e):
+    """Family of an event: Event.family (set by the emitting module), else the owner of its kind."""
+    return getattr(e, "family", "") or mvlib.kind_owner(e.kind)
+
+
+def flatten_family_events(events):
+    """{family: detect_all result} (a list, or a dict of lists) or one flat iterable of Events -> list of Events."""
+    if events is None:
+        return []
+    if isinstance(events, dict):
+        out = []
+        for res in events.values():
+            for v in (res.values() if isinstance(res, dict) else [res]):
+                if isinstance(v, (list, tuple)):
+                    out += [e for e in v if hasattr(e, "kind") and hasattr(e, "actors")]
+        return out
+    return [e for e in events if hasattr(e, "kind") and hasattr(e, "actors")]
+
+
+def _plain(v):
+    """A source attribute as a plain Python value (numpy scalars and position pairs)."""
+    if isinstance(v, (tuple, list)):
+        return tuple(_plain(x) for x in v)
+    if isinstance(v, np.generic):
+        return v.item()
+    return v
+
+
+def _same_action(row, e, o, tol):
+    """o describes the same action as e: equal on every source actor key of the row and t0 within tol frames."""
+    keys = list(row["actors"].values()) if isinstance(row["actors"], dict) else list(e.actors)
+    return abs(int(o.t0) - int(e.t0)) <= tol and all(o.actors.get(k) == e.actors.get(k) for k in keys)
+
+
+def _map_event(scene, row, e, fam, by_key, tol, p):
+    """One source event through one map row -> (token Event, None) or (None, reason it was dropped)."""
+    n = scene.n
+    if isinstance(row["actors"], dict):
+        actors = {tk: e.actors.get(sk) for tk, sk in row["actors"].items()}
+        if any(v is None for v in actors.values()):
+            return None, "actor_missing"
+    else:
+        actors = dict(e.actors)
+    if row["layer"] == "action" or row.get("offense_only"):
+        if not all(v in scene.offense for v in actors.values()):
+            return None, "not_an_attacker"
+    if "token" in row:
+        tok = row["token"]
+    else:
+        tb = row["token_by"]
+        tok = tb["map"].get(e.attrs.get(tb["attr"]), tb["default"])
+    for kind, t in (row.get("refined_by") or {}).items():
+        if any(_same_action(row, e, o, tol) for o in by_key.get((fam, kind), [])):
+            tok = t
+            break
+    ev_cls = row.get("evidence", "proposal")
+    if row.get("evidence_attr") and e.attrs.get(row["evidence_attr"]) in p["cold_start_p"]:
+        ev_cls = e.attrs[row["evidence_attr"]]
+    c = e.conf
+    conf = float(c) if c is not None and np.isfinite(c) else float(p["cold_start_p"][ev_cls])  # cold start: no p at all
+    if not conf >= p["p_min_keep"]:
+        return None, "low_p"
+    t0, a, b = _clip(int(e.t0), n), _clip(int(e.start), n), _clip(int(e.end), n)
+    attrs = {"evidence": ev_cls, "source": {"family": fam, "kind": e.kind}, "cls": e.kind}
+    if row.get("t_ref_attr") and e.attrs.get(row["t_ref_attr"]) is not None:
+        # time_base: the t_ref of what the screener does after the screen is the parent screen moment
+        attrs["source_t0"] = t0
+        t0 = _clip(int(e.attrs[row["t_ref_attr"]]), n)
+        a = min(a, t0)
+    for ta, sa in (row.get("attrs") or {}).items():
+        if e.attrs.get(sa) is not None:
+            attrs[ta] = _plain(e.attrs[sa])
+    for ta, sk in (row.get("actor_attrs") or {}).items():
+        if e.actors.get(sk) is not None:
+            attrs[ta] = e.actors[sk]
+    attrs.update(row.get("attrs_const") or {})
+    for ta, kind in (row.get("flags") or {}).items():
+        attrs[ta] = any(_same_action(row, e, o, tol) for o in by_key.get((fam, kind), []))
+    lf = row.get("label_from")
+    if lf:
+        attrs[lf["attr"]] = next((lab for kind, lab in lf["kinds"].items()
+                                  if any(_same_action(row, e, o, tol) for o in by_key.get((fam, kind), []))), lf["default"])
+    oid = next(iter(actors.values()), None)
+    if row.get("derive") == "drive_end":
+        x, y = pos(scene, oid, b)
+        attrs.update(t_rim=b, side=1 if x >= 0 else -1, direction="baseline" if y <= p["drive_baseline_y_m"] else "middle")
+    elif row.get("derive") == "screen_span":
+        # the token ends scr_dir_half_s after the screen moment, as a proxy screen does; the screens row runs to the
+        # end of the screener's stand, which can be seconds later (kept in attrs.row_end)
+        attrs["row_end"] = b
+        b = min(b, _clip(t0 + frames(p["scr_dir_half_s"]), n))
+    elif row.get("derive") == "cut_path":
+        (xa, ya), (xb, yb) = pos(scene, oid, a), pos(scene, oid, b)
+        attrs.update(start=(xa, ya), end=(xb, yb), disp_m=math.hypot(xb - xa, yb - ya))
+    if "screen_t0" in e.attrs and row["layer"] == "context":
+        attrs["screen_t0"] = int(e.attrs["screen_t0"])
+    return Event(tok, actors, t0, a, b, conf, attrs), None
+
+
+def lattice_from_families(scene, events):
+    """The events of the other seven families -> lattice tokens, through the one table lattice_map.
+
+    Returns {'action': [token Events, sorted], 'context': [token Events, sorted], 'unmapped': Counter {(family,
+    kind): n} of events whose kind has no row, 'helpers': Counter of events read only to refine a token (refined_by,
+    flags, label_from), 'dropped': [(family, kind, t0, reason)], 'n_source': int}. A source
+    event is mapped by the first row of its (family, kind) whose 'when' holds; a variant kind and an abstain_ kind
+    are never mapped. Two tokens of the same kind and actors from different sources within map_alt_window_s are one
+    action (the earlier row wins); tokens of an alternatives group get attrs.alt."""
+    p = PRM["event_lattice"]
+    tab = mvlib.load_ownership()
+    kinds_doc = tab["doc"]["kinds"]
+    evs = flatten_family_events(events)
+    by_key = {}
+    for e in evs:
+        by_key.setdefault((event_family(e), e.kind), []).append(e)
+    tol = frames(p["map_same_event_s"])
+    toks = {"action": [], "context": []}
+    unmapped, helpers, dropped = Counter(), Counter(), []
+    for e in evs:
+        fam = event_family(e)
+        if fam == "composition" or fam is None:
+            dropped.append((fam, e.kind, int(e.t0), "not_one_of_the_seven_families"))
+            continue
+        idx = list(_MAP_INDEX.get((fam, e.kind), []))
+        wild = [i for i in _MAP_INDEX.get((fam, "*"), []) if e.kind not in MAP_ROWS[i].get("except", [])]
+        if wild and not idx and (e.kind.startswith("abstain_") or (kinds_doc.get(e.kind) or {}).get("variant_of")):
+            wild = []  # an abstention or a variant of another family's kind is never a token
+        hit = None
+        for i in idx + wild:
+            if all(e.attrs.get(k) == v for k, v in (MAP_ROWS[i].get("when") or {}).items()):
+                hit = i
+                break
+        if hit is None:
+            (helpers if (fam, e.kind) in MAP_HELPER_KINDS else unmapped)[(fam, e.kind)] += 1
+            continue
+        row = MAP_ROWS[hit]
+        tok, why = _map_event(scene, row, e, fam, by_key, tol, p)
+        if tok is None:
+            dropped.append((fam, e.kind, int(e.t0), why))
+            continue
+        tok.attrs["row"] = hit
+        toks[row["layer"]].append(tok)
+    alt_w = frames(p["map_alt_window_s"])
+    act = sorted(toks["action"], key=lambda e: (e.attrs["row"], e.t0))
+    keep = []
+    for e in act:
+        dup = next((k for k in keep if k.kind == e.kind and k.actors == e.actors and abs(k.t0 - e.t0) <= alt_w
+                    and k.attrs["source"] != e.attrs["source"]), None)
+        if dup is not None:
+            dropped.append((e.attrs["source"]["family"], e.attrs["source"]["kind"], int(e.t0), "same_action_as_an_earlier_row"))
+            continue
+        keep.append(e)
+    n_alt = 0
+    for grp in LMAP["alternatives"]["groups"]:
+        cand = [e for e in keep if e.kind in grp]
+        for i, e in enumerate(cand):
+            for o in cand[i + 1:]:
+                if o.kind != e.kind and set(o.actors.values()) == set(e.actors.values()) and abs(o.t0 - e.t0) <= alt_w:
+                    gid = e.attrs.get("alt") or o.attrs.get("alt")
+                    if gid is None:
+                        n_alt += 1
+                        gid = f"alt{n_alt}"
+                    e.attrs["alt"] = o.attrs["alt"] = gid
+    keep.sort(key=lambda e: (e.t0, e.kind, tuple(sorted(e.actors.items()))))
+    ctx = sorted(toks["context"], key=lambda e: (e.t0, e.kind, tuple(sorted((k, str(v)) for k, v in e.actors.items()))))
+    return {"action": keep, "context": ctx, "unmapped": unmapped, "helpers": helpers, "dropped": dropped, "n_source": len(evs)}
+
+
+def _matchup_from_tokens(context, n):
+    """{defender: attacker id per frame} from the DEF.matchup tokens (the defense family's top-1 runs)."""
+    out = {}
+    for e in context:
+        if e.kind == "DEF.matchup":
+            row = out.setdefault(e.actors["defender"], [None] * n)
+            for t in range(max(0, e.start), min(n - 1, e.end) + 1):
+                row[t] = e.actors["attacker"]
+    return out
+
+
+def use_families(scene, events):
+    """Put a scene in families mode: map `events` (lattice_from_families) and make every reader of primitives use the
+    action tokens. Results cached on the scene before this call are dropped (they were built in the other mode).
+    Returns the mapped lattice dict."""
+    fam = lattice_from_families(scene, events)
+    scene.__dict__["_composition_cache"] = {"families": fam}
+    mu = _matchup_from_tokens(fam["context"], scene.n)
+    if mu:
+        _cache(scene)["matchup_family"] = mu
+    return fam
+
+
+def families_mode(scene) -> bool:
+    return _cache(scene).get("families") is not None
+
+
+def context_tokens(scene, *kinds):
+    """Context tokens of a scene in families mode (all, or those of the given token kinds); [] in proxy mode."""
+    fam = _cache(scene).get("families")
+    if fam is None:
+        return []
+    return [e for e in fam["context"] if not kinds or e.kind in kinds]
+
+
+def build_lattice(scene, events=None, components=True):
+    """The lattice the matcher consumes: primitives (action tokens or proxies) + set-component events.
+
+    events: optional events of the other seven families on this scene ({family: detect_all result} or a flat
+    list). When given, the scene is put in families mode first (use_families): the action tokens of lattice_map
+    replace the proxies for every reader. Low-probability events (< p_min_keep) are dropped (logged)."""
+    if events is not None and _cache(scene).get("families_id") != id(events):
+        use_families(scene, events)
+        _cache(scene)["families_id"] = id(events)
+    key = ("lattice", components)
     cache = _cache(scene)
     if key in cache:
         return cache[key]
     p = PRM["event_lattice"]
-    base = list(events) if events is not None else primitives(scene)
-    for e in base:
-        e.conf = cold_start_p(e)
+    base = list(primitives(scene))
+    if not families_mode(scene):
+        for e in base:
+            e.conf = cold_start_p(e)
     base = [e for e in base if e.conf >= p["p_min_keep"]]
     lat = list(base)
     if components:
@@ -1791,8 +2036,9 @@ def detect_iso(scene, **params):
     p = _prm("iso", params)
     out = []
     n = scene.n
-    _ = primitives(scene)
-    runs = _cache(scene)[("prims", repr(sorted(PRM["event_lattice"].items())))][1]
+    # the holder runs are the engine's own reading in both modes (lattice_map.stubbed); the same runs the proxy
+    # transfers are built from
+    runs = holder_runs(scene, PRM["event_lattice"])
     runs = _extend_holds(scene, runs, p["hold_ext_k"])
     full = runs
     runs = _trim_flights(scene, runs, p["release_vr_mps"], int(p["release_min_frames"]), p["release_p"], int(p["release_gap_frames"]),
@@ -1911,7 +2157,8 @@ def detect_motion(scene, cuts=None, **params):
         label = {"five_out": "5-out motion", "four_out_one_in": "4-out 1-in motion"}.get(code, "motion")
         conf = p["conf_scale"] * min(1.0, rate / p["min_rate_per_10s"]) * _factor(scene, scene.offense, a, b, (a + b) // 2)
         out.append(Event("motion", {}, a, a, b, conf, {"label": label, "rate_per_10s": rate, "on_ball_share": share_on,
-                                                       "alignment": code, "cut_source": "proxy" if cuts is None else "cuts_family"}))
+                                                       "alignment": code,
+                                                       "cut_source": "cuts_family" if cuts is not None else ("lattice_map" if families_mode(scene) else "proxy")}))
     return out
 
 
@@ -1977,7 +2224,8 @@ def detect_style_measures(scene, **params):
 # --------------------------------------------------------------------------------------
 # Set windows and resets (CE-R01, CE-R02)
 # --------------------------------------------------------------------------------------
-ACTION_KINDS = ("SCR", "CUT", "DRIVE", "DHO", "ROLL", "POP")
+# actions that reset the 'no action' clock; the last five kinds exist only in families mode (lattice_map)
+ACTION_KINDS = ("SCR", "CUT", "DRIVE", "DHO", "ROLL", "POP", "SHORT_ROLL", "POP_MID", "SLIP", "GHOST", "FAKE_DHO")
 
 
 def detect_reset(scene, **params):
@@ -2212,6 +2460,7 @@ def detect_set_window(scene, **params):
     cuts = [r.t0 for r in detect_reset(scene) if t_open < r.t0 < t_close]
     bounds = [t_open] + cuts + [t_close]
     out = []
+    src = "families" if families_mode(scene) else "proxy"
     # transition / early segment: lattice events between team control and t_open (CE-R01; S4a / S4b)
     tc = _t_control(scene, params)
     if tc is not None and tc < t_open:
@@ -2222,7 +2471,11 @@ def detect_set_window(scene, **params):
             # style event (names count about one per half-court possession)
             out.append(Event("set_window", {}, a, a, t_open - 1, _window_conf(scene, a, t_open - 1),
                              {"close_reason": "halfcourt_open", "segment_kind": "transition_early", "window_index": -1,
-                              "transition_early_f": [tc, t_open - 1], "name": TRANSITION_NAME, "early_offense": True}))
+                              "transition_early_f": [tc, t_open - 1], "name": TRANSITION_NAME, "early_offense": True,
+                              "lattice_source": src,
+                              # families mode: the transition family's own phase events that overlap this window
+                              "transition_family": sorted({c.attrs["cls"] for c in context_tokens(scene, "TRN.phase")
+                                                           if c.start <= t_open - 1 and c.end >= a}) if src == "families" else None}))
     for i, (a, b) in enumerate(zip(bounds, bounds[1:])):
         if (b - a) * DT < p["min_window_s"] and out and out[-1].attrs["segment_kind"] == "halfcourt":
             out[-1].end = b  # merge a too-short window into its neighbour
@@ -2236,7 +2489,7 @@ def detect_set_window(scene, **params):
         out.append(Event("set_window", {}, a, a, b, conf,
                          {"close_reason": why, "segment_kind": "halfcourt", "window_index": i,
                           "transition_early_f": [_t_control(scene, params), a - 1] if i == 0 else None,
-                          "early_offense": False}))
+                          "early_offense": False, "lattice_source": src}))
     return out
 
 
@@ -2290,13 +2543,14 @@ def _ins_weight(e, binding_vals, p):
 
 def _covered(e, used_events):
     """A primitive is explained by a matched event when it lies inside a matched component (same actors,
-    inside its span), or when it is the screener's own CUT during a matched ROLL / POP (the read's path)."""
+    inside its span), or when it is the screener's own CUT during a matched ROLL / POP (the read's path; in
+    families mode also during SHORT_ROLL, POP_MID and SLIP, which only the bigs and screens families emit)."""
     for u in used_events:
         if u is e:
             continue
         if u.kind[0].islower() and e.start <= u.end and e.end >= u.start and set(e.actors.values()) <= set(u.actors.values()):
             return True
-        if u.kind in ("ROLL", "POP") and e.kind == "CUT" and e.actors.get("cutter") == u.actors.get("screener") \
+        if u.kind in READ_TOKENS and e.kind == "CUT" and e.actors.get("cutter") == u.actors.get("screener") \
                 and e.start <= u.end and e.end >= u.t0:
             return True
         if e.kind[0].islower() and u.kind[0].islower() and e.start <= u.end and e.end >= u.start \
@@ -2392,6 +2646,8 @@ def match_template(scene, T, lattice, align_ev=None, sign=1, swaps=None, **param
             for i, e in enumerate(lattice):
                 if i in used:
                     continue
+                if e.attrs.get("alt") is not None and any(lattice[j].attrs.get("alt") == e.attrs["alt"] for j in used):
+                    continue  # lattice_map alternatives: a second reading of an action already on this path
                 S = _subst(st["kind"], e.kind)
                 counter = None
                 for ct in st.get("counters", []):
@@ -2578,7 +2834,7 @@ def _set_events(scene, w, lat, scored, p_null):
         a, b = r["span"]
         actors = dict(r["binding"])
         conf = r["P"] * _factor(scene, list(actors.values()), a, b, r["t0"])
-        dep = departure(r, lat)
+        dep = departure(r, lat, context_tokens(scene))
         out.append(Event("set", actors, r["t0"], a, b, conf,
                          {"set_code": T["namespace"] + T["id"], "name": T["name"], "family_code": T.get("family_code"),
                           "P": r["P"], "c_hat": r["c_hat"], "frac_required": r["frac_required"], "mirrored": r["mirrored"],
@@ -2607,9 +2863,50 @@ def detect_set_match(scene, **params):
     return out
 
 
-def departure(r, lattice, **params):
+def _cause_window(r, k, lattice, p):
+    """Frames [lo, hi] in which a defensive event can be the cause of the departure at path index k: around the
+    departure step's event, [t_ref - cause_before_s, t_ref + cause_after_s]; for a deleted step, around the interval
+    in which the step was expected, [anchor + window lo - cause_before_s, anchor + window hi + cause_after_s], the
+    anchor being t_ref of the last step matched before it. None when nothing was matched before a deleted step."""
+    sid, i, _ = r["path"][k]
+    before, after = frames(p["cause_before_s"]), frames(p["cause_after_s"])
+    if i is not None:
+        return lattice[i].t0 - before, lattice[i].t0 + after
+    prev = [lattice[i2].t0 for _, i2, _ in r["path"][:k] if i2 is not None]
+    if not prev:
+        return None
+    st = next(x for x in r["T"]["steps"] if x["id"] == sid)
+    lo, hi = st.get("window_s", PRM["matcher"]["default_window_s"])
+    return prev[-1] + frames(lo) - before, prev[-1] + frames(hi) + after
+
+
+def departure_cause(r, k, lattice, context, p):
+    """Cause of a departure at path index k, in the rule's order, from the context tokens of the defense family
+    (families mode): switch_induced = a DEF.switch token with t0 in the cause window (_cause_window) whose two
+    attackers include a bound role of the template; deny_induced = a DEF.deny token whose hold overlaps that window
+    and whose attacker is bound to a role of the departure step. Else 'read'. early_shot and late_clock need PBP or
+    the shot clock and are never assigned here. Returns (cause, token or None)."""
+    win = _cause_window(r, k, lattice, p) if context else None
+    if win is None:
+        return "read", None
+    lo, hi = win
+    bound = set(r["binding"].values())
+    for c in context:
+        if c.kind == "DEF.switch" and lo <= c.t0 <= hi and bound & {c.actors.get("a1"), c.actors.get("a2")}:
+            return "switch_induced", c
+    st = next(x for x in r["T"]["steps"] if x["id"] == r["path"][k][0])
+    roles = set(st.get("roles", {}).values()) | {v for m in st.get("roles_alt", []) for v in m.values()}
+    step_players = {r["binding"][role] for role in roles if role in r["binding"]}
+    for c in context:
+        if c.kind == "DEF.deny" and c.start <= hi and c.end >= lo and c.actors.get("attacker") in step_players:
+            return "deny_induced", c
+    return "read", None
+
+
+def departure(r, lattice, context=None, **params):
     """Departure step on an alignment path (CE-R12 fixed): first required step deleted, too costly or too late,
-    with the steps after it staying bad; prefix flag when >= 2 required steps matched cleanly before it."""
+    with the steps after it staying bad; prefix flag when >= 2 required steps matched cleanly before it.
+    context: the context tokens of the scene (families mode); they decide the cause (departure_cause)."""
     p = _prm("departure", params)
     T = r["T"]
     W_req = PRM["matcher"]["w_required"]
@@ -2634,8 +2931,12 @@ def departure(r, lattice, **params):
         start_matched = len(pref_cost) >= p["prefix_min_steps"] and len(pref_cost) == len(prefix) and \
             (np.mean(pref_cost) / W_req if pref_cost else 9) <= PRM["probability"]["c_null"]
         t_k = lattice[i].t0 if i is not None else None
-        return {"step": sid, "index": k, "deleted": i is None, "cost": step_cost, "late": late, "t_f": t_k,
-                "start_matched_continuation_unknown": bool(start_matched), "cause": "read"}
+        cause, tok = departure_cause(r, k, lattice, context, p)
+        out = {"step": sid, "index": k, "deleted": i is None, "cost": step_cost, "late": late, "t_f": t_k,
+               "start_matched_continuation_unknown": bool(start_matched), "cause": cause}
+        if tok is not None:
+            out["cause_event"] = {"token": tok.kind, "cls": tok.attrs.get("cls"), "actors": dict(tok.actors), "t_f": int(tok.t0)}
+        return out
     return None
 
 
@@ -2663,7 +2964,7 @@ def detect_departure(scene, **params):
         best = _best_live(scored)
         if best is None:
             continue
-        dep = departure(best, wl)
+        dep = departure(best, wl, context_tokens(scene))
         if dep is None:
             continue
         t = dep["t_f"]
@@ -2714,7 +3015,7 @@ def compositional_name(scene, lat, set_res=None, align_ev=None, prefix="", early
         cc = [pp.get("counter") for _, i, pp in set_res["path"] if i is not None and pp.get("counter")]
         if cc:
             tok += f" ({cc[0]} counter)"
-        dep = departure(set_res, lat)
+        dep = departure(set_res, lat, context_tokens(scene))
         if dep and not set_res.get("accepted"):
             tok = T["name"] + " (start)" if dep["start_matched_continuation_unknown"] else tok
             tok += f" [broke at {dep['step']}: {dep['cause']}]"
@@ -2822,11 +3123,16 @@ def storage_row(scene, w, lat, scored, p_null, align_ev, name, tokens, kind, set
         "revision_number": 0, "revision_reason": "window_close", "label_status": "final",
         "lattice_version": DOC["version"], "matcher_version": DOC["version"], "library_version": DOC["version"],
         "t_open_f": w.start, "t_close_f": w.end,
+        "lattice_source": "families" if families_mode(scene) else "proxy", "departure_cause": None,
+        # context tokens of the window (families mode; lattice_map layer context): stored, never matched
+        "context_sequence": [f"{c.kind}:{c.attrs.get('cls')}[{','.join(f'{k}={v}' for k, v in sorted(c.actors.items(), key=str))}]@{(c.t0 - w.start) * DT:.1f}"
+                             for c in context_tokens(scene) if w.start <= c.t0 <= w.end and c.kind != "DEF.matchup"],
     }
     if set_res:
-        dep = departure(set_res, lat)
+        dep = departure(set_res, lat, context_tokens(scene))
         if dep:
             row["departure_step"] = dep["step"]
+            row["departure_cause"] = dep["cause"]
             row["start_matched_continuation_unknown"] = dep["start_matched_continuation_unknown"]
         cc = [pp.get("counter") for _, i, pp in set_res["path"] if i is not None and pp.get("counter")]
         row["counter_code"] = cc[0] if cc else None
@@ -2853,7 +3159,7 @@ def detect_compositional_name(scene, **params):
         if top is None:
             cand = _best_live(scored)
             if cand is not None:
-                d = departure(cand, wl)
+                d = departure(cand, wl, context_tokens(scene))
                 if d and d["start_matched_continuation_unknown"]:
                     dep_res = cand
         use = top or dep_res
@@ -3020,13 +3326,167 @@ def detect_live_belief(scene, **params):
 # Items that cannot be detected from XY (+ ball XY) alone: marked needs_data in the YAML
 # --------------------------------------------------------------------------------------
 def _needs_data(scene, **params):
-    """Needs data the XY scene does not carry (PBP, shot clock, corpus, labels, matchup HMM): returns []."""
+    """Needs data the XY scene does not carry (PBP, shot clock, corpus, labels): returns []."""
     return []
 
 
 detect_scramble = detect_unmatched_clustering = detect_learned_classifier = _needs_data
-detect_team_priors = detect_synergy_outcome = detect_defensive_context = _needs_data
-detect_situation_routing = detect_defensive_namespace = detect_noise_acceptance = _needs_data
+detect_team_priors = detect_synergy_outcome = _needs_data
+detect_situation_routing = detect_noise_acceptance = _needs_data
+
+
+# --------------------------------------------------------------------------------------
+# Defensive context and the defensive (def.) namespace (CE-R24, R-ST-24; audit MD-05). Both
+# read the defense family's events through lattice_map (context layer) and emit nothing in
+# proxy mode: the engine has no defensive proxy of its own.
+# --------------------------------------------------------------------------------------
+def detect_defensive_context(scene, **params):
+    """One 'def_context' event per ball screen of the lattice (SCR.on token), families mode only.
+
+    coverage = the class of the defense family's coverage event (COV.big token) for the same screener and handler
+    whose screen anchor (attrs.screen_t0 of the defense event, else its t0) lies inside the screen row's span, from
+    the set start to the end of the screener's stand, padded by coverage_within_s (the nearest to the screen moment
+    when several), coverage_source 'defense'; when the defense family emitted none, the screens family's dictionary
+    read (COV.dict token), coverage_source 'screens_dictionary'; else None / 'none'. path = the class of the COV.path
+    token found the same way. switch = a DEF.switch token between that screener and handler with t0 between
+    switch_within_s before the set start and switch_within_s after the screen moment. The
+    defenders are the coverage event's (xball, xbig), else the screen row's. conf = the smallest of the part
+    probabilities (conventions.confidence). The reaction delay of the rule is not computed (lattice_map.stubbed)."""
+    fam = _cache(scene).get("families")
+    if fam is None:
+        return []
+    p = _prm("defensive_context", params)
+    ctx = fam["context"]
+    w_cov, w_sw = frames(p["coverage_within_s"]), frames(p["switch_within_s"])
+    out = []
+    for sc in [e for e in fam["action"] if e.kind == "SCR.on"]:
+        scr, h = sc.actors["screener"], sc.actors["user"]
+
+        lo, hi = sc.start - w_cov, sc.attrs.get("row_end", sc.end) + w_cov
+
+        def near(kind):
+            c = [x for x in ctx if x.kind == kind and x.actors.get("screener") == scr and x.actors.get("handler") == h
+                 and lo <= x.attrs.get("screen_t0", x.t0) <= hi]
+            return min(c, key=lambda x: (abs(x.attrs.get("screen_t0", x.t0) - sc.t0), -x.conf)) if c else None
+        big, path, dic = near("COV.big"), near("COV.path"), near("COV.dict")
+        sw = [x for x in ctx if x.kind == "DEF.switch" and {x.actors.get("a1"), x.actors.get("a2")} == {scr, h}
+              and sc.start - w_sw <= x.t0 <= sc.t0 + w_sw]
+        sw = max(sw, key=lambda x: x.conf) if sw else None
+        if big is not None:
+            cov, src, parts = big.attrs["cls"], "defense", [big.conf]
+        elif dic is not None and dic.attrs.get("big") is not None:
+            cov, src, parts = dic.attrs["big"], "screens_dictionary", [dic.conf]
+        else:
+            cov, src, parts = None, "none", []
+        ref = big or path
+        actors = {"screener": scr, "handler": h}
+        xball = ref.actors.get("xball") if ref else sc.attrs.get("user_defender")
+        xbig = ref.actors.get("xbig") if ref else sc.attrs.get("screener_defender")
+        if xball is not None:
+            actors["xball"] = xball
+        if xbig is not None:
+            actors["xbig"] = xbig
+        parts += [sc.conf] + ([path.conf] if path is not None else []) + ([sw.conf] if sw is not None else [])
+        out.append(Event("def_context", actors, sc.t0, sc.start, max(sc.end, *(x.end for x in (big, path, sw) if x is not None), sc.end),
+                         float(min(parts)),
+                         {"coverage": cov, "coverage_source": src, "path": path.attrs["cls"] if path is not None else None,
+                          "switch": sw is not None, "switch_t_f": int(sw.t0) if sw is not None else None,
+                          "dictionary_big": dic.attrs.get("big") if dic is not None else None,
+                          "reaction_delay_s": None, "screen_source": dict(sc.attrs["source"])}))
+    return out
+
+
+CHAIN_MEMBER_TOKENS = ("DEF.event", "DEF.switch", "DEF.deny", "COV.big", "COV.path")
+CHAIN_END_TOKENS = {"DEF.set": "set_def", "BALL.shot": "shot", "BALL.turnover": "turnover"}
+
+
+def _chain_element(c, kinds_doc):
+    """'kind[class]' of a chain member (defense.composition rule): the defense item id, with the emitted kind in
+    brackets when the item emits several classes (xball_path[over], drop_coverage[drop_high]); the kind alone when
+    the item id is the kind (switch, deny, closeout)."""
+    kind = c.attrs["cls"]
+    item = (kinds_doc.get(kind) or {}).get("item", kind)
+    return kind if item == kind or str(item).startswith("family:") else f"{item}[{kind}]"
+
+
+def detect_defensive_namespace(scene, **params):
+    """Defensive chains (def. namespace), families mode only: the linker of defense.yaml item composition (DM-RULE-08)
+    over the defense family's events (context tokens DEF.event, DEF.switch, DEF.deny, COV.big, COV.path; matchup runs,
+    locomotion primitives and variants are not members).
+
+    In t0 order, a member joins the latest open chain with which it shares the trigger (the same screen: screener,
+    handler and screen_t0 of the defense event), or whose last member shares a player with it and started at most
+    link_within_s before it. A gap up to end_gap_s is bridged once per chain by one 'unknown' placeholder. A chain is
+    closed by a gap above that, or when a shot, a live-ball turnover (ball_actions) or the start of a set_def hold
+    lies between its last member and the candidate. Chains of >= min_members members are emitted as 'def_chain':
+    attrs.name = ' -> '.join(kind[class]), attrs.action_sequence = the members, conf = the product of the member
+    confs (MP-16 sets). The slot classifiers of the ten chain items of defense.yaml are not implemented (planned)."""
+    fam = _cache(scene).get("families")
+    if fam is None:
+        return []
+    p = _prm("defensive_namespace", params)
+    kinds_doc = mvlib.load_ownership()["doc"]["kinds"]
+    ctx = fam["context"]
+    members, seen = [], set()
+    for c in ctx:
+        key = (c.attrs["cls"], tuple(sorted(c.actors.items(), key=str)), c.t0, c.start, c.end)
+        if c.kind in CHAIN_MEMBER_TOKENS and key not in seen:  # one member per event (an event listed twice counts once)
+            seen.add(key)
+            members.append(c)
+    ends = sorted((c.t0, CHAIN_END_TOKENS[c.kind]) for c in ctx if c.kind in CHAIN_END_TOKENS)
+    link, end_gap = frames(p["link_within_s"]), frames(p["end_gap_s"])
+
+    def players(c):
+        return {v for k, v in c.actors.items() if k != "team" and v in scene.kins}
+
+    def trigger(c):
+        if "screen_t0" in c.attrs and c.actors.get("screener") is not None:
+            return (c.actors.get("screener"), c.actors.get("handler"), c.attrs["screen_t0"])
+        return None
+
+    chains = []  # each: {"m": [members], "ph": index after which the placeholder sits or None, "closed": reason or None}
+    for c in members:
+        placed = False
+        for ch in reversed(chains):
+            if ch["closed"]:
+                continue
+            last = ch["m"][-1]
+            cut = next((why for t, why in ends if last.t0 < t <= c.t0), None)
+            if cut is not None:
+                ch["closed"] = cut
+                continue
+            gap = c.t0 - last.t0
+            same_trig = trigger(c) is not None and any(trigger(m) == trigger(c) for m in ch["m"])
+            if gap > end_gap and not same_trig:
+                ch["closed"] = "gap"
+                continue
+            if same_trig or (players(c) & players(last) and gap <= link):
+                ch["m"].append(c)
+                placed = True
+                break
+            if players(c) & players(last) and ch["ph"] is None:
+                ch["ph"] = len(ch["m"])
+                ch["m"].append(c)
+                placed = True
+                break
+        if not placed:
+            chains.append({"m": [c], "ph": None, "closed": None})
+    out = []
+    for ch in chains:
+        m = ch["m"]
+        if len(m) < p["min_members"]:
+            continue
+        names = [_chain_element(c, kinds_doc) for c in m]
+        if ch["ph"] is not None:
+            names.insert(ch["ph"], "unknown")
+        seq = [{"kind": c.attrs["cls"], "token": c.kind, "actors": dict(c.actors), "t0": int(c.t0), "start": int(c.start),
+                "end": int(c.end), "conf": float(c.conf)} for c in m]
+        out.append(Event("def_chain", {}, m[0].t0, min(c.start for c in m), max(c.end for c in m),
+                         float(np.prod([c.conf for c in m])),
+                         {"name": " -> ".join(names), "action_sequence": seq, "n_members": len(m),
+                          "placeholder": ch["ph"] is not None, "end_reason": ch["closed"] or "clip_end",
+                          "players": sorted(set().union(*(players(c) for c in m)), key=str), "namespace": "def."}))
+    return out
 
 COMPONENTS = ["iverson", "zipper", "chicago", "spain", "elevator", "floppy", "hammer", "pistol", "drag", "stagger",
               "get_dho_chain", "ucla", "flex", "ram"]
@@ -3112,10 +3572,12 @@ def sub_scene(scene, a, b):
     return mvlib.Scene(kins, list(scene.offense), list(scene.defense), ball, scene.holder[a:b + 1], b - a + 1, braw, bz)
 
 
-FRAME_KEYS = {"trigger_f", "transition_early_f", "t_f", "t_open_f", "t_close_f", "sts_t"}
+FRAME_KEYS = {"trigger_f", "transition_early_f", "t_f", "t_open_f", "t_close_f", "sts_t", "switch_t_f"}
 
 
 def _shift(v, a, key=None):
+    if key == "action_sequence" and isinstance(v, list) and v and isinstance(v[0], dict):  # def_chain members: frame fields
+        return [{**m, **{k: int(m[k]) + a for k in ("t0", "start", "end") if k in m}} for m in v]
     if isinstance(v, dict):
         return {k: _shift(x, a, k) for k, x in v.items()}
     if isinstance(v, list):
@@ -3145,17 +3607,42 @@ def _matchup_in(matchup, a, b):
     return {d: list(v[a:b + 1]) for d, v in matchup.items()}
 
 
-def detect_all(scene, cuts=None, matchup=None):
+def _families_in(fam, a, b):
+    """The mapped lattice of a clip restricted to frames [a, b] of a possession span, in the span's frame numbers:
+    action tokens with t0 inside the span, context tokens that overlap it (holds are clipped to the span)."""
+    def cut(e, overlap):
+        if not (a <= e.t0 <= b or (overlap and e.start <= b and e.end >= a)):
+            return None
+        attrs = dict(e.attrs)
+        for k in ("t_rim", "screen_t0"):
+            if k in attrs:
+                attrs[k] = int(attrs[k]) - a
+        return mvlib.copy_event(e, actors=dict(e.actors), t0=min(max(e.t0, a), b) - a, start=max(e.start, a) - a,
+                                end=min(e.end, b) - a, attrs=attrs)
+    return {"action": [x for x in (cut(e, False) for e in fam["action"]) if x is not None],
+            "context": [x for x in (cut(e, True) for e in fam["context"]) if x is not None],
+            "unmapped": fam["unmapped"], "helpers": fam["helpers"], "dropped": fam["dropped"], "n_source": fam["n_source"]}
+
+
+def detect_all(scene, cuts=None, matchup=None, events=None):
     """Run every detector on a scene -> {item id: [Event, ...]}.
 
     Loop 4 L2: a clip holding several possessions (real tracking: a clock-running stretch) is cut into offense
     possession spans (possession_spans) and every detector runs on each span as its own clip; events come back in
     the clip's frame numbers. A single-span clip runs unchanged.
-    Loop 5 C5: cuts = the cuts family's events on this scene (cuts.detect_all), optional; when given, motion (and so
-    the names that carry it) counts the real cut events instead of the proxy CUT.
-    Loop 6 C2: matchup = the defense family's per-frame matchup on this scene ({defender: attacker id per frame}, e.g.
-    defense.joint_top1(scene)), optional; when given, the handler's defender of a widened ball screen / drag contact is
-    the defender matched to the handler, otherwise the sustained-distance matchup (_handler_defender)."""
+    Audit MD-02: events = the events of the other seven families on this scene ({family: detect_all result} or a
+    flat list), optional. When given, the engine runs in families mode: the lattice is built from those events
+    through lattice_map (use_families) and no proxy primitive is used; cuts and matchup are then taken from the
+    events and the two arguments below are ignored.
+    Loop 5 C5 (proxy mode): cuts = the cuts family's events on this scene (cuts.detect_all), optional; when given,
+    motion (and so the names that carry it) counts the real cut events instead of the proxy CUT.
+    Loop 6 C2 (proxy mode): matchup = the defense family's per-frame matchup on this scene ({defender: attacker id per
+    frame}, e.g. defense.joint_top1(scene)), optional; when given, the handler's defender of a widened ball screen /
+    drag contact is the defender matched to the handler, otherwise the sustained-distance matchup (_handler_defender)."""
+    fam = None
+    if events is not None:
+        fam = use_families(scene, events)
+        cuts = matchup = None
     spans = possession_spans(scene)
     if spans == [(0, scene.n - 1)]:
         if cuts is not None:
@@ -3166,6 +3653,11 @@ def detect_all(scene, cuts=None, matchup=None):
     out = {k: [] for k in DETECTORS}
     for a, b in spans:
         sub = sub_scene(scene, a, b)
+        if fam is not None:
+            _cache(sub)["families"] = _families_in(fam, a, b)
+            mu = _matchup_from_tokens(_cache(sub)["families"]["context"], sub.n)
+            if mu:
+                _cache(sub)["matchup_family"] = mu
         if cuts is not None:
             _cache(sub)["cuts_family"] = _cuts_in(cuts, a, b)
         if matchup is not None:

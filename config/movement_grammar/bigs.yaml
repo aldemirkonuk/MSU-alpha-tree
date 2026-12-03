@@ -1,5 +1,5 @@
 family: bigs
-version: 0.3.4
+version: 0.3.5
 date: '2026-11-11'
 ownership: config/movement_grammar/ownership.yaml (one owner per event kind and item id across the eight families)
 owner: Mac session
@@ -1558,7 +1558,9 @@ items:
     and no label fired) is not 'nothing happened': p(none) = unlabelled_move_p_none (0.5, placeholder), the rest is stored
     under the key unlabelled_move in probs (label_2), and r_at_window_end says where he was at the end of W. What still
     ends there: a drift to the rim below the roll gate, a lateral first move that ends at the rim or in the pocket, a pop
-    that arrives after its window, an off-ball screener who leaves outward (only the Spain pop is named).
+    that arrives after its window, an off-ball screener who leaves outward (only the Spain pop is named), and a screener
+    who holds the screen, then dives and stops in the pocket later than short_roll.stop_by_s after t_s (short_roll counts
+    its window from t_s, roll counts T_roll from the release; open_questions).
   params:
     ambiguous_below: {value: 0.5, unit: '1'}
     sub_label_parent: {value: {slip_to_arc: slip, crash: none, move_to_screen: none, roll_into_post: roll}, unit: enum, note: 'D3 (25 Oct): sub-labels of the screens enum screener_action_after and the base value each rolls up to; identical to screens.yaml screen_record_schema screener_action_sub_labels (test_d3_screens_enum_matches_bigs). slip_to_arc: an early release (CTG slip timing) to the arc; crash: the screener held, no action off the screen until the shot; move_to_screen: the next screen is its own row; roll_into_post: a roll that ends in a post seal'}
@@ -1819,6 +1821,7 @@ open_questions:
 - 'D_s and D_h of a screen come from the screens event since 0.3.4 (audit MO-01). The other defender-relative outputs (the sealed defender of seal and roll_into_post, 4-on-3, the handler''s defender of the free-standing ghost) still use nearest-defender proxies; they need defense.matchup through the event lattice (audit MD-02).'
 - 'Audit batch of 11 Nov, for the owner. (1) The Spain back-screener''s pop is written on its row as pop_arc with spain_pop = true. Should spain_pop be a fifth sub-label (parent pop_arc) of screens screener_action_after? Recommendation: no, keep pop_arc + flag; the D3 set of four sub-labels stays as decided. (2) unlabelled_move_p_none 0.5 is a placeholder: what a row says when the screener left and did nothing this family names. Recommendation: keep none + none_reason + p 0.5 (below review_below) until R-ST-10 labels give the rate. (3) An off-ball screener who leaves outward after his screen has no label unless it is a Spain (L4-1 took pops off off-ball screens: 19 of 64 real ones had carried a pop). Recommendation: leave as is until labelled film shows which of them coaches name. (4) A never-set screener whom the handler used and who then goes to the rim is roll / short_roll with release_timing never_set (4 events in 3 NBA games); one who leaves outward is ghost (D3). Recommendation: keep; for rimward exits never-set stays an attribute, as slip_type ghost_in already is. Evidence for (2) and (3), 3 NBA games: 77 of 163 screen rows are unlabelled moves (36 of 107 on-ball, 39 of 50 off-ball, 2 of 6 handoff); see changes_audit_nov11 MO-04-NONE-HAS-A-REASON.'
 - 'Tracked, not changed (audit MO-01 scope): at a screen of the screens family this family still takes its own reading of the set (t_set, dwell, never_set), of P_s and of t_use, next to stop / dwell_s / P_s / t_h on the screens row. Measured differences are in changes_audit_nov11 MO-01. One reading needs the event lattice (audit MD-02).'
+- 'Tracked, not changed (audit MO-04, library check of 0.3.5): short_roll counts its window (window_s, stop_by_s 2.0 s) from the screen moment t_s; roll counts T_roll from the release. A screener who holds the screen about 1 s after t_s, then dives and stops in the pocket, is past the short-roll window and short of the rim: none, unlabelled_move, p 0.5. Synthetic: scene slot_step_up of the screens library (dive from 7.7 m to 2.8 m at about 4 m/s, stop 2.3 s after t_s) reads none on 1 of 4 seeds, and slip, short_roll and ambiguous roll_into_post on the others. Real data (3 NBA games): of the 9 on-ball unlabelled rows with a rimward first move that end at the rim or in the pocket, 2 released 0.5 s or more after t_s. Recommendation: count the short-roll stop from the release, as roll does, when R-ST-10 labels can check it; no window is moved on synthetic scenes alone.'
 - 'Audit batch of 11 Nov (owner question, also in ownership.yaml): big_rim_run, big_post_up and screener_set_state repeat, with their own gates, what transition.rim_run, ball_actions.post_up and screens.screen_set own. Recommendation: at freeze exit read the owner events through the event lattice (audit MD-02) and keep here only what this family adds (first big down among the listed bigs, the post-up subtype, the set dwell).'
 changes_loop1:
 - id: B1
@@ -2360,3 +2363,27 @@ changes_audit_nov11:
     ghost_share_of, r_at_window_end (screener_post_action).'
   why: 'Audit batch "screens, cuts, bigs".'
   evidence: 'test_audit_nov11_changes_recorded; tests/movement/test_bigs.py 162 -> 180 tests.'
+# Verification pass of the same batch (run again from the committed 0.3.4; no detector or parameter change).
+- id: MO-04-LIBRARY-CHECK
+  what: 'One more test and two text additions. test_audit_every_screens_library_scene_through_bigs feeds the screen and
+    spain_pnr events of every scene of the screens scenario library (114 scenes, seed 1) to this family and checks, row
+    by row: one post-action row per screen row; D_s, D_h and t0 are the event''s (the flagged proxy only where the row
+    names no D_s, never the user''s defender); the label is a value of the screens enum; none carries its reason and has
+    p 1.0 only for held and short_move. The on-ball scenes that end as an unlabelled move are listed in the test and
+    the list may only shrink. The rule text of screener_post_action and open_questions name one more thing that still
+    ends as an unlabelled move: a hold, then a dive that stops in the pocket after short_roll.stop_by_s.'
+  why: 'The MO-01 finding was that no test fed the screens output to this family. The tests of 0.3.4 did it on five ball
+    screen scenes and the Spain scene; the other scenes of the library (off-ball screens, drags, re-screens, switches)
+    reached this family only in the real-data run.'
+  evidence: 'Library, seed 1: 95 screen rows (47 on-ball, 48 off-ball), 95 post-action rows; D_s read from the event on
+    88, proxy on 7, D_s = D_h on 0; on-ball labels roll 25, pop_arc 6, seal 5, slip 3, short_roll 2, none 6 (2 held or
+    short move at p 1.0; 4 unlabelled moves at p 0.5: double_drag_late and drag_double_late (the clip ends during the
+    pop), veer (the second user is not tracked), slot_step_up (hold, then dive)). With seed 7 added: 192 rows, 192
+    post-action rows, 0 problems. The test fails on the 0.3.3 tree. Auditor probes run again on 0.3.4: MO-01 D_s wrong on
+    0 of 10 (8 before), MO-02 spain_pop 6 of 6 seeds (0 before), MO-04 none with p 1.0 on 0 of 6 early pops (6 before),
+    MO-11 flash on the screener 0 of 9 (9 before). Real data is unchanged by this entry (no detector or parameter
+    change); the 0.3.4 numbers stand.'
+- id: version-0.3.5
+  what: 'version 0.3.4 -> 0.3.5, date 2026-11-11.'
+  why: 'Text of one rule, one open question, one test.'
+  evidence: 'test_audit_nov11_changes_recorded; tests/movement/test_bigs.py 180 -> 181 tests.'

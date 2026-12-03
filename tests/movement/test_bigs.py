@@ -113,7 +113,7 @@ def roll_scene(seed, extra=None, s_wp=None, dur=5.5):
 # --------------------------------------------------------------------------------------
 def test_yaml_is_single_source_and_items_complete():
     doc = bigs.DOC
-    assert doc["family"] == "bigs" and doc["version"] == "0.3.4" and str(doc["date"]) == "2026-11-11"
+    assert doc["family"] == "bigs" and doc["version"] == "0.3.5" and str(doc["date"]) == "2026-11-11"
     req = {"id", "level", "name", "aliases", "actors", "t0", "rule", "params", "min_duration_s", "outputs", "confidence",
            "noise", "conflicts_resolved", "sources", "status"}
     for it in doc["items"]:
@@ -1555,7 +1555,7 @@ def test_audit_nov11_changes_recorded():
     assert set(ch) == {"MO-05-RIM-RUN", "MB-04-POST-AND-IDS", "MO-06-POST-ACTION-OWNER", "MO-08-LOB-APEX", "version",
                        "MO-01-READ-THE-SCREENS-EVENT", "MO-02-SPAIN-POP-FROM-SPAIN-PNR", "MO-04-ONE-LABEL-PER-ACTION",
                        "MO-04-NONE-HAS-A-REASON", "MO-07-ENUM-WRITERS", "MO-09-SCREEN-MOMENT-TEXT",
-                       "MO-10-TRAVEL-SPEED-TEXT", "version-0.3.4"}
+                       "MO-10-TRAVEL-SPEED-TEXT", "version-0.3.4", "MO-04-LIBRARY-CHECK", "version-0.3.5"}
     assert all(c[k] for c in ch.values() for k in ("what", "why", "evidence"))
 
 
@@ -1858,6 +1858,59 @@ def test_audit_mo04_none_with_p_1_only_when_nothing_happened():
             assert (pa.attrs["p_label"] == 1.0) == (want in ("held", "short_move")), (kind, seed, want, pa.attrs["p_label"])
     assert n_none >= 1
     assert bigs.DOC["items"][[it["id"] for it in bigs.DOC["items"]].index("screener_post_action")]["params"]["unlabelled_move_p_none"]["status"] == "placeholder"
+
+
+# on-ball rows of the screens library (seed 1) that end as an unlabelled move; the set may only shrink (audit MO-04 residual):
+# two clip-end pops of a late second drag screener, a veer whose second user is not tracked, and a hold-then-dive that
+# stops at r 2.8 m more than short_roll.stop_by_s after t_s (short_roll counts from t_s, roll from the release)
+LIB_UNLABELLED_ON_BALL = {"double_drag_late", "drag_double_late", "slot_step_up", "veer"}
+
+
+def test_audit_every_screens_library_scene_through_bigs():
+    """MO-01 / MO-02 / MO-04 at library scale: every scene of the screens family's scenario library, its 'screen' and
+    'spain_pnr' events handed to this family as realdata.py hands them. One post-action row per screen row; the
+    defenders and the screen moment are the event's; a label of the screens enum; 'none' has a reason and p 1.0 only
+    for held / short_move. Fails on 0.3.3 (D_s was the user's defender on most ball screens; none had no reason)."""
+    p_un = bigs.ITEMS["screener_post_action"]["unlabelled_move_p_none"]
+    n = {"rows": 0, "on_ball": 0, "named": 0, "proxy": 0, "labelled_on_ball": 0}
+    unl = set()
+    for name in sorted(TS.SCEN):
+        truth, sc = TS.build(name, 1)
+        rows, sets = list(TS.run(name, "screen", 1)), list(TS.run(name, "spain_pnr", 1))
+        posts = bigs.detect_screener_post_action(sc, screens=rows + sets)
+        by = {(p.actors["screener"], p.actors["user"], int(p.t0)): p for p in posts}
+        assert len(by) == len(posts) == len(rows), (name, len(posts), len(rows))  # exactly one row per screen row
+        for e in rows:
+            f, p = bigs.screen_frame(sc, e), by[(e.actors["screener"], e.actors["user"], int(e.t0))]
+            a, kind = p.attrs, e.attrs["kind"]
+            n["rows"] += 1
+            n["on_ball"] += kind == "on_ball"
+            Ds, Du = e.attrs.get("screener_defender"), e.actors.get("defender")
+            assert f.t0 == e.t0 and f.D_h == Du and f.attrs["user_defender_source"] == "screen_event", name
+            if Ds is not None:
+                n["named"] += 1
+                assert f.D_s == Ds and f.attrs["screener_defender_source"] == "screen_event", (name, f.D_s, Ds)
+            else:  # the screens row names no D_s: the flagged proxy, never the user's defender
+                n["proxy"] += 1
+                assert f.attrs["screener_defender_source"] == "nearest_proxy", name
+            assert f.D_s != f.D_h, (name, f.D_s)
+            assert (a["screener_defender"], a["user_defender"]) == (f.D_s, f.D_h)
+            if a["label"] == "unknown_post_action":
+                continue
+            top = a["top1"]
+            assert top == a["screener_action_after"] and top in TS.S.SCREENER_ACTION_AFTER, (name, top)
+            if top != "none":
+                assert a["none_reason"] is None
+                n["labelled_on_ball"] += kind == "on_ball"
+                continue
+            want = "held" if f.t_rel is None else ("short_move" if f.first_move == "hold" else "unlabelled_move")
+            assert a["none_reason"] == want, (name, a["none_reason"], want)
+            assert a["p_label"] == (p_un if want == "unlabelled_move" else 1.0), (name, want, a["p_label"])
+            if want == "unlabelled_move" and kind == "on_ball":
+                unl.add(name)
+    assert n["rows"] >= 90 and n["on_ball"] >= 45 and n["named"] >= 85 and n["proxy"] >= 1, n  # measured 95 / 47 / 88 / 7
+    assert n["labelled_on_ball"] >= 40, n  # measured 41 of 47 (roll 25, pop_arc 6, seal 5, slip 3, short_roll 2)
+    assert unl <= LIB_UNLABELLED_ON_BALL, unl - LIB_UNLABELLED_ON_BALL
 
 
 def test_audit_mo09_mo10_contract_and_question_text():

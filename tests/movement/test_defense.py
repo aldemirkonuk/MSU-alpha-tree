@@ -2432,7 +2432,7 @@ def test_changes_loop5_recorded():
     """L5-DEF-T22: shared BLAS setup (tests/movement/conftest.py) and the batched RTS inverse are journalled."""
     ch = DF.SPEC["changes_loop5"]
     assert [c["id"].split()[0] for c in ch] == ["L5-DEF-T22"] and all(ch[0][k] for k in ("what", "why", "evidence"))
-    assert str(DF.SPEC["version"]) in ("0.3.1", "0.3.2", "0.3.3")  # 0.3.2: changes_decisions_oct25 (OD-6); 0.3.3: changes_audit_nov11
+    assert str(DF.SPEC["version"]) in ("0.3.1", "0.3.2", "0.3.3", "0.3.4")  # 0.3.2: changes_decisions_oct25 (OD-6); 0.3.3 / 0.3.4: changes_audit_nov11
 
 
 def test_od6_switch_definition_pending_recorded():
@@ -2440,7 +2440,7 @@ def test_od6_switch_definition_pending_recorded():
     the owner); no behaviour change - the switch intensity params are the 0.3.1 values."""
     ch = {c["id"].split()[0]: c for c in DF.SPEC["changes_decisions_oct25"]}
     assert set(ch) == {"OD-6", "version"} and all(ch["OD-6"][k] for k in ("what", "why", "evidence"))
-    assert "25 Oct" in ch["OD-6"]["why"] and str(DF.SPEC["version"]) in ("0.3.2", "0.3.3")
+    assert "25 Oct" in ch["OD-6"]["why"] and str(DF.SPEC["version"]) in ("0.3.2", "0.3.3", "0.3.4")
     sw = next(it for it in DF.SPEC["items"] if it["id"] == "switch")
     assert {k: sw["params"][k]["value"] for k in ("hard_window_s", "hard_from_min", "hard_to_max", "soft_hold_s",
                                                   "soft_cushion_min", "soft_lambda_min")} == \
@@ -2537,8 +2537,143 @@ def test_audit_coverage_rule_and_band_text():
 
 
 def test_audit_nov11_changes_recorded():
-    assert str(DF.SPEC["version"]) == "0.3.3" and str(DF.SPEC["date"]) == "2026-11-11"
+    assert str(DF.SPEC["version"]) == "0.3.4" and str(DF.SPEC["date"]) == "2026-11-11"
     assert DF.SPEC["ownership"].startswith("config/movement_grammar/ownership.yaml")
     ch = {c["id"].split()[0]: c for c in DF.SPEC["changes_audit_nov11"]}
-    assert set(ch) == {"MD-04", "MD-08", "MD-01", "MB-04", "version"}
+    assert set(ch) == {"MD-04", "MD-08", "MD-01", "MB-04", "version", "MD-05", "MD-06", "MD-07", "MD-09", "version-0.3.4"}
     assert all(c[k] for c in ch.values() for k in ("what", "why", "evidence"))
+
+
+# --------------------------------------------------------------------------------------
+# Foundation audit 11 Nov 2026, batch C "defense and composition" (MD-05, MD-06, MD-07, MD-09)
+# --------------------------------------------------------------------------------------
+def _trap_at(hp, seed):
+    spec = {"actors": {"H": {"team": "O", "wp": still(*hp)},
+                       "D1": {"team": "D", "wp": still(hp[0] - 0.9 * np.sign(hp[0]), hp[1] + 0.5)},
+                       "D2": {"team": "D", "wp": mv(0.9, (hp[0] - 3.5 * np.sign(hp[0]), hp[1] + 3.0),
+                                                    (hp[0] - 0.3 * np.sign(hp[0]), hp[1] + 1.0))}},
+            "ball": {"held": [(0, 5, "H")]}}
+    return build(spec, 4.0, seed=seed)[1]
+
+
+def test_audit_md06_trap_location_reads_the_named_spots():
+    """MD-06: the trap location is read from the named_spots trap entries. A handler at (6.0, 1.35) stands inside
+    baseline_corner_trap (12.7 deg from the baseline: the old 12 deg wedge called it 'middle'); one at (5.2, 7.5) stands
+    inside frontcourt_halfcourt_corner_trap (|x| < 5.5: 'middle' before). Both sides of the floor read the same."""
+    p = DF.merged_params("trap")
+    assert "corner_angle_max_deg" not in p and "post_r_max" not in p
+    assert "corner_angle_max_deg" not in DF.ITEMS["tag"]["params"]
+    for x in (6.0, -6.0):
+        assert DF.SPOTS["baseline_corner_trap"].labels(x, 1.35)  # the dictionary says corner trap area
+        loc, spots = DF.trap_location(x, 1.35, p)
+        assert loc == "corner_trap" and spots == [f"baseline_corner_trap_{'right' if x > 0 else 'left'}"]
+        assert DF.trap_location(x * 5.2 / 6.0, 7.5, p)[0] == "sideline_trap"
+        assert DF.trap_location(x * 5.2 / 6.0, 7.5, p)[1][0].startswith("frontcourt_halfcourt_corner_trap")
+    # unchanged classes, each with the dictionary entry (or the declared gap) behind it
+    assert DF.trap_location(6.9, 1.2, p)[0] == "corner_trap" and DF.trap_location(6.0, 1.6, p) == ("sideline_trap", [])
+    assert DF.trap_location(6.0, 5.5, p) == ("sideline_trap", []) and DF.trap_location(0.0, 15.0, p)[0] == "press_trap"
+    assert DF.trap_location(2.0, 6.0, p) == ("middle", []) and DF.trap_location(3.0, 3.0, p) == ("post_area", [])
+    # near the baseline inside x 5.0: no corner trap entry holds there; the old angle rule said 'corner'
+    assert math.degrees(math.atan2(0.5, 3.0)) < 12 and DF.trap_location(3.0, 0.5, p) == ("baseline_trap", [])
+    for seed in (7, 8, 9):  # the auditor's scene, through the detector
+        e = find(DF.detect_trap(_trap_at((6.0, 1.35), seed)), "trap", handler="H")
+        assert e and e[0].attrs["location"] == "corner_trap" and e[0].attrs["location_spots"] == ["baseline_corner_trap_right"]
+        e = find(DF.detect_trap(_trap_at((-6.0, 1.35), seed)), "trap", handler="H")
+        assert e and e[0].attrs["location"] == "corner_trap"
+    rule = DF.ITEMS["trap"]["rule"]
+    assert "baseline_corner_trap" in rule and "corner_angle_max_deg" not in rule
+
+
+def test_audit_md06_tag_origin_corner_is_the_named_spot():
+    """MD-06: the tagger comes 'from the corner' when his man carries a named_spots corner label, not when he is within
+    12 deg of the baseline. A man in the dunker spot (2.9, 0.3) is 5.9 deg from the baseline and is not in a corner."""
+    truth, sc = sc_screen("tag")
+    e = find(DF.detect_tag(sc, anchors=screen_anchor()), "tag", tagger="D3", roller="S")
+    assert e and e[0].attrs["origin"] == "corner"  # C at (6.5, 0.8): named_spots short_corner
+    assert DF.spot_labels(DF.TAG_CORNER_SPOTS, 6.5, 0.8) and DF.spot_labels(DF.TAG_CORNER_SPOTS, 6.9, 0.5)
+    assert math.degrees(math.atan2(0.3, 2.9)) < 12 and DF.spot_labels(DF.TAG_CORNER_SPOTS, 2.9, 0.3) == []
+    assert DF.spot_labels(DF.TAG_CORNER_SPOTS, -6.9, 0.5) == ["corner_three_left"]
+    assert "corner_three or short_corner" in DF.ITEMS["tag"]["rule"]
+
+
+def _post_deny_spec(dist_m, A=(3.0, 3.0), P=(0.0, 8.0)):
+    """A man inside the r gate of the post_* entries (r 4.24 m), the ball at the top, his defender on the line to
+    the ball dist_m from him (tau = dist_m / |A - P|)."""
+    ux, uy = P[0] - A[0], P[1] - A[1]
+    L = math.hypot(ux, uy)
+    DA = (A[0] + dist_m / L * ux, A[1] + dist_m / L * uy)
+    return {"actors": {"P": {"team": "O", "wp": still(*P)}, "A": {"team": "O", "wp": still(*A)},
+                       "DP": {"team": "D", "wp": still(0, 7.1)}, "DA": {"team": "D", "wp": still(*DA)}},
+            "ball": {"held": [(0, 4, "P")]}}
+
+
+def test_audit_md07_band_next_to_the_post_entries_is_declared():
+    """MD-07: with the man inside the r gate of the post_* entries (r <= 4.5 m) a defender on the line to the ball
+    1.5 m away is inside deny_on_the_line (reach 2.0 m) and outside every post entry (reach 1.2 m): no deny, no face
+    guard (loop 4 L4-PERIMETER keeps the post area out of deny). The gap is stated in the rule, with both numbers read
+    from named_spots; before the audit fix the text named the wrong entry and said nothing. The alternative (deny keeps
+    those frames) was measured on real data and not adopted: defense.yaml changes_audit_nov11 MD-07."""
+    assert DF.SPOT_NUM["post"] == {"r_max": 4.5, "dist_max": 1.2} and DF.SPOT_NUM["deny"]["dist_max"] == 2.0
+    for seed in (7, 8, 9, 10, 11):
+        truth, sc = build(_post_deny_spec(1.5), 3.5, seed=seed)
+        assert truth_spot(truth, "deny_on_the_line", "DA", "A", "P").all()
+        assert not truth_spot(truth, "post_full_front", "DA", "A", "P").any()
+        assert DF.detect_deny(sc) == [] and DF.detect_face_guard(sc) == []
+    _, sc = build(_post_deny_spec(1.5, A=(4.5, 4.5)), 3.5, seed=7)  # the same hold on a man outside the r gate: a deny
+    assert find(DF.detect_deny(sc), "deny", defender="DA", attacker="A")
+    for seed in (7, 8, 9):  # inside the post entries' reach the hold is a post front
+        truth, sc = build(_post_deny_spec(0.8), 3.5, seed=seed)
+        assert truth_spot(truth, "post_full_front", "DA", "A", "P").all()
+        assert DF.detect_deny(sc) == [] and find(DF.detect_post_position(sc), "post_front", defender="DA", post="A")
+    for iid in ("deny", "post_position"):
+        rule = DF.ITEMS[iid]["rule"]
+        assert "audit MD-07" in rule and "1.2-2.0 m" in rule and "named_spots post area" not in rule, iid
+    assert "r gate of the named_spots post_* entries" in DF.ITEMS["deny"]["rule"]
+    assert any("audit MD-07" in q and "21.0 -> 49.2 per 48" in q for q in DF.SPEC["open_questions"])
+
+
+def test_audit_md05_chain_items_have_params_and_a_provider():
+    """MD-05: the fourteen items that waited on 'the composition engine' name their provider and their numbers are
+    params; the chain rule's numbers are params read by composition.defensive_namespace; the stubs still return []
+    and say what is planned."""
+    comp = DF.ITEMS["composition"]["params"]
+    assert {k: v["value"] for k, v in comp.items()} == {"link_within_s": 1.5, "placeholder_max_s": 1.5, "end_gap_s": 3.0}
+    assert comp["link_within_s"]["value"] + comp["placeholder_max_s"]["value"] == comp["end_gap_s"]["value"]
+    assert "45 frames" not in DF.ITEMS["composition"]["rule"] and "never reads it" in DF.ITEMS["composition"]["rule"]
+    waiting = [it for it in DF.SPEC["items"] if it.get("detectability") == "composition"]
+    assert len(waiting) == 14
+    for it in waiting:
+        assert "composition engine" not in " ".join(it["needs_data"]) and "planned" in " ".join(it["needs_data"]) + it["provided_by"], it["id"]
+        assert it["provided_by"].startswith("composition.defensive_namespace"), it["id"]
+        assert DF.NOT_DETECTABLE[it["id"]](None) == []
+    want = {"multi_switch": {"triple_within_s": 3.0, "peel_take_within_s": 0.8, "peel_swap_within_s": 1.5},
+            "rotation_policy": {"window_s": 3.0, "min_rotations": 2, "persist_s": 2.0, "recover_within_s": 2.0, "corner_jab_m": 0.5},
+            "low_man_rotation": {"top_drop_m": 1.5, "top_drop_within_s": 1.2},
+            "next_run_and_jump": {"take_within_s": 1.0, "chord_min_m": 2.0, "xball_leave_within_s": 1.5},
+            "ball_screen_chain": {"pre_s": 1.0}, "offball_screen_chain": {"pre_s": 1.0},
+            "pass_reaction_chain": {"transition_within_s": 1.0, "ball_line_by_s": 1.0},
+            "trap_chain": {"rotate_within_s": 1.5, "escape_pass_within_s": 2.0},
+            "scheme_fingerprint": {"w_trap": 1.5, "w_hedge": 0.5, "hedge_lateral_m": 0.8}}
+    for iid, params in want.items():
+        assert {k: v["value"] for k, v in DF.ITEMS[iid]["params"].items()} == params, iid
+        rule = str(DF.ITEMS[iid]["rule"]) + str(DF.ITEMS[iid]["t0"])
+        assert all(k in rule for k in params), iid  # the text names the parameter, not a second copy of the number
+    import yaml as _yaml
+    cmp_doc = _yaml.safe_load((DF.CONFIG.parent / "composition.yaml").read_text())
+    ns = next(i for i in cmp_doc["items"] if i["id"] == "defensive_namespace")
+    assert ns["params"]["link_within_s"] == {"value": 1.5, "unit": "s", "same_as": "defense.composition.link_within_s"}
+    assert ns["params"]["end_gap_s"]["same_as"] == "defense.composition.end_gap_s" and ns["detector"] == "detect_defensive_namespace"
+
+
+def test_audit_md09_named_spots_reference_is_not_pinned():
+    """MD-09: no stale named-spots version is cited; the 'deep on line' question has a home here; every entry and
+    number this family reads exists in the named_spots file as it is."""
+    head = str(DF.SPEC["frame"]) + " ".join(DF.SPEC["depends_on"])
+    assert "0.3.2" not in head and "0.3.3" not in head and "No version is pinned" in head
+    assert not any("named_spots 0.3.3" in q for q in DF.SPEC["open_questions"])
+    assert any("deep_on_line" in q and "named_spots 0.3.4 has no" in q for q in DF.SPEC["open_questions"])
+    for sid in DF.TRAP_CORNER_SPOTS + DF.TRAP_SIDELINE_SPOTS + DF.TRAP_PRESS_SPOTS + DF.TAG_CORNER_SPOTS + (
+            "deny_on_the_line", "face_guard", "box_out_position", "post_full_front", "transition_protect_rim",
+            "transition_stop_ball", "gap_occupancy"):
+        assert sid in DF.SPOTS, sid
+    assert not DF.SPOTS["deny_on_the_line"].d["expr"].count("deep_on_line") and "deep_on_line" not in DF.SPOTS

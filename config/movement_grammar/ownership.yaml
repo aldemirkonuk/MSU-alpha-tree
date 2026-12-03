@@ -3,7 +3,7 @@
 # file by its top-level key `ownership`. Reference code: tools/specgen/movement/mvlib.py (load_ownership, kind_owner,
 # family_event). Lint: tests/movement/test_ownership.py and the autouse check in tests/movement/conftest.py.
 file: ownership
-version: 0.1.2
+version: 0.1.3
 date: '2026-11-11'
 owner: Mac session (msu-colab) for Aldemir
 status: proposal under the build freeze
@@ -30,15 +30,37 @@ rules:
     An item id is defined in one family file. The only ids that repeat are listed under family_rule_ids: per-family
     rule items that emit nothing (address them as <family>.<id>).
   reading_order: >-
-    Reference detectors of different families do not call each other. Until the build wires the event lattice
-    (audit MD-02), a variant is a marked proxy of the owner's event; at freeze exit the variants become readers of
-    the owner events (open_questions).
+    Reference detectors of different families do not call each other; a family that needs another family's events
+    gets them as an argument, in the order of run_order. Two readers exist: bigs (the screens events) and
+    composition (all seven families, through the one table composition.yaml lattice_map; audit MD-02). The variants
+    listed under kinds still run their own detectors and are marked proxies of the owner's event; no reader takes a
+    variant kind. At freeze exit the variants become readers of the owner events (open_questions).
   lint: >-
     tests/movement/test_ownership.py fails when two families emit the same kind, when a detector module names a kind
     the table gives to another family or to nobody, when an item id is defined twice without an entry here, when a
     same_as number drifts, or when a reserved token is used with a second meaning. tests/movement/conftest.py fails
     any movement test in which a detector builds an event of a kind not registered to its family (mvlib.family_event
     records it; it never raises on real data unless MOVEMENT_OWNERSHIP_STRICT=1).
+run_order:
+  # Which family runs when, and who provides what to whom (audit MD-02 / MD-05). One pass; no family waits on a later
+  # one. The same list is composition.yaml lattice_map.order.stages (the lint compares them).
+  stages: [[kinematics], [ball_actions, screens, cuts], [bigs], [defense], [transition], [composition]]
+  provides:
+    kinematics: 'per-player locomotion events; reads tracking only (mvlib, measurement.yaml)'
+    ball_actions: 'ball events (touch, pass, drive, shot release, turnover); reads tracking only'
+    screens: 'screen rows, hand-offs and the screen subtypes; reads tracking only'
+    cuts: 'cuts and their path labels; reads tracking only'
+    bigs: 'what the screener does after the screen; reads the screens events screen, ball_screen, screen_set, spain_pnr (argument screens=)'
+    defense: 'the matchup (HMM), every defensive event, the chain rule (item composition) with its numbers and the chain items; reads tracking and its own derived anchors, or supplied anchors (argument anchors=); never reads composition'
+    transition: 'the possession-change anchor, the phases and the transition events; reads tracking only'
+    composition: 'windows, set components, named sets, departures, the defensive tags (def_context) and the defensive chains (def_chain, the linker); reads all seven families through lattice_map (argument events=)'
+  circular_wait_removed: >-
+    Until 11 Nov fourteen defense items carried needs_data 'composition engine' while composition.defensive_namespace
+    and defensive_context carried needs_data 'defense family events and matchups' (audit MD-05). Now the defense
+    family runs first and provides events, matchup, rules and numbers; composition runs last and provides the linker.
+    Implemented: the lattice map, def_context, the departure causes switch_induced / deny_induced, the chain linker
+    (def_chain). Planned, with the reason in the item: the slot classifiers of the ten chain items and the four
+    multi-event actions of defense.yaml.
 principles:
 - 'P1 possession-change anchor: an event defined from the change of possession (t0_poss) belongs to the transition family, which derives that anchor from tracking: outlet_pass, rim_run, protect_rim, stop_ball, transition_matched.'
 - 'P2 one canonical screen detector (R-ST-17): a screen and every screen subtype belong to the screens family: ball_screen, screen_set, drag_screen, double_drag, stagger_screen, elevator_screen, spain_pnr, handoff_chain.'
@@ -437,6 +459,29 @@ kinds:
   style: {owner: composition, item: style_measures}
   ucla: {owner: composition, item: ucla}
   zipper: {owner: composition, item: zipper}
+  # Lattice tokens of families mode (composition.yaml lattice_map, audit MD-02 / MD-05 / MD-10). A token is this
+  # family's reading of another family's event: it carries attrs.source = {family, kind} of the owner event and
+  # never replaces it as the record.
+  SCR.other: {owner: composition, item: event_lattice}
+  SLIP: {owner: composition, item: event_lattice}
+  SHORT_ROLL: {owner: composition, item: event_lattice}
+  POP_MID: {owner: composition, item: event_lattice}
+  GHOST: {owner: composition, item: event_lattice}
+  FAKE_DHO: {owner: composition, item: event_lattice}
+  DEF.matchup: {owner: composition, item: event_lattice}
+  DEF.switch: {owner: composition, item: event_lattice}
+  DEF.deny: {owner: composition, item: event_lattice}
+  DEF.set: {owner: composition, item: event_lattice}
+  DEF.event: {owner: composition, item: event_lattice}
+  COV.big: {owner: composition, item: event_lattice}
+  COV.path: {owner: composition, item: event_lattice}
+  COV.dict: {owner: composition, item: event_lattice}
+  TRN.phase: {owner: composition, item: event_lattice}
+  BALL.shot: {owner: composition, item: event_lattice}
+  BALL.turnover: {owner: composition, item: event_lattice}
+  KIN.change: {owner: composition, item: event_lattice}
+  def_context: {owner: composition, item: defensive_context}
+  def_chain: {owner: composition, item: defensive_namespace}
 kind_patterns:
   # Computed kinds: an abstention is reported as abstain_<reason>:<kind> by the family that abstained.
   - {prefix: 'abstain_unresolvable:', owner: kinematics, item: high_speed, note: 'band unresolvable at this noise tier (owner decision 25 Oct, D1)'}
@@ -565,13 +610,16 @@ reserved_tokens:
   # Attribute or label values with one meaning in the whole grammar. No other family's detector may use the string.
   - {token: held_ball, owner: ball_actions, meaning: 'NCAA Rule 6-4 held ball (tie-up, alternating possession): turnover_abstention label and reconcile_turnovers row type.', audit: [MB-15], note: 'the transition passed-up-break condition of the same name is handler_stalled since transition 0.1.5'}
 open_questions:
-- 'For the owner. Variants and proxies (ba_outlet_pass, ba_post_seal, big_rim_run, big_post_up, cut_rim_run, def_protect_rim, def_stop_ball, def_transition_matched, trn_drag_screen, trn_double_drag, scr_post_action, the composition tokens) still run their own detectors, because the reference families do not read each other. Recommendation: at freeze exit, when the event lattice exists (audit MD-02), make each a reader of the owner''s events and delete the def_* trio and scr_post_action outright. Until then they are kept, under their own kinds, so nothing a consumer reads by kind is ambiguous.'
+- 'For the owner. Variants and proxies (ba_outlet_pass, ba_post_seal, big_rim_run, big_post_up, cut_rim_run, def_protect_rim, def_stop_ball, def_transition_matched, trn_drag_screen, trn_double_drag, scr_post_action, the composition set-component tokens) still run their own detectors. The lattice map exists since composition 0.8.4 (audit MD-02): composition reads the owners'' primitive and action events through it, and no reader takes a variant kind. Still open: making each variant a reader of the owner''s event, and reading the set components from their owners (composition.yaml lattice_map.components_planned). Recommendation: at freeze exit, and delete the def_* trio and scr_post_action outright.'
 - 'For the owner. config/named_spots.yaml rim_run_lane still says "length >= 20 m, start r_own <= 4.0, end r <= 2.5", which no straight run can meet (18.95 m). The grammar uses 18 m from the departure in all three families now. Recommendation: correct the dictionary text to 18 m at its next version (named_spots is edited by another agent in this run; not touched here).'
 - 'For the owner. measured_11nov shows the variants are not small corrections of the owners: the ball_actions outlet fires about twice as often as the transition outlet (45.4 against 23.5 per 48), the bigs rim run three times as often as the transition rim run (14.3 against 4.6; without a supplied list of bigs it tests every attacker), the transition drag contact never fired in 3 NBA games while the screens drag screen did (1.7 per 48). Recommendation: treat every variant as provisional and report only the owner kinds in views and cards.'
 - 'Elevator decision test (relative 40 % closing vs absolute 0.5 m): settle on gold labels (R-ST-10); see concepts.elevator.'
 - 'Hard vs soft switch (OD-6) stays excluded for now, still tracked (MSU staff); it does not change ownership: switch belongs to the defense family.'
 - 'For the owner (audit MB-08). One reference speed or two? kinematics v_ref (median of the top-3 game maxima) and transition v_peak (median of all game maxima, shrunk to a position prior) are both proposals; concepts.reference_speed names which label uses which. Recommendation: at the first multi-game MSU tracking set measure both per player and keep one, the shrunk v_peak form (it is defined from the first game on and one glitch game cannot set it), then restate sprint_rel_frac against it.'
 - 'Tracked (audit MO-01, batch "screens, cuts, bigs"): bigs reads the screener, the user, both defenders and the screen moment from the screens event, but still measures the set (t_set, dwell, never_set), P_s and t_use itself, next to stop / dwell_s / P_s / t_h on the screens row. On 3 NBA games the two readings differ as recorded in bigs.yaml changes_audit_nov11 MO-01. One reading needs the event lattice (audit MD-02).'
+- 'For the owner (found by audit batch C, 11 Nov, while wiring the lattice map). One never-set approach has two names in two families. On the screens scenario library the scene slip gives screens.slip_screen and bigs.ghost for the same run of the screener, and the scene fake_dho gives screens.fake_dho and bigs.ghost for the same approach; ghost (screens.ghost_screen and bigs.ghost) is emitted by both under two kinds. The lattice map marks such tokens as alternative readings of one action (the matcher uses one) and keeps the screens-family token when both are the same token. Recommendation: the screens family owns the never-set approach (principle P2: a screen and every screen subtype; ghost_screen, slip_screen, fake_dho) and bigs.ghost becomes a reader of those events at freeze exit; bigs keeps slip (the early release after a set).'
+- 'For the owner (audit MD-02). Which mode is the mode of record for composition on real data? Proxy mode is what every loop journal measured; families mode reads the seven families (composition.yaml changes_audit_nov11 MD-02 gives the first real-data comparison). Recommendation: keep proxy mode as the reported mode until the first labelled possessions exist, report families mode next to it on every run (realdata.py --composition-input both), then switch.'
+- 'For the owner (audit MD-02). Kinematics has no action token. Its change-of-pace / change-of-direction events of attackers (burst, cod, hesitation, stop_and_go) are stored with the set window (context_sequence) and no rule decides on them; the bands and efforts are not read at all. Recommendation: keep it so until a template needs a condition on them (a hard cut, a hesitation drive).'
 changes:
 - id: OWN-0.1.0
   what: 'New file. kinds: every kind the eight detector modules emit, with its owner family and item (generated from a full run of tests/movement with a recorder on mvlib.family_event plus the string literals of the detector sources, then checked by hand). decided: the 16 kinds / ids that had two or three definitions, the owner and the evidence. Variants, family rule ids, concepts, reserved tokens.'
@@ -585,3 +633,7 @@ changes:
   what: 'concepts.screen_row (owner screens.screen, reader bigs.screen_frame) and readers of concepts.spain (bigs.spain_pop, bigs.screener_post_action). One tracked item in open_questions. No kind changed owner.'
   why: 'Foundation audit MO-01 / MO-02 / MO-09: bigs is the first family that reads another family''s events as its input, and it read keys the owner does not write. The table now says which event keys a reader takes from the owner.'
   evidence: 'tests/movement/test_ownership.py::test_concepts_have_one_owner; tests/movement/test_bigs.py::test_audit_mo01_bigs_reads_the_screens_event and test_audit_mo02_spain_pop_from_the_screens_output; tests/movement/test_screens.py::test_audit_mo01_screen_event_keys.'
+- id: OWN-0.1.3
+  what: 'run_order: the six stages in which the eight families run and what each provides to whom; the rule reading_order names the two readers (bigs, composition). kinds: 20 kinds of composition added (the lattice tokens of families mode SCR.other, SLIP, SHORT_ROLL, POP_MID, GHOST, FAKE_DHO, DEF.matchup, DEF.switch, DEF.deny, DEF.set, DEF.event, COV.big, COV.path, COV.dict, TRN.phase, BALL.shot, BALL.turnover, KIN.change, and the two emitted kinds def_context and def_chain). Three owner questions added, one reworded. No kind changed owner.'
+  why: 'Foundation audit MD-02 / MD-05 / MD-10: composition did not read the other families (no mapping, no caller), fourteen defense items and two composition items each waited on the other family, and five lattice kinds had no emitter.'
+  evidence: 'tests/movement/test_ownership.py::test_run_order_is_one_pass; tests/movement/test_composition.py::test_audit_md02_the_map_is_one_table and the test_audit_md02_* / test_audit_md05_* / test_audit_md10_* end-to-end tests; the autouse run-time check of conftest.py (a token kind without an entry here fails the test that built it).'

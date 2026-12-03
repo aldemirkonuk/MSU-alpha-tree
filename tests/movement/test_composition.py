@@ -108,10 +108,16 @@ def horns_pnr(roll=True, screen=True, spain_s2=False, dur=8.0):
 # Library-level checks (matcher fixes, YAML contract)
 # --------------------------------------------------------------------------------------
 def test_yaml_contract():
-    """Every item has the required fields; detectable items are in DETECTORS; needs_data items return []."""
+    """Every item has the required fields; detectable items are in DETECTORS; needs_data items return [].
+    (Audit MD-05: defensive_context and defensive_namespace are implemented in families mode and carry needs_events,
+    not needs_data.)"""
     need = ["id", "level", "name", "aliases", "actors", "t0", "rule", "params", "min_duration_s", "outputs",
             "confidence", "noise_notes", "conflicts_resolved", "sources", "status"]
-    assert C.DOC["version"] == "0.8.3" and C.DOC["date"] == "2026-11-11" and C.DOC["family"] == "composition"
+    assert C.DOC["version"] == "0.8.4" and C.DOC["date"] == "2026-11-11" and C.DOC["family"] == "composition"
+    assert {c["id"] for c in C.DOC["changes_audit_nov11"]} == {
+        "MD-03-set-components-have-owners", "MD-03-kept-differences", "MD-01-defensive-context", "version",
+        "MD-02-lattice-from-the-families", "MD-05-who-provides-what", "MD-10-counter-tokens", "MD-09-named-spots-reference",
+        "version-0.8.4"}
     for ch in (C.DOC["changes_loop1"] + C.DOC["changes_loop2"] + C.DOC["changes_loop4"] + C.DOC["changes_loop5"]
                + C.DOC["changes_loop6"] + C.DOC["changes_loop7"] + C.DOC["changes_loop8"] + C.DOC["changes_loop9"]
                + C.DOC["changes_decisions_oct25"] + C.DOC["changes_audit_nov11"]):  # change logs: one entry per item (+ version)
@@ -136,6 +142,8 @@ def test_yaml_contract():
             assert iid in C.DETECTORS
         if it.get("needs_data"):
             assert C.DETECTORS[iid].__name__ == "_needs_data"
+        if it.get("needs_events"):
+            assert C.DETECTORS[iid].__name__ == f"detect_{iid}" and C.DETECTORS[iid](_flat_scene()) == []  # proxy mode: nothing
     assert len(C.TEMPLATES) >= 12
     names = [t["namespace"] + t["id"] for t in C.TEMPLATES]
     assert len(names) == len(set(names))  # R-ST-22: no duplicate names
@@ -212,7 +220,9 @@ def test_role_binding_tracker_swap():
 
 
 def test_counter_suppresses_departure():
-    """A listed counter (slip on the Horns PnR read) costs <= 0.5, sets counter_code and is not a departure."""
+    """A listed counter (slip on the Horns PnR read) costs <= 0.5, sets counter_code and is not a departure.
+    Unit test of the matcher on a hand-made lattice. Audit MD-10: no proxy primitive emits SLIP, so this input cannot
+    come from proxy mode; the same path on a real scene is test_audit_md10_slip_counter_fires_on_a_real_scene."""
     sc = _flat_scene()
     T = next(t for t in C.TEMPLATES if t["id"] == "horns_pnr")
     lat = [_fake("SCR.on", {"screener": "o2", "user": "o1"}, 100, end=115), _fake("SLIP", {"screener": "o2"}, 100, end=130)]
@@ -769,8 +779,11 @@ def test_live_belief_commit():
     assert C.detect_live_belief(sc) == []
 
 
-@pytest.mark.parametrize("iid", [i for i, it in C.ITEMS.items() if it.get("needs_data")])
+@pytest.mark.parametrize("iid", [i for i, it in C.ITEMS.items() if it.get("needs_data") or it.get("needs_events")])
 def test_needs_data_items_return_empty(iid):
+    """Items that need data the scene does not carry return []. Audit MD-05: defensive_context and defensive_namespace
+    carry needs_events since 0.8.4 (implemented on the defense family's events); on a scene without those events
+    (proxy mode, as here) they still return [], so both stay in this list."""
     spec, dur = horns_pnr(dur=6.0)
     _, sc = scene_of(spec, dur, seed=281)
     assert C.DETECTORS[iid](sc) == []
@@ -1880,3 +1893,494 @@ def test_audit_drag_radius_difference_is_recorded():
         assert pair(C.detect_drag(sc, wide_body_m=0.0)) == [], seed
         fired += bool(pair(C.detect_drag(sc, wide_body_m=0.0, screen_r_m=[6.0, 9.5])))
     assert fired >= 1
+
+
+# --------------------------------------------------------------------------------------
+# Lattice from the families (changes_audit_nov11 MD-02 / MD-05 / MD-10): composition reads the other seven
+# families through the one table lattice_map. Every scene below has five defenders and runs the real detectors of
+# all seven families; nothing in this section fabricates a lattice event unless it says so.
+# --------------------------------------------------------------------------------------
+import functools  # noqa: E402
+import importlib  # noqa: E402
+
+SEVEN = ("kinematics", "ball_actions", "screens", "cuts", "bigs", "defense", "transition")
+
+
+def run_families(sc):
+    """The seven families on one scene in the order of lattice_map.order (bigs gets the screens events), as
+    {family: [Event]}."""
+    out, ctx = {}, []
+    for stage in C.LMAP["order"]["stages"]:
+        for fam in stage:
+            if fam == "composition":
+                continue
+            mod = importlib.import_module(f"detectors.{fam}")
+            res = mod.detect_all(sc, screens=ctx) if fam == "bigs" else mod.detect_all(sc)
+            out[fam] = C.flatten_family_events({fam: res})
+            if fam == "screens":
+                ctx = [e for e in out[fam] if e.kind in ("screen", "ball_screen", "screen_set", "spain_pnr")]
+    return out
+
+
+def horns_defended(kind="roll", go=2.0):
+    """Horns ball screen with five defenders, on the high-PnR geometry of the screens scenario library (test_screens.pnr):
+    the right-elbow big steps up and screens for the handler at the top. kind: roll | pop | slip (he plants, then
+    leaves for the rim before the handler uses the screen) | hold (he stays; no roll, no pop) | switch_hold (he stays
+    and the two defenders switch)."""
+    import test_screens as TS
+    Off, Def, P_S = TS.Off, TS.Def, TS.P_S
+    a = TS.pnr(go=go, post={"roll": "roll", "pop": "pop"}.get(kind, "stay"))
+    a["s"] = Off((0, 1.8, 4.2), (1.3, *P_S), *a["s"]["wp"][2:])
+    a["Ds"] = Def((0, 1.6, 3.3), (1.3, 0.8, 6.2), *a["Ds"]["wp"][2:])
+    if kind == "slip":
+        a["s"] = Off((0, 1.8, 4.2), (1.2, *P_S), (go + 0.25, *P_S), *TS._line(go + 0.3, go + 1.2, (0.5, 7.0), (-0.4, 4.6)),
+                     (go + 1.8, -0.6, 1.8))
+        a["Ds"] = Def((0, 1.6, 3.3), (1.2, 0.8, 6.2), (go + 0.25, 0.8, 6.2), (go + 1.0, 0.4, 5.0), (go + 1.8, 0.4, 2.6))
+    if kind in ("hold", "switch_hold"):
+        sw = TS.sc_pnr_switch()[0]["actors"]
+        a["h"] = sw["h"]
+        a["s"] = Off((0, 1.8, 4.2), (1.3, *P_S), (6.5, *P_S))
+        if kind == "switch_hold":
+            a["Dh"] = Def((0, -0.15, 7.7), (2.0, -0.15, 7.7), (2.4, 0.0, 7.9), (3.0, 0.5, 7.0), (6.5, 0.5, 6.6))
+            a["Ds"] = Def((0, 1.6, 3.3), (1.3, 0.8, 6.2), *sw["Ds"]["wp"][2:])
+        else:
+            a["Ds"] = Def((0, 1.6, 3.3), (1.3, 0.8, 6.2), (6.5, 0.8, 6.2))
+    a.update({"o3": Off((0, -1.8, 4.2)), "D3": Def((0, -1.5, 3.3)), "o4": Off((0, 6.7, 0.3)), "D4": Def((0, 5.8, 0.9)),
+              "o5": Off((0, -6.7, 0.3)), "D5": Def((0, -5.8, 0.9))})
+    return {"actors": a, "ball": {"held": [(0, 6.5, "h")], "flights": []}}, 6.5
+
+
+@functools.lru_cache(maxsize=None)
+def _horns_tracks(kind, seed):
+    spec, dur = horns_defended(kind)
+    return sim.scenario(spec, dur, sigma_p=SIG, seed=seed)[1]
+
+
+@functools.lru_cache(maxsize=None)
+def horns_run(kind, seed):
+    """(scene in families mode, {family: events}, composition result) for one Horns variant and seed."""
+    sc = mvlib.build_scene(_horns_tracks(kind, seed))
+    evs = run_families(sc)
+    return sc, evs, C.detect_all(sc, events=evs)
+
+
+@functools.lru_cache(maxsize=None)
+def horns_proxy(kind, seed):
+    sc = mvlib.build_scene(_horns_tracks(kind, seed))
+    return sc, C.detect_all(sc)
+
+
+@functools.lru_cache(maxsize=None)
+def lib_run(name, seed=7):
+    """One scene of the screens scenario library through the seven families and composition (families mode)."""
+    import test_screens as TS
+    sp, dur = TS.SCEN[name]()
+    tracks = sim.scenario(sp, dur, SIG, seed)[1]
+    sc = mvlib.build_scene(tracks)
+    evs = run_families(sc)
+    return sc, evs, C.detect_all(sc, events=evs), tracks
+
+
+def _fam(sc):
+    return C._cache(sc)["families"]
+
+
+def _src(e):
+    return (e.attrs["source"]["family"], e.attrs["source"]["kind"])
+
+
+def test_audit_md02_the_map_is_one_table():
+    """MD-02: one table (family, kind) -> token. Every row names a kind its family owns (never a variant); every
+    token is a registered kind of this family; all seven families have a row; no row repeats a (family, kind, when).
+    The statements that claimed a path that did not exist are gone."""
+    own = mvlib.load_ownership(refresh=True)["doc"]["kinds"]
+    seen, fams = set(), set()
+    for r in C.MAP_ROWS:
+        assert r["family"] in SEVEN and r["layer"] in ("action", "context"), r
+        fams.add(r["family"])
+        for k in C._row_kinds(r):
+            key = (r["family"], k, repr(r.get("when")))
+            assert key not in seen, key
+            seen.add(key)
+            if k != "*":
+                assert own[k]["owner"] == r["family"] and not own[k].get("variant_of"), (r["family"], k)
+        for hk in list(r.get("refined_by") or {}) + list((r.get("flags") or {}).values()) + list((r.get("label_from") or {}).get("kinds") or {}):
+            assert own[hk]["owner"] == r["family"], hk
+    assert fams == set(SEVEN)
+    for layer in ("action", "context"):
+        for tok in C.MAP_TOKENS[layer]:
+            assert own[tok]["owner"] == "composition", tok
+    assert set(C.MAP_TOKENS["action"]) == {"PASS", "DHO", "FAKE_DHO", "DRIVE", "CUT", "SCR.on", "SCR.down", "SCR.back", "SCR.flare",
+                                           "SCR.cross", "SCR.other", "ROLL", "SHORT_ROLL", "POP", "POP_MID", "SLIP", "GHOST"}
+    # every substitution-matrix kind and template kind that the proxies never emit has a row now (MD-10)
+    pair_kinds = {k for a, b, _ in C.PRM["substitution"]["pairs"] for k in (a, b) if k.isupper() or k.startswith("SCR.")}
+    assert pair_kinds <= set(C.MAP_TOKENS["action"])
+    stages = C.LMAP["order"]["stages"]
+    flat = [f for st in stages for f in st]
+    assert sorted(flat) == sorted(mvlib.FAMILIES) and stages[-1] == ["composition"]
+    assert flat.index("screens") < flat.index("bigs") < flat.index("defense") < flat.index("composition")
+    assert mvlib.load_ownership()["doc"]["run_order"]["stages"] == stages
+    text = C.CONFIG.read_text()
+    for gone in ("Upstream family detectors replace the proxies", "no upstream family detectors yet",
+                 "not yet specified numerically", "used until the screens, cuts and ball-action families are wired"):
+        assert gone not in text, gone
+    assert "detect_all(scene, events=...)" in C.ITEMS["event_lattice"]["rule"]
+
+
+def test_audit_md02_horns_pnr_from_screens_and_bigs():
+    """MD-02 end to end, screens and bigs: a defended Horns ball screen and roll. The screen token is the screens
+    family's screen row, the read is the bigs family's roll (pop), and the matcher names Horns PnR from them. Before
+    the fix detect_all took no events and the auditor's run of the families' events through build_lattice matched
+    nothing (c_hat 1.0)."""
+    hits = {"roll": 0, "pop": 0}
+    for kind, tok, src in (("roll", "ROLL", "roll"), ("pop", "POP", "pop_arc")):
+        for seed in (1, 2, 3, 4, 5):
+            sc, evs, res = horns_run(kind, seed)
+            fam = _fam(sc)
+            assert all(w.attrs["lattice_source"] == "families" for w in res["set_window"])
+            on = [e for e in fam["action"] if e.kind == "SCR.on"]
+            assert len(on) == 1 and _src(on[0]) == ("screens", "screen") and on[0].actors == {"screener": "s", "user": "h"}
+            row = next(e for e in evs["screens"] if e.kind == "screen")
+            assert on[0].t0 == row.t0 and on[0].conf == row.conf and on[0].attrs["user_defender"] == "Dh"
+            assert on[0].attrs["spot"] == tuple(row.attrs["P_s"]) and on[0].end <= on[0].t0 + mvlib.frames(0.5)
+            read = [e for e in fam["action"] if e.kind == tok]
+            assert len(read) == 1 and _src(read[0]) == ("bigs", src) and read[0].t0 == on[0].t0  # t_ref = the screen moment
+            sets = [e for e in res["set_match"] if e.attrs["set_code"] == "gen.horns_pnr"]
+            if not sets:
+                continue
+            hits[kind] += 1
+            lat = C._window_lattice(C.build_lattice(sc), res["set_window"][-1])
+            used = [lat[i] for _, i, _ in sets[0].attrs["path"] if i is not None]
+            assert [u.kind for u in used] == ["SCR.on", tok] and {_src(u)[0] for u in used} == {"screens", "bigs"}
+            assert sets[0].actors["handler"] == "h" and sets[0].actors["s1"] == "s"
+    assert hits == {"roll": 5, "pop": 5}, hits  # measured 10 / 10 on seeds 1-10 for both
+
+
+def test_audit_md02_families_mode_builds_no_proxy_primitive(monkeypatch):
+    """MD-02: in families mode no proxy primitive is built, by any reader (the set components called primitives(scene)
+    directly). The auditor's scene: with the families' events every template had c_hat 1.0."""
+    def boom(*a, **k):
+        raise AssertionError("a proxy primitive builder ran in families mode")
+    sc = mvlib.build_scene(_horns_tracks("roll", 1))
+    evs = run_families(sc)
+    for fn in ("_transfer_events", "_screen_events", "_cut_events", "_drive_events", "_roll_pop_events"):
+        monkeypatch.setattr(C, fn, boom)
+    res = C.detect_all(sc, events=evs)
+    assert [e.attrs["set_code"] for e in res["set_match"]] == ["gen.horns_pnr"]
+    assert C.primitives(sc) is _fam(sc)["action"] and C.primitives(sc, scr_contact_m=9.9) is _fam(sc)["action"]
+    lat = C.build_lattice(mvlib.build_scene(_horns_tracks("roll", 1)), events=evs, components=False)  # the auditor's call
+    assert {e.kind for e in lat} >= {"SCR.on", "ROLL"} and all("source" in e.attrs for e in lat)
+    monkeypatch.undo()
+    with pytest.raises(AssertionError):  # and the check is live: proxy mode does call them
+        for fn in ("_transfer_events", "_screen_events"):
+            monkeypatch.setattr(C, fn, boom)
+        C.detect_all(mvlib.build_scene(_horns_tracks("roll", 1)))
+
+
+def test_audit_md02_ball_actions_pass_and_screens_handoff_make_the_get():
+    """MD-02 end to end, ball_actions (and the hand-off of screens): library scene 'get' (a passes to b and takes the
+    ball back by hand-off). PASS is the ball_actions pass, DHO the screens dho, and the set component 'get' is built
+    from those two tokens."""
+    sc, evs, res, _ = lib_run("get")
+    fam = _fam(sc)
+    pas = [e for e in fam["action"] if e.kind == "PASS"]
+    dho = [e for e in fam["action"] if e.kind == "DHO"]
+    assert len(pas) == 1 and _src(pas[0]) == ("ball_actions", "pass") and pas[0].actors == {"passer": "a", "receiver": "b"}
+    assert len(dho) == 1 and _src(dho[0]) == ("screens", "dho") and dho[0].actors == {"giver": "b", "receiver": "a"}
+    src = next(e for e in evs["ball_actions"] if e.kind == "pass")
+    assert (pas[0].t0, pas[0].end, pas[0].conf) == (src.t0, src.end, src.conf) and pas[0].attrs["skip"] is False
+    get = [e for e in res["get_dho_chain"] if e.kind == "get"]
+    assert len(get) == 1 and get[0].actors["passer"] == "a" and get[0].actors["receiver"] == "b" and get[0].t0 == pas[0].t0
+    assert [e.attrs["name"] for e in res["compositional_name"]] == ["Free -> Get"]
+    # the drive token: library scene 'hammer' (a baseline drive); direction, side and t_rim are derived at the drive end
+    sc2, evs2, res2, _ = lib_run("hammer")
+    dr = [e for e in _fam(sc2)["action"] if e.kind == "DRIVE"]
+    d0 = next(e for e in evs2["ball_actions"] if e.kind == "drive")
+    assert len(dr) == 1 and dr[0].actors == {"handler": d0.actors["driver"]} and dr[0].attrs["t_rim"] == d0.end
+    assert dr[0].attrs["direction"] == "baseline" and "drive baseline" in res2["compositional_name"][0].attrs["name"]
+
+
+def test_audit_md02_cuts_family_cuts_are_the_cut_tokens():
+    """MD-02 end to end, cuts: library scene 'weave'. Every CUT token is one generic cut of the cuts family (one event
+    per cut), cls 'basket' exactly where the family also labelled it cut_basket / cut_dive; the name and the style
+    rate read them."""
+    sc, evs, res, _ = lib_run("weave")
+    fam = _fam(sc)
+    cuts = [e for e in fam["action"] if e.kind == "CUT"]
+    src = [e for e in evs["cuts"] if e.kind == "cut" and e.actors["cutter"] in sc.offense and e.conf >= 0.2]
+    assert len(cuts) == len(src) >= 3 and all(_src(c) == ("cuts", "cut") for c in cuts)
+    assert sorted((c.t0, c.actors["cutter"]) for c in cuts) == sorted((e.t0, e.actors["cutter"]) for e in src)
+    lab = {(e.t0, e.actors["cutter"]) for e in evs["cuts"] if e.kind in ("cut_basket", "cut_dive")}
+    assert lab and {(c.t0, c.actors["cutter"]) for c in cuts if c.attrs["cls"] == "basket"} == lab & {(c.t0, c.actors["cutter"]) for c in cuts}
+    assert "basket cut" in res["compositional_name"][0].attrs["name"]
+    w = res["set_window"][-1]
+    rate = res["style_measures"][-1].attrs["per_10s"]["cuts"]
+    assert rate == pytest.approx(len([c for c in cuts if w.start <= c.t0 <= w.end]) / ((w.end - w.start) * DT) * 10.0)
+    assert not any(k == ("cuts", "cut_basket") for k in fam["unmapped"]) and fam["helpers"][("cuts", "cut_basket")] >= 1
+
+
+def test_audit_md05_defense_events_decide_the_departure_cause_and_the_tags():
+    """MD-02 / MD-05 end to end, defense: a Horns ball screen where the screener holds (no roll, no pop: the read step
+    is missing, a departure). With a switch of the two defenders the cause is switch_induced, read from the defense
+    family's switch event; without it the cause is read. The def_context event of the screen carries the defense
+    family's coverage class, path and the switch flag. In proxy mode none of this exists (cause always 'read')."""
+    n = {"switch_hold": 0, "hold": 0}
+    for seed in (1, 2, 3, 4, 5):
+        sc, evs, res = horns_run("switch_hold", seed)
+        dep = res["departure"]
+        assert len(dep) == 1 and dep[0].attrs["template"] == "horns_pnr" and dep[0].attrs["step"] == "read"
+        sw = [e for e in evs["defense"] if e.kind == "switch"]
+        assert len(sw) == 1 and {sw[0].actors["a1"], sw[0].actors["a2"]} == {"h", "s"}
+        n["switch_hold"] += dep[0].attrs["cause"] == "switch_induced"
+        if dep[0].attrs["cause"] == "switch_induced":
+            assert dep[0].attrs["cause_event"]["t_f"] == sw[0].t0 and dep[0].attrs["cause_event"]["cls"] == "switch"
+        ctx = res["defensive_context"]
+        assert len(ctx) == 1 and ctx[0].attrs["switch"] is True and ctx[0].attrs["switch_t_f"] == sw[0].t0
+        assert ctx[0].actors["screener"] == "s" and ctx[0].actors["handler"] == "h"
+        assert any("switch" in c.attrs["name"].split(" -> ") for c in res["defensive_namespace"])
+        psc, pres = horns_proxy("switch_hold", seed)
+        assert [d.attrs["cause"] for d in pres["departure"]] == ["read"] and pres["defensive_context"] == []
+        assert pres["defensive_namespace"] == [] and all(w.attrs["lattice_source"] == "proxy" for w in pres["set_window"])
+        sc2, evs2, res2 = horns_run("hold", seed)
+        dep2 = res2["departure"]
+        assert len(dep2) == 1 and dep2[0].attrs["step"] == "read" and not [e for e in evs2["defense"] if e.kind == "switch"]
+        n["hold"] += dep2[0].attrs["cause"] == "read"
+        c2 = res2["defensive_context"][0]
+        assert c2.attrs["switch"] is False
+        cov = [e for e in evs2["defense"] if e.kind in ("at_level", "drop_high", "drop_standard", "drop_deep", "flat",
+                                                        "hard_hedge", "soft_show", "blitz", "ice")
+               and e.actors.get("screener") == "s"]
+        if cov:  # the defense family classified the coverage: its class, not the dictionary read
+            assert c2.attrs["coverage_source"] == "defense" and c2.attrs["coverage"] in {e.kind for e in cov}
+            assert c2.actors["xbig"] == "Ds" and c2.actors["xball"] == "Dh"
+        else:
+            assert c2.attrs["coverage_source"] in ("screens_dictionary", "none")
+    assert n == {"switch_hold": 5, "hold": 5}, n  # measured 10 / 10 and 9 / 10 on seeds 1-10 (seed 8: a deny on the screener)
+
+
+def test_audit_md02_transition_phase_reaches_the_early_window():
+    """MD-02 end to end, transition: the 'break' scene of the transition suite (change of possession, primary break,
+    then the ball in the frontcourt). The transition_early window of this engine carries the transition family's own
+    phase kinds that overlap it; half-court windows carry none."""
+    import test_transition as TT
+    a, b, d, s = TT.SCENARIOS["break"]
+    sc = TT.build(a, b, d, s)
+    evs = run_families(sc)
+    res = C.detect_all(sc, events=evs)
+    phases = {e.kind for e in evs["transition"] if e.kind in ("transition", "early_offense", "primary_break", "secondary_break")}
+    assert {"transition", "primary_break"} <= phases
+    toks = C.context_tokens(sc, "TRN.phase")
+    assert {t.attrs["cls"] for t in toks} == phases and all(_src(t)[0] == "transition" for t in toks)
+    early = [w for w in res["set_window"] if w.attrs["segment_kind"] == "transition_early"]
+    assert len(early) == 1 and set(early[0].attrs["transition_family"]) == {t.attrs["cls"] for t in toks
+                                                                           if t.start <= early[0].end and t.end >= early[0].start}
+    assert {"transition", "primary_break"} <= set(early[0].attrs["transition_family"])
+    assert all("transition_family" not in w.attrs for w in res["set_window"] if w.attrs["segment_kind"] == "halfcourt")
+    row = next(e for e in res["compositional_name"] if e.attrs["early_offense"]).attrs["row"]
+    assert row["lattice_source"] == "families" and any(c.startswith("TRN.phase:") for c in row["context_sequence"])
+    # proxy mode on the same scene: the attribute is None (no transition events were read)
+    sc2 = TT.build(a, b, d, s)
+    assert [w.attrs["transition_family"] for w in C.detect_all(sc2)["set_window"] if w.attrs["segment_kind"] == "transition_early"] == [None]
+
+
+def test_audit_md02_kinematics_events_are_stored_never_matched():
+    """MD-02 end to end, kinematics: change-of-pace / change-of-direction events of attackers become KIN.change
+    context tokens, are written to the storage row of their window (context_sequence), and never touch the matcher:
+    the action lattice and the named set are the same with and without the kinematics events. Defenders' events and
+    the load / band kinds are not mapped."""
+    sc, evs, res = horns_run("roll", 2)
+    fam = _fam(sc)
+    kin = [c for c in fam["context"] if c.kind == "KIN.change"]
+    want = [e for e in evs["kinematics"] if e.kind in ("burst", "cod", "hesitation", "stop_and_go")
+            and e.actors["player"] in sc.offense and e.conf >= 0.2]
+    assert len(kin) == len(want) >= 2 and {(c.attrs["cls"], c.actors["player"], c.t0) for c in kin} == \
+        {(e.kind, e.actors["player"], e.t0) for e in want}
+    assert any(d[0] == "kinematics" and d[3] == "not_an_attacker" for d in fam["dropped"])
+    assert fam["unmapped"][("kinematics", "stand")] >= 5 and not any(e.attrs["source"]["family"] == "kinematics" for e in fam["action"])
+    row = res["compositional_name"][-1].attrs["row"]
+    w = res["set_window"][-1]
+    in_w = [c for c in kin if w.start <= c.t0 <= w.end]
+    assert in_w and len([x for x in row["context_sequence"] if x.startswith("KIN.change:")]) == len(in_w)
+    assert not any(x.startswith("DEF.matchup") for x in row["context_sequence"])
+    sc2 = mvlib.build_scene(_horns_tracks("roll", 2))
+    res2 = C.detect_all(sc2, events={k: v for k, v in evs.items() if k != "kinematics"})
+    key = lambda e: (e.kind, tuple(sorted(e.actors.items())), e.t0, round(e.conf, 9))  # noqa: E731
+    assert [key(e) for e in _fam(sc2)["action"]] == [key(e) for e in fam["action"]]
+    assert [key(e) for e in res2["set_match"]] == [key(e) for e in res["set_match"]] and res["set_match"]
+    assert not [c for c in _fam(sc2)["context"] if c.kind == "KIN.change"]
+
+
+def test_audit_md10_slip_counter_fires_on_a_real_scene():
+    """MD-10: the slip counter of horns_pnr on a scene, not on a fabricated event. The screener plants and leaves for
+    the rim before the handler uses the screen: the bigs family emits slip, the map gives SLIP at the parent screen
+    moment, the read step takes it as the listed counter and the set is Horns PnR with counter_code slip, no
+    departure. In proxy mode nothing can emit SLIP, on any seed (stated in the YAML)."""
+    n = 0
+    for seed in range(1, 11):
+        sc, evs, res = horns_run("slip", seed)
+        psc, pres = horns_proxy("slip", seed)
+        assert not {e.kind for e in C.primitives(psc)} & {"SLIP", "SHORT_ROLL", "POP_MID", "GHOST", "FAKE_DHO", "SCR.other"}
+        assert not any(e.attrs["counter_codes"] for e in pres["set_match"])
+        slip = [e for e in _fam(sc)["action"] if e.kind == "SLIP"]
+        for t in slip:
+            src = next(e for e in evs["bigs"] if e.kind == "slip")
+            assert _src(t) == ("bigs", "slip") and t.t0 == src.attrs["screen_t0"] and t.attrs["source_t0"] == src.t0
+        sets = [e for e in res["set_match"] if e.attrs["set_code"] == "gen.horns_pnr" and e.attrs["counter_codes"] == ["slip"]]
+        if not sets:
+            continue
+        n += 1
+        assert sets[0].attrs["departure"] is None and res["departure"] == []
+        assert [pp.get("counter") for _, i, pp in sets[0].attrs["path"] if i is not None] == [None, "slip"]
+        name = res["compositional_name"][-1]
+        assert "Horns PnR (slip counter)" in name.attrs["name"] and name.attrs["row"]["counter_code"] == "slip"
+    assert n >= 6, n  # measured 7 of 10 (the others: bigs labels the release a roll, or its conf is below the set floor)
+    for txt in (C.ITEMS["substitution"]["rule"], C.ITEMS["departure"]["rule"]):
+        assert "families mode only" in txt
+    assert "exist only in families mode" in C.CONFIG.read_text()
+
+
+def test_audit_md02_alternative_readings_are_one_action():
+    """lattice_map.alternatives: the library scene 'slip' gives screens.slip_screen (SLIP) and bigs.ghost (GHOST) for
+    one run of the screener, 'fake_dho' gives screens.fake_dho and bigs.ghost for one approach. The two tokens share
+    attrs.alt and the matcher never puts both on one path. Two source kinds of one token are one token."""
+    for name, pair in (("slip", {"GHOST", "SLIP"}), ("fake_dho", {"GHOST", "FAKE_DHO"})):
+        sc, evs, res, _ = lib_run(name)
+        alt = [e for e in _fam(sc)["action"] if e.attrs.get("alt")]
+        assert {e.kind for e in alt} == pair and len({e.attrs["alt"] for e in alt}) == 1, name
+    sc, evs, res, _ = lib_run("slip")
+    lat = [e for e in _fam(sc)["action"]]
+    T = {"id": "t_alt", "name": "T", "namespace": "test.", "alignments": "any", "_groups": {},
+         "steps": [{"id": "a", "kind": "SCR.on", "roles": {"screener": "s1", "user": "hd"}, "window_s": [0.0, 3.0]},
+                   {"id": "b", "kind": "ROLL", "roles": {"screener": "s1"}, "window_s": [-1.0, 1.0]}]}
+    r = C.match_template(sc, T, lat)
+    assert len([i for _, i, _ in r["path"] if i is not None]) == 1  # GHOST for the screen or SLIP for the roll, not both
+    for e in lat:
+        e.attrs.pop("alt", None)
+    assert len([i for _, i, _ in C.match_template(sc, T, lat)["path"] if i is not None]) == 2  # the guard is what stops it
+    sc2, evs2, res2, _ = lib_run("ghost")  # screens.ghost_screen and bigs.ghost: the same token twice -> one token
+    gh = [e for e in _fam(sc2)["action"] if e.kind == "GHOST"]
+    assert len(gh) == 1 and _src(gh[0]) == ("screens", "ghost_screen")
+    assert any(d[:2] == ("bigs", "ghost") and d[3] == "same_action_as_an_earlier_row" for d in _fam(sc2)["dropped"])
+
+
+def _dev(kind, actors_, t, conf=0.8, end=None, **attrs):
+    """A fabricated event of the defense family (unit tests of the chain linker only)."""
+    e = mvlib.Event(kind, actors_, t, t, end if end is not None else t + 10, conf, dict(attrs))
+    e.family = "defense"
+    return e
+
+
+def test_audit_md05_chain_linker_rule():
+    """MD-05: the chain linker (defense.yaml item composition, DM-RULE-08) on fabricated defense events: link on a
+    shared player within link_within_s, one 'unknown' placeholder up to end_gap_s, a new chain after a larger gap, the
+    shared screen trigger, a shot ends a chain, conf = product, name = kind[class]. Matchup runs, locomotion
+    primitives, variants and abstentions are not members."""
+    still = lambda tm, x, y: {"team": tm, "wp": [(0.0, x, y)]}  # noqa: E731
+    spec = {"actors": {"h": still("O", 0, 8), "s": still("O", 1, 7), "o3": still("O", -5, 5), "o4": still("O", 6, 1),
+                       "Dh": still("D", 0, 7), "Ds": still("D", 1, 6), "D4": still("D", 5, 1.5)}, "ball": {"held": [(0.0, 12.0, "h")]}}
+    sc = mvlib.build_scene(sim.scenario(spec, 12.0, sigma_p=SIG, seed=1)[1])
+    f = mvlib.frames
+    p = C.PRM["defensive_namespace"]
+    assert (p["link_within_s"], p["end_gap_s"], p["min_members"]) == (1.5, 3.0, 2)
+    df = _grammar("defense")["composition"]["params"]
+    assert (df["link_within_s"]["value"], df["end_gap_s"]["value"], df["placeholder_max_s"]["value"]) == (1.5, 3.0, 1.5)
+    evs = [
+        _dev("matchup", {"defender": "Dh", "attacker": "h"}, 0, 0.9, end=350),
+        _dev("def_lateral", {"defender": "Dh"}, 5),
+        _dev("def_stop_ball", {"defender": "Dh", "handler": "h"}, 6),
+        _dev("abstain_q10:face_guard", {"defender": "Dh", "attacker": "h"}, 7, 0.0),
+        _dev("drop_high", {"xbig": "Ds", "xball": "Dh", "screener": "s", "handler": "h"}, 30, 0.9, screen_t0=30),
+        _dev("over", {"xbig": "Ds", "xball": "Dh", "screener": "s", "handler": "h"}, 30 + f(2.0), 0.8, screen_t0=30),  # same trigger
+        _dev("beaten", {"defender": "Dh", "handler": "h"}, 30 + f(2.0) + f(1.0), 0.5),                              # shared player, 1.0 s
+        _dev("closeout", {"defender": "D4", "attacker": "o4"}, 30 + f(3.2), 0.7),                                    # no shared player
+        _dev("recover", {"defender": "Dh", "attacker": "h"}, 30 + f(3.0) + f(2.5), 0.6),                             # 2.5 s: placeholder
+        _dev("rotate", {"defender": "Dh", "from": "h", "to": "o3"}, 30 + f(5.5) + f(3.5), 0.9),                       # 3.5 s: new chain
+        _dev("tag", {"tagger": "Dh", "roller": "s"}, 30 + f(9.0) + f(1.0), 0.9),
+    ]
+    C.use_families(sc, evs)
+    fam = _fam(sc)
+    assert {c.attrs["cls"] for c in fam["context"] if c.kind == "DEF.event"} == {"beaten", "closeout", "recover", "rotate", "tag"}
+    assert ("defense", "def_lateral") in fam["unmapped"] and ("defense", "def_stop_ball") in fam["unmapped"]
+    assert ("defense", "abstain_q10:face_guard") in fam["unmapped"]
+    ch = C.detect_defensive_namespace(sc)
+    assert [c.attrs["name"] for c in ch] == ["drop_coverage[drop_high] -> xball_path[over] -> beaten -> unknown -> recover",
+                                              "rotate -> tag"]
+    assert ch[0].conf == pytest.approx(0.9 * 0.8 * 0.5 * 0.6) and ch[0].attrs["placeholder"] and ch[0].attrs["end_reason"] == "gap"
+    assert ch[0].t0 == 30 and [m["kind"] for m in ch[0].attrs["action_sequence"]] == ["drop_high", "over", "beaten", "recover"]
+    assert ch[0].attrs["players"] == ["Dh", "Ds", "h", "s"] and ch[1].attrs["end_reason"] == "clip_end"
+    # a shot between two members closes the chain although the gap is short
+    shot = mvlib.Event("shot_release", {"shooter": "h"}, 30 + f(2.5), 30 + f(2.5), 30 + f(2.6), 0.9, {})
+    shot.family = "ball_actions"
+    C.use_families(sc, evs + [shot])
+    names = [c.attrs["name"] for c in C.detect_defensive_namespace(sc)]
+    assert names[0] == "drop_coverage[drop_high] -> xball_path[over]" and C.detect_defensive_namespace(sc)[0].attrs["end_reason"] == "shot"
+    assert C.detect_defensive_namespace(mvlib.build_scene(_horns_tracks("hold", 1))) == []  # proxy mode: nothing
+
+
+def test_audit_md05_chains_on_a_real_possession():
+    """MD-05 end to end: the defended Horns PnR. The defense family's own events of the ball screen (coverage class,
+    X-ball path, what follows) form one def_chain; every member is an event the defense family emitted."""
+    sc, evs, res = horns_run("roll", 3)
+    ch = res["defensive_namespace"]
+    assert ch and all(c.kind == "def_chain" and c.attrs["namespace"] == "def." for c in ch)
+    emitted = {(e.kind, e.t0) for e in evs["defense"]}
+    for c in ch:
+        assert c.attrs["n_members"] >= 2 and all((m["kind"], m["t0"]) in emitted for m in c.attrs["action_sequence"])
+        assert not {m["kind"] for m in c.attrs["action_sequence"]} & {"matchup", "set_def", "def_forward", "def_lateral", "def_backpedal"}
+    pnr = [c for c in ch if "xball_path[" in c.attrs["name"] or "drop_coverage[" in c.attrs["name"]]
+    assert pnr and {"s", "h"} <= set(pnr[0].attrs["players"])
+
+
+def test_audit_md02_possession_spans_slice_the_family_tokens():
+    """Families mode on a multi-possession clip: tokens are cut to each possession span and come back in clip frames
+    (unit test of the slicing; fabricated tokens)."""
+    fam = {"action": [mvlib.Event("DRIVE", {"handler": "o1"}, 120, 110, 150, 0.9, {"t_rim": 150, "source": {"family": "ball_actions", "kind": "drive"}}),
+                      mvlib.Event("CUT", {"cutter": "o2"}, 40, 40, 60, 0.9, {})],
+           "context": [mvlib.Event("DEF.matchup", {"defender": "x1", "attacker": "o1"}, 0, 0, 300, 1.0, {"cls": "matchup"}),
+                       mvlib.Event("COV.big", {"screener": "o2", "handler": "o1"}, 130, 125, 140, 0.9, {"cls": "drop_high", "screen_t0": 128})],
+           "unmapped": {}, "helpers": {}, "dropped": [], "n_source": 4}
+    cut = C._families_in(fam, 100, 200)
+    assert [(e.kind, e.t0, e.start, e.end, e.attrs["t_rim"]) for e in cut["action"]] == [("DRIVE", 20, 10, 50, 50)]
+    assert [(e.kind, e.t0, e.start, e.end) for e in cut["context"]] == [("DEF.matchup", 0, 0, 100), ("COV.big", 30, 25, 40)]
+    assert cut["context"][1].attrs["screen_t0"] == 28 and fam["action"][0].attrs["t_rim"] == 150  # the originals are untouched
+    assert C._matchup_from_tokens(cut["context"], 101) == {"x1": ["o1"] * 101}
+    e = C.shift_event(mvlib.Event("def_chain", {}, 5, 5, 9, 0.5, {"action_sequence": [{"kind": "tag", "t0": 5, "start": 5, "end": 9}],
+                                                                    "switch_t_f": 7}), 100)
+    assert e.attrs["action_sequence"][0] == {"kind": "tag", "t0": 105, "start": 105, "end": 109} and e.attrs["switch_t_f"] == 107
+
+
+def test_audit_md02_screens_library_through_all_seven_families():
+    """MD-02 at library scale: every scene of the screens scenario library (114 defended scenes) through the seven
+    families into this engine. No error; every action token is the mapped owner event (same actors, the map's t_ref,
+    the owner's conf); nothing of the seven families is silently lost (mapped, helper, counted unmapped or logged
+    dropped); accepted sets agree with proxy mode on almost every scene."""
+    import test_screens as TS
+    own = mvlib.load_ownership()["kinds"]
+    n = __import__("collections").Counter()
+    same_sets = 0
+    for name in sorted(TS.SCEN):
+        sc, evs, res, tracks = lib_run(name)
+        fam = _fam(sc)
+        flat = C.flatten_family_events(evs)
+        assert fam["n_source"] == len(flat)
+        assert len(fam["action"]) + len(fam["context"]) + sum(fam["unmapped"].values()) + sum(fam["helpers"].values()) \
+            + len(fam["dropped"]) == len(flat), name
+        for (f, k), c in fam["unmapped"].items():
+            assert own.get(k) == f or k.startswith("abstain_"), (name, f, k)  # an owner's kind without a row, never a stranger
+        for e in fam["action"]:
+            f, k = _src(e)
+            assert f in SEVEN and (f, k) in C._MAP_INDEX and set(e.actors.values()) <= set(sc.offense), (name, e.kind)
+            n[f"{f}.{k}->{e.kind}"] += 1
+        for w in res["set_window"]:
+            assert w.attrs["lattice_source"] == "families"
+        psc = mvlib.build_scene(tracks)
+        pres = C.detect_all(psc)
+        same_sets += sorted(e.attrs["set_code"] for e in res["set_match"]) == sorted(e.attrs["set_code"] for e in pres["set_match"])
+    assert set(k.split(".")[0] for k in n) == {"screens", "bigs", "ball_actions", "cuts"}
+    for k, lo in {"screens.screen->SCR.on": 40, "screens.screen->SCR.down": 15, "screens.screen->SCR.flare": 8,
+                  "screens.screen->SCR.back": 5, "screens.screen->SCR.cross": 3, "screens.dho->DHO": 5,
+                  "screens.fake_dho->FAKE_DHO": 3, "bigs.roll->ROLL": 25, "bigs.pop_arc->POP": 5, "bigs.slip->SLIP": 3,
+                  "bigs.short_roll->SHORT_ROLL": 2, "ball_actions.pass->PASS": 12, "ball_actions.drive->DRIVE": 40,
+                  "cuts.cut->CUT": 140}.items():
+        assert n[k] >= lo, (k, n[k])  # measured 48 / 19 / 10 / 6 / 4 / 6 / 4 / 30 / 6 / 4 / 2 / 14 / 47 / 162
+    assert same_sets >= 106, same_sets  # measured 110 of 114 (families adds Horns PnR on detroit and double_drag, drops Ram on two)

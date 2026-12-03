@@ -3,18 +3,21 @@
 # Tests: tests/movement/test_defense.py (synthetic scenarios, validation tier V0).
 family: DEFENSIVE MOVEMENT
 id: defense
-version: 0.3.3
+version: 0.3.4
 date: 2026-11-11
 ownership: config/movement_grammar/ownership.yaml (one owner per event kind and item id across the eight families)
 owner: Mac session
 status: proposal
 frame: >-
-  Attacked-rim frame of the offence (named_spots 0.3.2), metres, rim at (0, 0), y up the floor; the defence
+  Attacked-rim frame of the offence (config/named_spots.yaml), metres, rim at (0, 0), y up the floor; the defence
   defends that rim. 29.97 fps, DT = 1001/30000 s; elapsed durations are (n_frames - 1) * DT.
 depends_on:
   - "tools/specgen/movement/mvlib.py: CA-RTS smoothing (MP-04), validity-gated features (MP-07), K_CAL 1.8 (MP-09),
     hysteresis (MP-11), window_conf / edge_factor / gap_factor (MP-16), sigma_dist / closing_speed (MP-19)"
-  - "config/named_spots.yaml 0.3.2: every position (relative entries) is read, never redefined"
+  - "config/named_spots.yaml: every position (relative entries) is read through spotlib, never redefined. Checked
+    against named_spots 0.3.4 (audit MD-09): every entry id and every number this family parses from an expression
+    (deny, face_guard, box_out, post, protect_rim, stop_ball, the trap and corner entries) is there, and the suite
+    passes on it. No version is pinned here."
 summary: >-
   64 research items plus 8 items added from the check (minor excursion rung, guard-two, press pickup, zone slide,
   contest verticality, weak coverage, noise model, anchors). 43 items have XY detectors; the rest are rules,
@@ -704,22 +707,33 @@ items:
     actors: all
     t0: first event of the chain
     rule: >-
-      A chain is an ordered list of this family's events sharing one trigger, or linked within 1.5 s (45 frames) where
+      A chain is an ordered list of this family's events sharing one trigger, or linked within link_within_s where
       each next event's actors intersect the previous one's. Name = ' -> '.join(kind[class]) in t0 order; stored as
       set_instances.compositional_name and action_sequence = [{kind, actors, t0, start, end, conf, attrs}]. One
-      'unknown' placeholder of <= 1.5 s keeps a chain alive; a chain ends at a shot, turnover, foul, SET_DEF or a 3.0 s gap.
-      Chain conf = product of member confs (MP-16 sets).
-    params: {}
+      'unknown' placeholder of <= placeholder_max_s keeps a chain alive; a chain ends at a shot, turnover, foul,
+      SET_DEF or a gap of end_gap_s. Chain conf = product of member confs (MP-16 sets).
+      Who provides what, in which order (audit MD-05; ownership.yaml run_order): this family provides the events,
+      the matchup (item matchup), this rule, the chain items below and every number. It runs before the composition
+      engine and never reads it. The composition engine provides the linker: composition.yaml defensive_namespace
+      runs this rule on the events of this family (kind def_chain; its link_within_s and end_gap_s are locked to the
+      params here by same_as). Members: every kind of this family except matchup runs, the three locomotion
+      primitives, set_def (it ends a chain) and the def_* variants. A foul needs PBP and does not end a chain there.
+    params:
+      link_within_s: {value: 1.5, unit: s, note: "was prose '1.5 s (45 frames)' until 0.3.3 (audit MD-05); read by composition.defensive_namespace"}
+      placeholder_max_s: {value: 1.5, unit: s, note: "was prose; with link_within_s it gives the bridged gap end_gap_s"}
+      end_gap_s: {value: 3.0, unit: s, note: "was prose; read by composition.defensive_namespace"}
     min_duration_s: null
     outputs: [compositional_name, action_sequence]
     confidence: proposal
     noise: a missed middle event splits a chain unless the placeholder bridges it
-    conflicts_resolved: []
+    conflicts_resolved:
+      - "Audit MD-05: fourteen items of this file waited on 'the composition engine' while composition.defensive_namespace waited on 'the defense family's events and the matchup model'. Broken by the order above; the linker exists (composition 0.8.4), the slot classifiers are planned."
     sources:
       - {url: "repo:schema/tables/set_instances.yaml (compositional_name, action_sequence)", supports: "name plus full sequence storage (R-ST-06)"}
     status: proposal
     detectability: rule
     detector: null
+    implemented_by: "composition.py detect_defensive_namespace (the linker; reads this family's events through composition.yaml lattice_map)"
 
   # ------------------------------------------------------------------------------------------------ primitives
   - id: def_locomotion
@@ -1151,8 +1165,11 @@ items:
       away); stay while perp <= 0.6 + h, tau within [0.05 - tau_hyst, 0.35 + tau_hyst] and dist <= 2.0 + h; frames
       inside an emitted FACE_GUARD event of the defender are excluded (face_guard owns them; a pass through the
       face-guard region that is no face-guard hold does not block the deny, loop 1 DEF-T04); loop 4 (L4-PERIMETER): no
-      frame with the ball beyond half court or with the man in the named_spots post area (r <= 4.5 m; post_position owns
-      it), neither for entry nor stay; held >= min_s with exit
+      frame with the ball beyond half court or with the man inside the r gate of the named_spots post_* entries
+      (r <= 4.5 m; post_position owns that area), neither for entry nor stay. Declared gap (audit MD-07): the post_*
+      entries reach 1.2 m from the man and deny_on_the_line reaches 2.0 m, so a defender on the line 1.2-2.0 m from
+      a man inside that r gate gets no label from this family, neither deny nor a post hold, although the dictionary
+      predicate deny_on_the_line holds there (open_questions). Held >= min_s with exit
       gaps <= dwell_frames; t0 back-dated over the frames where the 5-frame-mean features to the hold's attacker already
       meet the entry predicate (loop 1 DEF-T18), then further while they meet the relaxed stay predicate (+h,
       +tau_hyst) and D is still closing on the man (5-frame-mean distance non-increasing), at most backdate_max_s
@@ -1168,7 +1185,8 @@ items:
     noise: perp 0.6 m vs sigma_rel ~0.25-0.42 m; soft only. Tau unstable when man and ball < 3 m apart.
     conflicts_resolved:
       - "named_spots bands are priority-resolved, not contiguous (check fix): a defender with perp <= 0.6 and tau in
-        (0.35, 0.75] has no one-away label ('deep on line' hole) - raised for named_spots 0.3.3; F7.1/pack-line use 0.8 m."
+        (0.35, 0.75] has no one-away label ('deep on line' hole). named_spots 0.3.4 has no such label either; the
+        question is kept in open_questions of this file (audit MD-09). F7.1/pack-line use 0.8 m."
     sources:
       - {url: "repo:config/named_spots.yaml deny_on_the_line, gap_one_pass, izzo_help_spot", supports: "position gates"}
       - {url: "repo:docs/taxonomy/defense_full.md F2, M-3", supports: "deny index, dead-ball deny"}
@@ -1536,10 +1554,13 @@ items:
     actors: 2-3 defenders
     t0: first flip of the permutation
     rule: >-
-      Built from rotate / switch / beaten events: TRIPLE = 3-cycle of flips within 3.0 s; PEEL = beaten then the helper
-      takes H within 0.8 s and the beaten D takes the helper's man within 1.5 s; SCRAM = switch during a pass flight with
+      Built from rotate / switch / beaten events: TRIPLE = 3-cycle of flips within triple_within_s; PEEL = beaten then the helper
+      takes H within peel_take_within_s and the beaten D takes the helper's man within peel_swap_within_s; SCRAM = switch during a pass flight with
       a size mismatch reduced (roster heights); CROSS_MATCH / SWITCH_BACK need the season's modal home matchups.
-    params: {}
+    params:
+      triple_within_s: {value: 3.0, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
+      peel_take_within_s: {value: 0.8, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
+      peel_swap_within_s: {value: 1.5, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
     min_duration_s: 1.0
     outputs: [type, participants, permutation]
     confidence: product of member events
@@ -1549,7 +1570,8 @@ items:
       - {url: "repo:docs/taxonomy/defense_full.md F3.4, F7.4, BS-14, BS-15, OB-1, F12", supports: "rules"}
     status: proposal
     detectability: composition
-    needs_data: ["composition engine over rotate / switch / beaten", "roster heights (scram)", "home matchups across possessions (cross-match, switch-back)"]
+    needs_data: ["a classifier over composition.defensive_namespace chains of rotate / switch / beaten (planned)", "roster heights (scram)", "home matchups across possessions (cross-match, switch-back)"]
+    provided_by: "composition.defensive_namespace (the chain linker, implemented in composition 0.8.4); this item's classifier over the chain is planned, not implemented: it needs a slot grammar over def_chain and labelled possessions"
     detector: detect_multi_switch
 
   - id: x_out
@@ -1613,8 +1635,13 @@ items:
     aliases: [help the helper, full rotation, no rotation, strong-side corner rule]
     actors: team
     t0: first rung >= 3 help excursion
-    rule: "Count ROTATE events within 3.0 s: >= 2 sequential (each persisting >= 2.0 s) = help_the_helper; 0 with the helper back <= 2.0 s = rotate_and_recover; strong-corner jab <= 0.5 m."
-    params: {}
+    rule: "Count ROTATE events within window_s: >= min_rotations sequential (each persisting >= persist_s) = help_the_helper; 0 with the helper back <= recover_within_s = rotate_and_recover; strong-corner jab <= corner_jab_m."
+    params:
+      window_s: {value: 3.0, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
+      min_rotations: {value: 2, unit: events, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
+      persist_s: {value: 2.0, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
+      recover_within_s: {value: 2.0, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
+      corner_jab_m: {value: 0.5, unit: m, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
     min_duration_s: null
     outputs: [policy, n_rotations, corner_rule]
     confidence: product of member events
@@ -1625,7 +1652,8 @@ items:
       - {url: "https://cleaningtheglass.com/how-do-nba-defensive-rotations-work/", supports: "low man first, no help from the strong-side corner, help the helper"}
     status: proposal
     detectability: composition
-    needs_data: ["composition engine over help_ladder / rotate events"]
+    needs_data: ["a classifier over composition.defensive_namespace chains of help_ladder / rotate events (planned)"]
+    provided_by: "composition.defensive_namespace (the chain linker, implemented in composition 0.8.4); this item's classifier over the chain is planned, not implemented: it needs a slot grammar over def_chain and labelled possessions"
     detector: detect_rotation_policy
 
   - id: low_man_rotation
@@ -1637,8 +1665,10 @@ items:
     t0: paint touch / roll
     rule: >-
       MEET_ROLLER is the tag detector's meet_roller flag (L = named_spots low_man aggregate); BOTTOM_OUT_TOP_DOWN = L
-      help event + T rotate (r falls >= 1.5 m by t + 1.2 s, physics-adjusted) within one chain.
-    params: {}
+      help event + T rotate (r falls >= top_drop_m by t + top_drop_within_s, physics-adjusted) within one chain.
+    params:
+      top_drop_m: {value: 1.5, unit: m, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
+      top_drop_within_s: {value: 1.2, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
     min_duration_s: 0.5
     outputs: [L id, T drop]
     confidence: product of member events
@@ -1649,7 +1679,8 @@ items:
       - {url: "https://cleaningtheglass.com/how-do-nba-defensive-rotations-work/", supports: "low man first to help"}
     status: proposal
     detectability: composition
-    needs_data: ["composition engine over tag / help_ladder / rotate"]
+    needs_data: ["a classifier over composition.defensive_namespace chains of tag / help_ladder / rotate (planned)"]
+    provided_by: "composition.defensive_namespace (the chain linker, implemented in composition 0.8.4); this item's classifier over the chain is planned, not implemented: it needs a slot grammar over def_chain and labelled possessions"
     detector: detect_low_man_rotation
 
   - id: tag
@@ -1661,11 +1692,11 @@ items:
     t0: first contact frame (P(dist <= contact_max) >= contact_p)
     rule: >-
       Contact in [t0_scr + contact_from_s, t0_scr + contact_to_s] (contact_to_s_q10 in the q = 10 tier, loop 2) with roller r <= roller_r_max; leaves (dist >
-      leave_dist) within leave_s (staying = rotation). Origin: corner (D's man at m <= 12 deg), gap (named_spots
+      leave_dist) within leave_s (staying = rotation). Origin: corner (D's man carries the named_spots label
+      corner_three or short_corner at t0; audit MD-06: the label, not an angle), gap (named_spots
       gap_occupancy), low_man (named_spots low_man aggregate: min r over away-side candidates), tag_ready_spot.
     params:
       origin_back_s: {value: 0.5, unit: s, note: "tagger's matchup read this long before t0 (was a literal, DEF-T20)"}
-      corner_angle_max_deg: {value: 12, unit: deg, note: "origin corner (was a literal, DEF-T20)"}
       contact_from_s: {value: 0.5, unit: s}
       contact_to_s: {value: 1.8, unit: s}
       contact_to_s_q10: {value: 2.0, unit: s, note: "q = 10 tier (loop 2, tag regression at sigma 0.5): the smoothed P(d <= contact_max) first reaches contact_p at frames 95-103 for a true first contact at frame 87 (1.6 s after the screen), past the 1.8 s window end; weak_low_man_tags_roller at sigma 0.5 9 -> 14 of 20, both negatives unchanged; at sigma 0.3 the same change does nothing (18 -> 18), so q30 keeps 1.8 s"}
@@ -1681,7 +1712,7 @@ items:
     conflicts_resolved: ["F7.2 and named_spots tag_ready_spot agree (1.0 m, 0.5-1.8 s, r <= 4.5, leave within 1.5 s)."]
     sources:
       - {url: "repo:docs/taxonomy/defense_full.md F7.2", supports: "tag rule"}
-      - {url: "repo:config/named_spots.yaml tag_ready_spot, gap_occupancy", supports: "same rule; origin spots"}
+      - {url: "repo:config/named_spots.yaml tag_ready_spot, gap_occupancy, corner_three, short_corner", supports: "same rule; origin spots"}
     status: canonical
     detectability: xy
     detector: detect_tag
@@ -1851,16 +1882,18 @@ items:
       both 5-frame-mean distances are inside the middle of the hysteresis band (enter_dist + exit_h / 2, pair_dist +
       exit_h / 2), H holds and the trappers are still closing, at most backdate_max_s (loop 2, DEF-T18). Existence (p_emit) uses the middle of
       the hysteresis band (enter_dist + exit_h / 2); conf uses the entry threshold enter_dist (loop 1 DEF-T02c,
-      DEF-T12b). Location: press (y > HALF_Y), corner (m <= corner_angle_max_deg and y <= BREAK_Y), sideline (|x| >=
-      sideline_abs_x_min, y > BREAK_Y), baseline (y <= baseline_y_max), post_area (r <= post_r_max), middle.
+      DEF-T12b). Location (audit MD-06: the handler's position at the entry, first match; named_spots trap entries are
+      read, never redefined): press_trap (y > HALF_Y), corner_trap (inside named_spots baseline_corner_trap),
+      sideline_trap (inside named_spots frontcourt_halfcourt_corner_trap or trap_coffin_corner, or |x| >=
+      sideline_abs_x_min with y > BREAK_Y: the dictionary has no entry for that strip), baseline_trap (y <=
+      baseline_y_max), post_area (r inside the r gate of the named_spots post_* entries), middle. attrs.location_spots
+      lists the named_spots trap labels that hold at that position.
     params:
       trap_commit_s: {value: 1.0, unit: s, note: "loop 1 DEF-T01: a stay shorter than this that one defender abandons while H keeps the ball is no trap"}
       trap_release_s: {value: 0.5, unit: s, note: "loop 1 DEF-T01: release window after the stay"}
       trap_release_dist: {value: 1.0, unit: m, note: "loop 1 DEF-T01: retreat from H within trap_release_s that marks a dig / show"}
-      corner_angle_max_deg: {value: 12, unit: deg, note: "location: corner when the handler is within this angle of the baseline (was a literal, DEF-T20)"}
-      sideline_abs_x_min: {value: 5.5, unit: m, note: "location: sideline (was a literal, DEF-T20)"}
-      baseline_y_max: {value: 1.0, unit: m, note: "location: baseline (was a literal, DEF-T20)"}
-      post_r_max: {value: 4.5, unit: m, note: "location: post area (was a literal, DEF-T20)"}
+      sideline_abs_x_min: {value: 5.5, unit: m, note: "location: frontcourt sideline strip above the break, where named_spots has no trap entry between the break and y 7.0 m (was a literal, DEF-T20; kept, audit MD-06)"}
+      baseline_y_max: {value: 1.0, unit: m, note: "location: baseline strip outside the corner trap area, where named_spots has no entry (was a literal, DEF-T20; kept, audit MD-06)"}
       enter_dist: {value: 1.5, unit: m}
       pair_dist: {value: 2.5, unit: m}
       exit_h: {value: 0.3, unit: m}
@@ -1868,7 +1901,7 @@ items:
       handler_v_max: {value: 2.0, unit: m/s, note: "loop 4 L4-TRAP-MOVING: median smoothed handler speed over the stay <= the walk edge (kinematics walk < 2.0 m/s, walk-run transition)"}
       shot_after_s: {value: 1.5, unit: s, note: "loop 4 L4-TRAP-SHOT: no trap when H's own shot reaches a rim (ball XY within globals.rim_ball_r, no other attacker holding in between) within this long after the stay end; a 3-6 m release at 7-10 m/s reaches the rim in < 1 s plus a gather step"}
     min_duration_s: 0.6
-    outputs: [location, handler_dr_m, duration_s]
+    outputs: [location, location_spots, handler_dr_m, duration_s]
     confidence: "window mean of P(d1 <= enter_dist) x P(d2 <= enter_dist) (entry threshold, loop 1); p_emit at enter_dist + exit_h / 2; interp_short carry x 0.8"
     noise: three bodies within 1.5 m cause merges; carry one trapper up to the MP-05 short gap
     conflicts_resolved: ["named_spots pnr_big_blitz uses 1.5 m to the handler: consistent."]
@@ -1886,8 +1919,11 @@ items:
     aliases: [next, run and jump]
     actors: d3, X-ball, X-big
     t0: screen t0 or drive
-    rule: d3 (neither X-ball nor X-big) becomes H's top-1 within 1.0 s with chord >= 2.0 m and X-ball rotates away within 1.5 s.
-    params: {}
+    rule: d3 (neither X-ball nor X-big) becomes H's top-1 within take_within_s with chord >= chord_min_m and X-ball rotates away within xball_leave_within_s.
+    params:
+      take_within_s: {value: 1.0, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
+      chord_min_m: {value: 2.0, unit: m, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
+      xball_leave_within_s: {value: 1.5, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
     min_duration_s: 1.0
     outputs: [jumper, arrival_s]
     confidence: product of member events
@@ -1897,7 +1933,8 @@ items:
       - {url: "repo:docs/taxonomy/defense_full.md F3.3 Next, F5", supports: "1 s / 0.8 s"}
     status: proposal
     detectability: composition
-    needs_data: ["composition engine over rotate events + screen anchors"]
+    needs_data: ["a classifier over composition.defensive_namespace chains of rotate events + screen anchors (planned)"]
+    provided_by: "composition.defensive_namespace (the chain linker, implemented in composition 0.8.4); this item's classifier over the chain is planned, not implemented: it needs a slot grammar over def_chain and labelled possessions"
     detector: detect_next_run_and_jump
 
   - id: offball_screen_coverage
@@ -1974,7 +2011,9 @@ items:
       (defender's top-1 man, holder and ball as context); hold >= min_s with dwell_frames gaps; abstain when the mean
       distance < abstain_dist (the angle is noise). Flips (front <-> behind routes) are compositions of consecutive holds.
       Loop 4 (L4-POST): only with the ball in the frontcourt, and the post's median smoothed speed over the hold <=
-      post_v_max (posting, not cutting). The post area (r <= 4.5 m) belongs to these labels: deny and face_guard exclude it.
+      post_v_max (posting, not cutting). With the man inside the r gate of the post_* entries (r <= 4.5 m) the area
+      belongs to these labels: deny and face_guard exclude every such frame. The entries reach 1.2 m from the man; a
+      defender on the line 1.2-2.0 m away has no label (declared gap, audit MD-07; see deny).
     params:
       front_max_deg: {value: 45, unit: deg, note: "angle at the post between post->defender and post->ball: front band (was a literal, DEF-T20)"}
       behind_min_deg: {value: 135, unit: deg, note: "behind band (was a literal, DEF-T20)"}
@@ -2260,9 +2299,10 @@ items:
     name: Ball-screen coverage chain
     aliases: [PnR coverage sequence]
     actors: X-ball, X-big, low man, tagger, helpers
-    t0: screen t0 - 1.0 s
+    t0: screen t0 - pre_s
     rule: "[pre: ice | pre_switch | top_lock] -> [xball_path] -> [drop_coverage | show | blitz | switch(timing, intensity)] -> [tag(origin) | none] -> [recover / closeout] -> [drive-help chain]. Coarse class {contain/drop, show/hedge, two-on-ball, switch} from the X-big slot."
-    params: {}
+    params:
+      pre_s: {value: 1.0, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
     min_duration_s: null
     outputs: [compositional_name, action_sequence, coarse_class]
     confidence: product of member confs
@@ -2272,7 +2312,8 @@ items:
       - {url: "repo:docs/requirements_review/proposals_consolidated.yaml R-DF-06, R-DF-16", supports: "two-level coverage"}
     status: proposal
     detectability: composition
-    needs_data: ["composition engine (COMPOSITION family)"]
+    needs_data: ["a slot classifier over composition.defensive_namespace chains (planned)"]
+    provided_by: "composition.defensive_namespace (the chain linker, implemented in composition 0.8.4); this item's classifier over the chain is planned, not implemented: it needs a slot grammar over def_chain and labelled possessions"
     detector: detect_ball_screen_chain
 
   - id: drive_help_chain
@@ -2293,7 +2334,8 @@ items:
       - {url: "https://cleaningtheglass.com/how-do-nba-defensive-rotations-work/", supports: "sequence logic"}
     status: proposal
     detectability: composition
-    needs_data: ["composition engine (COMPOSITION family)"]
+    needs_data: ["a slot classifier over composition.defensive_namespace chains (planned)"]
+    provided_by: "composition.defensive_namespace (the chain linker, implemented in composition 0.8.4); this item's classifier over the chain is planned, not implemented: it needs a slot grammar over def_chain and labelled possessions"
     detector: detect_drive_help_chain
 
   - id: pass_reaction_chain
@@ -2303,8 +2345,10 @@ items:
     aliases: [move on the pass, shell rotation]
     actors: all off-ball defenders
     t0: pass release
-    rule: Per pass, jump_to_ball latency and named_spots relative-entry transitions within 1.0 s; ball-line check (named_spots ball_line_depth) by t_catch + 1.0 s; closeout on the receiver.
-    params: {}
+    rule: Per pass, jump_to_ball latency and named_spots relative-entry transitions within transition_within_s; ball-line check (named_spots ball_line_depth) by t_catch + ball_line_by_s; closeout on the receiver.
+    params:
+      transition_within_s: {value: 1.0, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
+      ball_line_by_s: {value: 1.0, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
     min_duration_s: null
     outputs: [shell score, latencies]
     confidence: product of member confs
@@ -2314,7 +2358,8 @@ items:
       - {url: "repo:config/named_spots.yaml ball_line_depth", supports: "ball-line depth"}
     status: proposal
     detectability: composition
-    needs_data: ["composition engine (COMPOSITION family)"]
+    needs_data: ["a slot classifier over composition.defensive_namespace chains (planned)"]
+    provided_by: "composition.defensive_namespace (the chain linker, implemented in composition 0.8.4); this item's classifier over the chain is planned, not implemented: it needs a slot grammar over def_chain and labelled possessions"
     detector: detect_pass_reaction_chain
 
   - id: offball_screen_chain
@@ -2323,9 +2368,10 @@ items:
     name: Off-ball screen coverage chain
     aliases: []
     actors: d_cut, d_scr, helpers
-    t0: screen t0 - 1.0 s
+    t0: screen t0 - pre_s
     rule: "[top_lock | point switch] -> [trail | under | switch] -> [screener-defender technique] -> [closeout | next | tag]."
-    params: {}
+    params:
+      pre_s: {value: 1.0, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
     min_duration_s: null
     outputs: [name, sequence]
     confidence: product of member confs
@@ -2335,7 +2381,8 @@ items:
       - {url: "repo:docs/taxonomy/defense_full.md F5, A4", supports: "components"}
     status: proposal
     detectability: composition
-    needs_data: ["composition engine (COMPOSITION family)"]
+    needs_data: ["a slot classifier over composition.defensive_namespace chains (planned)"]
+    provided_by: "composition.defensive_namespace (the chain linker, implemented in composition 0.8.4); this item's classifier over the chain is planned, not implemented: it needs a slot grammar over def_chain and labelled possessions"
     detector: detect_offball_screen_chain
 
   - id: post_defense_chain
@@ -2356,7 +2403,8 @@ items:
       - {url: "repo:docs/taxonomy/defense_full.md F6", supports: "components"}
     status: proposal
     detectability: composition
-    needs_data: ["composition engine (COMPOSITION family)"]
+    needs_data: ["a slot classifier over composition.defensive_namespace chains (planned)"]
+    provided_by: "composition.defensive_namespace (the chain linker, implemented in composition 0.8.4); this item's classifier over the chain is planned, not implemented: it needs a slot grammar over def_chain and labelled possessions"
     detector: detect_post_defense_chain
 
   - id: shot_rebound_chain
@@ -2377,7 +2425,8 @@ items:
       - {url: "repo:docs/taxonomy/defense_full.md F13", supports: "components"}
     status: proposal
     detectability: composition
-    needs_data: ["composition engine (COMPOSITION family)", "rebound anchors (BALL ACTIONS family)"]
+    needs_data: ["a slot classifier over composition.defensive_namespace chains (planned)", "rebound anchors (BALL ACTIONS family)"]
+    provided_by: "composition.defensive_namespace (the chain linker, implemented in composition 0.8.4); this item's classifier over the chain is planned, not implemented: it needs a slot grammar over def_chain and labelled possessions"
     detector: detect_shot_rebound_chain
 
   - id: transition_defense_chain
@@ -2398,7 +2447,8 @@ items:
       - {url: "repo:docs/research/transition_full.md 2.3", supports: "components"}
     status: proposal
     detectability: composition
-    needs_data: ["composition engine (COMPOSITION family)"]
+    needs_data: ["a slot classifier over composition.defensive_namespace chains (planned)"]
+    provided_by: "composition.defensive_namespace (the chain linker, implemented in composition 0.8.4); this item's classifier over the chain is planned, not implemented: it needs a slot grammar over def_chain and labelled possessions"
     detector: detect_transition_defense_chain
 
   - id: trap_chain
@@ -2408,8 +2458,10 @@ items:
     aliases: [trap and rotate]
     actors: trappers, interceptors
     t0: trap start
-    rule: "[trap(location)] -> [rotate events within 1.5 s] -> [escape pass within 2.0 s] -> [closeouts]."
-    params: {}
+    rule: "[trap(location)] -> [rotate events within rotate_within_s] -> [escape pass within escape_pass_within_s] -> [closeouts]."
+    params:
+      rotate_within_s: {value: 1.5, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
+      escape_pass_within_s: {value: 2.0, unit: s, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
     min_duration_s: null
     outputs: [name, sequence]
     confidence: product of member confs
@@ -2419,7 +2471,8 @@ items:
       - {url: "repo:docs/taxonomy/defense_full.md 0.4, A0 SPLIT/JAILBREAK", supports: "components"}
     status: proposal
     detectability: composition
-    needs_data: ["composition engine (COMPOSITION family)"]
+    needs_data: ["a slot classifier over composition.defensive_namespace chains (planned)"]
+    provided_by: "composition.defensive_namespace (the chain linker, implemented in composition 0.8.4); this item's classifier over the chain is planned, not implemented: it needs a slot grammar over def_chain and labelled possessions"
     detector: detect_trap_chain
 
   - id: matchup_change_log
@@ -2440,7 +2493,8 @@ items:
       - {url: "https://arxiv.org/pdf/1405.0231", supports: "HMM matchup inference"}
     status: proposal
     detectability: composition
-    needs_data: ["composition engine", "roster heights"]
+    needs_data: ["a classifier over composition.defensive_namespace chains (planned)", "roster heights"]
+    provided_by: "composition.defensive_namespace (the chain linker, implemented in composition 0.8.4); this item's classifier over the chain is planned, not implemented: it needs a slot grammar over def_chain and labelled possessions"
     detector: detect_matchup_change_log
 
   - id: scheme_fingerprint
@@ -2450,8 +2504,11 @@ items:
     aliases: [defensive identity]
     actors: team over games
     t0: n/a
-    rule: Per game distributions of help-line offsets, closeout profile shares, X-big depth histogram, hedge recovery, rotation policy shares, box-out shares, safety count; aggression index A = -depth + 1.5 [TRAP] + 0.5 [hedge lateral > 0.8 m].
-    params: {}
+    rule: Per game distributions of help-line offsets, closeout profile shares, X-big depth histogram, hedge recovery, rotation policy shares, box-out shares, safety count; aggression index A = -depth + w_trap [TRAP] + w_hedge [hedge lateral > hedge_lateral_m].
+    params:
+      w_trap: {value: 1.5, unit: "1", note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
+      w_hedge: {value: 0.5, unit: "1", note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
+      hedge_lateral_m: {value: 0.8, unit: m, note: "was prose until 0.3.3 (audit MD-05); not read by any code yet"}
     min_duration_s: null
     outputs: [fingerprint vector per game]
     confidence: aggregate with CIs
@@ -2461,11 +2518,12 @@ items:
       - {url: "repo:docs/taxonomy/defense_full.md F3.7, F18.4, M-1", supports: "index and MSU usage"}
     status: proposal
     detectability: composition
-    needs_data: ["aggregation over games"]
+    needs_data: ["aggregation over games", "the chains of composition.defensive_namespace per possession (planned classifier)"]
+    provided_by: "composition.defensive_namespace (the chain linker, implemented in composition 0.8.4); this item's classifier over the chain is planned, not implemented: it needs a slot grammar over def_chain and labelled possessions"
     detector: detect_scheme_fingerprint
 
 open_questions:
-  - "named_spots: add a 'deep_on_line' label for the tau hole (perp <= 0.6, tau 0.35-0.75)? (The first half of this question, re-band pnr_big_* to R-DF-16 or keep separate per-frame bands, is closed: owner decision 11 Nov, keeper P4: separate layers with distinct names; see ball_screen_coverage_rule conflicts_resolved and changes_audit_nov11.)"
+  - "For the owner and the named-spots file (audit MD-09): add a 'deep_on_line' label for the tau hole (perp <= 0.6, tau 0.35-0.75)? named_spots 0.3.4 has no such label and its page does not list the question (sections 11-13); this file cannot edit that file. Recommendation: add the label at the next named-spots version as a relative entry between deny_on_the_line and the gap entries; until then a defender there has no one-away label and no event. (The first half of this question, re-band pnr_big_* to R-DF-16 or keep separate per-frame bands, is closed: owner decision 11 Nov, keeper P4: separate layers with distinct names; see ball_screen_coverage_rule conflicts_resolved and changes_audit_nov11.)"
   - "Measure a_first_step and t_react on MSU film / LPS; both currently set every physics-adjusted window."
   - "Measure sigma_p and AR(1) rho of our tracker (noise_model) and refit k_floor, K_CAL, the *_q10 tier values and the sub-noise abstain policy."
   - "Refit the matchup HMM (weights, sigma_fit, rho) by EM on MSU half-court data; decide the transition emission."
@@ -2473,6 +2531,11 @@ open_questions:
   - "Second Spectrum / Synergy coverage definitions are not public; benchmarking needs licensed access."
   - "Audit batch of 11 Nov (owner question, also in ownership.yaml): def_protect_rim, def_stop_ball and def_transition_matched only run on a supplied change-of-possession anchor and repeat what the transition family owns. Recommendation: drop the three detectors at freeze exit, when transition_defense_chain reads the transition family's events through the event lattice (audit MD-02); kept until then so the chain can be exercised on supplied anchors."
   - "Audit batch of 11 Nov: screens.ball_screen_coverage still carries its own route / ice / switch proxies next to xball_path / ice / switch of this file. Ownership is settled (this family owns the event classes); merging the two rule sets into one reader needs the event lattice (audit MD-02). Hard vs soft switch stays excluded for now, still tracked (OD-6, MSU staff)."
+  - "Audit MD-05 (planned, tracked): the classifiers of the fourteen items with detectability composition (ten chain items, multi_switch, rotation_policy, low_man_rotation, next_run_and_jump) are not implemented. The linker that builds the chains exists (composition.yaml defensive_namespace, kind def_chain). Each classifier needs a slot grammar over def_chain and labelled possessions; their numbers are params here and no code reads them yet."
+  - "Audit MD-06 (for the named-spots file): the dictionary has trap entries for the baseline corner, the half-court corners and the backcourt, but none for the frontcourt sideline between the break (y 1.41 m) and y 7.0 m, nor for the baseline outside the corner. trap.sideline_abs_x_min 5.5 m and trap.baseline_y_max 1.0 m fill those two gaps here. Recommendation: add a frontcourt sideline trap entry and a baseline trap entry at the next named-spots version, then drop the two params."
+  - "For the owner (audit MD-07): a defender on the line to the ball 1.2-2.0 m from a man inside the post r gate (r <= 4.5 m) has no label: the named_spots post_* entries stop at 1.2 m, deny_on_the_line reaches 2.0 m, and deny excludes the whole post area since loop 4 (L4-PERIMETER, measured: deny 98.7 -> 18.5 per 48). Letting deny keep the frames beyond 1.2 m was tried in this batch and measured on 3 SportVU games (194 chunks, 6855 s, clean, sigma told 0.15): deny 50 -> 117 events, 21.0 -> 49.2 per 48, every other defense kind unchanged. That more than doubles the label on one rule change with no film behind it, and most of the new holds are a big near the rim with his defender sagging toward the ball, which loop 4 took out on purpose. It was not kept. Recommendation: keep the gap declared until labelled post defence exists; then either give named_spots a post entry for a cushion front (1.2-2.0 m) or let deny keep those frames only for a man above the mid-post. Also seen: a true 1.5 m hold gives a noise-driven post_front on 2 of 5 synthetic seeds (the post entries test the smoothed distance with a hard gate)."
+  - "Found by audit batch C, not changed (outside its findings): closeout_fly_by is emitted once per derived pass anchor, so two pass anchors to the same receiver inside one window give two identical events (seen on the screens scenario library: high_pnr_pop, fake_dho, weave). The chain linker of composition counts an identical event once. Recommendation: one fly-by per defender, receiver and closest-approach frame."
+  - "Found by audit batch C, not changed: on a pop where the screener's defender does not follow the popper the matchup HMM flips and a switch is emitted (screens library high_pnr_pop: conf 0.85; the defended Horns pop on 10 of 10 seeds). It is a true change of matchup in those scripted scenes, but composition's def_context then reads switch = true on a drop coverage. Needs film to say whether such a late flip is a switch."
 changes_audit_nov11:
   # Foundation audit of 11 Nov 2026, batch "one owner per event kind across the eight families" (findings MD-01, MD-04,
   # MD-08 and the id scan of MB-04 touch this file). The cross-family table is config/movement_grammar/ownership.yaml.
@@ -2495,4 +2558,25 @@ changes_audit_nov11:
   - id: version
     what: "version 0.3.2 -> 0.3.3, date 2026-11-11; top-level key ownership."
     why: "Kinds, item ids and two window params changed."
+    evidence: "test_audit_nov11_changes_recorded."
+  # Foundation audit of 11 Nov 2026, batch C "defense and composition" (findings MD-05, MD-06, MD-07, MD-09).
+  - id: MD-05 who provides what to the composition engine
+    what: "Item composition (DM-RULE-08): the prose numbers are params (link_within_s 1.5, placeholder_max_s 1.5, end_gap_s 3.0) and the rule states the order: this family runs first and provides its events, the matchup, this rule, the chain items and every number; the composition engine runs last and provides the linker (composition.yaml defensive_namespace, kind def_chain, locked to these params by same_as). The fourteen items with detectability composition (ten chain items, multi_switch, rotation_policy, low_man_rotation, next_run_and_jump): their prose numbers are params (22 params), needs_data no longer says 'composition engine', and each carries provided_by with what exists (the linker) and what is planned (its classifier). Their detectors stay stubs that return []. No detector of this family changed."
+    why: "These fourteen items waited on 'the composition engine' while composition.defensive_namespace and defensive_context waited on 'the defense family's events and the matchup model', which this file already had (matchup canonical, switch and deny emitted). No file owned the chains; their numbers existed only as prose."
+    evidence: "test_audit_md05_chain_items_have_params_and_a_provider; tests/movement/test_ownership.py::test_run_order_is_one_pass and test_same_as_locks_hold; tests/movement/test_composition.py::test_audit_md05_chain_linker_rule, test_audit_md05_chains_on_a_real_possession and test_audit_md05_defense_events_decide_the_departure_cause_and_the_tags (the events of this family decide a departure cause and the coverage tags of a ball screen)."
+  - id: MD-06 trap location and tag origin read the named spots
+    what: "trap: the location class is read from the named_spots trap entries (new function trap_location): corner_trap = the handler inside baseline_corner_trap (was: within 12 deg of the baseline below the break); sideline_trap = inside frontcourt_halfcourt_corner_trap or trap_coffin_corner, or |x| >= sideline_abs_x_min above the break (the strip the dictionary has no entry for); post_area = inside the r gate of the post_* entries (read from named_spots, was the param post_r_max). Params corner_angle_max_deg and post_r_max removed; sideline_abs_x_min and baseline_y_max kept with the reason. New attr location_spots (the named_spots trap labels at the handler's position). tag: origin corner = the tagger's man carries the label corner_three or short_corner (was: within 12 deg of the baseline); param corner_angle_max_deg removed."
+    why: "A trap 1.6 m from the sideline and 3 m from the end line, inside the dictionary's baseline corner trap area, was reported as a middle trap. Three families used three corner definitions; this file says positions are read, never redefined."
+    evidence: "Reproduced with the auditor's script: handler at (6.0, 1.35) -> middle on 3 of 3 seeds, now corner_trap on 3 of 3. test_audit_md06_trap_location_reads_the_named_spots and test_audit_md06_tag_origin_corner_is_the_named_spot (fail on 0.3.3); test_trap_positive, test_t01_trap_commitment_keeps_real_traps and test_tag_positive unchanged. Real data (3 SportVU games, 194 chunks, 6855 s, clean, sigma told 0.15, team_ends; before = the tree when this batch started, after = the final tree): all 92 defense kinds have identical events (23641; same game, chunk, t0 and actors). Trap location on the 30 traps: corner_trap 8 -> 0 and baseline_trap 2 -> 10 (the eight lay within 12 deg of the baseline, an angle that also takes in everything below the rim line, at |x| <= 5.0 m, outside the dictionary's corner trap area); post_area 14, middle 5 and sideline_trap 1 unchanged (that one carries the labels frontcourt_halfcourt_corner_trap_right and trap_coffin_corner_right). Tag origin on the 16 tags: corner 2 -> 1, low_man 2 -> 3."
+  - id: MD-07 the unlabelled band next to the post entries is declared
+    what: "No detector change. The deny and post_position rule texts state the gap: with the man inside the r gate of the post_* entries (r <= 4.5 m) a defender on the line 1.2-2.0 m away gets no label (the post entries reach 1.2 m, deny_on_the_line 2.0 m, deny excludes that area since loop 4). Both texts now say 'the r gate of the named_spots post_* entries', not 'the named_spots post area' (that entry is the rule-book rectangle ax <= 2.74 m below the free-throw line). SPOT_NUM reads the 1.2 m gate from the named_spots expression (post dist_max). The alternative, deny keeps the frames beyond 1.2 m, was built, measured and taken out again."
+    why: "The canonical deny position was dropped for such men without a word, and the text named the wrong named_spots entry. The auditor offered two cures: let deny own those frames, or state the band as unlabelled and test it. The first one changes real output too much to adopt without film: on 3 SportVU games deny went from 50 to 117 events (21.0 -> 49.2 per 48), undoing most of what loop 4 L4-PERIMETER removed on measured grounds."
+    evidence: "Reproduced with the auditor's script: man at (3.0, 3.0), defender on the line 1.5 m away, dictionary predicate true on every truth frame, no deny on 5 of 5 seeds, a noise-driven post_front on 2 of 5. test_audit_md07_band_next_to_the_post_entries_is_declared pins the behaviour and the text (it fails on 0.3.3: the rule did not state the gap and SPOT_NUM had no post distance gate). Real data, the tried alternative against the tree before this batch (3 games, 194 chunks, 6855 s, clean, sigma told 0.15, team_ends): deny 50 -> 117, all other 91 defense kinds identical; with the final tree deny is 50 again and all 92 kinds have identical events."
+  - id: MD-09 named-spots references
+    what: "frame and depends_on no longer pin named_spots 0.3.2; depends_on says what was checked against 0.3.4. The deny conflict note no longer says 'raised for named_spots 0.3.3'. The open question on a deep_on_line label is addressed to the owner and the named-spots file, with a recommendation."
+    why: "Both header lines cited a version two releases old, and a question was parked for a release that shipped without it and whose page does not list it."
+    evidence: "test_audit_md09_named_spots_reference_is_not_pinned; the suite passes on named_spots 0.3.4 (the version of the file when this batch read it)."
+  - id: version-0.3.4
+    what: "version 0.3.3 -> 0.3.4, date 2026-11-11."
+    why: "Two label rules changed (trap location, tag origin), 25 params added and 3 removed, rule texts corrected."
     evidence: "test_audit_nov11_changes_recorded."

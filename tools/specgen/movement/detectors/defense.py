@@ -134,7 +134,10 @@ SPOT_NUM = {
         dist_max=_expr_num("box_out_position", "hypot(x-ax_,y-ay_) <="),
         line_max=_expr_num("box_out_position", "seg_dist((x, y), (ax_, ay_), (0, 0)) <="),
     ),
-    "post": dict(r_max=_expr_num("post_full_front", "hypot(ax_, ay_) <=")),
+    "post": dict(
+        r_max=_expr_num("post_full_front", "hypot(ax_, ay_) <="),
+        dist_max=_expr_num("post_full_front", "hypot(x-ax_,y-ay_) <="),
+    ),
     "protect_rim": dict(r_max=_expr_num("transition_protect_rim", "r <=")),
     "stop_ball": dict(dist_max=_expr_num("transition_stop_ball", "hypot(x-hx,y-hy) <=")),
 }
@@ -1824,7 +1827,9 @@ def detect_face_guard(scene, **params):
 def detect_deny(scene, **params):
     """DENY_HOLD: named_spots deny_on_the_line held >= 1.0 s. Frames inside an emitted FACE_GUARD event of the same
     defender are excluded (face_guard owns them); a pass through the face-guard region that is no face-guard hold
-    does not block the deny (DEF-T04)."""
+    does not block the deny (DEF-T04). With the man inside the r gate of the named_spots post_* entries no frame is
+    a deny frame (loop 4 L4-PERIMETER); the post entries reach 1.2 m and this entry 2.0 m, so a defender on the line
+    1.2-2.0 m from such a man has no label (audit MD-07: declared, tested, an owner question)."""
     p, A = _setup("deny", scene, params)
     fg = {}
     for e in detect_face_guard(scene):
@@ -2602,6 +2607,40 @@ def _near_rim(scene, r):
     return np.nan_to_num(_rim_dist(np.asarray(braw[0], float), np.asarray(braw[1], float)), nan=np.inf) <= r
 
 
+TAG_CORNER_SPOTS = ("corner_three", "short_corner")
+TRAP_CORNER_SPOTS = ("baseline_corner_trap",)
+TRAP_SIDELINE_SPOTS = ("frontcourt_halfcourt_corner_trap", "trap_coffin_corner")
+TRAP_PRESS_SPOTS = ("backcourt_corner_trap", "trap_backcourt_corner", "backcourt_sideline_trap",
+                    "trap_halfcourt_backcourt_corner")
+
+
+def spot_labels(spot_ids, x, y) -> list:
+    """named_spots labels (with the side suffix of a mirrored entry) that hold at (x, y), for the given entry ids."""
+    if not (np.isfinite(x) and np.isfinite(y)):
+        return []
+    return [lab for sid in spot_ids for lab in SPOTS[sid].labels(float(x), float(y))]
+
+
+def trap_location(x, y, p):
+    """Location class of a trap from the handler's position at the entry (audit MD-06): the named_spots trap entries
+    are read, never redefined. First match: press_trap (y > HALF_Y); corner_trap (inside baseline_corner_trap);
+    sideline_trap (inside frontcourt_halfcourt_corner_trap or trap_coffin_corner, or in the frontcourt sideline strip
+    the dictionary has no entry for: |x| >= sideline_abs_x_min above the break); baseline_trap (y <= baseline_y_max);
+    post_area (inside the r gate of the post_* entries); middle. Returns (class, named_spots labels that hold)."""
+    spots = spot_labels(TRAP_CORNER_SPOTS + TRAP_SIDELINE_SPOTS + TRAP_PRESS_SPOTS, x, y)
+    if y > C["HALF_Y"]:
+        return "press_trap", spots
+    if spot_labels(TRAP_CORNER_SPOTS, x, y):
+        return "corner_trap", spots
+    if spot_labels(TRAP_SIDELINE_SPOTS, x, y) or (abs(x) >= p["sideline_abs_x_min"] and y > C["BREAK_Y"]):
+        return "sideline_trap", spots
+    if y <= p["baseline_y_max"]:
+        return "baseline_trap", spots
+    if math.hypot(x, y) <= SPOT_NUM["post"]["r_max"]:
+        return "post_area", spots
+    return "middle", spots
+
+
 def detect_trap(scene, **params):
     """TRAP: two defenders both <= enter_dist of the holder and <= pair_dist of each other for >= min_s,
     exit at +h (DM-RULE-07); one trapper may be Kalman-carried (interp_short) with conf x 0.8."""
@@ -2697,20 +2736,7 @@ def detect_trap(scene, **params):
                     )
                     mid = p["enter_dist"] + p["exit_h"] / 2
                     pe = window_conf(p_below(d1, mid, s1) * p_below(d2, mid, s2), a, b)
-                    x, y = kh.x[a], kh.y[a]
-                    m_ = math.degrees(math.atan2(y, abs(x)))
-                    if y > C["HALF_Y"]:
-                        loc = "press_trap"
-                    elif m_ <= p["corner_angle_max_deg"] and y <= C["BREAK_Y"]:
-                        loc = "corner_trap"
-                    elif abs(x) >= p["sideline_abs_x_min"] and y > C["BREAK_Y"]:
-                        loc = "sideline_trap"
-                    elif y <= p["baseline_y_max"]:
-                        loc = "baseline_trap"
-                    elif kh.r[a] <= p["post_r_max"]:
-                        loc = "post_area"
-                    else:
-                        loc = "middle"
+                    loc, loc_spots = trap_location(float(kh.x[a]), float(kh.y[a]), p)
                     ev = make_event(
                         scene,
                         p,
@@ -2729,6 +2755,7 @@ def detect_trap(scene, **params):
                         None,
                         p_emit=max(pc, pe),
                         location=loc,
+                        location_spots=loc_spots,
                         backdated_s=(a - t0_) * DT,
                         handler_dr_m=float(kh.r[b] - kh.r[a]),
                         duration_s=(b - a) * DT,
@@ -3188,7 +3215,8 @@ def detect_tag(scene, **params):
             origin = "other"
             if am is not None:
                 ka = scene.kins[am]
-                if math.degrees(math.atan2(ka.y[t0], abs(ka.x[t0]))) <= p["corner_angle_max_deg"]:
+                # audit MD-06: the tagger's man is 'in the corner' by the named_spots label, not by an angle
+                if spot_labels(TAG_CORNER_SPOTS, ka.x[t0], ka.y[t0]):
                     origin = "corner"
                 elif SPOTS["gap_occupancy"].inside(
                     kd.x[t0],

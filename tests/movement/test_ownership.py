@@ -279,10 +279,39 @@ def test_table_is_well_formed():
     doc = load_table()["doc"]
     # 0.1.1: concepts speed_bands and reference_speed (audit MB-08, batch "kinematics, ball actions, transition")
     # 0.1.2: concepts screen_row and the readers of spain (audit MO-01 / MO-02, batch "screens, cuts, bigs")
-    assert doc["file"] == "ownership" and doc["version"] == "0.1.2" and doc["date"] == "2026-11-11"
+    # 0.1.3: run_order and the lattice tokens of composition's families mode (audit MD-02 / MD-05 / MD-10, batch C)
+    assert doc["file"] == "ownership" and doc["version"] == "0.1.3" and doc["date"] == "2026-11-11"
     assert doc["families"] == FAMILIES
     assert lint_table() == []
     assert all({"id", "what", "why", "evidence"} <= set(c) for c in doc["changes"])
+
+
+def test_run_order_is_one_pass():
+    """Audit MD-05: the run order is written once and no family waits on a later one. Every family is in exactly one
+    stage; a family that reads another family's events (bigs: screens; composition: all seven) comes after it; the
+    defense family comes before composition and its chain items no longer name 'the composition engine' as missing
+    data; composition's two defensive items no longer wait on the defense family (needs_events, a detector)."""
+    doc = load_table()["doc"]
+    stages = doc["run_order"]["stages"]
+    flat = [f for st in stages for f in st]
+    assert sorted(flat) == sorted(FAMILIES) and set(doc["run_order"]["provides"]) == set(FAMILIES)
+    pos = {f: i for i, st in enumerate(stages) for f in st}
+    assert pos["screens"] < pos["bigs"] and all(pos[f] < pos["composition"] for f in FAMILIES if f != "composition")
+    comp = load_family("composition")
+    assert comp["lattice_map"]["order"]["stages"] == stages
+    assert {r["family"] for r in comp["lattice_map"]["rows"]} == set(FAMILIES) - {"composition"}
+    dfn, cmp_items = items_of("defense"), items_of("composition")
+    waiting = [i for i, it in dfn.items() if it.get("detectability") == "composition"]
+    assert len(waiting) == 14
+    for i in waiting:
+        assert "composition engine" not in " ".join(dfn[i]["needs_data"]), i
+        assert str(dfn[i]["provided_by"]).startswith("composition.defensive_namespace"), i
+    assert "never reads it" in dfn["composition"]["rule"] and "run_order" in dfn["composition"]["rule"]
+    for i in ("defensive_context", "defensive_namespace"):
+        assert "needs_data" not in cmp_items[i] and cmp_items[i]["needs_events"] and cmp_items[i]["detector"] == f"detect_{i}"
+    assert "never reads composition" in doc["run_order"]["provides"]["defense"]
+    src = (DETECTORS / "defense.py").read_text()
+    assert "import composition" not in src and "from detectors import composition" not in src
 
 
 def test_every_family_references_the_table():
