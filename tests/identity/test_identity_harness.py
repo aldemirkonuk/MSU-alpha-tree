@@ -5,6 +5,7 @@ the spec hashes. Synthetic scenes only (tools/specgen/identity/synth.py); no pri
 from __future__ import annotations
 
 import hashlib
+import json
 import sys
 from pathlib import Path
 
@@ -287,6 +288,63 @@ def test_acc_h4_verdict_is_computed_from_the_results():
     assert gen_doc.purity_verdict({"per_game": rows("good", seeds=[1]) + rows("hard")}).startswith("not evaluated")
     old = [dict(r, impure_labelled_boxes=None) for r in rows("good")]                                 # rows without the metric
     assert "`good` not run" in gen_doc.purity_verdict({"per_game": old + rows("hard")})
+
+
+def test_acc_h3_verdict_names_the_derated_assigner():
+    """AUD-1 (RV-50, OQ-13): ACC-H3 is met only with the assigner de-rated for the hard recording. Wherever the page
+    prints its verdict it says so and counts, from the stored rows, the swap events of the same recording read with
+    good-video parameters (hard_uncalibrated) at 0.15 and 0.30 m. A missing row prints as not run, never as zero."""
+    import gen_doc
+
+    def by(off=(2, 1), live=(0, 1), drop=None):
+        d = {("full", "hard_uncalibrated", sg, m_): {"swap_events": ev, "games": 15}
+             for m_, evs in (("offline", off), ("live", live)) for sg, ev in zip((0.15, 0.3), evs)}
+        d[("full", "hard_uncalibrated", 0.5, "offline")] = {"swap_events": 7, "games": 15}   # outside the acceptance noise levels
+        d.pop(drop, None)
+        return d
+
+    note = gen_doc.derated_note(by())
+    assert "de-rated for the hard recording" in note and "`hard_uncalibrated`: 3 offline / 1 live swap events in 30 game-runs" in note
+    assert "OQ-13" in note
+    assert "`hard_uncalibrated`: 0 offline / 0 live swap events in 30 game-runs" in gen_doc.derated_note(by((0, 0), (0, 0)))
+    for k in (("full", "hard_uncalibrated", 0.3, "live"), ("full", "hard_uncalibrated", 0.15, "offline")):
+        miss = gen_doc.derated_note(by(drop=k))
+        assert "not run" in miss and "swap events" not in miss and "de-rated" in miss
+    # the stored page: the section-1 sentence and the ACC-H3 row of the acceptance table both carry the stored counts
+    res = json.loads((ROOT / idlib.SPEC["harness"]["results_file"]).read_text())
+    summ = {(s_["config"], s_["profile"], round(s_["sigma_p"], 2), s_["mode"]): s_ for s_ in res["summary"]}
+    want = gen_doc.derated_note(summ)
+    assert "not run" not in want
+    page = (ROOT / "docs" / "data" / "identity_pack.md").read_text().splitlines()
+    head = [ln for ln in page if ln.startswith("Three NBA SportVU") and "ACC-H3" in ln]
+    row = [ln for ln in page if ln.startswith("| ACC-H3 |") and "game-runs" in ln]
+    assert len(head) == 1 and want in head[0]
+    assert len(row) == 1 and want in row[0]
+
+
+def test_summary_does_not_depend_on_the_order_of_the_runs():
+    """RV-51: the pool returns the runs in the order they finish, so a summary must be a function of the set of rows.
+    The calibration bins sum labels, wrong AND the predicted error over the runs (the predicted error used to stay at
+    the value of whichever run finished first: seven summary fields differed between two runs of the same gate)."""
+    import random
+    res = json.loads((ROOT / idlib.SPEC["harness"]["results_file"]).read_text())
+    rows = [r for r in res["per_game"] if r["config"] == "full" and r["profile"] in ("good", "hard") and r["sigma_p"] == 0.3]
+    assert len(rows) == 2 * 2 * 3 * int(idlib.P["seeds"])               # two profiles x two modes x three games x seeds
+    dump = lambda x: json.dumps(x, sort_keys=True, default=float)       # noqa: E731
+    base = harness.aggregate(rows)
+    shuffled = list(rows)
+    random.Random(7).shuffle(shuffled)
+    assert dump(harness.aggregate(shuffled)) == dump(base) == dump(harness.aggregate(rows[::-1]))
+    for a in base:
+        rs = [r for r in rows if (r["profile"], r["mode"]) == (a["profile"], a["mode"])]
+        for i, b in enumerate(a["calibration"]):
+            assert b["labels"] == sum(r["calibration"][i]["labels"] for r in rs)
+            assert b["predicted"] == pytest.approx(sum(r["calibration"][i]["predicted"] for r in rs), abs=1e-3)
+        assert sum(b["predicted"] for b in a["calibration"]) > max(sum(b["predicted"] for b in r["calibration"]) for r in rs)
+        stored = next(s_ for s_ in res["summary"] if all(s_[k] == a[k] for k in ("config", "profile", "sigma_p", "mode")))
+        assert dump(stored) == dump(a)                                  # the stored summary is the one this code writes
+    cues = [c for c in res["cue_stats_runs"] if c["profile"] == "good"]
+    assert dump(harness.aggregate_cue_stats(cues[::-1])) == dump(harness.aggregate_cue_stats(cues))
 
 
 def test_acc_h5_verdict_is_computed_from_the_results():

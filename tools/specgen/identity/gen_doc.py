@@ -201,6 +201,19 @@ def gate_verdict(res, prof):
     return f"met (0 swap events in {m} game-runs)", ev, n, m
 
 
+def derated_note(by):
+    """What every printed ACC-H3 verdict carries (OQ-13): the hard profile is read with an assigner de-rated for that
+    recording, and the same recording read with good-video parameters (hard_uncalibrated) is counted beside it over the
+    same two noise levels. Counted from the stored summary rows; a missing row prints as not run, never as zero."""
+    xs = {m_: [by.get(("full", "hard_uncalibrated", sg, m_)) for sg in (0.15, 0.3)] for m_ in ("offline", "live")}
+    if not all(x is not None for v in xs.values() for x in v):
+        return "assigner de-rated for the hard recording; read with good-video parameters, `hard_uncalibrated`: not run; open question OQ-13"
+    n = {m_: sum(x["swap_events"] for x in v) for m_, v in xs.items()}
+    runs = sum(x["games"] for x in xs["offline"])
+    return (f"assigner de-rated for the hard recording; read with good-video parameters, `hard_uncalibrated`: {n['offline']} offline / "
+            f"{n['live']} live swap events in {runs} game-runs; open question OQ-13")
+
+
 def purity_verdict(res):
     """ACC-H4 (chain purity): swap events on impure chains and labelled foreign boxes over the game-runs ACC-H1 (good)
     and ACC-H3 (hard) are judged on. Rows written before the metric existed do not count as run."""
@@ -264,6 +277,8 @@ def acceptance_table(res, by):
         i = a["id"]
         if i in ("ACC-H1", "ACC-H3"):
             v = gate_verdict(res, "good" if i == "ACC-H1" else "hard")[0]
+            if i == "ACC-H3" and v != "not run":
+                v += f"; {derated_note(by)}"
         elif i == "ACC-H4":
             v = purity_verdict(res)
         elif i == "ACC-H2":
@@ -420,7 +435,7 @@ def results_section(res):
     if v3[2]:
         fh = [by.get(("full", "hard", sg, "offline")) for sg in (0.15, 0.3)]
         head += (f"On the hard cue profile (error structure of real video, rates assumed) it makes **{fh[0]['swap_events'] if fh[0] else '-'} "
-                 f"and {fh[1]['swap_events'] if fh[1] else '-'}** (ACC-H3: {v3[0]}). ")
+                 f"and {fh[1]['swap_events'] if fh[1] else '-'}** (ACC-H3: {v3[0]}; {derated_note(by)}). ")
     else:
         head += "The hard cue profile has not been run (ACC-H3: not run). "
     if naive is not None:
@@ -474,12 +489,29 @@ def results_section(res):
     if all(fp):
         f.append(f"- **Poor video** (720p, dim, blur), assigner calibrated for it: swaps {fp[0]['swap_events']} / {fp[1]['swap_events']} / "
                  f"{fp[2]['swap_events']}, coverage {fmt(fp[0]['coverage'])} / {fmt(fp[1]['coverage'])} / {fmt(fp[2]['coverage'])} at sigma_p "
-                 "0.15 / 0.30 / 0.50 m: appearance no longer separates teammates, so almost every label waits for two jersey sightings.")
+                 "0.15 / 0.30 / 0.50 m: appearance no longer separates teammates, so almost every label waits for agreeing jersey reads "
+                 "in separate views (REPEATED READ rule).")
     if all(fu):
-        f.append(f"- **Calibration is a safety rule, not a tuning detail.** The same poor video read with the good-video cue parameters "
-                 f"makes {fu[0]['swap_events']} / {fu[1]['swap_events']} / {fu[2]['swap_events']} swap events (coverage {fmt(fu[0]['coverage'])} / "
-                 f"{fmt(fu[1]['coverage'])} / {fmt(fu[2]['coverage'])}): overconfident appearance evidence locks wrong labels. Cue "
-                 "parameters must be refitted per recording quality on labelled crops before any label is trusted.")
+        fu_live = [by.get(("full", "poor_uncalibrated", sg, "live")) for sg in (0.15, 0.3, 0.5)]
+        sw_l = " / ".join(str(x["swap_events"]) if x else "-" for x in fu_live)
+        if sum(x["swap_events"] for x in fu):
+            f.append(f"- **Calibration is a safety rule, not a tuning detail.** The same poor video read with the good-video cue parameters "
+                     f"makes {fu[0]['swap_events']} / {fu[1]['swap_events']} / {fu[2]['swap_events']} swap events offline (live {sw_l}; coverage "
+                     f"{fmt(fu[0]['coverage'])} / {fmt(fu[1]['coverage'])} / {fmt(fu[2]['coverage'])}): overconfident appearance evidence locks "
+                     "wrong labels. Cue parameters must be refitted per recording quality on labelled crops before any label is trusted.")
+        else:
+            danger = []
+            for prof in ("hard_uncalibrated", "good_all_ml"):
+                xs = [by.get(("full", prof, sg, m)) for sg in (0.15, 0.3, 0.5) for m in ("offline", "live")]
+                if all(xs):
+                    danger.append(f"`{prof}` {sum(x['swap_events'] for x in xs[0::2])} offline and {sum(x['swap_events'] for x in xs[1::2])} live")
+            f.append(f"- **Calibration is a safety rule, not a tuning detail.** The same poor video read with the good-video cue parameters "
+                     f"makes {fu[0]['swap_events']} / {fu[1]['swap_events']} / {fu[2]['swap_events']} swap events offline and {sw_l} live "
+                     f"(coverage {fmt(fu[0]['coverage'])} / {fmt(fu[1]['coverage'])} / {fmt(fu[2]['coverage'])} instead of "
+                     f"{fmt(fp[0]['coverage']) if fp[0] else '-'} / {fmt(fp[1]['coverage']) if fp[1] else '-'} / {fmt(fp[2]['coverage']) if fp[2] else '-'}): "
+                     "the higher coverage is bought with over-confident evidence, and the 0.2.0 lock conditions catch most of it here, not all"
+                     + (f" (the other danger rows over 0.15 / 0.30 / 0.50 m: {'; '.join(danger)} swap events)" if danger else "")
+                     + ". Cue parameters must be refitted and de-rated per recording quality on labelled crops before any label is trusted (ACC-H5).")
     prow = []
     for prof in SPEC["harness"]["cue_profiles"]:
         for sg in (0.15, 0.3, 0.5):
@@ -511,9 +543,11 @@ def results_section(res):
         bad = sorted({s_["config"] for s_ in summ if inv_of(s_)})
         dg = sum(s_.get("dup_guard", 0) for s_ in summ)
         dgc = sorted({s_["config"] for s_ in summ if s_.get("dup_guard", 0)})
-        f.append(f"- Invariants ID-INV-1 to ID-INV-3 broken {inv} times in the emitted labels over every config, cue profile and noise level"
-                 + (f" (configs: {', '.join(f'`{c}`' for c in bad)})" if bad else "") + ". They are counted after the duplicate guard, "
-                 f"which removed a repeated label {dg} times" + (f" (configs: {', '.join(f'`{c}`' for c in dgc)})" if dgc else "") + ".")
+        inv_full = sum(inv_of(s_) for s_ in summ if s_["config"] == "full")
+        f.append(f"- Invariants ID-INV-1 to ID-INV-3: {inv_full} breaks in config `full` over every cue profile and noise level; {inv} over "
+                 "every config" + (f" (configs: {', '.join(f'`{c}`' for c in bad)})" if bad else "") + ". Since 0.2.0 every hit of the "
+                 f"duplicate guard counts as an ID-INV-1 break (ACC-7); the guard removed a repeated label {dg} times"
+                 + (f" (configs: {', '.join(f'`{c}`' for c in dgc)}: the configs that never abstain)" if dgc else "") + ".")
     f.append("- The cue error rates are assumptions (section 14); the real jersey read rate and OCR error on our recordings are the "
              "largest unknowns (open question OQ-3).")
     return head, "\n\n".join(tables), "\n".join(f)

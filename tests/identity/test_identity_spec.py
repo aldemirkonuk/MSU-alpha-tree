@@ -238,6 +238,16 @@ def test_review_round_2_outputs_batch_recorded():
     assert acc["ACC-2"]["threshold"].startswith("<= 1")              # the owner has not answered OQ-10: unchanged
     oq = {q["id"]: q for q in SPEC["open_questions"]}
     assert {"OQ-10", "OQ-11", "OQ-12"} <= set(oq) and "Recommendation" in oq["OQ-10"]["question"]
+    # audit of the 0.2.0 change set (AUD-1, RV-50): three questions of the evidence batch reach the owner, each with its default
+    assert {"OQ-13", "OQ-14", "OQ-15"} <= set(oq)
+    for i in ("OQ-13", "OQ-14", "OQ-15"):
+        assert "Default until decided" in oq[i]["question"] and oq[i]["question"].rstrip().endswith("?") and not oq[i].get("decision"), i
+    q13 = oq["OQ-13"]["question"]                                      # ACC-H3 is met with a de-rated assigner only
+    assert all(k in q13 for k in ("ACC-H3", "de-rated", "kappa_app 10.5", "own_margin_nats 6.0", "seeds 1-5", "seeds 6-10", "hard_uncalibrated"))
+    assert "hard_uncalibrated" in acc["ACC-H3"]["scope"] and "de-rated" in acc["ACC-H3"]["scope"]
+    assert all(k in oq["OQ-14"]["question"] for k in ("BOUNDARY", "corner shooters", "inbounders", "0.6 points"))
+    assert all(k in oq["OQ-15"]["question"] for k in ("30 / 22 %", "gold-v1", "baseline 4"))
+    assert {"RV-50", "RV-51"} <= set(r2) and "OQ-13" in r2["RV-50"]["fix"] and "seeds 6-8" in r2["RV-51"]["evidence"]
     # requirement map: every identity row of the live requirements (R-ID-01 .. R-ID-16) is mapped or out of scope
     rm = {x["id"]: x for x in SPEC["requirement_map"]}
     assert {f"R-ID-{i:02d}" for i in range(1, 17)} <= set(rm)
@@ -301,3 +311,22 @@ def test_review_round_2_outputs_batch_recorded():
     assert {"PW-14", "PW-15", "PW-16", "PW-17"} <= set(pw) and "coverage/" in pw["PW-16"]["measure"]
     j = next(x for x in SPEC["journal"] if x["version"] == "0.2.0")
     assert any("Outputs and honesty batch" in c for c in j["changes"])
+
+
+def test_no_text_is_cut_at_a_comma_by_yaml():
+    """A flow mapping with an unquoted text that holds a comma loads as a shorter text plus a stray key with no value.
+    Ten such texts were found on 2 Dec 2026 (why / when texts and one on_fail). No key with a space may have a null value."""
+    bad = []
+
+    def walk(o, path=""):
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if v is None and isinstance(k, str) and (" " in k or k.endswith(")")):
+                    bad.append(path + "/" + k)
+                walk(v, path + "/" + str(k))
+        elif isinstance(o, list):
+            for i, v in enumerate(o):
+                walk(v, path + "[%d]" % i)
+
+    walk(SPEC)
+    assert not bad, bad

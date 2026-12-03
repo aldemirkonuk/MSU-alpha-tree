@@ -21,25 +21,76 @@ How the spec reads that rule: a detection carries a player id only when the evid
 
 Results computed with spec 0.2.0 (parameter hash `0305e18cf1de`). This page: spec 0.2.0 (parameter hash `0305e18cf1de`). The results match the spec on this page.
 
-Three NBA SportVU 2015-16 games (G1, G2, G3; 157 minutes of tracked play per seed) with true ids; ids stripped, noise, broadcast view, occlusions, cuts and simulated cues added (section 14). The spec (`full`, cue profile good) makes **0 swap events offline at sigma_p 0.15 m and 0 at 0.30 m in 15 and 15 game-runs** (acceptance ACC-H1: met (0 swap events in 30 game-runs)). On the hard cue profile (error structure of real video, rates assumed) it makes **0 and 0** (ACC-H3: met (0 swap events in 30 game-runs)). A standard tracker on the same detections makes 18960 (sigma_p 0.30 m, good).
+Three NBA SportVU 2015-16 games (G1, G2, G3; 157 minutes of tracked play per seed) with true ids; ids stripped, noise, broadcast view, occlusions, cuts and simulated cues added (section 14). The spec (`full`, cue profile good) makes **0 swap events offline at sigma_p 0.15 m and 0 at 0.30 m in 15 and 15 game-runs** (acceptance ACC-H1: met (0 swap events in 30 game-runs)). On the hard cue profile (error structure of real video, rates assumed) it makes **0 and 0** (ACC-H3: met (0 swap events in 30 game-runs); assigner de-rated for the hard recording; read with good-video parameters, `hard_uncalibrated`: 3 offline / 1 live swap events in 30 game-runs; open question OQ-13). A standard tracker on the same detections makes 18960 (sigma_p 0.30 m, good).
 
 **Cue profile `good`** (1080p main wide camera, normal arena light). Swaps are summed over the game-runs (games x seeds); the scores are weighted by player boxes. Re-confirm (offline): median over ALL player-crossings / share within 2 s / share never labelled again within 10 s; a median beyond that horizon prints as > 10.
 
 | Config | What it is | sigma_p (m) | Swaps offline | Swaps live | IDF1 offline | HOTA offline | Coverage offline | Coverage live | Re-confirm: median (s) / within 2 s / never | Game-runs |
 |---|---|---|---|---|---|---|---|---|---|---|
+| `naive_tracker` | standard tracker, labels kept once given | 0.15 | 12091 | 18297 | 0.681 | 0.535 | 0.699 | 0.705 | 0.8 / 0.60 / 0.19 | 15 |
 | `naive_tracker` | standard tracker, labels kept once given | 0.30 | 18960 | 25441 | 0.602 | 0.453 | 0.631 | 0.641 | 1.8 / 0.51 / 0.24 | 15 |
+| `naive_tracker` | standard tracker, labels kept once given | 0.50 | 31440 | 38857 | 0.494 | 0.352 | 0.541 | 0.568 | 3.6 / 0.42 / 0.31 | 15 |
 | `motion_team` | pure tracklets + team colour | 0.30 | 0 | 0 | 0.000 | 0.000 | 0.000 | 0.000 | > 10 / 0.00 / 1.00 | 15 |
 | `motion_team_lineup` | + PBP lineup | 0.30 | 0 | 0 | 0.000 | 0.000 | 0.000 | 0.000 | > 10 / 0.00 / 1.00 | 15 |
 | `plus_jersey` | + jersey numbers | 0.30 | 0 | 0 | 0.004 | 0.005 | 0.003 | 0.001 | > 10 / 0.00 / 1.00 | 15 |
+| `plus_appearance` | + torso/legs appearance | 0.15 | 0 | 0 | 0.336 | 0.225 | 0.238 | 0.105 | > 10 / 0.15 / 0.53 | 15 |
 | `plus_appearance` | + torso/legs appearance | 0.30 | 0 | 0 | 0.246 | 0.161 | 0.166 | 0.070 | > 10 / 0.09 / 0.66 | 15 |
+| `plus_appearance` | + torso/legs appearance | 0.50 | 0 | 0 | 0.123 | 0.079 | 0.077 | 0.030 | > 10 / 0.03 / 0.82 | 15 |
 | `full` | + height and gait (the spec) | 0.15 | 0 | 0 | 0.406 | 0.280 | 0.301 | 0.160 | 6.4 / 0.24 / 0.37 | 15 |
 | `full` | + height and gait (the spec) | 0.30 | 0 | 0 | 0.316 | 0.210 | 0.222 | 0.115 | 9.6 / 0.15 / 0.49 | 15 |
 | `full` | + height and gait (the spec) | 0.50 | 0 | 0 | 0.169 | 0.107 | 0.109 | 0.053 | > 10 / 0.06 / 0.70 | 15 |
 | `full` | + height and gait (the spec) | 0.75 | 0 | 0 | 0.051 | 0.031 | 0.031 | 0.013 | > 10 / 0.01 / 0.89 | 15 |
+| `full_no_jersey` | spec without jersey numbers | 0.15 | 0 | 0 | 0.304 | 0.207 | 0.212 | 0.095 | > 10 / 0.14 / 0.57 | 15 |
 | `full_no_jersey` | spec without jersey numbers | 0.30 | 0 | 0 | 0.229 | 0.152 | 0.153 | 0.067 | > 10 / 0.08 / 0.67 | 15 |
+| `full_no_jersey` | spec without jersey numbers | 0.50 | 0 | 0 | 0.110 | 0.072 | 0.069 | 0.028 | > 10 / 0.03 / 0.84 | 15 |
 | `full_no_lineup` | spec without the lineup | 0.30 | 0 | 0 | 0.016 | 0.012 | 0.009 | 0.046 | > 10 / 0.01 / 0.97 | 15 |
+| `full_forced` | spec, but always emits its best guess | 0.15 | 6217 | 29713 | 0.682 | 0.524 | 0.622 | 0.566 | 1.0 / 0.70 / 0.02 | 15 |
 | `full_forced` | spec, but always emits its best guess | 0.30 | 8718 | 30471 | 0.575 | 0.414 | 0.490 | 0.439 | 2.0 / 0.53 / 0.06 | 15 |
+| `full_forced` | spec, but always emits its best guess | 0.50 | 9502 | 24289 | 0.381 | 0.247 | 0.290 | 0.252 | 4.6 / 0.27 / 0.23 | 15 |
 | `naive_tracklets_full_catch` | standard tracker upstream + all cues, alarms, splits | 0.30 | 860 | 3310 | 0.668 | 0.512 | 0.592 | 0.434 | 1.0 / 0.62 / 0.15 | 15 |
+
+**Cue profile `good_all_ml`** (good video read with every soft-cue parameter at its fitted value and no de-rating (kappa_app 78, height sigma 0.05 m with outlier share 0.15 and tau 1.0, team colour error 0.01 with tau 1.0): a danger row, the statistics lens measured 1 offline and 6 live swap events in 90 min with it on the 0.1.1 rules). Swaps are summed over the game-runs (games x seeds); the scores are weighted by player boxes. Re-confirm (offline): median over ALL player-crossings / share within 2 s / share never labelled again within 10 s; a median beyond that horizon prints as > 10.
+
+| Config | What it is | sigma_p (m) | Swaps offline | Swaps live | IDF1 offline | HOTA offline | Coverage offline | Coverage live | Re-confirm: median (s) / within 2 s / never | Game-runs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `full` | + height and gait (the spec) | 0.15 | 3 | 8 | 0.497 | 0.341 | 0.391 | 0.291 | 2.6 / 0.44 / 0.13 | 15 |
+| `full` | + height and gait (the spec) | 0.30 | 0 | 0 | 0.407 | 0.268 | 0.301 | 0.218 | 4.0 / 0.32 / 0.21 | 15 |
+| `full` | + height and gait (the spec) | 0.50 | 0 | 1 | 0.264 | 0.166 | 0.180 | 0.124 | 7.6 / 0.17 / 0.40 | 15 |
+
+**Cue profile `oracle_cues`** (near-perfect cues on the good motion (3 jersey view starts per second, no OCR error, no partial reads, no colour error, no look-alike pair); not a recording anyone has. It shows the ceiling the tracklet rules leave: what cue work (PW-1, PW-2, PW-11) can reach at most (RV-37)). Swaps are summed over the game-runs (games x seeds); the scores are weighted by player boxes. Re-confirm (offline): median over ALL player-crossings / share within 2 s / share never labelled again within 10 s; a median beyond that horizon prints as > 10.
+
+| Config | What it is | sigma_p (m) | Swaps offline | Swaps live | IDF1 offline | HOTA offline | Coverage offline | Coverage live | Re-confirm: median (s) / within 2 s / never | Game-runs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `full` | + height and gait (the spec) | 0.15 | 0 | 0 | 0.548 | 0.391 | 0.444 | 0.229 | 3.0 / 0.41 / 0.14 | 3 |
+| `full` | + height and gait (the spec) | 0.30 | 0 | 0 | 0.452 | 0.302 | 0.343 | 0.173 | 4.4 / 0.27 / 0.22 | 3 |
+
+**Cue profile `poor`** (720p or low bitrate, dim arena, heavy motion blur). Swaps are summed over the game-runs (games x seeds); the scores are weighted by player boxes. Re-confirm (offline): median over ALL player-crossings / share within 2 s / share never labelled again within 10 s; a median beyond that horizon prints as > 10.
+
+| Config | What it is | sigma_p (m) | Swaps offline | Swaps live | IDF1 offline | HOTA offline | Coverage offline | Coverage live | Re-confirm: median (s) / within 2 s / never | Game-runs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `plus_appearance` | + torso/legs appearance | 0.15 | 0 | 0 | 0.004 | 0.004 | 0.002 | 0.001 | > 10 / 0.00 / 1.00 | 15 |
+| `plus_appearance` | + torso/legs appearance | 0.30 | 0 | 0 | 0.003 | 0.003 | 0.002 | 0.001 | > 10 / 0.00 / 1.00 | 15 |
+| `plus_appearance` | + torso/legs appearance | 0.50 | 0 | 0 | 0.001 | 0.001 | 0.001 | 0.000 | > 10 / 0.00 / 1.00 | 15 |
+| `full` | + height and gait (the spec) | 0.15 | 0 | 0 | 0.021 | 0.021 | 0.013 | 0.005 | > 10 / 0.01 / 0.97 | 15 |
+| `full` | + height and gait (the spec) | 0.30 | 0 | 0 | 0.017 | 0.019 | 0.010 | 0.004 | > 10 / 0.01 / 0.98 | 15 |
+| `full` | + height and gait (the spec) | 0.50 | 0 | 0 | 0.004 | 0.005 | 0.002 | 0.001 | > 10 / 0.00 / 0.99 | 15 |
+| `full_no_jersey` | spec without jersey numbers | 0.15 | 0 | 0 | 0.005 | 0.008 | 0.003 | 0.001 | > 10 / 0.00 / 0.99 | 15 |
+| `full_no_jersey` | spec without jersey numbers | 0.30 | 0 | 0 | 0.006 | 0.010 | 0.004 | 0.001 | > 10 / 0.00 / 0.99 | 15 |
+| `full_no_jersey` | spec without jersey numbers | 0.50 | 0 | 0 | 0.001 | 0.002 | 0.001 | 0.000 | > 10 / 0.00 / 1.00 | 15 |
+| `full_forced` | spec, but always emits its best guess | 0.15 | 19704 | 60121 | 0.609 | 0.453 | 0.581 | 0.529 | 1.4 / 0.59 / 0.06 | 15 |
+| `full_forced` | spec, but always emits its best guess | 0.30 | 21908 | 53666 | 0.492 | 0.343 | 0.446 | 0.397 | 2.8 / 0.41 / 0.14 | 15 |
+| `full_forced` | spec, but always emits its best guess | 0.50 | 20492 | 38967 | 0.298 | 0.190 | 0.254 | 0.218 | 7.0 / 0.18 / 0.37 | 15 |
+
+**Cue profile `poor_uncalibrated`** (the poor recording read with the assigner still calibrated for good video (kappa_app, sigma_h, e_ocr not refitted)). Swaps are summed over the game-runs (games x seeds); the scores are weighted by player boxes. Re-confirm (offline): median over ALL player-crossings / share within 2 s / share never labelled again within 10 s; a median beyond that horizon prints as > 10.
+
+| Config | What it is | sigma_p (m) | Swaps offline | Swaps live | IDF1 offline | HOTA offline | Coverage offline | Coverage live | Re-confirm: median (s) / within 2 s / never | Game-runs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `plus_appearance` | + torso/legs appearance | 0.15 | 2 | 0 | 0.039 | 0.030 | 0.024 | 0.009 | > 10 / 0.01 / 0.96 | 15 |
+| `plus_appearance` | + torso/legs appearance | 0.30 | 0 | 0 | 0.020 | 0.016 | 0.012 | 0.004 | > 10 / 0.00 / 0.98 | 15 |
+| `plus_appearance` | + torso/legs appearance | 0.50 | 0 | 0 | 0.008 | 0.007 | 0.004 | 0.002 | > 10 / 0.00 / 0.99 | 15 |
+| `full` | + height and gait (the spec) | 0.15 | 0 | 1 | 0.115 | 0.076 | 0.072 | 0.032 | > 10 / 0.05 / 0.81 | 15 |
+| `full` | + height and gait (the spec) | 0.30 | 0 | 1 | 0.072 | 0.049 | 0.044 | 0.019 | > 10 / 0.03 / 0.87 | 15 |
+| `full` | + height and gait (the spec) | 0.50 | 0 | 0 | 0.034 | 0.024 | 0.021 | 0.008 | > 10 / 0.01 / 0.93 | 15 |
 
 **Cue profile `hard`** (good video with the error structure the review of 11 Nov 2026 found missing: colour errors in runs, truncated and repeated jersey misreads, unflagged overlaps, slow appearance error, graded look-alikes, same-kit non-players, wrong lineup rows, sigma_p told inexactly. Rates are assumptions (cue_profile_options). The sighting rate is halved because p_repeat doubles the sightings: the visible read rate stays that of good. The assigner is fitted and de-rated for this recording (EVIDENCE DE-RATE: the slow appearance error lowers the fitted concentration to 42, so kappa_app is 0.25 x 42); until the evidence batch of review round 2 it ran with good-video parameters (profile hard_uncalibrated)). Swaps are summed over the game-runs (games x seeds); the scores are weighted by player boxes. Re-confirm (offline): median over ALL player-crossings / share within 2 s / share never labelled again within 10 s; a median beyond that horizon prints as > 10.
 
@@ -49,6 +100,30 @@ Three NBA SportVU 2015-16 games (G1, G2, G3; 157 minutes of tracked play per see
 | `full` | + height and gait (the spec) | 0.30 | 0 | 0 | 0.109 | 0.082 | 0.068 | 0.028 | > 10 / 0.04 / 0.82 | 15 |
 | `full` | + height and gait (the spec) | 0.50 | 0 | 1 | 0.052 | 0.038 | 0.032 | 0.012 | > 10 / 0.02 / 0.91 | 15 |
 | `full` | + height and gait (the spec) | 0.75 | 0 | 0 | 0.018 | 0.014 | 0.011 | 0.004 | > 10 / 0.00 / 0.96 | 15 |
+
+**Cue profile `hard_uncalibrated`** (the hard recording read with the assigner still calibrated for good video (kappa_app 20 against a fitted 42: de-rate 0.47 instead of 0.25). This is the profile hard as the harness batch defined it (RV-12); kept as a danger row like poor_uncalibrated). Swaps are summed over the game-runs (games x seeds); the scores are weighted by player boxes. Re-confirm (offline): median over ALL player-crossings / share within 2 s / share never labelled again within 10 s; a median beyond that horizon prints as > 10.
+
+| Config | What it is | sigma_p (m) | Swaps offline | Swaps live | IDF1 offline | HOTA offline | Coverage offline | Coverage live | Re-confirm: median (s) / within 2 s / never | Game-runs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `full` | + height and gait (the spec) | 0.15 | 2 | 0 | 0.262 | 0.170 | 0.179 | 0.085 | > 10 / 0.14 / 0.57 | 15 |
+| `full` | + height and gait (the spec) | 0.30 | 1 | 1 | 0.177 | 0.115 | 0.115 | 0.053 | > 10 / 0.08 / 0.70 | 15 |
+| `full` | + height and gait (the spec) | 0.50 | 0 | 0 | 0.100 | 0.065 | 0.063 | 0.027 | > 10 / 0.04 / 0.81 | 15 |
+
+**Cue profile `masked_app`** (good video with a weaker appearance cue: single-crop rank-1 about 0.73 among on-court teammates instead of 0.90, for skin- and head-masked crops (no published number exists; RV-17); assigner refitted (kappa_app)). Swaps are summed over the game-runs (games x seeds); the scores are weighted by player boxes. Re-confirm (offline): median over ALL player-crossings / share within 2 s / share never labelled again within 10 s; a median beyond that horizon prints as > 10.
+
+| Config | What it is | sigma_p (m) | Swaps offline | Swaps live | IDF1 offline | HOTA offline | Coverage offline | Coverage live | Re-confirm: median (s) / within 2 s / never | Game-runs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `full` | + height and gait (the spec) | 0.15 | 0 | 0 | 0.271 | 0.188 | 0.185 | 0.084 | > 10 / 0.13 / 0.61 | 15 |
+| `full` | + height and gait (the spec) | 0.30 | 0 | 0 | 0.192 | 0.132 | 0.125 | 0.055 | > 10 / 0.08 / 0.71 | 15 |
+| `full` | + height and gait (the spec) | 0.50 | 0 | 1 | 0.096 | 0.066 | 0.060 | 0.025 | > 10 / 0.03 / 0.84 | 15 |
+
+**Cue profile `lit_jersey`** (good video with the jersey visibility published for hockey broadcast (about 5 % of player frames legible, about half of 6 s windows without a read; RV-18) and 10 % read error; assigner told e_ocr 0.10). Swaps are summed over the game-runs (games x seeds); the scores are weighted by player boxes. Re-confirm (offline): median over ALL player-crossings / share within 2 s / share never labelled again within 10 s; a median beyond that horizon prints as > 10.
+
+| Config | What it is | sigma_p (m) | Swaps offline | Swaps live | IDF1 offline | HOTA offline | Coverage offline | Coverage live | Re-confirm: median (s) / within 2 s / never | Game-runs |
+|---|---|---|---|---|---|---|---|---|---|---|
+| `full` | + height and gait (the spec) | 0.15 | 0 | 0 | 0.345 | 0.236 | 0.247 | 0.121 | 9.6 / 0.17 / 0.49 | 15 |
+| `full` | + height and gait (the spec) | 0.30 | 0 | 0 | 0.251 | 0.167 | 0.170 | 0.079 | > 10 / 0.10 / 0.61 | 15 |
+| `full` | + height and gait (the spec) | 0.50 | 0 | 0 | 0.137 | 0.086 | 0.087 | 0.038 | > 10 / 0.04 / 0.77 | 15 |
 
 **Exposure and swap rate** (config `full`). A count of zero is a bound, not a proof: the last three columns are the one-sided 95 % upper bounds on the rate the count supports (exact Poisson; 3.0 events when none is seen). A game is 40 minutes of play.
 
@@ -62,6 +137,28 @@ Three NBA SportVU 2015-16 games (G1, G2, G3; 157 minutes of tracked play per see
 | `good` | 0.50 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 5.1 | 25580 | 702127 | 0 | 0 | 0.00 | 0.15 | 0.585 | 1.2e-04 |
 | `good` | 0.75 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 3.0 | 25580 | 656503 | 0 | 0 | 0.00 | 0.15 | 1.016 | 1.2e-04 |
 | `good` | 0.75 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 1.3 | 25580 | 656503 | 0 | 0 | 0.00 | 0.15 | 2.375 | 1.2e-04 |
+| `good_all_ml` | 0.15 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 37.7 | 25580 | 578183 | 3 | 2 | 0.15 | 0.40 | 0.206 | 3.0e-04 |
+| `good_all_ml` | 0.15 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 28.1 | 25580 | 578183 | 8 | 6 | 0.41 | 0.74 | 0.514 | 5.6e-04 |
+| `good_all_ml` | 0.30 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 29.1 | 25580 | 647907 | 0 | 0 | 0.00 | 0.15 | 0.103 | 1.2e-04 |
+| `good_all_ml` | 0.30 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 21.0 | 25580 | 647907 | 0 | 0 | 0.00 | 0.15 | 0.142 | 1.2e-04 |
+| `good_all_ml` | 0.50 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 17.3 | 25580 | 742916 | 0 | 0 | 0.00 | 0.15 | 0.173 | 1.2e-04 |
+| `good_all_ml` | 0.50 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 11.9 | 25580 | 742916 | 1 | 1 | 0.05 | 0.24 | 0.398 | 1.8e-04 |
+| `oracle_cues` | 0.15 | offline | 3 (seeds 1) | 36 | 2.0 | 1214 | 27326 | 0 | 0 | 0.00 | 3.33 | 1.491 | 2.5e-03 |
+| `oracle_cues` | 0.15 | live | 3 (seeds 1) | 36 | 1.0 | 1214 | 27326 | 0 | 0 | 0.00 | 3.33 | 2.890 | 2.5e-03 |
+| `oracle_cues` | 0.30 | offline | 3 (seeds 1) | 36 | 1.6 | 1214 | 30972 | 0 | 0 | 0.00 | 3.33 | 1.927 | 2.5e-03 |
+| `oracle_cues` | 0.30 | live | 3 (seeds 1) | 36 | 0.8 | 1214 | 30972 | 0 | 0 | 0.00 | 3.33 | 3.821 | 2.5e-03 |
+| `poor` | 0.15 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 1.2 | 25580 | 583328 | 0 | 0 | 0.00 | 0.15 | 2.445 | 1.2e-04 |
+| `poor` | 0.15 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 0.5 | 25580 | 583328 | 0 | 0 | 0.00 | 0.15 | 6.572 | 1.2e-04 |
+| `poor` | 0.30 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 0.9 | 25580 | 656618 | 0 | 0 | 0.00 | 0.15 | 3.142 | 1.2e-04 |
+| `poor` | 0.30 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 0.4 | 25580 | 656618 | 0 | 0 | 0.00 | 0.15 | 7.746 | 1.2e-04 |
+| `poor` | 0.50 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 0.2 | 25580 | 695885 | 0 | 0 | 0.00 | 0.15 | 15.096 | 1.2e-04 |
+| `poor` | 0.50 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 0.1 | 25580 | 695885 | 0 | 0 | 0.00 | 0.15 | 42.042 | 1.2e-04 |
+| `poor_uncalibrated` | 0.15 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 7.0 | 25580 | 583289 | 0 | 0 | 0.00 | 0.15 | 0.430 | 1.2e-04 |
+| `poor_uncalibrated` | 0.15 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 3.1 | 25580 | 583289 | 1 | 1 | 0.05 | 0.24 | 1.514 | 1.8e-04 |
+| `poor_uncalibrated` | 0.30 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 4.3 | 25580 | 661537 | 0 | 0 | 0.00 | 0.15 | 0.699 | 1.2e-04 |
+| `poor_uncalibrated` | 0.30 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 1.9 | 25580 | 661537 | 1 | 1 | 0.05 | 0.24 | 2.529 | 1.8e-04 |
+| `poor_uncalibrated` | 0.50 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 2.0 | 25580 | 701273 | 0 | 0 | 0.00 | 0.15 | 1.507 | 1.2e-04 |
+| `poor_uncalibrated` | 0.50 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 0.8 | 25580 | 701273 | 0 | 0 | 0.00 | 0.15 | 3.703 | 1.2e-04 |
 | `hard` | 0.15 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 10.5 | 25580 | 623199 | 0 | 0 | 0.00 | 0.15 | 0.286 | 1.2e-04 |
 | `hard` | 0.15 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 4.4 | 25580 | 623199 | 0 | 0 | 0.00 | 0.15 | 0.677 | 1.2e-04 |
 | `hard` | 0.30 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 6.6 | 25580 | 677081 | 0 | 0 | 0.00 | 0.15 | 0.457 | 1.2e-04 |
@@ -70,12 +167,39 @@ Three NBA SportVU 2015-16 games (G1, G2, G3; 157 minutes of tracked play per see
 | `hard` | 0.50 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 1.2 | 25580 | 690130 | 1 | 1 | 0.05 | 0.24 | 4.027 | 1.8e-04 |
 | `hard` | 0.75 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 1.1 | 25580 | 669487 | 0 | 0 | 0.00 | 0.15 | 2.801 | 1.2e-04 |
 | `hard` | 0.75 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 0.4 | 25580 | 669487 | 0 | 0 | 0.00 | 0.15 | 8.032 | 1.2e-04 |
+| `hard_uncalibrated` | 0.15 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 17.2 | 25580 | 626850 | 2 | 2 | 0.10 | 0.32 | 0.365 | 2.5e-04 |
+| `hard_uncalibrated` | 0.15 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 8.2 | 25580 | 626850 | 0 | 0 | 0.00 | 0.15 | 0.367 | 1.2e-04 |
+| `hard_uncalibrated` | 0.30 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 11.1 | 25580 | 672862 | 1 | 1 | 0.05 | 0.24 | 0.429 | 1.8e-04 |
+| `hard_uncalibrated` | 0.30 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 5.1 | 25580 | 672862 | 1 | 1 | 0.05 | 0.24 | 0.932 | 1.8e-04 |
+| `hard_uncalibrated` | 0.50 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 6.0 | 25580 | 710123 | 0 | 0 | 0.00 | 0.15 | 0.496 | 1.2e-04 |
+| `hard_uncalibrated` | 0.50 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 2.6 | 25580 | 710123 | 0 | 0 | 0.00 | 0.15 | 1.148 | 1.2e-04 |
+| `masked_app` | 0.15 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 17.9 | 25580 | 580551 | 0 | 0 | 0.00 | 0.15 | 0.167 | 1.2e-04 |
+| `masked_app` | 0.15 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 8.1 | 25580 | 580551 | 0 | 0 | 0.00 | 0.15 | 0.370 | 1.2e-04 |
+| `masked_app` | 0.30 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 12.1 | 25580 | 660811 | 0 | 0 | 0.00 | 0.15 | 0.248 | 1.2e-04 |
+| `masked_app` | 0.30 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 5.3 | 25580 | 660811 | 0 | 0 | 0.00 | 0.15 | 0.561 | 1.2e-04 |
+| `masked_app` | 0.50 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 5.8 | 25580 | 705424 | 0 | 0 | 0.00 | 0.15 | 0.519 | 1.2e-04 |
+| `masked_app` | 0.50 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 2.4 | 25580 | 705424 | 1 | 1 | 0.05 | 0.24 | 1.972 | 1.8e-04 |
+| `lit_jersey` | 0.15 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 23.8 | 25580 | 582149 | 0 | 0 | 0.00 | 0.15 | 0.126 | 1.2e-04 |
+| `lit_jersey` | 0.15 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 11.6 | 25580 | 582149 | 0 | 0 | 0.00 | 0.15 | 0.258 | 1.2e-04 |
+| `lit_jersey` | 0.30 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 16.4 | 25580 | 659595 | 0 | 0 | 0.00 | 0.15 | 0.183 | 1.2e-04 |
+| `lit_jersey` | 0.30 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 7.6 | 25580 | 659595 | 0 | 0 | 0.00 | 0.15 | 0.392 | 1.2e-04 |
+| `lit_jersey` | 0.50 | offline | 15 (seeds 1, 2, 3, 4, 5) | 783 | 8.4 | 25580 | 706554 | 0 | 0 | 0.00 | 0.15 | 0.358 | 1.2e-04 |
+| `lit_jersey` | 0.50 | live | 15 (seeds 1, 2, 3, 4, 5) | 783 | 3.7 | 25580 | 706554 | 0 | 0 | 0.00 | 0.15 | 0.815 | 1.2e-04 |
 
 **Swap events by mechanism** (config `full`; attribution by co-occurrence with the simulated error, metric `swap_mechanism`). `other` is what the rules do on their own: tracklet impurity and appearance. The last column counts the events whose chain also holds boxes of the labelled player himself (the label is right, the box is foreign: tracklet impurity); every other event is a wrong decision about a whole chain.
 
 | Cue profile | sigma_p (m) | Mode | Swap events | same kit non player | official | lineup wrong | overlap unflagged | colour run | jersey misread | other | of which cross-team | of which impure chain |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `good_all_ml` | 0.15 | offline | 3 | 0 | 0 | 0 | 0 | 0 | 0 | 3 | 0 | 0 |
+| `good_all_ml` | 0.15 | live | 8 | 0 | 0 | 0 | 0 | 0 | 0 | 8 | 0 | 0 |
+| `good_all_ml` | 0.50 | live | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 |
+| `poor_uncalibrated` | 0.15 | live | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 |
+| `poor_uncalibrated` | 0.30 | live | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
 | `hard` | 0.50 | live | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 |
+| `hard_uncalibrated` | 0.15 | offline | 2 | 0 | 0 | 0 | 0 | 0 | 1 | 1 | 0 | 0 |
+| `hard_uncalibrated` | 0.30 | offline | 1 | 0 | 0 | 0 | 1 | 0 | 0 | 0 | 0 | 0 |
+| `hard_uncalibrated` | 0.30 | live | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 0 |
+| `masked_app` | 0.50 | live | 1 | 0 | 0 | 0 | 0 | 0 | 0 | 1 | 0 | 1 |
 
 **Chain purity** (config `full`, metric `chain_purity`). Purity is measured, not guaranteed: a clean chain is impure when its boxes belong to more than one true person; its minority boxes are the foreign ones. A foreign box that carries a locked label is a swap.
 
@@ -89,6 +213,28 @@ Three NBA SportVU 2015-16 games (G1, G2, G3; 157 minutes of tracked play per see
 | `good` | 0.50 | live | 190053 | 52 | 100 | 16 | 71 | 13 | 24.8 | 0 |
 | `good` | 0.75 | offline | 138102 | 45 | 97 | 13 | 47 | 37 | 44.1 | 0 |
 | `good` | 0.75 | live | 138102 | 45 | 97 | 13 | 47 | 37 | 44.1 | 0 |
+| `good_all_ml` | 0.15 | offline | 211930 | 14 | 22 | 4 | 15 | 3 | 3.1 | 0 |
+| `good_all_ml` | 0.15 | live | 211917 | 16 | 33 | 4 | 26 | 3 | 4.6 | 0 |
+| `good_all_ml` | 0.30 | offline | 237979 | 48 | 106 | 32 | 74 | 0 | 17.1 | 0 |
+| `good_all_ml` | 0.30 | live | 237966 | 49 | 124 | 32 | 92 | 0 | 20.0 | 0 |
+| `good_all_ml` | 0.50 | offline | 263619 | 67 | 153 | 47 | 80 | 26 | 32.1 | 0 |
+| `good_all_ml` | 0.50 | live | 263613 | 68 | 160 | 49 | 85 | 26 | 33.5 | 0 |
+| `oracle_cues` | 0.15 | offline | 9944 | 1 | 1 | 0 | 1 | 0 | 3.0 | 0 |
+| `oracle_cues` | 0.15 | live | 9944 | 1 | 1 | 0 | 1 | 0 | 3.0 | 0 |
+| `oracle_cues` | 0.30 | offline | 10171 | 2 | 3 | 0 | 3 | 0 | 10.6 | 0 |
+| `oracle_cues` | 0.30 | live | 10171 | 2 | 3 | 0 | 3 | 0 | 10.6 | 0 |
+| `poor` | 0.15 | offline | 211931 | 10 | 18 | 0 | 15 | 3 | 2.5 | 0 |
+| `poor` | 0.15 | live | 211931 | 10 | 18 | 0 | 15 | 3 | 2.5 | 0 |
+| `poor` | 0.30 | offline | 219884 | 49 | 98 | 16 | 79 | 3 | 16.8 | 0 |
+| `poor` | 0.30 | live | 219883 | 49 | 111 | 16 | 92 | 3 | 19.1 | 0 |
+| `poor` | 0.50 | offline | 197272 | 55 | 104 | 15 | 80 | 9 | 26.7 | 0 |
+| `poor` | 0.50 | live | 197272 | 55 | 104 | 15 | 80 | 9 | 26.7 | 0 |
+| `poor_uncalibrated` | 0.15 | offline | 211089 | 16 | 18 | 1 | 16 | 1 | 2.5 | 0 |
+| `poor_uncalibrated` | 0.15 | live | 211085 | 16 | 38 | 1 | 36 | 1 | 5.3 | 0 |
+| `poor_uncalibrated` | 0.30 | offline | 218674 | 39 | 83 | 12 | 63 | 8 | 14.1 | 0 |
+| `poor_uncalibrated` | 0.30 | live | 218674 | 39 | 83 | 12 | 63 | 8 | 14.1 | 1 |
+| `poor_uncalibrated` | 0.50 | offline | 192973 | 45 | 89 | 27 | 54 | 8 | 22.5 | 0 |
+| `poor_uncalibrated` | 0.50 | live | 192973 | 45 | 89 | 27 | 54 | 8 | 22.5 | 0 |
 | `hard` | 0.15 | offline | 229484 | 24 | 51 | 12 | 38 | 1 | 7.3 | 0 |
 | `hard` | 0.15 | live | 228540 | 25 | 55 | 12 | 42 | 1 | 7.8 | 0 |
 | `hard` | 0.30 | offline | 226520 | 56 | 104 | 30 | 71 | 3 | 17.7 | 0 |
@@ -97,6 +243,24 @@ Three NBA SportVU 2015-16 games (G1, G2, G3; 157 minutes of tracked play per see
 | `hard` | 0.50 | live | 180324 | 52 | 107 | 28 | 58 | 21 | 29.3 | 0 |
 | `hard` | 0.75 | offline | 157647 | 51 | 94 | 19 | 44 | 31 | 40.1 | 0 |
 | `hard` | 0.75 | live | 157647 | 51 | 94 | 19 | 44 | 31 | 40.1 | 0 |
+| `hard_uncalibrated` | 0.15 | offline | 230010 | 30 | 45 | 3 | 40 | 2 | 6.4 | 0 |
+| `hard_uncalibrated` | 0.15 | live | 229146 | 31 | 50 | 3 | 45 | 2 | 7.1 | 0 |
+| `hard_uncalibrated` | 0.30 | offline | 211233 | 61 | 123 | 28 | 89 | 6 | 22.3 | 0 |
+| `hard_uncalibrated` | 0.30 | live | 211177 | 61 | 123 | 28 | 89 | 6 | 22.3 | 0 |
+| `hard_uncalibrated` | 0.50 | offline | 203665 | 78 | 171 | 36 | 99 | 36 | 41.3 | 0 |
+| `hard_uncalibrated` | 0.50 | live | 203662 | 78 | 171 | 36 | 99 | 36 | 41.3 | 0 |
+| `masked_app` | 0.15 | offline | 210278 | 15 | 46 | 0 | 45 | 1 | 6.4 | 0 |
+| `masked_app` | 0.15 | live | 210278 | 15 | 46 | 0 | 45 | 1 | 6.4 | 0 |
+| `masked_app` | 0.30 | offline | 216850 | 39 | 77 | 23 | 43 | 11 | 13.0 | 0 |
+| `masked_app` | 0.30 | live | 216849 | 39 | 105 | 23 | 71 | 11 | 17.7 | 0 |
+| `masked_app` | 0.50 | offline | 190926 | 55 | 127 | 29 | 83 | 15 | 31.5 | 0 |
+| `masked_app` | 0.50 | live | 190926 | 55 | 127 | 29 | 83 | 15 | 31.5 | 4 |
+| `lit_jersey` | 0.15 | offline | 210923 | 16 | 36 | 9 | 27 | 0 | 5.0 | 0 |
+| `lit_jersey` | 0.15 | live | 210919 | 18 | 46 | 9 | 37 | 0 | 6.4 | 0 |
+| `lit_jersey` | 0.30 | offline | 217007 | 46 | 106 | 22 | 77 | 7 | 17.8 | 0 |
+| `lit_jersey` | 0.30 | live | 217006 | 47 | 110 | 22 | 81 | 7 | 18.5 | 0 |
+| `lit_jersey` | 0.50 | offline | 190825 | 39 | 72 | 16 | 41 | 15 | 17.8 | 0 |
+| `lit_jersey` | 0.50 | live | 190825 | 39 | 72 | 16 | 41 | 15 | 17.8 | 0 |
 
 **Where the locked labels are** (metric `coverage_by_context`, offline, true positions). Share of player boxes with a locked label, by how close the nearest other player is, by distance to the nearer rim and inside the identity-swap risk zone of the movement grammar (an opponent within 0.9 m, rim within 4.5 m). A player stat built on locked frames is a sample of open-floor play.
 
@@ -106,10 +270,30 @@ Three NBA SportVU 2015-16 games (G1, G2, G3; 157 minutes of tracked play per see
 | `good` | 0.30 | 22.2 % | 0.6 % | 3.5 % | 10.6 % | 26.1 % | 47.9 % | 4.0 % | 34.3 % | 0.3 % | 1.0 % | 0.1 % | 7.0 % |
 | `good` | 0.50 | 10.9 % | 0.1 % | 0.4 % | 1.5 % | 6.9 % | 31.9 % | 1.3 % | 19.8 % | 0.0 % | 0.1 % | 0.0 % | 7.0 % |
 | `good` | 0.75 | 3.1 % | 0.0 % | 0.0 % | 0.1 % | 0.4 % | 10.5 % | 0.4 % | 6.0 % | 0.0 % | 0.0 % | 0.0 % | 7.0 % |
+| `good_all_ml` | 0.15 | 39.1 % | 7.7 % | 19.6 % | 34.5 % | 50.5 % | 59.9 % | 15.2 % | 49.8 % | 6.1 % | 10.2 % | 3.9 % | 7.0 % |
+| `good_all_ml` | 0.30 | 30.1 % | 3.4 % | 10.8 % | 19.1 % | 36.9 % | 56.2 % | 8.1 % | 41.9 % | 2.5 % | 4.9 % | 0.3 % | 7.0 % |
+| `good_all_ml` | 0.50 | 18.0 % | 0.9 % | 3.5 % | 7.4 % | 16.0 % | 43.5 % | 2.6 % | 29.6 % | 0.6 % | 1.4 % | 0.1 % | 7.0 % |
+| `oracle_cues` | 0.15 | 44.4 % | 7.3 % | 19.3 % | 36.7 % | 57.5 % | 71.0 % | 17.4 % | 57.9 % | 6.5 % | 9.7 % | 3.8 % | 6.9 % |
+| `oracle_cues` | 0.30 | 34.3 % | 1.3 % | 7.9 % | 18.0 % | 42.1 % | 68.7 % | 7.6 % | 51.0 % | 0.6 % | 2.5 % | 0.2 % | 6.9 % |
+| `poor` | 0.15 | 1.3 % | 0.0 % | 0.3 % | 0.7 % | 1.5 % | 2.6 % | 0.2 % | 2.1 % | 0.0 % | 0.1 % | 0.1 % | 7.0 % |
+| `poor` | 0.30 | 1.0 % | 0.0 % | 0.1 % | 0.3 % | 1.0 % | 2.5 % | 0.1 % | 1.8 % | 0.0 % | 0.0 % | 0.0 % | 7.0 % |
+| `poor` | 0.50 | 0.2 % | 0.0 % | 0.0 % | 0.0 % | 0.1 % | 0.7 % | 0.0 % | 0.4 % | 0.0 % | 0.0 % | 0.0 % | 7.0 % |
+| `poor_uncalibrated` | 0.15 | 7.2 % | 0.4 % | 2.0 % | 4.7 % | 8.7 % | 14.1 % | 1.5 % | 11.2 % | 0.2 % | 0.7 % | 0.4 % | 7.0 % |
+| `poor_uncalibrated` | 0.30 | 4.4 % | 0.0 % | 0.3 % | 1.3 % | 4.3 % | 11.1 % | 0.7 % | 7.6 % | 0.0 % | 0.1 % | 0.0 % | 7.0 % |
+| `poor_uncalibrated` | 0.50 | 2.1 % | 0.0 % | 0.0 % | 0.1 % | 0.8 % | 6.6 % | 0.3 % | 3.9 % | 0.0 % | 0.0 % | 0.0 % | 7.0 % |
 | `hard` | 0.15 | 10.8 % | 0.8 % | 3.4 % | 7.5 % | 13.6 % | 20.1 % | 2.5 % | 16.1 % | 0.4 % | 1.3 % | 0.5 % | 7.0 % |
 | `hard` | 0.30 | 6.8 % | 0.1 % | 0.8 % | 2.6 % | 7.4 % | 15.8 % | 1.1 % | 11.1 % | 0.0 % | 0.2 % | 0.1 % | 7.0 % |
 | `hard` | 0.50 | 3.2 % | 0.0 % | 0.1 % | 0.3 % | 1.5 % | 9.9 % | 0.4 % | 5.9 % | 0.0 % | 0.0 % | 0.0 % | 7.0 % |
 | `hard` | 0.75 | 1.1 % | 0.0 % | 0.0 % | 0.0 % | 0.2 % | 3.8 % | 0.1 % | 2.2 % | 0.0 % | 0.0 % | 0.0 % | 7.0 % |
+| `hard_uncalibrated` | 0.15 | 17.9 % | 1.4 % | 5.8 % | 12.6 % | 22.8 % | 32.6 % | 4.8 % | 25.7 % | 0.8 % | 2.2 % | 1.0 % | 7.0 % |
+| `hard_uncalibrated` | 0.30 | 11.5 % | 0.1 % | 0.9 % | 3.7 % | 12.1 % | 27.6 % | 2.0 % | 18.7 % | 0.1 % | 0.2 % | 0.0 % | 7.0 % |
+| `hard_uncalibrated` | 0.50 | 6.3 % | 0.0 % | 0.2 % | 0.7 % | 4.0 % | 18.4 % | 0.8 % | 11.3 % | 0.0 % | 0.1 % | 0.0 % | 7.0 % |
+| `masked_app` | 0.15 | 18.6 % | 1.6 % | 6.0 % | 13.3 % | 23.6 % | 33.6 % | 4.8 % | 27.3 % | 0.8 % | 2.4 % | 1.1 % | 7.0 % |
+| `masked_app` | 0.30 | 12.5 % | 0.2 % | 1.6 % | 5.0 % | 13.6 % | 28.9 % | 1.9 % | 20.2 % | 0.1 % | 0.4 % | 0.0 % | 7.0 % |
+| `masked_app` | 0.50 | 6.0 % | 0.0 % | 0.2 % | 0.8 % | 3.4 % | 17.9 % | 0.7 % | 11.1 % | 0.0 % | 0.1 % | 0.0 % | 7.0 % |
+| `lit_jersey` | 0.15 | 24.7 % | 2.4 % | 8.9 % | 18.4 % | 31.9 % | 43.3 % | 6.6 % | 34.7 % | 1.5 % | 3.7 % | 1.5 % | 7.0 % |
+| `lit_jersey` | 0.30 | 17.0 % | 0.4 % | 2.4 % | 7.3 % | 19.1 % | 38.2 % | 2.8 % | 27.0 % | 0.1 % | 0.7 % | 0.1 % | 7.0 % |
+| `lit_jersey` | 0.50 | 8.7 % | 0.0 % | 0.2 % | 1.0 % | 4.9 % | 26.1 % | 1.1 % | 15.9 % | 0.0 % | 0.1 % | 0.0 % | 7.0 % |
 
 **The ceiling the tracklet layer leaves** (offline). Boxes inside encounter segments are never labelled by rule, so 1 - `amb_share` is the most any cue can reach; the row `oracle_cues` (near-perfect cues) shows how much of that the label rules give back. Restore = time from a camera cut to the first correct label of a player in view (`time_to_restore_after_cut`, R-ID-07), median over all cases and the share never restored before the next cut or within 10 s.
 
@@ -119,10 +303,30 @@ Three NBA SportVU 2015-16 games (G1, G2, G3; 157 minutes of tracked play per see
 | `good` | 0.30 | 49.6 % | 50.4 % | 22.2 % | 18.8 % | 0.0 % | 0.316 | > 10 | 61.1 % | 15 |
 | `good` | 0.50 | 69.8 % | 30.2 % | 10.9 % | 9.2 % | 0.0 % | 0.169 | > 10 | 78.0 % | 15 |
 | `good` | 0.75 | 87.8 % | 12.2 % | 3.1 % | 2.6 % | 0.0 % | 0.051 | > 10 | 91.6 % | 15 |
+| `good_all_ml` | 0.15 | 36.1 % | 63.9 % | 39.1 % | 33.1 % | 0.6 % | 0.497 | 2.2 | 26.6 % | 15 |
+| `good_all_ml` | 0.30 | 46.8 % | 53.2 % | 30.1 % | 25.5 % | 4.1 % | 0.407 | 4.2 | 35.0 % | 15 |
+| `good_all_ml` | 0.50 | 62.2 % | 37.8 % | 18.0 % | 15.2 % | 0.2 % | 0.264 | > 10 | 52.9 % | 15 |
+| `oracle_cues` | 0.15 | 35.5 % | 64.5 % | 44.4 % | 37.8 % | 1.6 % | 0.548 | 2.8 | 27.8 % | 3 |
+| `oracle_cues` | 0.30 | 48.4 % | 51.6 % | 34.3 % | 29.2 % | 14.5 % | 0.452 | 4.4 | 35.3 % | 3 |
+| `poor` | 0.15 | 36.8 % | 63.2 % | 1.3 % | 1.1 % | 0.0 % | 0.021 | > 10 | 97.9 % | 15 |
+| `poor` | 0.30 | 50.9 % | 49.1 % | 1.0 % | 0.8 % | 0.0 % | 0.017 | > 10 | 98.3 % | 15 |
+| `poor` | 0.50 | 71.3 % | 28.7 % | 0.2 % | 0.2 % | 0.0 % | 0.004 | > 10 | 99.6 % | 15 |
+| `poor_uncalibrated` | 0.15 | 36.6 % | 63.4 % | 7.2 % | 6.1 % | 0.0 % | 0.115 | > 10 | 87.2 % | 15 |
+| `poor_uncalibrated` | 0.30 | 50.4 % | 49.6 % | 4.4 % | 3.8 % | 0.0 % | 0.072 | > 10 | 91.0 % | 15 |
+| `poor_uncalibrated` | 0.50 | 70.8 % | 29.2 % | 2.1 % | 1.8 % | 0.0 % | 0.034 | > 10 | 95.6 % | 15 |
 | `hard` | 0.15 | 37.8 % | 62.2 % | 10.8 % | 9.2 % | 0.0 % | 0.168 | > 10 | 81.6 % | 15 |
 | `hard` | 0.30 | 50.4 % | 49.6 % | 6.8 % | 5.8 % | 0.0 % | 0.109 | > 10 | 87.7 % | 15 |
 | `hard` | 0.50 | 73.9 % | 26.1 % | 3.2 % | 2.7 % | 0.0 % | 0.052 | > 10 | 93.4 % | 15 |
 | `hard` | 0.75 | 86.0 % | 14.0 % | 1.1 % | 0.9 % | 0.0 % | 0.018 | > 10 | 97.3 % | 15 |
+| `hard_uncalibrated` | 0.15 | 38.1 % | 61.9 % | 17.9 % | 15.1 % | 0.0 % | 0.262 | > 10 | 68.4 % | 15 |
+| `hard_uncalibrated` | 0.30 | 54.5 % | 45.5 % | 11.5 % | 9.7 % | 0.0 % | 0.177 | > 10 | 78.3 % | 15 |
+| `hard_uncalibrated` | 0.50 | 68.8 % | 31.2 % | 6.3 % | 5.3 % | 0.0 % | 0.100 | > 10 | 86.5 % | 15 |
+| `masked_app` | 0.15 | 36.5 % | 63.5 % | 18.6 % | 15.7 % | 0.0 % | 0.271 | > 10 | 71.0 % | 15 |
+| `masked_app` | 0.30 | 49.7 % | 50.3 % | 12.5 % | 10.6 % | 0.0 % | 0.192 | > 10 | 79.0 % | 15 |
+| `masked_app` | 0.50 | 69.9 % | 30.1 % | 6.0 % | 5.1 % | 0.0 % | 0.096 | > 10 | 87.9 % | 15 |
+| `lit_jersey` | 0.15 | 36.5 % | 63.5 % | 24.7 % | 20.9 % | 0.0 % | 0.345 | > 10 | 62.1 % | 15 |
+| `lit_jersey` | 0.30 | 49.6 % | 50.4 % | 17.0 % | 14.4 % | 0.0 % | 0.251 | > 10 | 72.2 % | 15 |
+| `lit_jersey` | 0.50 | 69.7 % | 30.3 % | 8.7 % | 7.3 % | 0.0 % | 0.137 | > 10 | 83.9 % | 15 |
 
 **What a HOLD box carries** (OD-10, metric `candidate_recall`). A closed list says: he is one of these. An open list says: these, or somebody who is not visible. Misses are closed lists without the true player.
 
@@ -136,6 +340,28 @@ Three NBA SportVU 2015-16 games (G1, G2, G3; 157 minutes of tracked play per see
 | `good` | 0.50 | offline | 7739410 | 79.2 % | 1598844 of 1606398 | 0.9953 | 7554 | 1.57 | 85.4 % |
 | `good` | 0.75 | live | 8572203 | 91.5 % | 723988 of 726053 | 0.9972 | 2065 | 2.47 | 83.5 % |
 | `good` | 0.75 | offline | 8420222 | 91.2 % | 736979 of 741773 | 0.9935 | 4794 | 1.78 | 79.4 % |
+| `good_all_ml` | 0.15 | live | 6158234 | 53.9 % | 2830369 of 2840263 | 0.9965 | 9894 | 1.44 | 91.6 % |
+| `good_all_ml` | 0.15 | offline | 5295041 | 59.9 % | 2117138 of 2124086 | 0.9967 | 6948 | 1.12 | 91.2 % |
+| `good_all_ml` | 0.30 | live | 6784753 | 62.6 % | 2528704 of 2538125 | 0.9963 | 9421 | 1.52 | 91.3 % |
+| `good_all_ml` | 0.30 | offline | 6061062 | 67.5 % | 1961240 of 1969420 | 0.9959 | 8180 | 1.18 | 90.8 % |
+| `good_all_ml` | 0.50 | live | 7611757 | 73.5 % | 2009617 of 2019354 | 0.9952 | 9737 | 1.69 | 90.6 % |
+| `good_all_ml` | 0.50 | offline | 7124419 | 76.2 % | 1685598 of 1696806 | 0.9934 | 11208 | 1.30 | 89.9 % |
+| `oracle_cues` | 0.15 | live | 314099 | 52.8 % | 148092 of 148180 | 0.9994 | 88 | 1.57 | 91.6 % |
+| `oracle_cues` | 0.15 | offline | 226579 | 64.1 % | 81260 of 81420 | 0.9980 | 160 | 1.13 | 90.6 % |
+| `oracle_cues` | 0.30 | live | 337399 | 64.7 % | 118789 of 118993 | 0.9983 | 204 | 1.69 | 87.1 % |
+| `oracle_cues` | 0.30 | offline | 268027 | 74.3 % | 68668 of 68905 | 0.9966 | 237 | 1.23 | 86.6 % |
+| `poor` | 0.15 | live | 8638687 | 46.8 % | 4588996 of 4594052 | 0.9989 | 5056 | 2.84 | 96.3 % |
+| `poor` | 0.15 | offline | 8569452 | 41.1 % | 5032540 of 5045235 | 0.9975 | 12695 | 1.90 | 95.9 % |
+| `poor` | 0.30 | live | 8649905 | 60.1 % | 3452465 of 3455934 | 0.9990 | 3469 | 3.04 | 94.8 % |
+| `poor` | 0.30 | offline | 8598894 | 54.7 % | 3879463 of 3892784 | 0.9966 | 13321 | 2.10 | 94.2 % |
+| `poor` | 0.50 | live | 8677078 | 78.0 % | 1907675 of 1909708 | 0.9989 | 2033 | 3.38 | 93.4 % |
+| `poor` | 0.50 | offline | 8665631 | 73.9 % | 2257129 of 2266422 | 0.9959 | 9293 | 2.48 | 92.4 % |
+| `poor_uncalibrated` | 0.15 | live | 8410073 | 46.2 % | 4507826 of 4528499 | 0.9954 | 20673 | 2.46 | 95.7 % |
+| `poor_uncalibrated` | 0.15 | offline | 8064915 | 43.9 % | 4488831 of 4522080 | 0.9927 | 33249 | 1.65 | 95.4 % |
+| `poor_uncalibrated` | 0.30 | live | 8524135 | 58.9 % | 3485800 of 3501462 | 0.9955 | 15662 | 2.67 | 94.4 % |
+| `poor_uncalibrated` | 0.30 | offline | 8307177 | 56.2 % | 3604205 of 3635809 | 0.9913 | 31604 | 1.83 | 93.7 % |
+| `poor_uncalibrated` | 0.50 | live | 8610712 | 76.8 % | 1986818 of 1994732 | 0.9960 | 7914 | 2.92 | 93.0 % |
+| `poor_uncalibrated` | 0.50 | offline | 8504624 | 74.4 % | 2158504 of 2179145 | 0.9905 | 20641 | 2.08 | 91.7 % |
 | `hard` | 0.15 | live | 8283214 | 49.5 % | 4106848 of 4181409 | 0.9822 | 74561 | 2.16 | 92.0 % |
 | `hard` | 0.15 | offline | 7739615 | 47.9 % | 3989143 of 4033770 | 0.9889 | 44627 | 1.46 | 91.0 % |
 | `hard` | 0.30 | live | 8446935 | 60.3 % | 3282577 of 3353697 | 0.9788 | 71120 | 2.27 | 89.8 % |
@@ -144,6 +370,24 @@ Three NBA SportVU 2015-16 games (G1, G2, G3; 157 minutes of tracked play per see
 | `hard` | 0.50 | offline | 8412092 | 78.6 % | 1772148 of 1799500 | 0.9848 | 27352 | 1.77 | 85.1 % |
 | `hard` | 0.75 | live | 8651360 | 89.9 % | 850450 of 871874 | 0.9754 | 21424 | 2.88 | 84.4 % |
 | `hard` | 0.75 | offline | 8588668 | 88.5 % | 971941 of 991171 | 0.9806 | 19230 | 2.07 | 81.7 % |
+| `hard_uncalibrated` | 0.15 | live | 7941833 | 52.1 % | 3736207 of 3799929 | 0.9832 | 63722 | 1.93 | 91.1 % |
+| `hard_uncalibrated` | 0.15 | offline | 7126070 | 52.6 % | 3336684 of 3373942 | 0.9890 | 37258 | 1.36 | 90.3 % |
+| `hard_uncalibrated` | 0.30 | live | 8229367 | 65.6 % | 2768000 of 2828240 | 0.9787 | 60240 | 2.07 | 87.6 % |
+| `hard_uncalibrated` | 0.30 | offline | 7691404 | 66.0 % | 2573913 of 2616397 | 0.9838 | 42484 | 1.46 | 86.1 % |
+| `hard_uncalibrated` | 0.50 | live | 8443437 | 77.0 % | 1900004 of 1940557 | 0.9791 | 40553 | 2.27 | 87.5 % |
+| `hard_uncalibrated` | 0.50 | offline | 8134892 | 76.3 % | 1893949 of 1925092 | 0.9838 | 31143 | 1.63 | 85.1 % |
+| `masked_app` | 0.15 | live | 7962488 | 46.3 % | 4274563 of 4277872 | 0.9992 | 3309 | 2.00 | 94.2 % |
+| `masked_app` | 0.15 | offline | 7079355 | 46.2 % | 3804828 of 3811526 | 0.9982 | 6698 | 1.36 | 93.5 % |
+| `masked_app` | 0.30 | live | 8199619 | 58.5 % | 3396381 of 3400186 | 0.9989 | 3805 | 2.19 | 92.2 % |
+| `masked_app` | 0.30 | offline | 7592859 | 58.0 % | 3181722 of 3191565 | 0.9969 | 9843 | 1.49 | 91.1 % |
+| `masked_app` | 0.50 | live | 8468051 | 76.2 % | 2013770 of 2017172 | 0.9983 | 3402 | 2.42 | 90.1 % |
+| `masked_app` | 0.50 | offline | 8164989 | 75.2 % | 2011456 of 2021853 | 0.9949 | 10397 | 1.69 | 87.8 % |
+| `lit_jersey` | 0.15 | live | 7633950 | 48.2 % | 3953246 of 3955345 | 0.9995 | 2099 | 1.86 | 93.3 % |
+| `lit_jersey` | 0.15 | offline | 6536798 | 49.8 % | 3279068 of 3283900 | 0.9985 | 4832 | 1.32 | 92.5 % |
+| `lit_jersey` | 0.30 | live | 8002983 | 60.0 % | 3195937 of 3198676 | 0.9991 | 2739 | 2.05 | 91.7 % |
+| `lit_jersey` | 0.30 | offline | 7213444 | 61.1 % | 2802956 of 2809642 | 0.9976 | 6686 | 1.47 | 90.5 % |
+| `lit_jersey` | 0.50 | live | 8356419 | 77.1 % | 1911912 of 1914375 | 0.9987 | 2463 | 2.27 | 89.6 % |
+| `lit_jersey` | 0.50 | offline | 7933784 | 77.3 % | 1795102 of 1802225 | 0.9960 | 7123 | 1.64 | 87.3 % |
 
 **Review queue and the live record** (rows per minute of play, no truth used; then truth: wrong live boxes and how many of them no alarm row or `live_vs_offline` row covers).
 
@@ -153,10 +397,30 @@ Three NBA SportVU 2015-16 games (G1, G2, G3; 157 minutes of tracked play per see
 | `good` | 0.30 | 8.89 | 0.14 | 0.00 | 0.00 | 0.00 | 0.00 | 0 | 0 | 85252 |
 | `good` | 0.50 | 4.73 | 0.03 | 0.00 | 0.00 | 0.00 | 0.00 | 0 | 0 | 44105 |
 | `good` | 0.75 | 1.32 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0 | 0 | 13330 |
+| `good_all_ml` | 0.15 | 5.05 | 0.01 | 0.15 | 0.05 | 0.02 | 0.03 | 88 | 31 | 305674 |
+| `good_all_ml` | 0.30 | 4.05 | 0.01 | 0.05 | 0.02 | 0.02 | 0.02 | 0 | 0 | 236124 |
+| `good_all_ml` | 0.50 | 2.31 | 0.01 | 0.06 | 0.01 | 0.01 | 0.01 | 5 | 5 | 149608 |
+| `oracle_cues` | 0.15 | 2.67 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0 | 0 | 7445 |
+| `oracle_cues` | 0.30 | 1.17 | 0.00 | 0.00 | 0.00 | 0.00 | 0.00 | 0 | 0 | 6142 |
+| `poor` | 0.15 | 45.77 | 10.93 | 0.00 | 0.00 | 0.00 | 0.01 | 0 | 0 | 7537 |
+| `poor` | 0.30 | 32.04 | 3.93 | 0.00 | 0.00 | 0.00 | 0.01 | 0 | 0 | 6010 |
+| `poor` | 0.50 | 15.82 | 0.31 | 0.00 | 0.00 | 0.00 | 0.00 | 0 | 0 | 1208 |
+| `poor_uncalibrated` | 0.15 | 39.71 | 5.10 | 0.09 | 0.02 | 0.01 | 0.13 | 45 | 45 | 59742 |
+| `poor_uncalibrated` | 0.30 | 28.65 | 1.94 | 0.04 | 0.01 | 0.00 | 0.09 | 1 | 1 | 37797 |
+| `poor_uncalibrated` | 0.50 | 13.56 | 0.13 | 0.00 | 0.00 | 0.00 | 0.03 | 0 | 0 | 15841 |
 | `hard` | 0.15 | 31.32 | 4.17 | 0.73 | 0.27 | 1.21 | 0.72 | 0 | 0 | 46622 |
 | `hard` | 0.30 | 24.66 | 1.92 | 0.29 | 0.15 | 0.31 | 0.62 | 0 | 0 | 29989 |
 | `hard` | 0.50 | 10.13 | 0.13 | 0.09 | 0.05 | 0.00 | 0.27 | 16 | 16 | 14342 |
 | `hard` | 0.75 | 3.83 | 0.00 | 0.01 | 0.01 | 0.00 | 0.11 | 0 | 0 | 5006 |
+| `hard_uncalibrated` | 0.15 | 22.59 | 1.32 | 1.16 | 0.46 | 1.10 | 0.93 | 0 | 0 | 81797 |
+| `hard_uncalibrated` | 0.30 | 16.36 | 0.46 | 0.62 | 0.26 | 0.07 | 0.73 | 21 | 21 | 52865 |
+| `hard_uncalibrated` | 0.50 | 9.67 | 0.10 | 0.25 | 0.12 | 0.00 | 0.40 | 0 | 0 | 29537 |
+| `masked_app` | 0.15 | 25.71 | 3.40 | 0.00 | 0.00 | 0.00 | 0.00 | 0 | 0 | 72740 |
+| `masked_app` | 0.30 | 19.01 | 1.56 | 0.00 | 0.00 | 0.00 | 0.00 | 0 | 0 | 49989 |
+| `masked_app` | 0.50 | 9.63 | 0.26 | 0.01 | 0.00 | 0.00 | 0.00 | 4 | 4 | 25554 |
+| `lit_jersey` | 0.15 | 18.16 | 1.46 | 0.00 | 0.00 | 0.01 | 0.00 | 0 | 0 | 83012 |
+| `lit_jersey` | 0.30 | 14.07 | 0.64 | 0.00 | 0.00 | 0.00 | 0.00 | 0 | 0 | 59451 |
+| `lit_jersey` | 0.50 | 6.72 | 0.07 | 0.00 | 0.00 | 0.00 | 0.00 | 0 | 0 | 30936 |
 
 **Acceptance on the harness.**
 
@@ -169,13 +433,13 @@ Three NBA SportVU 2015-16 games (G1, G2, G3; 157 minutes of tracked play per see
 | ACC-5 | R-ID-01, R-ID-14 | `id_accuracy_player_game` | precision 1.0 for every player (gate; the same zero as ACC-1); coverage per player reported for every player with >= 5 min in view (no gate; the 0.1.x proposal was >= 0.70) | harness, good, offline: lowest player coverage 0.000 / 0.000 at 0.15 / 0.30 m. Ceiling: lowest player: oracle_cues 0.02 / 0.15, good video 0.00 / 0.00 at 0.15 / 0.30 m: a player with a look-alike teammate can stay unlabelled for a whole game (twin rule) |
 | ACC-6 | R-ID-06 | `time_to_reconfirm` | reported over all crossings, the ones never re-confirmed counted (no gate; target after gold-v1). The 0.1.x proposal was median <= 1.0 s, p90 <= 3.0 s, share within 2 s >= 0.80 (offline); R-ID-06 asks 95 % within 2 s | harness, good, offline: share re-confirmed within 2 s 0.24 / 0.15 at 0.15 / 0.30 m; median 6.4 s / 9.6 s. Ceiling: oracle_cues: median 3.0 / 4.4 s, within 2 s 0.41 / 0.27, never within 10 s 0.14 / 0.22 at 0.15 / 0.30 m |
 | ACC-7 | R-ID-03, R-ID-09, R-IV-01 | `invariants` | ID-INV-1..5 zero breaks (metrics.invariant_breaks; a DUPLICATE GUARD hit is an ID-INV-1 break) | harness, config full: 0 breaks of ID-INV-1..3, 0 of ID-INV-4, 0 of ID-INV-5 |
-| ACC-8 | R-ID-01 | `forced_label_reliability` | observed error of the forced label <= calibration_slack x predicted error in every posterior bin with >= reliability_min_boxes boxes and >= reliability_min_chains chains (0.2.0: emitted and withheld labels; the table of emitted labels alone could not fail before ACC-1). Computed: metrics.reliability_verdict, acc8_pass per run and per summary row | harness: NOT met on 4 of 16 summary rows: hard 0.15 live (bins from 0.9999); hard 0.15 offline (bins from 0.9999); hard 0.30 offline (bins from 0.9999); hard 0.50 offline (bins from 0.9999) |
+| ACC-8 | R-ID-01 | `forced_label_reliability` | observed error of the forced label <= calibration_slack x predicted error in every posterior bin with >= reliability_min_boxes boxes and >= reliability_min_chains chains (0.2.0: emitted and withheld labels; the table of emitted labels alone could not fail before ACC-1). Computed: metrics.reliability_verdict, acc8_pass per run and per summary row | harness: NOT met on 9 of 56 summary rows: hard 0.15 live (bins from 0.9999); hard 0.15 offline (bins from 0.9999); hard 0.30 offline (bins from 0.9999); hard 0.50 offline (bins from 0.9999); hard_uncalibrated 0.15 offline (bins from 0.9999); hard_uncalibrated 0.30 live (bins from 0.999); hard_uncalibrated 0.30 offline (bins from 0.999, 0.9999); hard_uncalibrated 0.50 live (bins from 0.9999); hard_uncalibrated 0.50 offline (bins from 0.9999) |
 | ACC-9 | R-ID-01, R-ID-02 | `coverage_by_context` | reported per context bin (no gate). Every player stat states the share of its frames that carried a locked label, per bin | reported (table Where the locked labels are): risk zone 2.3 % / 0.3 % at 0.15 / 0.30 m |
 | ACC-10 | R-ID-07 | `time_to_restore_after_cut` | reported: median over all cases and the share never restored (no gate until gold-v1; R-ID-07 proposes a median <= 3 s) | harness, good, offline: share never restored 0.51 / 0.61 at 0.15 / 0.30 m. Ceiling: oracle_cues: median 2.8 / 4.4 s, never restored 0.28 / 0.35 at 0.15 / 0.30 m |
 | ACC-C1 | R-ID-01 | `candidate_recall` | == 1.0 for closed lists (target; see the harness status); candidate_open_share and the mean closed-list size are reported beside it | harness, good: NOT met (17377 closed lists of 11698691 without the true player, recall 0.9985) |
 | ACC-H1 | R-ID-06, R-ID-08 | `swap_events` | == 0 in every game-run; reported with its exposure and upper bound (swap_rate_bound) | met (0 swap events in 30 game-runs) |
-| ACC-H3 | R-ID-06, R-ID-08 | `swap_events` | == 0 in every game-run; reported with its exposure, upper bound and mechanisms (swap_mechanism) | met (0 swap events in 30 game-runs) |
-| ACC-H5 | - | `swap_events` | reported with the de-rate of the run (app_derate); derate_ok must be false on each (the harness must be able to show an assigner that is not de-rated; their swap events are expected, not a pass or fail of the pack) | not evaluated (`poor_uncalibrated` not run; `hard_uncalibrated` not run; `good_all_ml` not run) |
+| ACC-H3 | R-ID-06, R-ID-08 | `swap_events` | == 0 in every game-run; reported with its exposure, upper bound and mechanisms (swap_mechanism) | met (0 swap events in 30 game-runs); assigner de-rated for the hard recording; read with good-video parameters, `hard_uncalibrated`: 3 offline / 1 live swap events in 30 game-runs; open question OQ-13 |
+| ACC-H5 | - | `swap_events` | reported with the de-rate of the run (app_derate); derate_ok must be false on each (the harness must be able to show an assigner that is not de-rated; their swap events are expected, not a pass or fail of the pack) | met (`poor_uncalibrated` de-rate 0.61 to 0.62, derate_ok true in 0 of 45 runs, swap events offline 0, live 2; `hard_uncalibrated` de-rate 0.46 to 0.48, derate_ok true in 0 of 45 runs, swap events offline 3, live 1; `good_all_ml` de-rate 1.00 to 1.01, derate_ok true in 0 of 45 runs, swap events offline 3, live 9) |
 | ACC-H4 | - | `chain_purity` | swap events on impure chains (swap_mechanism impure_chain) == 0 and impure_labelled_boxes == 0 in every game-run; impure_minority_boxes reported per million clean-chain boxes | met (`good` 0 swap events on impure chains, 0 labelled foreign boxes in 30 of 30 game-runs; `hard` 0 swap events on impure chains, 0 labelled foreign boxes in 30 of 30 game-runs) |
 | ACC-P1 | R-ID-01 | `probable_error_rate` | reported with probable_coverage_gain on every run; probable labels never enter swap_events, idsw, IDF1, HOTA, coverage or any stat | reported (probable tier table) |
 | ACC-R1 | - | `recording_standard` | >= 1080p and >= 59.94 fps (OD-9) | not measurable on the harness (per-game check on our own film) |
@@ -189,9 +453,29 @@ Three NBA SportVU 2015-16 games (G1, G2, G3; 157 minutes of tracked play per see
 | `good` | 0.15 | 0 | 0.301 | 0.171 | 0.472 | 1483157 | 206 | 0.0001 | 14 |
 | `good` | 0.30 | 0 | 0.222 | 0.132 | 0.354 | 1146934 | 163 | 0.0001 | 12 |
 | `good` | 0.50 | 0 | 0.109 | 0.083 | 0.192 | 718070 | 121 | 0.0002 | 6 |
+| `good_all_ml` | 0.15 | 3 | 0.391 | 0.055 | 0.445 | 477303 | 1399 | 0.0029 | 116 |
+| `good_all_ml` | 0.30 | 0 | 0.301 | 0.056 | 0.357 | 482701 | 1176 | 0.0024 | 99 |
+| `good_all_ml` | 0.50 | 0 | 0.180 | 0.047 | 0.227 | 409562 | 1434 | 0.0035 | 125 |
+| `oracle_cues` | 0.15 | 0 | 0.444 | 0.095 | 0.539 | 38651 | 0 | 0.0000 | 0 |
+| `oracle_cues` | 0.30 | 0 | 0.343 | 0.071 | 0.414 | 29135 | 0 | 0.0000 | 0 |
+| `poor` | 0.15 | 0 | 0.013 | 0.196 | 0.208 | 1699302 | 1668 | 0.0010 | 109 |
+| `poor` | 0.30 | 0 | 0.010 | 0.135 | 0.145 | 1173866 | 945 | 0.0008 | 75 |
+| `poor` | 0.50 | 0 | 0.002 | 0.065 | 0.067 | 560474 | 446 | 0.0008 | 34 |
+| `poor_uncalibrated` | 0.15 | 0 | 0.072 | 0.153 | 0.226 | 1334149 | 8803 | 0.0066 | 479 |
+| `poor_uncalibrated` | 0.30 | 0 | 0.044 | 0.113 | 0.157 | 978887 | 6881 | 0.0070 | 348 |
+| `poor_uncalibrated` | 0.50 | 0 | 0.021 | 0.060 | 0.081 | 524373 | 3686 | 0.0070 | 185 |
 | `hard` | 0.15 | 0 | 0.108 | 0.229 | 0.337 | 1983909 | 3997 | 0.0020 | 172 |
 | `hard` | 0.30 | 0 | 0.068 | 0.184 | 0.252 | 1602620 | 2568 | 0.0016 | 131 |
 | `hard` | 0.50 | 0 | 0.032 | 0.085 | 0.116 | 736797 | 1736 | 0.0024 | 74 |
+| `hard_uncalibrated` | 0.15 | 2 | 0.179 | 0.179 | 0.357 | 1550884 | 5550 | 0.0036 | 263 |
+| `hard_uncalibrated` | 0.30 | 1 | 0.115 | 0.134 | 0.249 | 1167843 | 6291 | 0.0054 | 260 |
+| `hard_uncalibrated` | 0.50 | 0 | 0.063 | 0.090 | 0.153 | 780998 | 3328 | 0.0043 | 124 |
+| `masked_app` | 0.15 | 0 | 0.185 | 0.236 | 0.422 | 2052315 | 288 | 0.0001 | 25 |
+| `masked_app` | 0.30 | 0 | 0.125 | 0.185 | 0.310 | 1606524 | 404 | 0.0003 | 29 |
+| `masked_app` | 0.50 | 0 | 0.060 | 0.105 | 0.165 | 911061 | 246 | 0.0003 | 21 |
+| `lit_jersey` | 0.15 | 0 | 0.247 | 0.200 | 0.447 | 1735938 | 327 | 0.0002 | 17 |
+| `lit_jersey` | 0.30 | 0 | 0.170 | 0.157 | 0.327 | 1365801 | 660 | 0.0005 | 30 |
+| `lit_jersey` | 0.50 | 0 | 0.087 | 0.091 | 0.178 | 794177 | 131 | 0.0002 | 15 |
 
 What the columns mean: **swaps** = swap events, runs of frames where a player carries another player's id (or an official or another non-player carries any id); the target is 0. **Game-runs** = games x random seeds: one seed is one draw of the simulated noise and cues, and a zero on one draw is not a result. **IDF1** and **HOTA** are the standard tracking scores (1 = perfect; they fall when boxes are left on HOLD). **coverage** = share of player boxes that carry an id. **re-confirm** = seconds from the last close frame of a true crossing until the player carries his correct id again: the median over all crossings, the share within 2 s, and the share never labelled again within the horizon (those count as longer than the horizon, they are not dropped). The **hard** cue profile adds the error structure of real video (colour errors in runs, truncated and repeated jersey misreads, unflagged overlaps, slow appearance error, look-alikes, same-kit non-players, wrong lineup rows); its rates are assumptions, listed in section 14 with what the harness cannot show.
 
@@ -199,12 +483,16 @@ What the columns mean: **swaps** = swap events, runs of frames where a player ca
 - **Catching after the fact is not enough.** Giving the standard tracker every cue, live alarms and offline change-point splits still leaves 860 swap events (22951 splits applied): swaps must be prevented at the tracklet layer, and alarms and splits are the safety net.
 - **Abstention is necessary.** The same spec forced to always emit its best guess makes 8718 swap events, with coverage 0.490 instead of 0.222.
 - **Team colour and the lineup alone label nobody** (coverage 0.000 and 0.000): they only decide which five candidates a box can be.
-- **Each identity cue adds coverage** (offline, sigma_p 0.30 m): `plus_jersey` 0.003; `plus_appearance` 0.166; `full` 0.222. Swap events at sigma_p 0.15 / 0.30 / 0.50 / 0.75 m where run: `plus_jersey` offline 0, live 0; `plus_appearance` offline 0, live 0; `full` offline 0 / 0 / 0 / 0, live 0 / 0 / 0 / 0.
+- **Each identity cue adds coverage** (offline, sigma_p 0.30 m): `plus_jersey` 0.003; `plus_appearance` 0.166; `full` 0.222. Swap events at sigma_p 0.15 / 0.30 / 0.50 / 0.75 m where run: `plus_jersey` offline 0, live 0; `plus_appearance` offline 0 / 0 / 0, live 0 / 0 / 0; `full` offline 0 / 0 / 0 / 0, live 0 / 0 / 0 / 0.
 - **Dropping a cue costs coverage:** without jersey numbers 0.153 (swaps 0); without the lineup 0.009 (swaps 0).
 - **Position precision sets the coverage.** At sigma_p 0.15 / 0.30 / 0.50 m the spec labels 0.301 / 0.222 / 0.109 of player boxes offline (swaps 0 / 0 / 0). Two players closer than about 4 sigma cannot be kept apart by motion, so their boxes wait on HOLD until a cue says who is who. Stress row 0.75 m: 0.031 (swaps 0): position precision is a precondition (ACC-R2), not a lever.
+- **`masked_app`**: with a weaker appearance cue (skin- and head-masked crops, OQ-7) the spec labels 0.125 of player boxes offline at sigma_p 0.30 m instead of 0.222 (swaps 0). The good-video coverage is an upper estimate until these are measured.
+- **`lit_jersey`**: with the jersey visibility published for hockey broadcast (OQ-3) the spec labels 0.170 of player boxes offline at sigma_p 0.30 m instead of 0.222 (swaps 0). The good-video coverage is an upper estimate until these are measured.
+- **Poor video** (720p, dim, blur), assigner calibrated for it: swaps 0 / 0 / 0, coverage 0.013 / 0.010 / 0.002 at sigma_p 0.15 / 0.30 / 0.50 m: appearance no longer separates teammates, so almost every label waits for agreeing jersey reads in separate views (REPEATED READ rule).
+- **Calibration is a safety rule, not a tuning detail.** The same poor video read with the good-video cue parameters makes 0 / 0 / 0 swap events offline and 1 / 1 / 0 live (coverage 0.072 / 0.044 / 0.021 instead of 0.013 / 0.010 / 0.002): the higher coverage is bought with over-confident evidence, and the 0.2.0 lock conditions catch most of it here, not all (the other danger rows over 0.15 / 0.30 / 0.50 m: `hard_uncalibrated` 3 offline and 1 live; `good_all_ml` 3 offline and 9 live swap events). Cue parameters must be refitted and de-rated per recording quality on labelled crops before any label is trusted (ACC-H5).
 - **Probable tier** (OD-8, offline, flagged, never in stats): at sigma_p 0.30 m on good video it adds 0.132 of player boxes (0.222 -> 0.354) with 163 wrong of 1146934 probable labels (error rate 0.0001, 12 wrong runs); locked swaps unchanged.
 - **Posterior calibration** (`full`, good, sigma_p 0.30 m, offline): posterior 0.0-0.5: 0 labels, 0 wrong; posterior 0.5-0.9: 0 labels, 0 wrong; posterior 0.9-0.995: 0 labels, 0 wrong; posterior 0.995-0.999: 49901 labels, 0 wrong; posterior 0.999-0.9999: 184974 labels, 0 wrong; posterior 0.9999-1.0: 1692735 labels, 0 wrong.
-- Invariants ID-INV-1 to ID-INV-3 broken 306599 times in the emitted labels over every config, cue profile and noise level (configs: `full_forced`, `naive_tracker`). They are counted after the duplicate guard, which removed a repeated label 306599 times (configs: `full_forced`, `naive_tracker`).
+- Invariants ID-INV-1 to ID-INV-3: 0 breaks in config `full` over every cue profile and noise level; 1011680 over every config (configs: `full_forced`, `naive_tracker`). Since 0.2.0 every hit of the duplicate guard counts as an ID-INV-1 break (ACC-7); the guard removed a repeated label 1011680 times (configs: `full_forced`, `naive_tracker`: the configs that never abstain).
 - The cue error rates are assumptions (section 14); the real jersey read rate and OCR error on our recordings are the largest unknowns (open question OQ-3).
 
 ## 2. Standing constraints
@@ -319,7 +607,7 @@ The system checks the cues in this order. No single cue carries an identity; eac
 | Parameter | Value | Unit | Why |
 |---|---|---|---|
 | `e_team` | 0.03 | probability | assumed classifier error at broadcast distance after arena normalisation (hockey team-ID reports about 3 %; Vats et al. 2021) |
-| `tau_team` | 0.5 | 1 | consecutive frames of one person share lighting and pose |
+| `tau_team` | 0.5 | 1 | consecutive frames of one person share lighting and pose, so votes are correlated; halve their weight |
 | `p_team` | 0.999 | probability | a chain joins a team's assignment only above this class posterior; below it the chain stays HOLD (referee, coach, mascot, mixed box) |
 
 ### 6.2 `lineup`
@@ -345,7 +633,7 @@ The system checks the cues in this order. No single cue carries an identity; eac
 |---|---|---|---|
 | `e_ocr` | 0.1 | probability | assumed full-read error after the score gate at 1080p. Published per-crop accuracy on legible crops is 91.4 % (hockey; Koshkina and Elder 2024, table 5); tracklet accuracy after voting is 79-93 % (SoccerNet 79.31-87.45 %, same paper; 92.85 % best of the 2023 challenge; hockey 83.17 %, Vats et al. 2021). 10 % is the planning value until measured on MSU film (OQ-3) |
 | `confusable_share` | 0.5 | probability | half of OCR errors go to a visually confusable number (digit shape pairs); the rest spread uniformly |
-| `e_partial` | 0.05 | probability | probability of a partial digit that is not in the true number (fold |
+| `e_partial` | 0.05 | probability | probability of a partial digit that is not in the true number (fold, arm across the chest) |
 | `sighting_gap_s` | 1.0 | s | reads of one chain closer than this are one VIEW of the jersey (same body orientation, same crease, same arm in front) and count once. 0.2 s counted a view that was interrupted and resumed as two independent sightings, and two agreeing sightings locked a misread (review round 2, RV-28). Proposal until the persistence of misreads is measured on MSU film (OQ-3); the value was tested against repeats that fall inside 1 s by construction |
 | `e_trunc` | 0.1 | probability | TRUNCATION: probability that a two-digit number is read as a full one-digit number because one digit is hidden (Koshkina and Elder 2024, sec 3.4.4: the main digit-count confusion). Planning value until measured on MSU film (OQ-3) |
 | `p_repeat_misread` | 0.5 | probability | REPEATED READ: probability that a misread is read the same wrong way at a later view of the same chain. A repeat of a read then adds at most ln(1 / p_repeat_misread) = 0.69 nats, not a full sighting. About 4 % of tracklets still carry a wrong number after 19 s of votes at a per-crop error near 9 % (Koshkina and Elder 2024, tables 5 and 9), so about half of the misreads persist. Planning value until measured (OQ-3) |
@@ -365,7 +653,7 @@ The system checks the cues in this order. No single cue carries an identity; eac
 | Parameter | Value | Unit | Why |
 |---|---|---|---|
 | `sigma_h` | 0.06 | m | height from a calibrated broadcast frame at 1080p: about 3-4 px of 200 px for a 2 m player, plus foot-contact error |
-| `outlier_h` | 0.2 | probability | share of frames whose height is posture-corrupted (crouch |
+| `outlier_h` | 0.2 | probability | share of frames whose height is posture-corrupted (crouch, jump, lean) |
 | `h_lo` | 1.5 | m | outlier support lower bound |
 | `h_hi` | 2.4 | m | outlier support upper bound |
 | `tau_height` | 0.3 | 1 | consecutive height estimates share calibration and pose error |
@@ -381,7 +669,7 @@ The system checks the cues in this order. No single cue carries an identity; eac
 | Parameter | Value | Unit | Why |
 |---|---|---|---|
 | `kappa_app` | 20.0 | 1/cos | concentration of the per-sample embedding around its template as the assigner uses it: evidence_derate x the value fitted on labelled crops of the recording quality (good video in the harness: fitted 78, used 20). Never used at its fitted value (EVIDENCE DE-RATE, cue_common) |
-| `tau_app` | 0.25 | 1 | consecutive crops of one player are strongly correlated (same pose |
+| `tau_app` | 0.25 | 1 | consecutive crops of one player are strongly correlated (same pose, same lighting) |
 | `template_min_crops` | 20 | crops | a game template needs this many confirmed crops before it replaces the season template |
 
 ### 6.6 `gait_posture`
@@ -395,7 +683,7 @@ The system checks the cues in this order. No single cue carries an identity; eac
 |---|---|---|---|
 | `kappa_gait` | 2.0 | 1/cos | gait is weak at broadcast resolution; it may only tip a decision when other cues agree |
 | `tau_gait` | 0.3 | 1 | overlapping 1 s windows |
-| `gait_min_speed_mps` | 2.0 | m/s | below a jog |
+| `gait_min_speed_mps` | 2.0 | m/s | below a jog, stride features are undefined |
 
 ### 6.7 `role_context`
 
@@ -411,7 +699,7 @@ EVIDENCE DE-RATE (0.2.0): cue parameters are fitted per recording quality on lab
 
 | Parameter | Value | Unit | Why |
 |---|---|---|---|
-| `cue_stride_s` | 0.2 | s | appearance |
+| `cue_stride_s` | 0.2 | s | appearance, height and gait are sampled at 5 Hz; denser samples add correlation, not information |
 | `merged_box_iou` | 0.5 | IoU | a box overlapping another person's box above this is flagged merged and gives no cues |
 | `evidence_derate` | 0.25 | 1 | EVIDENCE DE-RATE: the share of the fitted evidence the assigner may use. A soft-cue parameter is fitted on labelled crops of the recording quality and then de-rated: kappa_app = evidence_derate x fitted concentration (fitted = (E - 1) / (2 (1 - mean cosine of a crop to its own template)) for an E-dimensional embedding); height and team colour are de-rated through sigma_h, e_team and their tau. The zero of 0.1.1 rested on this margin without saying so: every parameter at its fitted value gave 1 offline and 6 live swap events in 90 min (statistics lens), and the hard profile, read with good-video parameters, sat at 0.47 instead of 0.25 (RV-32). Errors that last for seconds are not in a fit of single crops; the margin pays for them |
 | `derate_tolerance` | 0.05 | 1 | a run is flagged not de-rated (harness cue statistics, derate_ok) when its kappa_app / fitted concentration exceeds evidence_derate by more than this share |
@@ -653,13 +941,13 @@ Per chain; identities are locked on entry (after confirmation), held through occ
 | SM-1 | ENTER | CONFIRMING | first frame of a chain without parents |
 | SM-2 | CONFIRMING | LOCKED | joint posterior >= p_lock, chain margin >= min_evidence_nats and own-cue support (own_margin_nats, at least one cue sample) |
 | SM-3 | LOCKED | RECONFIRM | continuation after a gap (one parent in reach within link_window_s) - the parent's label is a prior, not a lock; own-cue support is needed again (0.2.0; 0.1.1 inherited the lock) |
-| SM-4 | LOCKED | HELD | the chain ends with reason ambiguous (pair-swap test failed |
+| SM-4 | LOCKED | HELD | the chain ends with reason ambiguous (pair-swap test failed, merge, nearby miss) |
 | SM-5 | HELD | RECONFIRM | a child tracklet starts within reach and link_window_s |
 | SM-6 | RECONFIRM | LOCKED | joint posterior >= p_lock with own-cue support; how long this takes after a true crossing is the metric time_to_reconfirm (which starts its clock at the last close frame of the true players, not at the group end) |
 | SM-7 | LOCKED | ALARM | posterior of the locked label < p_unlock, or WINDOW ALARM (own cues of the last alarm_window_s favour another roster teammate by >= alarm_window_nats; the evidence restarts at the window start), or class alarm |
 | SM-8 | ALARM | CONFIRMING | next frame: the chain is split at the last encounter (class alarm with no encounter: at the first contradicting box; WINDOW ALARM: the evidence restarts at the window start, restart_frame in the log row) and the part after the split restarts with a uniform prior and its own evidence from that frame |
 | SM-9 | LOCKED, CONFIRMING, HELD, RECONFIRM | RELEASED | camera cut, FOV exit, PBP substitution of the label (row release_substitution), or loss longer than link_window_s: proximity parents expire after link_window_s; a group that is followed as amb segments has no time limit |
-| SM-10 | RELEASED | ENTER | the player is seen again (new chain |
+| SM-10 | RELEASED | ENTER | the player is seen again (new chain, no parents) |
 | SM-11 | LOCKED, CONFIRMING, RECONFIRM | ALARM | LINEUP CONFLICT: a roster teammate outside the lineup beats the locked label (or, for an unlocked chain, every candidate for lineup_conflict_s) on the chain's own cues by >= lineup_conflict_nats; switch-log kind lineup_conflict, the play-by-play row goes to review |
 
 Invariants checked on every frame:
@@ -847,7 +1135,7 @@ emitted labels alone (metric calibration) starts at p_lock and cannot fail befor
 | ACC-4 | R-ID-01 | `coverage_of_view` | gold sample; reported on every harness run | reported, no gate (owner decision 11 Nov 2026; target after gold-v1). The 0.1.x proposal was >= 0.85 of in-view player frames (offline) | as ACC-3 |
 | ACC-5 | R-ID-01, R-ID-14 | `id_accuracy_player_game` | gold sample; reported on every harness run | precision 1.0 for every player (gate; the same zero as ACC-1); coverage per player reported for every player with >= 5 min in view (no gate; the 0.1.x proposal was >= 0.70) | weak identities get more labelled crops (per-season output); the lowest player is reported by name to the reviewer, not hidden in a mean |
 | ACC-6 | R-ID-06 | `time_to_reconfirm` | gold sample; reported on every harness run | reported over all crossings, the ones never re-confirmed counted (no gate; target after gold-v1). The 0.1.x proposal was median <= 1.0 s, p90 <= 3.0 s, share within 2 s >= 0.80 (offline); R-ID-06 asks 95 % within 2 s | as ACC-3 |
-| ACC-7 | R-ID-03, R-ID-09, R-IV-01 | `invariants` | every game | ID-INV-1..5 zero breaks (metrics.invariant_breaks; a DUPLICATE GUARD hit is an ID-INV-1 break) | quarantine affected frames (identity_review queue |
+| ACC-7 | R-ID-03, R-ID-09, R-IV-01 | `invariants` | every game | ID-INV-1..5 zero breaks (metrics.invariant_breaks; a DUPLICATE GUARD hit is an ID-INV-1 break) | quarantine affected frames (identity_review queue, R-IV-01) |
 | ACC-8 | R-ID-01 | `forced_label_reliability` | gold sample; reported for every harness run | observed error of the forced label <= calibration_slack x predicted error in every posterior bin with >= reliability_min_boxes boxes and >= reliability_min_chains chains (0.2.0: emitted and withheld labels; the table of emitted labels alone could not fail before ACC-1). Computed: metrics.reliability_verdict, acc8_pass per run and per summary row | lower evidence_derate (re-fit and de-rate the cue parameters); never answered by a lower p_lock |
 | ACC-9 | R-ID-01, R-ID-02 | `coverage_by_context` | gold sample and every harness run | reported per context bin (no gate). Every player stat states the share of its frames that carried a locked label, per bin | a player stat published without that share is a defect of the stat: inside the identity-swap risk zone almost no box carries a locked label, so a stat built on locked frames is a sample of open-floor play |
 | ACC-10 | R-ID-07 | `time_to_restore_after_cut` | gold sample; reported on every harness run | reported: median over all cases and the share never restored (no gate until gold-v1; R-ID-07 proposes a median <= 3 s) | as ACC-3 |
@@ -908,7 +1196,7 @@ Data: ~/MSU-Alpha-3-private/data/research/sportvu_2015_16/json (3 games, private
 | Parameter | Value | Unit | Why |
 |---|---|---|---|
 | `dead_gap_s` | 0.2 | s | wall-clock jump between consecutive kept moments that marks a dead ball (always treated as a camera cut) |
-| `live_cut_rate_per_min` | 0.1 | 1/min | rare live-play cuts (alternate angle |
+| `live_cut_rate_per_min` | 0.1 | 1/min | rare live-play cuts (alternate angle, close-up) on top of dead-ball cuts |
 | `live_cut_s` | 1.0, 3.0 | s | duration range of a live-play cut |
 | `fov_width_m` | 18.0 | m | main wide broadcast shot shows about 17-18 m of the 28.65 m court |
 | `fov_tau_s` | 1.0 | s | camera pan smoothing (exponential) following the ball |
@@ -1044,7 +1332,14 @@ Heights are not in SportVU; they are drawn per roster position (G / F / C mean a
 | Cue profile | Runs | Player boxes with a jersey read | Sightings per visible second | 6.37 s windows without a read | Appearance rank-1 among on-court teammates | Same, look-alike pairs | Lineup rows: all / late / missing / wrong player | Fitted appearance concentration | De-rate of the assigner (kappa_app / fitted; EVIDENCE DE-RATE asks <= 0.26) | sigma_p estimated / simulated (SIGMA ESTIMATE; median per simulated sigma_p) |
 |---|---|---|---|---|---|---|---|---|---|---|
 | `good` | 60 | 0.096 | 0.40 | 0.065 | 0.91 | 0.85 | 2360 / 0 / 0 / 0 | 77.8 | 0.26 (ok) | 0.15 m: 1.00; 0.30 m: 1.00; 0.50 m: 0.92; 0.75 m: 0.70 |
+| `good_all_ml` | 45 | 0.096 | 0.40 | 0.065 | 0.90 | 0.84 | 1770 / 0 / 0 / 0 | 77.8 | 1.00 (NOT de-rated) | 0.15 m: 1.00; 0.30 m: 1.00; 0.50 m: 0.92 |
 | `hard` | 60 | 0.085 | 0.36 | 0.206 | 0.76 | 0.73 | 2360 / 684 / 97 / 109 | 42.4 | 0.25 (ok) | 0.15 m: 1.00; 0.30 m: 1.00; 0.50 m: 0.92; 0.75 m: 0.71 |
+| `hard_uncalibrated` | 45 | 0.084 | 0.36 | 0.208 | 0.76 | 0.73 | 1770 / 488 / 93 / 76 | 42.4 | 0.47 (NOT de-rated) | 0.15 m: 1.00; 0.30 m: 1.00; 0.50 m: 0.92 |
+| `lit_jersey` | 45 | 0.054 | 0.12 | 0.457 | 0.91 | 0.84 | 1770 / 0 / 0 / 0 | 77.8 | 0.26 (ok) | 0.15 m: 1.00; 0.30 m: 1.00; 0.50 m: 0.92 |
+| `masked_app` | 45 | 0.096 | 0.40 | 0.067 | 0.73 | 0.67 | 1770 / 0 / 0 / 0 | 59.6 | 0.25 (ok) | 0.15 m: 1.00; 0.30 m: 1.00; 0.50 m: 0.92 |
+| `oracle_cues` | 6 | 0.342 | 1.42 | 0.000 | 0.91 | - | 38 / 0 / 0 / 0 | 77.9 | 0.26 (ok) | 0.15 m: 1.00; 0.30 m: 1.01 |
+| `poor` | 45 | 0.023 | 0.14 | 0.393 | 0.48 | 0.44 | 1770 / 0 / 0 / 0 | 32.6 | 0.22 (ok) | 0.15 m: 1.01; 0.30 m: 1.00; 0.50 m: 0.92 |
+| `poor_uncalibrated` | 45 | 0.023 | 0.14 | 0.392 | 0.48 | 0.44 | 1770 / 0 / 0 / 0 | 32.6 | 0.61 (NOT de-rated) | 0.15 m: 1.00; 0.30 m: 1.00; 0.50 m: 0.92 |
 | published | - | 0.059 hockey, 0.122 soccer | - | 0.504 hockey 720p | 0.90-0.91 unmasked crops | - | - | - | - | - |
 
 **What this harness cannot show.** The harness tests the rules against stated assumptions, not against MSU video. (1) Every cue is simulated; the rates of the hard profile are assumptions until measured (OQ-3, OQ-7). (2) Not simulated at all: detector false positives and duplicate boxes, 30 or 60 fps (the harness runs at 25 Hz), jersey sightings tied to body orientation, kits of similar colour, position noise that grows during contact. (3) A zero is a bound, not a proof: section 1 gives the exposure and the one-sided upper bound on the swap rate. (4) The assigner's cue parameters are de-rated on purpose (cue_common, evidence_derate 0.25: kappa_app 20 against a fitted 78 on good video; height 4.8 x; team colour 2.5 x). That margin protects the result: every parameter at its fitted value gave 1 offline and 6 live swap events in 90 min on the 0.1.1 rules (profile good_all_ml). A fit on single crops cannot see an error that lasts for seconds; the margin and own_margin_nats pay for it, and both are assumptions until the persistence of appearance error is measured on MSU film (OQ-7). (5) The posterior is not calibrated (under-confident in the simulated world); the forced-label reliability table shows it per bin for emitted and withheld labels and can fail before ACC-1 does; the table of emitted labels alone cannot. (6) An unflagged overlap hands the far player's box the near player's colour, number and appearance: no cue rule can tell that box from the near player, only the production OWN TORSO rule and instance masks can; the harness reports those events as a residual (overlap_unflagged). (7) Ranked by measured effect on the unchanged 0.1.1 rules (statistics lens, 90 min of play, sigma_p 0.15 m, offline swap events): colour errors in runs 3 to 153, late lineup rows 4 to 30, truncated and repeated jersey reads 1 to 24, slow appearance error 6 to 7, sigma_p told 1.5 x 1; holding at zero: no game card, appearance drift, three look-alike pairs, height reference error, position noise growing with camera distance.
@@ -1080,6 +1375,9 @@ Production-only parameters (act on pixels, OCR scores, crop banks or the gold sa
 - **OQ-10**: Live labels and the zero-swap rule. ACC-2 allows up to 1 live swap event per game, while the owner rule says zero swaps is absolute for locked labels. The gates of this version have 0 live swap events in 30 good and 30 hard game-runs. Recommendation: make the rule absolute for live labels too (ACC-2 threshold == 0, with the same exposure and bound as ACC-1), and keep live_catch as the record of what a live label got wrong before the offline pass replaced it. Until you decide, ACC-2 stays as written. Agree?
 - **OQ-11**: Operator confirmation. Public vendor practice is identity sets through occlusions plus a person who confirms (Sony patent; SkillCorner states about 97 % identity accuracy). The pack sends chains to a review queue but does not say what a confirmation does. Proposal, not applied: a confirmation labels that one clean chain only (it never passes through an encounter except as a prior), is logged with the reviewer and the frame, and its labels form a third, flagged tier "operator" that is reported apart from locked coverage. On the 0.1.1 rules one confirmation per clean chain with >= 1 s of HOLD cost 17-19 tags per game-minute for +6 to +7 points of coverage, so review cannot replace position precision. May operator-confirmed labels feed player-level stats like locked labels, or do they stay a flagged tier (my recommendation until their error rate is measured on the gold sample)?
 - **OQ-12**: Protective equipment (owner decision 11 Nov 2026: not an identity cue). The appearance card no longer stores tape, wraps, braces, knee sleeves or arm sleeves. It still stores shoe colour, headband and tights (clothing). Do arm sleeves and tights count as protective equipment for you? Default until decided: arm sleeves are dropped with the protective items; tights and headbands stay.
+- **OQ-13**: Hard acceptance. ACC-H3 is met only with the assigner de-rated for the hard recording (kappa_app 10.5 = 0.25 x 42, own_margin_nats 6.0). Both values were chosen on seeds 1-5; seeds 6-10, never used for a choice, give 0 offline and 0 live swap events. The scope of ACC-H3 was changed to this reading in review round 2 (RV-32); you were not asked. Read with good-video parameters (profile hard_uncalibrated, the hard profile as review round 2 first defined it) the same error model makes 3 offline and 1 live swap events in 30 game-runs at sigma_p 0.15 / 0.30 m (seeds 1-5; mechanisms offline: jersey misread 1, unflagged overlap 1, other 1). So the zero on hard holds if the cue parameters are refitted and de-rated for each recording quality (EVIDENCE DE-RATE, ACC-H5), and not without that step. Default until decided: ACC-H3 stays as written and hard_uncalibrated is reported beside it on the page. Is the de-rated reading the acceptance you want, or must the hard profile also give zero with good-video parameters?
+- **OQ-14**: BOUNDARY rule. A chain that stays within 1.0 m of a sideline or baseline is labelled only after its own jersey is read (boundary_jersey_nats 2.0). The rule exists because a person in team kit at the edge of the court (substitute at the table, bench player, coach) looks like a roster player; on the hard gate it took the swap events on same-kit non-players from 89 / 87 to 0 / 0 (RV-30). Its cost: corner shooters and inbounders carry no locked label until a jersey read, about 0.6 points of offline coverage on good (eight 15-minute slices). A same-kit non-player in the middle of the floor is not covered by it. Default until decided: the rule stays. Keep it?
+- **OQ-15**: Coverage figure. Zero offline swap events on five seeds leaves 30 / 22 % of player boxes with a locked label on good video at sigma_p 0.15 / 0.30 m (0.1.1 claimed 61 / 46 % on one seed) and 11 / 7 % on hard; with the flagged probable tier 47 / 35 % on good. With today's rules the ceiling is 64 / 50 % (the boxes outside encounter segments) and near-perfect cues reach 44 / 34 % (RV-37). Your decision of 11 Nov 2026 makes coverage a reported figure whose target is set after gold-v1. Default until decided: 30 / 22 % is reported as measured and no coverage work is done in this loop. Is 30 / 22 % the figure to report until gold-v1, or do you want a coverage batch (PW-15, PW-16 and the deferred coverage lens) before baseline 4?
 
 **Action items**
 
@@ -1149,6 +1447,8 @@ Production-only parameters (act on pixels, OCR scores, crop banks or the gold sa
 - Gate after this batch (gates/after_B.json and after_B_hard.json against after_A2; 3 games x seeds 1-5, config full, sigma_p 0.15 / 0.30 m): every locked metric is identical. Good: swap events offline 0 / 0, live 0 / 0; coverage offline 0.301 / 0.222, live 0.160 / 0.115; IDF1 offline 0.406 / 0.316; probable tier +0.171 / 0.132 at error rate 0.01% / 0.01%. Hard: swap events offline 0 / 0, live 0 / 0; coverage offline 0.108 / 0.068. ID-INV-1 to ID-INV-5: 0 breaks. ACC-H1 and ACC-H3 met on these gates; upper bound 0.15 events per 40-minute game at each noise level.
 - What the new metrics say (good, offline, 0.15 / 0.30 m): 36.4% / 49.6% of player boxes lie inside encounter segments that no rule labels; near-perfect cues reach 0.378 / 0.292 of in-view frames, so the 0.1.x targets (0.85 coverage, IDF1 0.80) cannot be reached by cue work. Inside the identity-swap risk zone 2.3% / 0.3% of boxes carry a locked label, against 50.7% / 47.9% for players 3 m from anyone. Half the crossings wait long: median 6.4 s / 9.6 s over all crossings (the old metric printed 2.92 / 3.66 s), 36.7% / 48.6% never within 10 s. After a camera cut 50.8% / 61.1% of the players in view are not labelled before the next cut. Closed candidate lists miss the true player in 0.15% / 0.30% of cases (ACC-C1 not met). The review queue would get 13 / 9 chains per minute of play.
 - Open after this batch: OQ-10 (zero swaps also live?), OQ-11 (what an operator confirmation may do), OQ-12 (do arm sleeves and tights count as protective equipment), AI-5 (trace the candidate-list misses), PW-14 to PW-17, the coverage lens findings (PW-16). The stored results file and the page are refreshed by the next step of the run; until then the page prints the new columns as not run.
+- Results refresh (2 Dec 2026, no rule or parameter changed; parameter hash 0305e18cf1de): the whole grid was re-run into results/identity_test/sportvu_harness.json, seeds 1-5 (oracle_cues: seed 1, 12-minute slices): config full on every cue profile (good and hard at 0.15 / 0.30 / 0.50 / 0.75 m, the other seven at 0.15 / 0.30 / 0.50 m), the nine other configs on good at 0.30 m, naive_tracker, full_forced, full_no_jersey and plus_appearance on good at 0.15 and 0.50 m, full_forced, plus_appearance and full_no_jersey on poor, plus_appearance on poor_uncalibrated. Config full on good and hard: 0 offline and 0 live swap events at 0.15 and 0.30 m in 30 + 30 game-runs (ACC-H1, ACC-H3 met); hard 0.50 m has 1 live event. Danger rows (full, 0.15 / 0.30 / 0.50 m, offline / live): good_all_ml 3 / 9, hard_uncalibrated 3 / 1, poor_uncalibrated 0 / 2. Poor video read with its own de-rated parameters now labels 1.3 / 1.0 / 0.2 % of player boxes offline (0.1.1: 11.9 / 9.1 / 2.4 % on one seed). Three generated sentences that the new results made false were reworded in gen_doc.py (poor video, calibration, invariants).
+- Repair after the audit and the acceptance re-run of this change set (2 Dec 2026; RV-50, RV-51; no rule, parameter or acceptance row changed, parameter hash 0305e18cf1de). Three questions of the evidence batch had not reached the owner and are now open questions: OQ-13 (ACC-H3 is met only with the assigner de-rated for the hard recording), OQ-14 (the BOUNDARY rule leaves corner shooters and inbounders unlabelled until a jersey read), OQ-15 (is 30 / 22 % the coverage figure to report until gold-v1). Every ACC-H3 verdict on the page now names the de-rated assigner and the swap events of the same recording read with good-video parameters (hard_uncalibrated, stored rows, seeds 1-5, sigma_p 0.15 / 0.30 m: 3 offline and 1 live in 30 game-runs). Gate after the repair (gates/after_repair_1.json and after_repair_1_hard.json; 3 games x seeds 1-5, config full, 0.15 / 0.30 m): good offline 0 / 0 and live 0 / 0 swap events, coverage offline 0.301 / 0.222; hard offline 0 / 0 and live 0 / 0, coverage offline 0.108 / 0.068; every per-run row equals the gate after the outputs batch (after_B) in every field except the wall time. Seeds 6-8, not used for any choice in this round: 0 offline and 0 live swap events in 18 good and 18 hard game-runs. One harness defect found by the re-run and fixed: the summary kept the predicted error of the calibration bins of whichever run finished first (RV-51); the gate cells were re-run into the stored results with the fixed code, and the page prints no number that depends on it.
 
 **Review round 1 (self-review against the requirements and hard cases)**
 
@@ -1208,3 +1508,5 @@ Production-only parameters (act on pixels, OCR scores, crop banks or the gold sa
 | RV-47 | Published-evidence lens SOTA-09. The identity acceptance tests of the requirements were not referenced by the pack, and two cannot hold with it: R-ID-06 allows 5 uncorrected ID switches per game and asks 95 % re-confirmation within 2 s; R-ID-04 asks 97 % track-level number accuracy on tracks over 2 s, above every published tracklet result. | requirement_map (every R-ID row mapped to acceptance rows or out of scope with a reason; a spec test compares it with the private working copy of the live requirements when present) and requirement_proposals (wording for R-ID-01, R-ID-03, R-ID-04, R-ID-06, R-ID-07, R-ID-12 / 16 and the gold sample size) for the requirements session. No requirements file was edited (lead note). | Live requirements rev 563: R-ID-01 to R-ID-16 read in the private export. Published tracklet-level number accuracy: 92.85 % (SoccerNet 2023, table 7; checked in the paper text), 87.45 % (Koshkina and Elder 2024), 83.17 % (Vats et al. 2021). Harness numbers of the proposals are those of RV-37 and RV-41. Test test_review_round_2_outputs_batch_recorded. |
 | RV-48 | Published-evidence lens SOTA-10, SOTA-11, SOTA-12. Four techniques of the 2023-2025 winners were missing from the planned work; one research row cited a secondary review page, two omitted the paper's own numbers, and the sources behind the vendor and jersey assumptions were missing; the stated reason for 60 fps (doubles jersey-read chances) has no published support and contradicts the pack's own view model. | Sources: TrackID3x3 cited from the paper (MMSports 2025, arXiv 2503.18282); BasketLiDAR with its ID recovery rate 0.241; Vats et al. with exact values; new rows Balaji 2023, SoccerNet 2025, Golovkin 2025, GTA-Link, SportsMOT, Maglo 2022, Sony patent, SkillCorner. Planned work: PW-7 extended (split candidates at tracklet joins and appearance change points), PW-14 (calibrated per-read digit probabilities), PW-2 measure (classifier against vision-language reader); per-game self-supervised re-ID was PW-4 already. recording_standard.why and PW-1 say what 59.94 fps does (smaller step between frames, less blur with a short shutter) and what it does not; PW-1 measure is a decimation test on our own footage. OD-9 itself stands. | Re-checked for this batch: SkillCorner README quote, GTA-Link abstract (81.04; 79.41 -> 83.11), TrackID3x3 title, authors and venue, Maglo 2022 quote, BasketLiDAR table 4 (0.241, 0.158) and table 2 (0.831), the Sony patent quotes, and in the stored paper texts SoccerNet 2023 (75.61, 92.85), Crang et al. (0.47 / 0.44 m) and Balaji et al. (87.65 %). Table values of TrackID3x3 (71.03, 66.20, 85.53), Golovkin, SoccerNet 2025 and SportsMOT are as read by the reviewer (his notes, section 1), not re-opened here. Test test_review_round_2_outputs_batch_recorded. |
 | RV-49 | Owner decisions of 11 Nov 2026 not yet in the pack: headshots dropped everywhere; protective equipment is not an identity cue; MSU staff did not respond, so nothing may depend on ShotTracker ids or other staff data; labels made by Claude are gold only after the owner confirms them. The coverage lens of this review round was cut off before it reported. | reference_pack: headshot_ref removed; sleeve, tape_or_wrist and tights_or_knee_sleeve removed from the game card (tights kept as clothing; OQ-12 asks whether arm sleeves and tights count). forbidden_cues gain headshot and protective_equipment; standing constraints say so. AI-1 and AI-2: no response from MSU staff as of 11 Nov 2026; excluded for now; tracked. gold_sample.plan and every acceptance row work with hand labels alone. Planned work PW-16 points to the coverage lens scratch (two prototype levers, not applied). | No cue of the reference code read those fields (the harness has no card items), so no label moved. Tests test_review_round_2_outputs_batch_recorded, test_no_face_or_ethnicity_cues. |
+| RV-50 | Audit of the 0.2.0 change set (2 Dec 2026, finding AUD-1). Three questions that the evidence batch left for the owner were never written into open_questions (the pack stopped at OQ-12): the hard acceptance is met only with an assigner de-rated for the recording; the BOUNDARY rule leaves corner shooters and inbounders unlabelled until a jersey read; and whether 30 / 22 % is the coverage figure to report. The scope of ACC-H3 was changed to the de-rated reading in this round (RV-32) without asking the owner, and section 1 of the page printed ACC-H3 as met with no word of the de-rate, although the same recording read with good-video parameters (hard_uncalibrated, the hard profile as RV-12 defined it) has swap events. | OQ-13 (hard acceptance; default: ACC-H3 as written, hard_uncalibrated reported beside it), OQ-14 (BOUNDARY rule; default: keep) and OQ-15 (coverage figure, or a coverage batch before baseline 4; default: report as measured). gen_doc.py (derated_note): every printed ACC-H3 verdict, in section 1 and in the acceptance table, says that the assigner is de-rated for the hard recording and prints the offline and live swap events of hard_uncalibrated at sigma_p 0.15 and 0.30 m, counted from the stored rows; a missing row prints as not run, never as zero. No rule, parameter or acceptance row changed. | Stored results, config full, seeds 1-5, 30 game-runs: hard_uncalibrated offline 2 / 1 swap events at 0.15 / 0.30 m (mechanisms jersey_misread 1 and other 1; overlap_unflagged 1), live 0 / 1; hard 0 / 0 offline and 0 / 0 live. The journal sentence of the evidence batch (1 offline and 1 live event with good-video parameters) came from a driver run inside that batch; it does not match the stored rows and the difference was not traced. The stored rows are the ones the page prints. Tests test_review_round_2_outputs_batch_recorded, test_acc_h3_verdict_names_the_derated_assigner. |
+| RV-51 | Acceptance re-run of the 0.2.0 change set (2 Dec 2026, finding ACC1-01). The independent re-run of both gates and the stress runs on new seeds were cut off before they finished, so it was not confirmed that a gate reproduces bit for bit, or that seeds never used for a choice give zero swaps. Finishing them showed one defect: two runs of the same good gate differed in seven summary fields. harness.aggregate summed the labels and the wrong labels of the calibration bins over the runs but left the predicted error at the value of the first run in its list, and the pool returns the runs in the order they finish. | harness.aggregate sorts every group by (game, seed) before it sums, and sums the predicted error of the calibration bins too; aggregate_cue_stats sorts its runs the same way. A summary is now a function of the set of rows, not of their order. No rule or parameter changed (parameter hash 0305e18cf1de). The page prints the labels and the wrong labels of those bins, never the predicted error, so no printed number moved. The gate cells (config full, good and hard, 0.15 / 0.30 m, seeds 1-5) were re-run into the stored results with the fixed code, which rewrites every summary row. | Determinism (gates/after_repair_1.json and after_repair_1_hard.json against after_B.json and after_B_hard.json): all 120 per-run rows are equal in each of their 108 fields other than the wall time; the summary rows are equal except the seven calibration fields on good, and equal in every field once both files are aggregated by the fixed code. Seeds 1-5 of the two stress runs reproduce the same rows a second time. Stress on seeds 6-8 (accept-1/stress_good.json and stress_hard.json; 3 games x 3 seeds x 2 noise levels = 18 full-length game-runs per profile, sigma_p 0.15 / 0.30 m): good 0 / 0 offline and 0 / 0 live swap events at a mean offline coverage of 0.316 / 0.209; hard 0 / 0 offline and 0 / 0 live at 0.106 / 0.078; ID-INV-1 to ID-INV-5: 0 breaks; no locked label on an official. Seeds 1-8 together: 0 offline and 0 live swap events in 48 good and 48 hard game-runs, upper bound 0.10 events per 40-minute game at each noise level (a bound, not a proof). The flagged probable tier counts probable_on_officials 5 on hard at 0.30 m in seeds 6-8 (never a locked label). Test test_summary_does_not_depend_on_the_order_of_the_runs. |

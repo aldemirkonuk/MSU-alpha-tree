@@ -187,11 +187,15 @@ def job(args):
 
 
 def aggregate(rows):
+    """Summary rows: one per (config, cue profile, sigma_p, mode) over its game-runs. A summary depends on the set of
+    rows only, never on their order: the pool returns runs in the order they finish, so every group is sorted by
+    (game, seed) first (RV-51)."""
     groups = defaultdict(list)
     for r in rows:
         groups[(r["config"], r["profile"], r["sigma_p"], r["mode"])].append(r)
     out = []
     for (cfg, prof, sig, mode), rs in sorted(groups.items()):
+        rs = sorted(rs, key=lambda r: (r["game"], r["seed"]))
         a = {"config": cfg, "profile": prof, "sigma_p": sig, "mode": mode, "games": len(rs)}
         a["seeds"] = sorted({r["seed"] for r in rs})
         a["runs_with_swaps"] = int(sum(1 for r in rs if r["swap_events"]))
@@ -212,8 +216,10 @@ def aggregate(rows):
                     cal = [dict(b) for b in r["calibration"]]
                 else:
                     for b, x in zip(cal, r["calibration"]):
-                        b["labels"] += x["labels"]
-                        b["wrong"] += x["wrong"]
+                        for k_ in ("labels", "wrong", "predicted"):  # predicted was left at the first run's value (RV-51)
+                            b[k_] += x[k_]
+        for b in cal or []:
+            b["predicted"] = round(b["predicted"], 3)
         a["calibration"] = cal
         rel = None  # forced-label reliability: sums over the runs; ratio = observed error / error the posterior predicts
         for r in rs:
@@ -298,7 +304,7 @@ def aggregate_cue_stats(cues):
     """Per cue profile: what the simulator assumes, in literature units (weighted by player boxes), and the lineup rows."""
     out = []
     for prof in sorted({c["profile"] for c in cues}):
-        cs = [c for c in cues if c["profile"] == prof]
+        cs = sorted((c for c in cues if c["profile"] == prof), key=lambda c: (c["game"], c["sigma_p"], c["seed"]))
         w = np.array([c["player_dets"] for c in cs], dtype=float)
         a = {"profile": prof, "runs": len(cs)}
         for k in CUE_STAT_KEYS:
