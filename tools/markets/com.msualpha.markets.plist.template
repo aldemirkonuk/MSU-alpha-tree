@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.msualpha.markets</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/sh</string>
+        <string>@LAUNCHER@</string>
+        <string>run</string>
+    </array>
+    <key>WorkingDirectory</key>
+    <string>@REPO@</string>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>KeepAlive</key>
+    <true/>
+    <key>ThrottleInterval</key>
+    <integer>60</integer>
+    <!-- no ProcessType: a "Background" agent is throttled so hard on a busy Mac that a 60 s poll is late -->
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>PATH</key>
+        <string>/usr/bin:/bin</string>
+    </dict>
+    <key>StandardOutPath</key>
+    <string>@LOGS@/agent.out.log</string>
+    <key>StandardErrorPath</key>
+    <string>@LOGS@/agent.err.log</string>
+</dict>
+</plist>

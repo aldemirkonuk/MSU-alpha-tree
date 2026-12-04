@@ -20,9 +20,9 @@ def test_every_registry_source_has_a_config_block():
 
 def test_enabled_without_recorded_decision_is_refused():
     data = copy.deepcopy(MarketsConfig.load().data)
-    data["sources"]["kalshi"]["enabled"] = True        # decision still says "blocked: ..."
+    data["sources"]["oddsapi"]["enabled"] = True       # decision still says "pending: ..."
     with pytest.raises(SourceDisabled):
-        MarketsConfig(data).require_enabled("kalshi")
+        MarketsConfig(data).require_enabled("oddsapi")
 
 
 def test_no_credentials_in_config_file():

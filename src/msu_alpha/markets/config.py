@@ -44,6 +44,36 @@ class MarketsConfig:
             raise SourceDisabled(f"source {name!r} is enabled but its decision is not recorded: {decision}")
         return src
 
+    @classmethod
+    def load_for_host(cls, path: str | Path | None = None) -> "MarketsConfig":
+        """Repo config plus the host switch file `{storage_root}/host.yaml` (used by the command line only).
+
+        The repo file ships every source disabled (R-MK-19). The collector host switches a source on in its
+        private host file: `sources: {cbbd: {enabled: true}}`. Only `enabled` can be set there. The decision
+        text is read from the repo file alone, so a source whose decision is pending or blocked stays refused
+        by require_enabled() whatever the host file says.
+        """
+        cfg = cls.load(path)
+        host = cfg.storage_root() / "host.yaml"
+        if host.is_file():
+            doc = yaml.safe_load(host.read_text(encoding="utf-8")) or {}
+            for name, block in (doc.get("sources") or {}).items():
+                if name in cfg.data["sources"] and isinstance(block, dict) and "enabled" in block:
+                    cfg.data["sources"][name]["enabled"] = block["enabled"] is True
+        return cfg
+
+    def activity(self, name: str) -> tuple[bool, str]:
+        """(may this source be called now, reason). Never raises; the HTTP client still enforces the gates."""
+        src = self.source(name)
+        decision = str(src.get("decision", ""))
+        if decision.startswith(("pending", "blocked")) or not decision:
+            return False, f"decision not recorded ({decision.split(':')[0] or 'none'})"
+        if not src.get("enabled", False):
+            return False, "disabled (not switched on in host.yaml)"
+        if src.get("key_env") and not self.credential(name):
+            return False, f"waiting for key {src['key_env']}"
+        return True, "active"
+
     def credential(self, name: str) -> str | None:
         """Credentials come only from the environment (R-RG-07)."""
         env = self.source(name).get("key_env")

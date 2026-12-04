@@ -125,3 +125,47 @@ def weekly_completeness(games: list[Game], rows: list[SnapshotRow], source: str,
             weeks[eastern_week_start(g.scheduled_tip_utc)].append(g)
     return [WeeklyCompleteness(w, source, market.value, len(gs), sum(g.game_id in have for g in gs))
             for w, gs in sorted(weeks.items())]
+
+
+EXCHANGE_SOURCES = {"kalshi", "polymarket", "polymarket_us"}
+
+
+def flag_exchange_vs_book(rows: list[SnapshotRow], threshold: float = 0.05, window_s: float = 3600.0,
+                          flag: str = "XS-5") -> list[CrossSourceFinding]:
+    """XS-5: a prediction-market win probability against the sportsbooks' margin-free probability.
+
+    For each game and team: the exchange probability (the fair probability of the row that carries the team,
+    else its implied mid) is compared with the median fair moneyline probability of the sportsbook rows of the
+    same game and team taken within `window_s` of it. A difference above `threshold` flags the exchange row
+    and those book rows. Rows without a game or a team (unmatched) cannot be compared and are left alone.
+    """
+    def prob(r: SnapshotRow) -> float | None:
+        for p in (r.fair_prob_power, r.fair_prob_mult, r.implied_prob):
+            if p is not None:
+                return p
+        return None
+
+    books: dict[tuple, list[SnapshotRow]] = defaultdict(list)
+    exch: list[SnapshotRow] = []
+    for r in rows:
+        if r.market != Market.MONEYLINE or not r.game_id or not r.team_id or prob(r) is None:
+            continue
+        if r.source.value in EXCHANGE_SOURCES:
+            exch.append(r)
+        elif r.fair_prob_power is not None or r.fair_prob_mult is not None:
+            books[(r.game_id, r.team_id)].append(r)
+    findings = []
+    for e in exch:
+        near = [b for b in books.get((e.game_id, e.team_id), [])
+                if abs((b.snapshot_time_utc - e.snapshot_time_utc).total_seconds()) <= window_s]
+        if not near:
+            continue
+        med = statistics.median(prob(b) for b in near)
+        diff = abs(prob(e) - med)
+        if diff > threshold + 1e-12:
+            e.flag(flag)
+            for b in near:
+                b.flag(flag)
+            findings.append(CrossSourceFinding(e.game_id, Market.MONEYLINE.value, e.team_id,
+                                               {e.source.value: prob(e), "books_median": med}, diff))
+    return findings

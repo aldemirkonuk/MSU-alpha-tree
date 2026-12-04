@@ -1,6 +1,7 @@
 # Market data collector configuration (docs/markets/collector_design.md).
 # Every source ships DISABLED. A source may be enabled only after its decision in design
 # section 0 is recorded in `decision`; credentials come from environment variables only.
+# Traffic rule (owner, 4 Dec 2026): "minimize traffic and only get what we need nothing more".
 # Times in seconds; spreads and totals in basketball points.
 
 storage:
@@ -10,54 +11,100 @@ storage:
   results_dir: "results"          # run records (counts only) go to results/markets_<date>/
 
 sources:
+  # `enabled` stays false in this file for every source (R-MK-19: all ship disabled). The collector host
+  # switches a source on in its private file <storage root>/host.yaml (`sources: {kalshi: {enabled: true}}`).
+  # A source whose decision below starts with "pending" or "blocked" is refused whatever the host file says.
+  # `budget` = requests per UTC day: on a normal game day, on a day without games, added per Michigan State
+  # game in its window, and for one back-fill run. When it is used the source stops for the day.
   cbbd:
     enabled: false
-    decision: "pending: Aldemir registers a free key (design decision 1)"
+    decision: "recorded 2026-12-04: key supplied by the owner on 4 Dec 2026, stored in the keychain (never in a file or in this repo); owner 3 Dec: 'start collecting market odds now', 'yes to all recommended'. Limits: at most 60 calls in December (the allowance is shared), stop when the API reports fewer than 150 calls left"
     base_url: "https://api.collegebasketballdata.com"
     key_env: CBBD_API_KEY
     min_interval_s: 1.0
-    spread_sign_verified: false   # verify on the first keyed call (design 1.1)
+    min_calls_remaining: 150      # stop for the month when the API reports fewer calls left (shared allowance)
+    # verified on the first keyed call, 2026-12-04: a home favourite has spread < 0 and homeMoneyline < 0;
+    # the moneyline-vs-spread check (XS-4) flagged 248 of 4,707 moneyline rows of the season back-fill
+    spread_sign_verified: true
+    sweeps_per_day: 1             # at most one small call per game day (the first sweep of the slate day)
+    tier_a: false                 # no per-game calls for Michigan State games: the allowance is shared
+    window_back_s: 129600         # ... /lines for the finished games of the last 36 h (reported close, score)
+    window_ahead_s: 86400         # ... and the games of the next 24 h
+    games_refresh_s: 604800       # /games (ESPN event IDs) is read for this many seconds ahead, so about weekly:
+    games_min_refresh_s: 86400    # ... when the cached schedule ends before tomorrow's games, at most once a day
+    backfill_window_days: 12      # season back-fill: one /games and one /lines call per window (3,000-row cap)
+    # month: every call of this collector in the calendar month (the owner's limit for December 2026)
+    budget: {game_day: 3, no_game_day: 0, msu_game: 0, backfill: 12, month: 60}
   espn:
     enabled: false
-    decision: "pending: option (i) schedule only, (ii) schedule + odds, (iii) none (design decision 2)"
-    mode: none                    # none | schedule | schedule_and_odds
-    min_interval_s: 1.0
+    decision: "pending: NOT enabled, never called. On record is D39 of 2026-10-19, 'No ESPN in the collector' (the Disney terms bar automated extraction; docs/research/espn_sr_massey_access.md). The collector brief of 2026-12-03 asked for option (ii), schedule and odds; that reverses D39 and waits for the owner's own confirmation"
+    mode: schedule_and_odds       # none | schedule | schedule_and_odds; used only once the decision is recorded
+    min_interval_s: 2.0
+    budget: {game_day: 8, no_game_day: 3, msu_game: 220, backfill: 45}
   sbro:
     enabled: false
     decision: "pending: one-time private fetch of 2021-22 (design decision 3)"
   oddsapi:
     enabled: false
-    decision: "pending: purchase decision (design decision 4); no call before written approval"
+    decision: "pending: paid source; no call before the owner's written yes (restated 2026-12-03)"
     key_env: ODDS_API_KEY
     min_interval_s: 0.2
     min_credits_remaining: 500
   kalshi:
     enabled: false
-    decision: "blocked: terms forbid collection without written consent (design decision 5)"
-    min_interval_s: 1.0
+    decision: "recorded 2026-12-04: written permission from Kalshi for academic, educational, non-commercial research on publicly displayed data (prices, probabilities, historical trends); record in the private folder markets/permissions/kalshi_2026-12-04.txt. Limits: unauthenticated documented public endpoints only; no login, no key, no signed request, no order, portfolio or other member route; raw data stays private"
+    min_interval_s: 2.0
+    max_pages: 4                  # pages of 200 events per slate call
+    backfill_max_pages: 30
+    budget: {game_day: 10, no_game_day: 4, msu_game: 220, backfill: 45}
   polymarket:
     enabled: false
-    decision: "pending: terms risk and identity-field stripping (design decision 6)"
-    min_interval_s: 0.5
-    redact_fields: [proxy_wallet, proxyWallet, name, pseudonym, bio, profile_image, profileImage, maker, taker]
+    decision: "recorded 2026-12-04: the owner states he holds the same written permission from Polymarket (publicly displayed data, academic and non-commercial research); the text is not on file yet (markets/permissions/polymarket_2026-12-04.txt). Limits as for Kalshi; trader-identifying fields are never stored"
+    min_interval_s: 2.0
+    series_id: 10470              # `ncaa-cbb`, men's college basketball games (GET /sports, sport `cbb`)
+    tag_id: 102114                # `ncaa-basketball`; game events are kept only when their slug starts `cbb-`
+    msu_title_search: "Michigan State"
+    slate_ahead_s: 108000         # one sweep lists the winner markets of games tipping within 30 h
+    minute_history_days: 6.5      # 1-minute history is kept at least 7 days, 5-minute at least 60
+    max_pages: 4                  # pages of 100 markets per slate call
+    budget: {game_day: 16, no_game_day: 8, msu_game: 220, backfill: 20}
+    # identity fields removed from every stored body (wallet addresses, user names, profile data)
+    redact_fields: [proxy_wallet, proxyWallet, pseudonym, bio, profile_image, profileImage, profileImageOptimized,
+                    maker, taker, maker_address, taker_address, makerAddress, takerAddress, owner, user, username,
+                    userName, displayUsernamePublic, wallet, address, submitted_by, resolvedBy, createdBy,
+                    updatedBy, creator, eventCreators]
 
 http:
   timeout_s: 30
   max_retries: 6
   backoff_base_s: 1.0
   backoff_max_s: 64.0
-  user_agent: "msu-alpha-markets/0.1 (private research; read-only)"
+  # a plain client name: no e-mail address, no person, no project (owner, 4 Dec 2026). If a source asks
+  # automated clients for a contact address, that source is left off and reported; none is supplied here.
+  user_agent: "market-data-reader/0.1"
 
 schedule:
-  offsets_s:                       # snapshot times relative to scheduled tip (negative = before)
+  offsets_s:                       # Michigan State games: labelled snapshots relative to the scheduled tip
     t-24h: -86400
     t-1h: -3600
     close: -300
+  label_tolerance_s: 900           # a label taken later than this is not used (the label is logged as missed)
   inplay:
-    start_s: -10800                # 1-minute prediction-market prices from T - 3 h ...
-    end_after_final_s: 3600        # ... to final + 1 h
-    interval_s: 60
-    est_game_length_s: 7800        # used when the final time is not yet known
+    start_s: -10800                # (planning table of schedule.py: 1-minute window from T - 3 h ...
+    end_after_final_s: 3600        # ... to final + 1 h; the loop itself polls only from the tip to the final)
+    interval_s: 60                 # Michigan State games only, only while in play
+    est_game_length_s: 7800
+    max_game_length_s: 12600       # hard stop of in-play polling when no source reports the final
+  sweeps:                          # whole-slate sweeps, the rest of Division I: one pre-game snapshot per game
+    max_per_day: 3
+    morning_hour_et: 9             # the slate day starts at this US-Eastern hour with the first sweep
+    first_tip_lead_s: 3600         # second sweep: this long before the first tip
+    batch_window_s: 1800           # third sweep: before the window of this length holding the most tips ...
+    batch_lead_s: 600              # ... by this much
+    min_gap_s: 1800
+  idle_s: 300                      # heartbeat when nothing is due (no request is made)
+  flush_s: 900                     # parsed rows wait in memory at most this long (raw bodies are on disk)
+  gap_floor_s: 120                 # a cycle later than max(this, its interval) is reported as a GAP
 
 devig:
   methods: [power, shin, multiplicative]
@@ -72,6 +119,9 @@ checks:                            # initial values before calibration (design 4
   xs3_points: 1.0
   xs4_prob: 0.06
   xs4_sigma_points: 10.9
+  xs5_prob: 0.05                   # XS-5: prediction market vs margin-free sportsbook probability, same game and team
+  xs5_window_s: 43200              # ... compared when the two values were taken within this time of each other
+                                   # (12 h: CBBD gives one book value per game day, so the book value can be older)
   booksum_book: [0.98, 1.25]
   booksum_exchange: [0.95, 1.10]
   jump_window_s: 900
@@ -85,7 +135,9 @@ matching:
   auto_accept_s: 5400
   candidate_window_s:
     cbbd: 129600
+    espn: 129600
     oddsapi: 21600
+    kalshi: 10800
     polymarket: 10800
   fuzzy_accept_score: 95
   fuzzy_runner_up_gap: 5

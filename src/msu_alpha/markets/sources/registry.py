@@ -74,6 +74,7 @@ ENDPOINTS: tuple[Endpoint, ...] = (
     # Polymarket (design 1.6): blocked pending decision 6
     Endpoint("polymarket", "events_keyset", "gamma-api.polymarket.com", "GET", r"/events/keyset"),
     Endpoint("polymarket", "event_slug", "gamma-api.polymarket.com", "GET", r"/events/slug/" + _SEG),
+    Endpoint("polymarket", "markets_keyset", "gamma-api.polymarket.com", "GET", r"/markets/keyset"),
     Endpoint("polymarket", "teams", "gamma-api.polymarket.com", "GET", r"/teams"),
     Endpoint("polymarket", "sports", "gamma-api.polymarket.com", "GET", r"/sports(/market-types)?"),
     Endpoint("polymarket", "series", "gamma-api.polymarket.com", "GET", r"/series"),

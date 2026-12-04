@@ -68,7 +68,7 @@ Four that still need something from you, because a yes cannot do them:
 
 | Source | Decision | Why |
 |---|---|---|
-| ESPN public odds feed | On | No account needed; read-only; every Division I game |
+| ESPN odds feed | **Off** (corrected 4 Dec) | The lead first wrote "on". That was wrong: decision D39 of 19 Oct is "No ESPN in the collector", because ESPN's terms bar automated collection. The source is written and tested on synthetic data only, and stays off unless Aldemir reverses D39 himself. Consequence: no in-play game clock and score from a market source; schedules and closing lines come from CBBD. |
 | CBBD play-by-play and betting lines | **On** (4 Dec) | Aldemir supplied a new key on 4 Dec. It is kept in the macOS keychain, never in a file or the repo. Shared monthly call budget: about 450 calls for more games, 60 for betting lines, the rest in reserve. |
 | Paid odds history | Off | Aldemir, 4 Dec: "no budget" |
 | Kalshi | **On, public market data only** (4 Dec) | Aldemir received written permission from Kalshi for academic, educational and non-commercial research on publicly displayed data, and pasted it into the lead session; a record is kept in the private folder and he holds the original. Limits: no account login or key, no trading, raw data stays private, low request rate. Without that letter Kalshi's Developer Agreement (v1.1, sections 3, 3.1, 3.5) would forbid this use. |
