@@ -59,7 +59,7 @@ Four that still need something from you, because a yes cannot do them:
 
 ## Still only yours
 
-- Rotate the CBBD key and set `CBBD_API_KEY` (you said: later).
+- The CBBD key you supplied on 4 Dec was typed into chat in plain text, like the one before it. It works and is stored in the keychain; rotate it once more when convenient and add the new one to the keychain yourself (`security add-generic-password -a msu-alpha -s CBBD_API_KEY -w` then paste when asked), so it never appears in a chat. The Parse key is still to be dropped.
 - Record two or three games this season at 1080p and 59.94 fps.
 - Your weekly labelling hours, and the 56 "gold v0" confirmations.
 - Any paid data source (for example a paid odds history): nothing is bought without your written yes.
@@ -69,7 +69,7 @@ Four that still need something from you, because a yes cannot do them:
 | Source | Decision | Why |
 |---|---|---|
 | ESPN public odds feed | On | No account needed; read-only; every Division I game |
-| CBBD betting lines | On when the new key exists | Aldemir rotates the key later |
+| CBBD play-by-play and betting lines | **On** (4 Dec) | Aldemir supplied a new key on 4 Dec. It is kept in the macOS keychain, never in a file or the repo. Shared monthly call budget: about 450 calls for more games, 60 for betting lines, the rest in reserve. |
 | Paid odds history | Off | Aldemir, 4 Dec: "no budget" |
 | Kalshi | **On, public market data only** (4 Dec) | Aldemir received written permission from Kalshi for academic, educational and non-commercial research on publicly displayed data, and pasted it into the lead session; a record is kept in the private folder and he holds the original. Limits: no account login or key, no trading, raw data stays private, low request rate. Without that letter Kalshi's Developer Agreement (v1.1, sections 3, 3.1, 3.5) would forbid this use. |
 | Polymarket | **On, public market data only** (4 Dec) | Aldemir states he holds the same written permission from Polymarket; he is to save that message in the private folder. Same limits; wallet addresses are never stored. |
