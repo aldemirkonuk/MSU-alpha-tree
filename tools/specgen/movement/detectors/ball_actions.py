@@ -13,7 +13,8 @@ Layering (BA design note 1):
       NCAA official-statistics rules (control gates, steal credit, abstentions, PBP reconciliation; changes_loop5).
 
 Without ball z (and without pose) dribble bounces, dribble-move types, bounce / chest / overhead passes,
-fakes and footwork cannot be observed: those detectors return [] and the YAML marks them needs_data.
+fakes, footwork, the shot type and the releasing hand cannot be observed: those detectors return [] and the YAML
+marks them needs_data.
 
 Confidence (rule ba_confidence, MP-16): conf = P_cond x edge_factor x gap_factor, where P_cond is the MIN
 over the item's criteria of the window probability of each criterion (min, not product: criteria share the
@@ -3019,6 +3020,18 @@ def detect_footwork(scene, **params) -> list[Event]:
     return []
 
 
+def detect_shot_type(scene, **params) -> list[Event]:
+    """Shot type label (config/movement_grammar/shot_types.yaml level_2): needs pose and ball height."""
+    _params("shot_type", params)
+    return []
+
+
+def detect_shot_hand(scene, **params) -> list[Event]:
+    """Releasing hand of a shot (shot_types.yaml level_2.hand): needs wrist keypoints."""
+    _params("shot_hand", params)
+    return []
+
+
 def _tag_edge(fn):
     """changes_loop1 BA-T18: an event whose conf is 0 because t0 sits within 5 frames of a track segment edge
     (edge_factor 0, typically the clip start) is kept but tagged attrs.edge_status = 'edge' so consumers
@@ -3081,6 +3094,8 @@ DETECTORS = {
     "violation_turnover": detect_violation_turnover,
     "fakes": detect_fakes,
     "footwork": detect_footwork,
+    "shot_type": detect_shot_type,
+    "shot_hand": detect_shot_hand,
 }
 
 

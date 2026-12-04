@@ -1,7 +1,7 @@
 family: ball_actions
 research_family: BALL ACTIONS
-version: 0.1.9
-date: '2026-11-11'
+version: 0.1.10
+date: '2026-12-04'
 ownership: config/movement_grammar/ownership.yaml (one owner per event kind and item id across the eight families)
 owner: Mac session (msu-colab) for Aldemir
 status: proposal under the build freeze
@@ -1885,15 +1885,67 @@ items:
   rule: |
     Foot contacts from ankle keypoints; the research XY proxy for the euro (lateral >= 0.6 m with heading
     change >= 45 deg) is a kinematics-family primitive on the handler and is not labelled as footwork here.
+    Inside a shot window the label is one value of config/movement_grammar/shot_types.yaml
+    level_2.footwork.order, decided in that order (the second of the three labels of a shot: type, footwork, hand).
   params: {}
   min_duration_s: null
-  outputs: footwork type
+  outputs: footwork type (attrs.label; in a shot window one of shot_types.yaml level_2.footwork.order)
   confidence: n/a
   noise: n/a
   conflicts_resolved: []
   sources:
     - {url: 'file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/config/vocab/actions_extra.yaml', supports: footwork vocabulary}
   validation: Pose-labelled clips.
+
+- id: shot_type
+  research_id: new (stream G, 4 Dec 2026)
+  level: primitive
+  name: Shot type (how the ball is created and released)
+  aliases: [shot type, finish type, shot family]
+  actors: {player: shooter}
+  t0: release frame of the shot (shot_release)
+  status: proposal
+  detectable: needs_data
+  needs: [pose, ball_z]
+  rule: |
+    One label per shot: the first row of config/movement_grammar/shot_types.yaml level_2.decision_order whose
+    test passes; attrs.label is one id of level_2.types, and unknown (with the reason) when the signals are
+    missing or contradict each other. The labels catch_and_shoot, pull_up and held_jumper are read from the
+    events of those three kinds of this family and are not detected a second time. XY tracking alone cannot
+    decide the label; it needs body keypoints and the ball height.
+  params: {}
+  min_duration_s: null
+  outputs: shot type (attrs.label)
+  confidence: n/a
+  noise: n/a
+  conflicts_resolved: []
+  sources:
+    - {url: 'file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/config/movement_grammar/shot_types.yaml', supports: 'the type list, its decision order and the tests (level_2)'}
+  validation: Pose-labelled clips; the play-by-play shot words are a weak label (shot_types.yaml level 1).
+
+- id: shot_hand
+  research_id: new (stream G, 4 Dec 2026)
+  level: primitive
+  name: Releasing hand of a shot
+  aliases: [shot hand, finishing hand]
+  actors: {player: shooter}
+  t0: release frame of the shot (shot_release)
+  status: proposal
+  detectable: needs_data
+  needs: [pose]
+  rule: |
+    Which hand releases the ball: attrs.label is one of config/movement_grammar/shot_types.yaml
+    level_2.hand.values (left, right, both, unknown). Read from the wrist keypoints at the release; unknown when
+    the wrists are hidden or the picture is too small to tell (the list says which footage allows it).
+  params: {}
+  min_duration_s: null
+  outputs: releasing hand (attrs.label)
+  confidence: n/a
+  noise: n/a
+  conflicts_resolved: []
+  sources:
+    - {url: 'file:///Users/aldemirkonuk/Projects/MSU-Alpha-3/config/movement_grammar/shot_types.yaml', supports: 'the hand values and what footage they need (level_2.hand)'}
+  validation: Pose-labelled clips on close-up or 1080p footage.
 
 changes_loop1:
   # Loop 1 of the independent test (tester harness: 33 scenarios x mirrored x 10 seeds x sigma_p 0.2 / 0.3 / 0.5).
@@ -2596,7 +2648,7 @@ v0_sweep:
     the conf range and the attrs of the case; a negative fails when the kind fires.
   version: 0.1.9
   date: '2026-11-11'
-  note: 'audit MB-14: the sweep of 20 Oct (version 0.1.0, before six change loops) is kept below as v0_sweep_0_1_0.'
+  note: 'audit MB-14: the sweep of 20 Oct (version 0.1.0, before six change loops) is kept below as v0_sweep_0_1_0. Version 0.1.10 (4 Dec 2026) added two needs_data label items and changed no detector, so this sweep of 0.1.9 was not re-run and still stands.'
   failures_of_30:
     contested_ball (positive, tie_up): 13
     dribble_inferred (positive, drive_pullup): 3
@@ -2773,3 +2825,16 @@ changes_audit_nov11:
     what: version 0.1.8 -> 0.1.9, date 2026-11-11.
     why: Param names and units (MB-02), one new param and a new result list of reconcile_turnovers (MB-01).
     evidence: test_audit_nov11_changes_recorded.
+
+changes_shot_types_dec04:
+  # Stream G (player profiles and shot types), 4 Dec 2026. Owner, 4 Dec: recognise shot types "like in 2K".
+  - id: SG-01 shot type and releasing hand are label items of this family
+    what: >-
+      Two items added, shot_type and shot_hand (needs_data: pose, ball height); the footwork item takes its label
+      list inside a shot window from config/movement_grammar/shot_types.yaml. A shot is named by three one-of
+      labels: type, footwork, hand. No detector, number or existing item changed.
+    why: >-
+      The shot-type list needs one owner for the three kinds it defines; ownership.yaml 0.1.4 gives them to this
+      family, with the concept shot_family (catch_and_shoot, pull_up and held_jumper stay and feed the label).
+    evidence: >-
+      tests/movement/test_ownership.py (table well formed, concepts have one owner); tests/profiles/test_shot_types.py.

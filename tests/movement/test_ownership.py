@@ -280,7 +280,8 @@ def test_table_is_well_formed():
     # 0.1.1: concepts speed_bands and reference_speed (audit MB-08, batch "kinematics, ball actions, transition")
     # 0.1.2: concepts screen_row and the readers of spain (audit MO-01 / MO-02, batch "screens, cuts, bigs")
     # 0.1.3: run_order and the lattice tokens of composition's families mode (audit MD-02 / MD-05 / MD-10, batch C)
-    assert doc["file"] == "ownership" and doc["version"] == "0.1.3" and doc["date"] == "2026-11-11"
+    # 0.1.4: kinds shot_type, footwork, shot_hand and the concept shot_family (stream G shot-type list, 4 Dec 2026)
+    assert doc["file"] == "ownership" and doc["version"] == "0.1.4" and doc["date"] == "2026-12-04"
     assert doc["families"] == FAMILIES
     assert lint_table() == []
     assert all({"id", "what", "why", "evidence"} <= set(c) for c in doc["changes"])

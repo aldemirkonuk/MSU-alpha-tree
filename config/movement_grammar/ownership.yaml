@@ -3,8 +3,8 @@
 # file by its top-level key `ownership`. Reference code: tools/specgen/movement/mvlib.py (load_ownership, kind_owner,
 # family_event). Lint: tests/movement/test_ownership.py and the autouse check in tests/movement/conftest.py.
 file: ownership
-version: 0.1.3
-date: '2026-11-11'
+version: 0.1.4
+date: '2026-12-04'
 owner: Mac session (msu-colab) for Aldemir
 status: proposal under the build freeze
 scope: >-
@@ -242,6 +242,7 @@ kinds:
   drive_outcome: {owner: ball_actions, item: drive_outcome}
   dump_off: {owner: ball_actions, item: dump_off}
   entry_pass: {owner: ball_actions, item: entry_pass}
+  footwork: {owner: ball_actions, item: footwork}
   held_jumper: {owner: ball_actions, item: held_jumper}
   hockey_assist: {owner: ball_actions, item: hockey_assist}
   isolation: {owner: ball_actions, item: isolation}
@@ -257,7 +258,9 @@ kinds:
   pull_up: {owner: ball_actions, item: pull_up}
   rebound: {owner: ball_actions, item: rebound_control}
   release: {owner: ball_actions, item: release}
+  shot_hand: {owner: ball_actions, item: shot_hand}
   shot_release: {owner: ball_actions, item: shot_release}
+  shot_type: {owner: ball_actions, item: shot_type}
   skip_pass: {owner: ball_actions, item: skip_pass}
   swing_pass: {owner: ball_actions, item: swing_pass}
   team_possession: {owner: ball_actions, item: team_possession}
@@ -606,6 +609,12 @@ concepts:
     precedence: 'Two statistics, two names, never mixed. v_ref (kinematics.kin_vref: median of the top-3 game maxima of the 1 s rolling mean speed, provisional below 5 games) is the reference of sprint_rel and the relative band overlay. v_peak (transition.family_kinematics: per-game maximum of the 1 s window speed, median over games, shrunk to a position prior with k = 3 games) is the reference of v_rel, rim_run and trailer in the transition family. A threshold given as a share of one is not valid for the other.'
     basis: 'Both are proposals with no multi-game measurement behind them. Which one becomes the single reference is an open question (open_questions).'
     audit: [MB-08]
+  shot_family:
+    owner: ball_actions.shot_type
+    readers: [ball_actions.catch_and_shoot, ball_actions.pull_up, ball_actions.held_jumper]
+    precedence: 'The type of a shot is the shot_type label (config/movement_grammar/shot_types.yaml, level_2.decision_order). The three older kinds stay as they are and are the source of the labels of the same name; a consumer that wants the type of a shot reads shot_type, and reads footwork and shot_hand for the other two labels of the shot.'
+    basis: 'Owner, 4 Dec 2026: recognise shot types "like in 2K". Stream G shot-type list 0.1.0: every shot has exactly one type, one footwork value and one hand value; euro-step, hop and step-through are footwork, not types.'
+
 reserved_tokens:
   # Attribute or label values with one meaning in the whole grammar. No other family's detector may use the string.
   - {token: held_ball, owner: ball_actions, meaning: 'NCAA Rule 6-4 held ball (tie-up, alternating possession): turnover_abstention label and reconcile_turnovers row type.', audit: [MB-15], note: 'the transition passed-up-break condition of the same name is handler_stalled since transition 0.1.5'}
@@ -637,3 +646,7 @@ changes:
   what: 'run_order: the six stages in which the eight families run and what each provides to whom; the rule reading_order names the two readers (bigs, composition). kinds: 20 kinds of composition added (the lattice tokens of families mode SCR.other, SLIP, SHORT_ROLL, POP_MID, GHOST, FAKE_DHO, DEF.matchup, DEF.switch, DEF.deny, DEF.set, DEF.event, COV.big, COV.path, COV.dict, TRN.phase, BALL.shot, BALL.turnover, KIN.change, and the two emitted kinds def_context and def_chain). Three owner questions added, one reworded. No kind changed owner.'
   why: 'Foundation audit MD-02 / MD-05 / MD-10: composition did not read the other families (no mapping, no caller), fourteen defense items and two composition items each waited on the other family, and five lattice kinds had no emitter.'
   evidence: 'tests/movement/test_ownership.py::test_run_order_is_one_pass; tests/movement/test_composition.py::test_audit_md02_the_map_is_one_table and the test_audit_md02_* / test_audit_md05_* / test_audit_md10_* end-to-end tests; the autouse run-time check of conftest.py (a token kind without an entry here fails the test that built it).'
+- id: OWN-0.1.4
+  what: 'kinds: shot_type, footwork and shot_hand added, owner ball_actions (label items that need pose; no detector emits them yet). concepts.shot_family: owner ball_actions.shot_type, readers the three older jump-shot kinds. No kind changed owner.'
+  why: 'Stream G wrote the shot-type list (config/movement_grammar/shot_types.yaml 0.1.0): a shot is named by three one-of labels. Without an entry here no detector may emit the three kinds.'
+  evidence: 'tests/movement/test_ownership.py::test_table_is_well_formed, test_concepts_have_one_owner and test_lint_is_clean; tests/profiles/test_shot_types.py.'

@@ -614,10 +614,11 @@ NEGATIVE = [
 
 # Items that need ball z / pose / PBP / restart state: never emitted from XY.
 NEEDS_DATA = ["dribble_bounce", "dribble_move_type", "pass_height_type", "throw_in_pass", "violation_turnover",
-              "fakes", "footwork"]
+              "fakes", "footwork", "shot_type", "shot_hand"]
 NEEDS_DATA_LOOKALIKE = {"dribble_bounce": "drive_pullup", "dribble_move_type": "dribble_rev",
                         "pass_height_type": "lob", "throw_in_pass": "pass_cs", "violation_turnover": "walk_in",
-                        "fakes": "held_shot", "footwork": "drive_pullup"}
+                        "fakes": "held_shot", "footwork": "drive_pullup", "shot_type": "drive_pullup",
+                        "shot_hand": "held_shot"}
 
 
 @pytest.mark.parametrize("seed", SEEDS)
@@ -1765,7 +1766,7 @@ def test_loop5_negative(case, seed):
 
 def test_loop6_hidden_dribble_measurement_recorded():
     """changes_loop6 BA-L6-01: the hidden-dribble priors were measured on SportVU ball z and kept (no parameter change)."""
-    assert BA.DOC["version"] in ("0.1.6", "0.1.7", "0.1.8", "0.1.9")  # 0.1.7: changes_decisions_oct25; 0.1.8 / 0.1.9: changes_audit_nov11
+    assert BA.DOC["version"] in ("0.1.6", "0.1.7", "0.1.8", "0.1.9", "0.1.10")  # 0.1.7: changes_decisions_oct25; 0.1.8 / 0.1.9: changes_audit_nov11; 0.1.10: changes_shot_types_dec04
     ch = {c["id"].split()[0]: c for c in BA.DOC["changes_loop6"]}
     assert set(ch) == {"BA-L6-01"} and all(ch["BA-L6-01"][k] for k in ("what", "why", "evidence"))
     items = {it["id"]: it for it in BA.DOC["items"]}
@@ -1820,7 +1821,7 @@ def test_od3_no_steal_needs_nobody_near_the_loss():
 
 def test_od_decisions_recorded():
     """OD-1 .. OD-5 journalled with what / why / evidence; recorded-only decisions leave their params unchanged."""
-    assert BA.DOC["version"] in ("0.1.7", "0.1.8", "0.1.9")
+    assert BA.DOC["version"] in ("0.1.7", "0.1.8", "0.1.9", "0.1.10")
     ch = {c["id"].split()[0]: c for c in BA.DOC["changes_decisions_oct25"]}
     assert set(ch) == {"OD-1", "OD-2", "OD-3", "OD-4", "OD-5", "version"}
     assert all(c[k] and "25 Oct" in ch[i]["why"] for i, c in ch.items() if i != "version" for k in ("what", "why", "evidence"))
@@ -1863,7 +1864,7 @@ def test_audit_owned_and_variant_kinds():
 def test_audit_nov11_changes_recorded():
     """Version pin updated 0.1.8 -> 0.1.9 for the second audit batch (kinematics, ball actions, transition): the
     journal holds the ownership batch (MB-04, MB-15, MO-08) and this batch (MB-01, MB-02, MB-05, MB-12, MB-13, MB-14)."""
-    assert BA.DOC["version"] == "0.1.9" and BA.DOC["date"] == "2026-11-11"
+    assert BA.DOC["version"] in ("0.1.9", "0.1.10")  # 0.1.10 (4 Dec 2026) adds changes_shot_types_dec04 only
     assert BA.DOC["ownership"].startswith("config/movement_grammar/ownership.yaml")
     ch = {c["id"].split()[0]: c for c in BA.DOC["changes_audit_nov11"]}
     assert set(ch) == {"MB-04", "MB-15", "MO-08", "version", "MB-01", "MB-02", "MB-05", "MB-12", "MB-13", "MB-14",
@@ -2011,9 +2012,29 @@ def test_audit_mb13_mb14_statements_are_current():
     text = (ROOT / "config" / "movement_grammar" / "ball_actions.yaml").read_text()
     head = text.split("\nchanges_loop1:")[0]
     assert "requirements.md:587" not in head and "named_spots.yaml 0.3.2" not in head
-    assert BA.DOC["v0_sweep"]["version"] == BA.DOC["version"] and BA.DOC["v0_sweep"]["date"] == "2026-11-11"
+    # the sweep is of 0.1.9; 0.1.10 added two needs_data label items and changed no detector, so it stands
+    assert BA.DOC["v0_sweep"]["version"] == "0.1.9" and BA.DOC["v0_sweep"]["date"] == "2026-11-11"
+    assert BA.DOC["version"] in ("0.1.9", "0.1.10")
     assert BA.DOC["v0_sweep_0_1_0"]["status"].startswith("superseded")
     oq = " ".join(BA.DOC["open_questions"])
     assert "not in 0.1.0" not in oq and "defense.matchup" in oq
     conf = next(it for it in BA.DOC["items"] if it["id"] == "ba_confidence")
     assert conf["params"]["review_below"]["status"] == "proposal" and "gives no threshold" in conf["rule"]
+
+
+def test_shot_type_items_recorded():
+    """0.1.10 (stream G, 4 Dec 2026): shot_type and shot_hand are needs_data label items; the kinds are registered
+    to this family in ownership.yaml 0.1.4 and no detector emits them."""
+    assert BA.DOC["version"] == "0.1.10" and BA.DOC["date"] == "2026-12-04"
+    ch = {c["id"].split()[0]: c for c in BA.DOC["changes_shot_types_dec04"]}
+    assert set(ch) == {"SG-01"} and all(ch["SG-01"][k] for k in ("what", "why", "evidence"))
+    items = {it["id"]: it for it in BA.DOC["items"]}
+    for iid in ("shot_type", "shot_hand"):
+        assert items[iid]["detectable"] == "needs_data" and items[iid]["params"] == {}
+        assert "shot_types.yaml" in items[iid]["rule"]
+    assert "shot_types.yaml" in items["footwork"]["rule"]
+    import mvlib
+    kinds = mvlib.load_ownership()["doc"]["kinds"]
+    for k in ("shot_type", "footwork", "shot_hand"):
+        assert kinds[k] == {"owner": "ball_actions", "item": k}
+

@@ -1,0 +1,435 @@
+# Shot-type list, "like in 2K": every shot gets exactly one type from a fixed list, each with a definition a
+# camera can check. It sits beside the eight family files (as measurement.yaml does) and owns no detector yet.
+# Code: src/msu_alpha/profiles/shot_types.py (the level-1 reader). Tests: tests/profiles/test_shot_types.py.
+file: shot_types
+version: 0.1.0
+date: '2026-12-04'
+owner: lead session for Aldemir (stream G)
+status: 'first version. Level 1 is built and counted on the held feed. Level 2 is a proposal: every number is a default to be tuned on labelled clips, and nothing in it has been measured on our footage'
+ownership: 'config/movement_grammar/ownership.yaml 0.1.4 holds the three kinds and the concept of this list (ownership_entries below says which); ball_actions.yaml 0.1.10 holds the items'
+scope: >-
+  Two levels. Level 1 is what the play-by-play feed already writes for every shot; it costs nothing and gives a weak
+  label for every held shot. Level 2 is what video adds: how the shot was created and released. A full name in the
+  style of a basketball video game is three one-of labels: type, footwork, hand ("euro-step reverse layup, left").
+frame: 'attacked-rim frame of config/named_spots.yaml: metres, rim at the origin, +y toward half court. r = distance from the rim on the floor'
+
+principles:
+  one_type: 'Every shot has exactly one level-1 type and exactly one level-2 type. The level-2 type is the first row of level_2.decision_order whose test passes. What a later row would also have said is kept as an attribute (off_dribble, fade, rotation), so the order loses nothing'
+  three_axes: 'Type says how the ball is released and created. Footwork says how the feet arrive at the take-off. Hand says which hand releases. A euro-step can end in a finger roll, a reverse or a floater, so it is a footwork label, not a type'
+  unknown_is_a_value: 'A shot whose signals are missing or contradict each other is unknown, with the reason. It is never forced into a class'
+  extend_not_duplicate: 'The release, the gather and the dribble and touch tests belong to ball_actions (shot_release, catch_and_shoot, pull_up, held_jumper). Thresholds already written in config/vocab/actions_extra.yaml (finish_subtypes, shot_footwork, jump_purposes) stay there; a param below that repeats one carries same_as and a test holds the two equal'
+
+extends:
+  ball_actions_items: [shot_release, catch_and_shoot, pull_up, held_jumper, footwork, fakes, lob_pass, rebound_control, post_up]
+  vocab: 'config/vocab/actions_extra.yaml: finish_subtypes (shots.finish_subtype), shot_footwork (shots.footwork), jump_purposes, footwork'
+  schema_columns: [shots.shot_type_code, shots.finish_subtype, shots.footwork, shots.layup_hand, shots.bank, shots.is_heave]
+  requirements: [R-EV-07, R-EV-27, R-PC-06]
+
+# ---------------------------------------------------------------------------------------------------------------
+# Signals and named moments
+# ---------------------------------------------------------------------------------------------------------------
+signals:
+  pose: 'body keypoints only (shoulders, elbows, wrists, hips, knees, ankles; heel and toe where the model gives them). The five face points are dropped at inference (measurement lab section 1)'
+  ball: 'the ball track in the image and its floor projection; ball height where L5 gives it, else the image-plane height scaled by the ball diameter (flag image_scaled)'
+  track: 'the feet midpoint on the floor in metres through L1; speed and heading from the smoothed track (measurement.yaml)'
+  state: 'game state from the reasoning engine: dead ball, free throw awarded, who shoots (the play-by-play names him)'
+units: 'docs/build/MEASUREMENT_LAB.md section 7: floor distances in metres over stature; heights in metres over stature; times in seconds between moments; stature is the listed height. Without an L1 scale: torso lengths (neck point to mid-hip)'
+moments:
+  gather: {definition: 'first frame both hands hold the ball after the last dribble contact, or the catch frame when there is no dribble', read_from: 'ball_actions.shot_release gather_frame (floor proxy); with pose: both wrists within 0.25 m of the ball centre', error_at_30fps: '1 to 2 frames'}
+  dip: {definition: 'frame of the lowest ball height between gather and set point (jump shots, free throws)', read_from: 'ball track; the pelvis low point is a second reading', error_at_30fps: '1 to 2 frames'}
+  set_point: {definition: 'last frame before the final upward push of the shooting arm, the ball at or above the shoulder line', read_from: 'the wrist of the shooting hand: start of its last unbroken rise to the release', error_at_30fps: '2 frames; 59.94 halves it'}
+  takeoff: {definition: 'last frame an ankle is on the floor before the flight that holds the release', read_from: 'ankle height (jump_purposes rule: both ankles 0.05 m above the floor)', error_at_30fps: '1 frame'}
+  release: {definition: 'first frame the ball is clear of both hands and moving away', read_from: 'ball_actions.release refined frame; ball centre farther than 0.20 m from both wrists', error_at_30fps: '1 frame (10 ms sampling plus half a frame)'}
+  apex: {definition: 'frame of the highest pelvis point of that flight', read_from: 'mid-hip height', error_at_30fps: '1 to 2 frames'}
+  landing: {definition: 'first frame an ankle is back on the floor after the release', read_from: 'ankle height', error_at_30fps: '1 frame'}
+  rim_frame: {definition: 'frame the ball is nearest the rim centre', read_from: 'ball_actions.shot_release (rim_reach_m)', error_at_30fps: '1 frame'}
+video_classes:
+  V1: {what: 'main wide camera, 720p, 30 frames a second', gives: 'floor displacement, speed, body rotation to about 30 degrees, moments to 1 or 2 frames, one-foot or two-foot take-off'}
+  V2: {what: '59.94 frames a second', gives: 'V1 with timing errors halved: contact shorter than 0.2 s, release against apex, one-motion or two-motion'}
+  V3: {what: '1080p or a close-up (player 550 px or taller)', gives: 'which hand, wrist under or over the ball, one or two hands on a dunk, elbow and wrist detail'}
+
+# ---------------------------------------------------------------------------------------------------------------
+# LEVEL 1: what the play-by-play feed distinguishes (99 % tier)
+# ---------------------------------------------------------------------------------------------------------------
+level_1:
+  held_data: {games: 568, pull_folders: '2026-10-18 to 2026-12-04', shot_rows: 88827, field_goal_attempts: 66607, located_field_goal_attempts: 63728, free_throws: 22220, long_text_games: 399, short_text_games: 169}
+  text_forms:
+    short: {games: 169, shot_rows: 27151, pattern: '<shooter> made|missed <description>. [Assisted by <name>.]', says: 'the five core types only'}
+    long: {games: 399, shot_rows: 61676, pattern: '<shooter> makes|misses [<n>-foot] <description> [(<name> assists)]', says: 'core type, a distance in feet, and often one more word (pullup, step back, turnaround, floating, hook, driving, alley oop, tip in)'}
+  core:
+    # One of five, for every shot row of every held game: decided by the feed's play type alone.
+    order: [free_throw, jump_shot, layup, dunk, tip]
+    types:
+      free_throw: {feed_play_type: MadeFreeThrow, definition: 'unguarded try from the free-throw line after a foul; the feed uses this play type for makes and misses', value: 1, held_rows: 22220}
+      jump_shot: {feed_play_type: JumpShot, definition: 'any try the scorer does not call a layup, dunk or tip: jumpers of every kind, and also hooks, floaters and runners', value: '2 or 3', held_rows: 43641, by_range: {three_pointer: 27911, jumper: 15730}}
+      layup: {feed_play_type: LayUpShot, definition: 'try released at the rim from below it, laid in or off the glass', value: 2, held_rows: 18514}
+      dunk: {feed_play_type: DunkShot, definition: 'ball put through the rim from above it', value: 2, held_rows: 2803}
+      tip: {feed_play_type: TipShot, definition: 'ball tipped or put back at the rim right after a miss; the feed does not separate a tip from a putback', value: 2, held_rows: 1649}
+  detail:
+    # One of thirteen, only for games with the long text form. A plain value means the scorer added no word; it
+    # does not mean the shot was plain. So a detail label is a positive hint and its absence says little.
+    order: [free_throw, pull_up, step_back, turnaround, floating, hook, jump_shot_plain, driving_layup, layup_plain, alley_oop_dunk, dunk_plain, tip_layup, tip_dunk]
+    rules:
+      # first keyword found in the description (lower case) wins, inside the core type of the row
+      jump_shot: [{keyword: 'step back', detail: step_back}, {keyword: pullup, detail: pull_up}, {keyword: turnaround, detail: turnaround}, {keyword: floating, detail: floating}, {keyword: hook, detail: hook}, {keyword: '', detail: jump_shot_plain}]
+      layup: [{keyword: driving, detail: driving_layup}, {keyword: '', detail: layup_plain}]
+      dunk: [{keyword: 'alley oop', detail: alley_oop_dunk}, {keyword: '', detail: dunk_plain}]
+      tip: [{keyword: dunk, detail: tip_dunk}, {keyword: '', detail: tip_layup}]
+      free_throw: [{keyword: '', detail: free_throw}]
+    held_rows_long_text: {free_throw: 15220, jump_shot_plain: 23461, pull_up: 2461, step_back: 1002, turnaround: 1058, floating: 1599, hook: 985, layup_plain: 8183, driving_layup: 4624, dunk_plain: 1532, alley_oop_dunk: 414, tip_layup: 1025, tip_dunk: 112}
+  feed_descriptions:
+    # Every distinct description in the held shot rows after the shooter's name, the distance ("<n>-foot") and the
+    # assist are removed, with its count and its types. 29 forms. A form not listed here makes the reader say unmapped.
+    - {form: short, play_type: JumpShot, text: 'three point jumper', rows: 8206, core: jump_shot, detail: null}
+    - {form: short, play_type: MadeFreeThrow, text: 'free throw', rows: 7000, core: free_throw, detail: null}
+    - {form: short, play_type: LayUpShot, text: 'layup', rows: 5707, core: layup, detail: null}
+    - {form: short, play_type: JumpShot, text: 'jumper', rows: 4869, core: jump_shot, detail: null}
+    - {form: short, play_type: DunkShot, text: 'dunk', rows: 857, core: dunk, detail: null}
+    - {form: short, play_type: TipShot, text: 'two point tip shot', rows: 512, core: tip, detail: null}
+    - {form: long, play_type: JumpShot, text: 'three point jumper', rows: 18481, core: jump_shot, detail: jump_shot_plain}
+    - {form: long, play_type: LayUpShot, text: 'layup', rows: 8183, core: layup, detail: layup_plain}
+    - {form: long, play_type: MadeFreeThrow, text: 'free throw 1 of 2', rows: 6346, core: free_throw, detail: free_throw}
+    - {form: long, play_type: MadeFreeThrow, text: 'free throw 2 of 2', rows: 6341, core: free_throw, detail: free_throw}
+    - {form: long, play_type: JumpShot, text: 'jumper', rows: 4725, core: jump_shot, detail: jump_shot_plain}
+    - {form: long, play_type: LayUpShot, text: 'driving layup', rows: 4624, core: layup, detail: driving_layup}
+    - {form: long, play_type: JumpShot, text: 'pullup jump shot', rows: 2008, core: jump_shot, detail: pull_up}
+    - {form: long, play_type: MadeFreeThrow, text: 'free throw 1 of 1', rows: 1861, core: free_throw, detail: free_throw}
+    - {form: long, play_type: JumpShot, text: 'floating jump shot', rows: 1599, core: jump_shot, detail: floating}
+    - {form: long, play_type: DunkShot, text: 'dunk', rows: 1532, core: dunk, detail: dunk_plain}
+    - {form: long, play_type: JumpShot, text: 'turnaround jump shot', rows: 1058, core: jump_shot, detail: turnaround}
+    - {form: long, play_type: TipShot, text: 'tip in layup', rows: 1023, core: tip, detail: tip_layup}
+    - {form: long, play_type: JumpShot, text: 'hook shot', rows: 985, core: jump_shot, detail: hook}
+    - {form: long, play_type: JumpShot, text: 'three point step back jumpshot', rows: 516, core: jump_shot, detail: step_back}
+    - {form: long, play_type: JumpShot, text: 'step back jumpshot', rows: 486, core: jump_shot, detail: step_back}
+    - {form: long, play_type: JumpShot, text: 'three point pullup jump shot', rows: 453, core: jump_shot, detail: pull_up}
+    - {form: long, play_type: DunkShot, text: 'alley oop dunk', rows: 414, core: dunk, detail: alley_oop_dunk}
+    - {form: long, play_type: JumpShot, text: 'three pointer', rows: 255, core: jump_shot, detail: jump_shot_plain}
+    - {form: long, play_type: MadeFreeThrow, text: 'free throw 1 of 3', rows: 224, core: free_throw, detail: free_throw}
+    - {form: long, play_type: MadeFreeThrow, text: 'free throw 2 of 3', rows: 224, core: free_throw, detail: free_throw}
+    - {form: long, play_type: MadeFreeThrow, text: 'free throw 3 of 3', rows: 224, core: free_throw, detail: free_throw}
+    - {form: long, play_type: TipShot, text: 'tip in dunk', rows: 112, core: tip, detail: tip_dunk}
+    - {form: long, play_type: TipShot, text: 'shot', rows: 2, core: tip, detail: tip_layup}
+  not_in_the_held_feed: 'The scorer software behind the long text also has fadeaway, reverse layup, euro step and alley-oop layup (public_taxonomies.genius_livestats). None appears in 61,676 held long-text rows, so the feed gives no weak label for them'
+  also_from_the_feed: 'value (2 or 3), made or missed, assisted (makes only), court location (95.7 % of attempts), the stated distance in feet (long text), the clock second, the shooter. Putback is not derived: it needs the order of rows inside one clock second, which this source does not keep'
+  feed_noise: 'The scorer decides layup against jump shot by eye. Counted on the held data in results/profiles/shot_type_counts.json (feed_self_consistency): jump shots located in the restricted area and layups located beyond 3 m. That share bounds what any classifier can agree with'
+
+# ---------------------------------------------------------------------------------------------------------------
+# LEVEL 2: what video adds (95 % tier)
+# ---------------------------------------------------------------------------------------------------------------
+level_2:
+  shared_params:
+    rim_zone_r_m: {value: 2.5, unit: m, note: 'layup branch: release at r <= this (same band as finish_subtypes.scoop and the inner edge of floater_runner)', same_as: 'config/vocab/actions_extra.yaml#finish_subtypes.values.scoop: r <= 2.5 m'}
+    jump_shot_min_r_m: {value: 3.048, unit: m, same_as: ball_actions.catch_and_shoot.min_r_m}
+    ring_height_m: {value: 3.048, unit: m}
+    step_min_m: {value: 0.60, unit: m, note: 'smallest floor step that counts as a step-back, a side-step or a euro-step', same_as: 'config/vocab/actions_extra.yaml#shot_footwork.values.step_back: >= 0.60 m'}
+    turn_min_deg: {value: 90, unit: deg, same_as: 'config/vocab/actions_extra.yaml#shot_footwork.values.turnaround: >= 90 degrees'}
+    fade_speed_mps: {value: 0.5, unit: m/s, same_as: 'config/vocab/actions_extra.yaml#shot_footwork.values.fade: >= 0.5 m/s'}
+    fade_drift_m: {value: 0.30, unit: m, note: 'take-off to landing displacement away from the rim; new, to be tuned'}
+    putback_max_s: {value: 2.0, unit: s, note: 'R-EV-07: putback <= 2.0 s after an offensive rebound'}
+    tip_contact_max_s: {value: 0.2, unit: s, note: 'new, to be tuned: a tip never becomes control'}
+    floater_r_m: {value: [2.5, 4.5], unit: m, same_as: 'config/vocab/actions_extra.yaml#finish_subtypes.values.floater_runner: r 2.5-4.5 m'}
+    floater_move_mps: {value: 1.5, unit: m/s, note: 'speed toward the rim at take-off; new, to be tuned'}
+    hook_r_m: {value: [1.0, 4.5], unit: m, note: 'band of the hook metric of config/metrics.yaml (1 to 4.5 m)'}
+    hook_side_on_deg: {value: 60, unit: deg, note: 'torso normal at least this far from the bearing to the rim at release; new, to be tuned'}
+    finger_roll_release_m: {value: 2.9, unit: m, same_as: 'config/vocab/actions_extra.yaml#finish_subtypes.values.finger_roll: release height >= 2.9 m'}
+  decision_order:
+    # First test that passes names the type. Free throw comes from the game state, the rest from the clip.
+    [free_throw, alley_oop, tip_in, putback, dunk, hook, reverse_layup, finger_roll, scoop, layup, floater_runner,
+     turnaround, fadeaway, step_back, side_step, pull_up, catch_and_shoot, held_jumper, unknown]
+  types:
+    - id: free_throw
+      name: Free throw
+      level_1_parents: [free_throw]
+      schema: {shot_type_code: null, note: 'free throws live in the free_throws table'}
+      definition: 'State says a free throw is awarded and the ball is dead. At the set point the shooter stands behind the free-throw line (r within 0.3 m of 4.19 m), both feet on the floor at the release or leaving it by less than 0.10 m, nobody within 1.8 m in front'
+      differs_from: {catch_and_shoot: 'dead ball, at the line, unguarded; the state decides, not the clip'}
+      needs: {video: V1, note: 'broadcasts often cut to a close-up without court lines; then the state alone names it'}
+      fingerprint_features: [base_width, foot_stagger, feet_to_rim_angle, dip_depth, set_height, release_height, dip_to_release_s, routine_length_s, release_consistency]
+      feed_weak_label: {detail: free_throw, held_rows: 22220}
+    - id: alley_oop
+      name: Alley-oop
+      level_1_parents: [dunk, layup]
+      schema: {shot_type_code: alley_oop, finish_subtype: alley_oop_finish}
+      definition: 'The shooter takes off before he touches the ball, catches a teammate''s pass in the air (ball_actions.lob_pass ends in his hands at r <= 1.5 m) and releases toward the rim in the same flight: no ankle touches the floor between catch and release. The attribute finish says dunk or layup'
+      differs_from: {putback: 'the ball comes from a pass, not off the rim or board', tip_in: 'the ball comes from a pass', dunk: 'a dunk has floor contact between the catch and the take-off', catch_and_shoot: 'released at the rim in the flight of the catch'}
+      needs: {video: V1, note: 'take-off before the catch is 2 to 6 frames at 30; V2 for the 1-frame cases'}
+      fingerprint_features: [takeoff_distance_from_rim, takeoff_feet, jump_height, catch_height, catch_to_release_s, finishing_hand]
+      feed_weak_label: {detail: alley_oop_dunk, held_rows: 414}
+    - id: tip_in
+      name: Tip-in
+      level_1_parents: [tip]
+      schema: {shot_type_code: tip_in, finish_subtype: putback_tip}
+      definition: 'After the ball touches ring or board on a try, a player of the shooting team redirects it toward the rim while airborne, within 1.0 m of the rim, with hand contact shorter than tip_contact_max_s and without bringing the ball down: no two-hand hold, no landing between touch and release'
+      differs_from: {putback: 'no control and no landing between the rebound touch and the release', alley_oop: 'the ball comes off the rim or board', dunk: 'a tip dunk is still a tip: the type follows where the ball came from, the attribute finish says dunk'}
+      needs: {video: V2, note: 'contact length needs 59.94; at 30 the landing test alone separates it from a putback'}
+      fingerprint_features: [jump_height, second_jump_time_s, hand_height_at_contact, finishing_hand, position_at_shot_release_of_the_first_try]
+      feed_weak_label: {detail: [tip_layup, tip_dunk], held_rows: 1649, note: 'the feed''s tip covers tip_in and putback together'}
+    - id: putback
+      name: Putback
+      level_1_parents: [tip, layup, dunk]
+      schema: {shot_type_code: putback, finish_subtype: putback_tip}
+      definition: 'The shooter (or a teammate) controls an offensive rebound (ball_actions.rebound_control, label offensive), touches the floor with at least one foot while holding it, and releases within putback_max_s of the rebound with no dribble and no pass between'
+      differs_from: {tip_in: 'the ball is controlled and the player lands before going up', layup: 'starts from an offensive rebound within 2.0 s', dunk: 'as layup; the attribute finish says dunk'}
+      needs: {video: V1}
+      fingerprint_features: [rebound_to_release_s, landing_to_takeoff_s, takeoff_feet, jump_height, ball_low_point_after_rebound, finishing_hand]
+      feed_weak_label: {detail: [tip_layup, tip_dunk], held_rows: 1649, note: 'shared with tip_in; a layup or dunk row in the same clock second as an offensive rebound is a second, unordered hint'}
+    - id: dunk
+      name: Dunk
+      level_1_parents: [dunk]
+      schema: {shot_type_code: dunk, finish_subtype: 'dunk_one_hand | dunk_two_hand'}
+      definition: 'At the rim frame at least one wrist is above ring height and within 0.35 m of the rim centre on the floor, and the ball goes down through the ring from the hand (no free flight longer than 2 frames). The attribute hands says one or two'
+      differs_from: {layup: 'the wrist is above the ring and the ball is pushed down, not released upward', alley_oop: 'the feet touch the floor between catch and take-off', putback: 'does not start from an offensive rebound'}
+      needs: {video: V1, note: 'one or two hands needs V3'}
+      fingerprint_features: [takeoff_distance_from_rim, takeoff_feet, jump_height, approach_speed, last_two_steps_length, hands, finishing_hand]
+      feed_weak_label: {detail: dunk_plain, held_rows: 2389}
+    - id: hook
+      name: Hook shot
+      variants:
+        jump_hook: 'two-foot take-off, little travel (speed at take-off under 1.5 m/s)'
+        running_hook: 'one-foot take-off while moving across the lane (speed at take-off 1.5 m/s or more)'
+        post_hook: 'either of the two, started from ball_actions.post_up with a pivot'
+      level_1_parents: [jump_shot, layup]
+      schema: {shot_type_code: hook, note: 'variants as in the hook metric of config/metrics.yaml: jump_hook, running_hook, post_hook'}
+      definition: 'Release with one hand at r inside hook_r_m. At the release the shooter is side-on: the torso normal is at least hook_side_on_deg from the bearing to the rim, the releasing wrist is above the shoulder line and on the far side of the body from the rim-side shoulder, and the arm sweeps up and over (wrist path crosses above the shoulder midpoint between set point and release)'
+      differs_from: {floater_runner: 'side-on with a sweeping arm; a floater is square with the hand in front', turnaround: 'one hand, side-on at release; a turnaround ends square with a two-hand set', layup: 'released away from the rim over the shoulder, not laid up from under', finger_roll: 'arm sweeps over the top; a finger roll extends straight up with the palm under the ball'}
+      needs: {video: V1, note: 'side-on against square is a 60-degree question, inside what V1 pose gives; which hand needs V3 when the body hides the arm'}
+      fingerprint_features: [release_height, release_distance_from_rim, torso_angle_to_rim_at_release, takeoff_feet, pivot_foot, gather_to_release_s, drift_away_from_defender, finishing_hand]
+      feed_weak_label: {detail: hook, held_rows: 985}
+    - id: reverse_layup
+      name: Reverse layup
+      level_1_parents: [layup]
+      schema: {shot_type_code: layup, finish_subtype: reverse}
+      definition: 'Release at r <= rim_zone_r_m after the shooter''s feet midpoint crosses x = 0 under the rim (y <= 1.0 m), so he finishes on the side opposite his approach, with the backboard between ball and defender'
+      same_as: 'config/vocab/actions_extra.yaml#finish_subtypes.values.reverse'
+      differs_from: {layup: 'take-off on one side of the rim, release on the other', finger_roll: 'decided by the path under the rim; a reverse finished with a roll of the fingers stays reverse_layup', scoop: 'as finger_roll'}
+      needs: {video: V1}
+      fingerprint_features: [takeoff_distance_from_rim, path_under_rim_length, takeoff_feet, jump_height, finishing_hand, approach_speed]
+      feed_weak_label: {detail: null, held_rows: 0, note: 'the scorer software has reverselayup; the held text never uses it'}
+    - id: finger_roll
+      name: Finger roll
+      level_1_parents: [layup]
+      schema: {shot_type_code: layup, finish_subtype: finger_roll}
+      definition: 'One-hand release at r <= rim_zone_r_m with the arm near full extension (elbow angle 150 degrees or more), the wrist below the ball (palm up) and the release at or above finger_roll_release_m; the ball rolls off the fingertips with no push from behind'
+      same_as: 'config/vocab/actions_extra.yaml#finish_subtypes.values.finger_roll'
+      differs_from: {layup: 'palm under the ball and full extension, released high; a standard layup pushes from behind or beside the ball', scoop: 'released above the shoulder at full reach; a scoop is released below the shoulder', floater_runner: 'released at the rim, not from 2.5 m or more'}
+      needs: {video: V3, note: 'wrist under or behind the ball is 2 to 3 pixels at V1; there only release height and arm extension can be read, and the label is flagged coarse'}
+      fingerprint_features: [release_height, arm_extension_at_release, takeoff_distance_from_rim, takeoff_feet, jump_height, finishing_hand]
+      feed_weak_label: {detail: null, held_rows: 0}
+    - id: scoop
+      name: Scoop layup
+      level_1_parents: [layup]
+      schema: {shot_type_code: layup, finish_subtype: scoop}
+      definition: 'Underhand release at r <= rim_zone_r_m: the releasing wrist is below the ball and below the shoulder line at the release, the arm swinging up from the hip'
+      same_as: 'config/vocab/actions_extra.yaml#finish_subtypes.values.scoop'
+      differs_from: {finger_roll: 'released below the shoulder', layup: 'underhand swing from below the shoulder'}
+      needs: {video: V3, note: 'as finger_roll; at V1 the release height below the shoulder line is the only reading'}
+      fingerprint_features: [release_height, release_distance_from_rim, takeoff_feet, finishing_hand]
+      feed_weak_label: {detail: null, held_rows: 0}
+    - id: layup
+      name: Layup
+      level_1_parents: [layup]
+      schema: {shot_type_code: layup, finish_subtype: 'standard | power_two_foot (with footwork)'}
+      definition: 'Release at r <= rim_zone_r_m, both wrists below ring height at the rim frame, the ball released upward to the glass or over the rim, and none of the rows above it in the order'
+      differs_from: {dunk: 'wrists stay below the ring', floater_runner: 'released inside 2.5 m', reverse_layup: 'finishes on the approach side', hook: 'square or facing the rim, hand under or behind the ball'}
+      needs: {video: V1}
+      fingerprint_features: [takeoff_distance_from_rim, takeoff_feet, jump_height, approach_speed, approach_angle, gather_distance_from_rim, release_height, finishing_hand, off_hand_share]
+      feed_weak_label: {detail: [layup_plain, driving_layup], held_rows: 18514}
+    - id: floater_runner
+      name: Floater or runner
+      level_1_parents: [jump_shot, layup]
+      schema: {shot_type_code: floater, finish_subtype: floater_runner}
+      definition: 'One-hand push release at r inside floater_r_m while still moving toward the rim (speed at take-off floater_move_mps or more, one-foot take-off or a short hop), released at or before the apex of a low jump, square to the rim, with a high arc (flight time long for the distance; arc 55 degrees or more once L5 gives it)'
+      differs_from: {pull_up: 'the shooter does not stop: he releases on the move with one hand before the apex', layup: 'released from 2.5 m or more, over a defender, not at the rim', hook: 'square with the hand in front of the body', finger_roll: 'released away from the rim'}
+      needs: {video: V1, note: 'release against apex is 1 to 3 frames at 30: V2 for a clean reading. Arc needs the 3-D ball of L5'}
+      fingerprint_features: [release_distance_from_rim, speed_at_takeoff, takeoff_feet, release_height, release_vs_apex_s, flight_time_over_distance, finishing_hand]
+      feed_weak_label: {detail: floating, held_rows: 1599}
+    - id: turnaround
+      name: Turnaround jumper
+      level_1_parents: [jump_shot]
+      schema: {shot_type_code: 'jumper_other (the 14-code list has no turnaround; with from_post_up: post_move)', footwork: turnaround}
+      definition: 'Jump shot whose shoulder line turns by turn_min_deg or more between gather and release, from back or side to the rim (torso normal more than 90 degrees from the bearing to the rim at the gather) to facing it (within 45 degrees at the release). The attribute fade says whether the fadeaway test also passes'
+      same_as: 'config/vocab/actions_extra.yaml#shot_footwork.values.turnaround'
+      differs_from: {fadeaway: 'the body turns 90 degrees or more', hook: 'ends square with a two-hand set', pull_up: 'starts with the back or side to the rim', spin_footwork: 'a spin turns with the dribble before the gather; a turnaround turns after it'}
+      needs: {video: V1, note: 'a 90-degree turn of the shoulder line is readable at V1 unless the player faces straight at or away from the camera through the whole turn'}
+      fingerprint_features: [rotation_deg, rotation_direction, pivot_foot, gather_to_release_s, release_height, fade_drift, base_width_at_takeoff, shoulder_squareness_at_release]
+      feed_weak_label: {detail: turnaround, held_rows: 1058}
+    - id: fadeaway
+      name: Fadeaway
+      level_1_parents: [jump_shot]
+      schema: {shot_type_code: fadeaway, footwork: fade}
+      definition: 'Jump shot, turn under turn_min_deg, where the pelvis moves away from the rim at fade_speed_mps or more at the release and the landing is fade_drift_m or more farther from the rim than the take-off'
+      same_as: 'config/vocab/actions_extra.yaml#shot_footwork.values.fade'
+      differs_from: {step_back: 'the backward travel is in the air, after the take-off; a step-back travels on the floor before it', turnaround: 'no 90-degree turn', pull_up: 'drifts back by 0.30 m or more'}
+      needs: {video: V1, note: 'drift of 0.30 m against a floor error of 0.15 m per point on the same player half a second apart'}
+      fingerprint_features: [fade_drift, fade_direction, trunk_lean_at_release, release_height, dip_to_release_s, landing_base_width]
+      feed_weak_label: {detail: null, held_rows: 0, note: 'the scorer software has fadeaway; the held text never uses it'}
+    - id: step_back
+      name: Step-back jumper
+      level_1_parents: [jump_shot]
+      schema: {shot_type_code: step_back, footwork: step_back}
+      definition: 'Jump shot off the dribble where, between the last dribble contact and the take-off (0.8 s at most), the feet midpoint moves step_min_m or more away from the rim along the rim line, more than it moves sideways'
+      same_as: 'config/vocab/actions_extra.yaml#shot_footwork.values.step_back'
+      differs_from: {side_step: 'the step is along the line to the rim, not across it', fadeaway: 'the travel is on the floor before the take-off', pull_up: 'retreats 0.60 m or more before going up'}
+      needs: {video: V1}
+      fingerprint_features: [step_back_distance, step_back_time_s, plant_foot, separation_from_defender_at_release, base_width_at_takeoff, landing_drift, gather_to_release_s, release_height]
+      feed_weak_label: {detail: step_back, held_rows: 1002}
+    - id: side_step
+      name: Side-step jumper
+      level_1_parents: [jump_shot]
+      schema: {shot_type_code: 'jumper_other (R-EV-07 names side-step; the 14-code list lacks it)', footwork: sidestep}
+      definition: 'Jump shot off the dribble where, between the last dribble contact and the take-off (0.8 s at most), the feet midpoint moves step_min_m or more across the line to the rim, more than it moves along it'
+      same_as: 'config/vocab/actions_extra.yaml#shot_footwork.values.sidestep'
+      differs_from: {step_back: 'direction of the step', pull_up: 'steps sideways 0.60 m or more before going up'}
+      needs: {video: V1}
+      fingerprint_features: [side_step_distance, side_step_direction, plant_foot, separation_from_defender_at_release, base_width_at_takeoff, gather_to_release_s]
+      feed_weak_label: {detail: null, held_rows: 0}
+    - id: pull_up
+      name: Pull-up jumper
+      level_1_parents: [jump_shot]
+      schema: {shot_type_code: pull_up}
+      owner_item: ball_actions.pull_up
+      definition: 'Jump shot at r above jump_shot_min_r_m with at least one dribble between the catch and the gather (the rule of ball_actions.pull_up), that is none of the rows above it. With pose: a ball-floor contact between the catch and the gather, then a stop (hop or one-two) and a rise'
+      differs_from: {catch_and_shoot: 'one dribble or more', step_back: 'no retreat of 0.60 m', floater_runner: 'stops and rises with two hands', held_jumper: 'dribbles'}
+      needs: {video: V1, note: 'a stationary dribble is invisible on the floor track (ball_actions p_hidden_dribble); the image ball track sees the bounce'}
+      fingerprint_features: [speed_at_gather, stop_type, braking_distance, base_width_at_takeoff, foot_stagger, dip_depth, set_height, release_height, gather_to_release_s, dip_to_release_s, forward_drift, side_drift]
+      feed_weak_label: {detail: pull_up, held_rows: 2461}
+    - id: catch_and_shoot
+      name: Catch-and-shoot
+      level_1_parents: [jump_shot]
+      schema: {shot_type_code: catch_and_shoot}
+      owner_item: ball_actions.catch_and_shoot
+      definition: 'Jump shot at r above jump_shot_min_r_m from a touch that began with a pass, no dribble, catch to release 2.0 s or less (the rule of ball_actions.catch_and_shoot). With pose: no ball-floor contact between catch and release; feet set, hop or one-two'
+      differs_from: {pull_up: 'no dribble', held_jumper: 'releases within 2.0 s of the catch'}
+      needs: {video: V1}
+      fingerprint_features: [catch_speed, hand_position_at_catch, base_width_at_takeoff, foot_stagger, feet_to_rim_angle, dip_depth, ball_low_point, set_height, release_height, catch_to_release_s, dip_to_release_s, jump_height, side_drift, forward_drift]
+      feed_weak_label: {detail: jump_shot_plain, held_rows: 23461, note: 'weak: plain also holds every pull-up the scorer did not mark; an assisted make is a stronger hint'}
+    - id: held_jumper
+      name: Held jumper
+      level_1_parents: [jump_shot]
+      schema: {shot_type_code: jumper_other}
+      owner_item: ball_actions.held_jumper
+      definition: 'Jump shot with no dribble after a catch held longer than 2.0 s (the rule of ball_actions.held_jumper): jab, pump fake or pause, then the shot'
+      differs_from: {catch_and_shoot: 'held longer than 2.0 s', pull_up: 'no dribble'}
+      needs: {video: V1}
+      fingerprint_features: [hold_time_s, jab_steps, pump_fakes, base_width_at_takeoff, dip_depth, set_height, release_height, dip_to_release_s]
+      feed_weak_label: {detail: jump_shot_plain, held_rows: 23461, note: 'shared with catch_and_shoot'}
+    - id: unknown
+      name: Unknown
+      level_1_parents: [jump_shot, layup, dunk, tip, free_throw]
+      schema: {shot_type_code: unknown, finish_subtype: unresolved}
+      definition: 'The shooter is not tracked through gather and release, the camera cuts inside the window, or two tests contradict. The reason is stored'
+      differs_from: {}
+      needs: {video: none}
+      fingerprint_features: []
+      feed_weak_label: {detail: null, held_rows: 0}
+  footwork:
+    # One of nine: how the feet arrive at the take-off. Order = decision order.
+    order: [airborne, euro_step, step_through, drop_step, spin, hop, one_two, set_feet, stride, unresolved]
+    values:
+      airborne: {definition: 'no foot on the floor between the first touch of the ball and the release (alley-oop, tip-in)', vocab: null, needs: V1}
+      euro_step: {definition: 'two steps after the gather with a sideways displacement of 0.60 m or more and a heading change of 45 degrees or more between them', vocab: 'finish_subtypes.values.euro_step', needs: V1, differs_from: 'stride: the second step changes side; hop: feet land one after the other'}
+      step_through: {definition: 'a shot fake (ball_actions.fakes) followed by a crossover step past the defender and a finish within 1.5 s (up-and-under)', vocab: 'finish_subtypes.values.up_and_under', needs: V2, differs_from: 'drop_step: starts with a fake while facing the rim'}
+      drop_step: {definition: 'with the back to the rim, the non-pivot foot steps toward the baseline or the middle past the defender, then a turn into the finish', vocab: 'footwork.first_step_kind.drop_step', needs: V1, differs_from: 'spin: the pivot foot stays down'}
+      spin: {definition: 'body turn of 270 degrees or more with the dribble before the gather', vocab: 'shot_footwork.values.spin', needs: V1, differs_from: 'turnaround type: the turn is before the gather'}
+      hop: {definition: 'both feet land within 0.10 s of each other after an airborne gather, then a two-foot take-off (jump stop, pro hop, power layup)', vocab: 'shot_footwork.values.hop; finish_subtypes.values.hop_step and power_two_foot', needs: V2, differs_from: 'one_two: the feet land together'}
+      one_two: {definition: 'feet land one after the other, 0.10 s or more apart, in the last 0.8 s before a two-foot take-off', vocab: 'shot_footwork.values.one_two_step', needs: V2, differs_from: 'hop: 0.10 s is three frames at 30 and six at 59.94'}
+      set_feet: {definition: 'both feet planted 0.50 s or more before the take-off', vocab: 'shot_footwork.values.set_feet', needs: V1}
+      stride: {definition: 'running steps into a one-foot take-off with no side change (the standard layup footwork)', vocab: 'finish_subtypes.values.standard', needs: V1}
+      unresolved: {definition: 'feet hidden or not tracked', vocab: 'shot_footwork.values.unresolved', needs: none}
+    takeoff_feet: {values: [one_foot, two_feet, none], vocab: 'jump_purposes.takeoff_pattern (ankles leave within 0.08 s = two feet)', needs: V2}
+  hand:
+    values: [left, right, both, unknown]
+    definition: 'the wrist nearest the ball centre over the last three frames before the release; both when the two wrists are within 0.25 m of the ball at the release and leave it within one frame of each other'
+    column: 'shots.layup_hand, used for every type'
+    off_hand: 'true when the hand differs from the profile''s shooting_hand (config/player_profiles.yaml); empty when that is unknown'
+    needs: 'V3 where the body hides the arm; at V1 a share of shots stays unknown and is reported'
+  attributes:
+    off_dribble: 'one dribble or more between catch and gather (ball_actions.dribble_inferred)'
+    fade: 'the fadeaway test passes (any jump-shot type)'
+    rotation_deg: 'turn of the shoulder line between gather and release'
+    from_post_up: 'the touch holds a ball_actions.post_up; replaces the post_move code of the 14-code list, which names a situation and not a release'
+    finish: 'dunk or layup, for alley_oop, tip_in and putback'
+    hands_on_dunk: 'one or two'
+    bank: 'the ball touches the board before the ring (shots.bank; L5)'
+    heave: 'released from the backcourt or beyond 10.7 m with 2 s or less on a clock (shots.is_heave)'
+    driving: 'a ball_actions.drive ends in this shot'
+  to_schema: 'A level-2 label writes shots.shot_type_code, shots.finish_subtype, shots.footwork and shots.layup_hand as each type''s schema line says. Two types have no code today (turnaround, side_step) and scoop, finger_roll and reverse_layup share the code layup: the list of 14 codes is left as it is until the lead decides (open_questions)'
+
+# ---------------------------------------------------------------------------------------------------------------
+# How public sources cut the same space (read 4 Dec 2026)
+# ---------------------------------------------------------------------------------------------------------------
+public_taxonomies:
+  genius_livestats:
+    what: 'the scorer software feed of college stat crews: sub types of a two-point try'
+    url: https://developer.geniussports.com/livestats/tvfeed/index_basketball.html
+    values_2pt: [dunk, layup, fadeaway, tipin, jumpshot, alleyoop, drivinglayup, hookshot, floatingjumpshot, stepbackjumpshot, pullupjumpshot, turnaroundjumpshot, wrongbasket, reverselayup, eurostep, alleyoopdunk]
+    values_3pt: [fadeaway, jumpshot, floatingjumpshot, stepbackjumpshot, pullupjumpshot, turnaroundjumpshot, wrongbasket]
+    read: 'One flat list, one value per shot, no definitions. It is the origin of our level-1 detail words. It mixes release (hook), creation (pull-up) and footwork (euro step) in one field, which is why a shot can only carry one of them there'
+  sportradar_nba:
+    what: 'a commercial play-by-play: shot_type with a describing word'
+    url: https://developer.sportradar.com/basketball/v7/reference/nba-faq
+    shot_type: [jump shot, layup, dunk, tip shot, hook shot]
+    describing_words: [bank, driving, floating, turnaround, fadeaway, stepback, pullup, running, alley-oop, cutting, finger roll, putback, reverse, tip]
+    read: 'Two levels, as here: five base types, then words that combine (turnaround fadeaway, driving finger roll, running reverse). Hook is a base type there; in our feed it hides under jump shot. No definitions'
+  wikipedia_basketball_moves:
+    what: 'plain-language definitions of the moves'
+    url: https://en.wikipedia.org/wiki/Basketball_moves
+    read: 'Agrees with the tests above on what sets each apart: finger roll (ball rolls off lifted fingers), reverse (finish on the far side of the rim), euro step (one step one way, the next the other), floater (high soft shot released short of the rim on the drive), hook (body between defender and ball, sweeping outside arm), fadeaway (leaning back at release), step-back (step away from the basket, then a normal jumper), pull-up (stop in the dribble and shoot), putback (may land, no dribble) against tip-in (ball never secured)'
+  nba_tracking:
+    what: 'catch-and-shoot and pull-up as the NBA tracking statistics define them'
+    url: https://en.wikipedia.org/wiki/Player_tracking_(NBA)
+    read: 'Already the source of ball_actions.catch_and_shoot and pull_up (outside 10 ft, 2 s or less and no dribble; one dribble or more)'
+  differences_kept:
+    - 'Public lists give one field; this list gives three (type, footwork, hand), so "driving", "running", "cutting" and "euro step" are not types here: driving and cutting are how the touch started (attributes), running and euro step are footwork'
+    - 'Public lists have no definitions a camera can check. Every test here names its moments and its number'
+    - 'Putback is a type here (R-EV-07) and a describing word in one public list; the feed we hold folds it into tip'
+
+# ---------------------------------------------------------------------------------------------------------------
+# Training plan (ten lines) and targets
+# ---------------------------------------------------------------------------------------------------------------
+training_plan:
+  - '1. Every held shot row has a level-1 core label, a clock second, a shooter and (95.7 %) a court location: 66,607 attempts and 22,220 free throws in 568 games. No labelling cost.'
+  - '2. For a recorded game, the reasoning engine places each shot row on the video clock; a clip is cut from 3 s before to 2 s after the release found by ball_actions.shot_release nearest that second.'
+  - '3. A level-1 classifier (pose, ball and track features at the named moments; then a small video model if needed) is trained on development games and scored against the feed on held-out games, games as the unit.'
+  - '4. The feed is the label of record for level 1; where the classifier and the feed disagree, the clip goes to a review queue, which also measures the feed''s own error.'
+  - '5. The long text form gives positive weak labels for seven level-2 types (pull-up 2,461, floating 1,599, turnaround 1,058, step-back 1,002, hook 985, alley-oop 414, driving 4,624): pre-training and candidate search, never truth.'
+  - '6. Level 2 needs owner-confirmed labels: about 400 clips, 20 or more per type, drawn by the labelling plan of config/gold_v1 (stratified by level-1 type, feed word, zone and game), pre-marked by the rules above.'
+  - '7. The rules of this file are run first as they are; their confusion table against the confirmed labels says which numbers to tune and which types need V2 or V3 video.'
+  - '8. Only then a learned level-2 model: the rule outputs and the moment features as inputs, confirmed labels as targets, weak labels as pre-training; one type per shot by the decision order.'
+  - '9. Tuning uses development games only; the held-out list of the split is read to score, never to choose; the quality ladder repeats the score at 720p and 30 frames a second.'
+  - '10. A type that misses its target is shown as unknown or with its real interval, and its shots keep their level-1 label.'
+targets:
+  level_1:
+    tier: must be right (99 %)
+    metric: 'share of shot rows of held-out games whose predicted core type equals the feed''s; lower end of the 95 % interval, games as the unit'
+    target: 0.99
+    note: 'In the product the level-1 type of a shot is read from the feed, so it is right by construction wherever a feed exists. The classifier target matters for live use before the row arrives and as the base of level 2. The feed''s own layup-or-jump-shot noise caps the agreement; it is measured first (training_plan 4)'
+  level_2:
+    tier: hard (95 % baseline)
+    metric: 'agreement of the one level-2 type with owner-confirmed labels on held-out games, per type and overall; lower end of the 95 % interval'
+    target: 0.95
+    first_gate: 'R-EV-27 asks 75 % on 300 labelled finishes with 20 or more per class: the first checkpoint on the way'
+    per_axis: {type: 0.95, footwork: 0.95, hand: 0.95}
+
+ownership_entries:
+  note: 'Added by the lead on 4 Dec 2026: ownership.yaml 0.1.4 (kinds, concept shot_family) and ball_actions.yaml 0.1.10 (items shot_type and shot_hand; footwork takes its shot-window labels from this list). No detector emits the kinds yet.'
+  kinds:
+    - 'shot_type: {owner: ball_actions, item: shot_type}'
+    - 'footwork: {owner: ball_actions, item: footwork}'
+    - 'shot_hand: {owner: ball_actions, item: shot_hand}'
+  items_in_ball_actions:
+    - 'shot_type: a label item (level: primitive, detectable: needs_data, needs: [pose, ball_z]); attrs.label is one id of shot_types.yaml level_2.types; the labels catch_and_shoot, pull_up and held_jumper are read from the events of those three existing kinds, not detected again'
+    - 'shot_hand: a label item; attrs.label is one of shot_types.yaml level_2.hand.values'
+    - 'footwork: the existing item; its label list becomes shot_types.yaml level_2.footwork.order for shot windows'
+  concepts:
+    - 'shot_family: {owner: ball_actions.shot_type, readers: [ball_actions.catch_and_shoot, ball_actions.pull_up, ball_actions.held_jumper], precedence: "The type of a shot is the shot_type label (config/movement_grammar/shot_types.yaml, level_2.decision_order). The three older kinds stay as they are and are the source of the labels of the same name."}'
+  reserved_names_not_used: 'jump, landing and drift are kinds of other families; no type or footwork value here uses them as an id'
+
+open_questions:
+  - {id: ST-Q1, question: 'The 14 codes of shots.shot_type_code lack turnaround and side_step and carry post_move, which is a situation. Add the two codes and turn post_move into the attribute from_post_up?', recommendation: 'Yes, at the next schema version; until then the schema lines above say where each type is written'}
+  - {id: ST-Q2, question: 'Euro-step, hop and step-through are footwork here, not types, so that every shot has exactly one type. Accept the three-label name (type, footwork, hand)?', recommendation: 'Yes: it is how the video game the owner points to composes its animations, and it is the only way "exactly one type" holds'}
+  - {id: ST-Q3, question: 'Level 1 at 99 % against a feed that is itself a scorer''s judgement: accept the feed as the label of record, with the classifier''s agreement reported beside the feed''s measured error?', recommendation: 'Yes'}
+  - {id: ST-Q4, question: 'Finger roll, scoop and the hand need 1080p or a close-up. Label them only on such footage, and leave them as layup with hand unknown elsewhere?', recommendation: 'Yes; the quality ladder then says what 720p costs'}
+
+journal:
+  - {version: 0.1.0, date: '2026-12-04', what: 'First version. Level 1 from the held feed (5 core types, 13 detail values, 29 description forms with counts). Level 2: 19 types in a decision order, 10 footwork values, hand, attributes; public taxonomies compared; training plan; ownership entries listed for the lead.'}

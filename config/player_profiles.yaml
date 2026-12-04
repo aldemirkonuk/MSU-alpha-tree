@@ -1,0 +1,534 @@
+pack: player_profiles
+version: 0.1.0
+date: '2026-12-04'
+owner: lead session for Aldemir (stream G)
+status: first version; schema and the counted shooting profile are built, the video slots are open
+scope: >-
+  One profile per player per season: who he is (keys), what is published about him (listed facts, body measures,
+  shoe size where stated), what he wears per game (read from video later), how he shoots as counted from the
+  play-by-play we hold, and the slots the video layers fill later. A profile is a prior for the vision models and the
+  reference of the movement fingerprint (docs/build/MISSION.md, "Player profiles"). The shot-type list that the
+  shooting profile and the video slots are keyed by is config/movement_grammar/shot_types.yaml.
+requirement:
+  owner_words: >-
+    Aldemir, 4 Dec 2026: "gather every data you can find about those players, their shoe size, their numbers, ...
+    their shoe colors, if plausible, their wingspans, their heights, their shooting types, their shooting pockets.
+    The reason for that is we're going to use them to help train our models for our computer vision engine, so that
+    it will automatically understand how they use it, just like how they use it in 2K."
+  reading: >-
+    Every field has a source and a date. A field nobody published stays empty; it is never guessed. A value measured
+    by us from video is stored beside the published value, never over it.
+code:
+  loader_and_builder: src/msu_alpha/profiles/
+  cli: tools/profiles/build_profiles.py
+  tests: tests/profiles/
+  results: results/profiles/ (counts only)
+  note: docs/build/STREAM_G.md
+
+# ---------------------------------------------------------------------------------------------------------------
+# Where a profile lives
+# ---------------------------------------------------------------------------------------------------------------
+storage:
+  private_root: '~/MSU-Alpha-3-private/data/profiles/'
+  files:
+    player_profiles.json: one object per player and season (this schema); written by the builder
+    sources.json: every source used, with what was read from it (url or held file, date read, field, exact wording)
+    published_facts.json: 'input kept by hand: facts read from the web for Michigan State players, one entry per fact with url, date and exact wording; the builder merges it'
+    web_log.jsonl: one line per web request made for this pack (time, kind, target site, purpose); no personal identity in any request
+  repo_holds: the schema (this file), the code, the tests on made-up players, and results/profiles/ with counts
+  repo_never_holds: a name, a player or game id, a row, a quoted sentence about a player, a url that names a player
+  key: '(cbbd_player_id, season); player_id is added when the crosswalk to the project id is held'
+
+# ---------------------------------------------------------------------------------------------------------------
+# Hard exclusions (the project's signed privacy rule). Checked by tests/profiles/test_privacy.py and by the
+# builder on every profile it writes (msu_alpha.profiles.pack.assert_profile_allowed).
+# ---------------------------------------------------------------------------------------------------------------
+privacy:
+  rule: >-
+    Body geometry, kit, shoes and motion are allowed. Nothing below is collected, stored, derived or used as a
+    feature, whatever the source says and whoever asks. A source sentence that mixes an allowed fact with an
+    excluded one is stored only as the allowed part.
+  excluded:
+    - {id: face, what: 'face images, headshots, face crops, face embeddings, face keypoints', basis: 'identity pack standing constraint 1; owner decision 11 Nov 2026'}
+    - {id: skin, what: 'skin colour or tone', basis: 'identity pack standing constraint 2'}
+    - {id: hair, what: 'hair type, hairstyle, hair colour, facial hair', basis: 'identity pack standing constraint 2 (ethnicity proxy). The owner mentioned hair types on 4 Dec 2026; the signed rule excludes them and the lead has told him so'}
+    - {id: race_ethnicity, what: 'race, ethnicity, national origin as a descriptor', basis: 'identity pack standing constraint 2'}
+    - {id: health, what: 'health, injury, surgery, illness, rehabilitation, body fat, medical history', basis: 'identity pack standing constraint 3; MISSION measurement lab gate 4'}
+    - {id: protective_equipment, what: 'tape, braces, wraps, knee and arm sleeves, pads, masks, goggles', basis: 'owner decision 11 Nov 2026: health-adjacent, not stored on any card (identity pack; open question OQ-12 there asks about arm sleeves and tights)'}
+    - {id: tattoos, what: 'tattoos and other marks on the skin', basis: 'identity pack forbidden_cues'}
+    - {id: birth_date, what: 'date of birth', basis: 'decision D14: only the age at tip is stored, in player_game_context.age_at_tip_years; never in a profile'}
+  not_collected_by_choice:
+    - {id: hometown, why: 'not needed by a model; the public registry file already has it for Michigan State and the profile does not copy it'}
+    - {id: social_media, why: 'not needed'}
+    - {id: recruiting_rank, why: 'not a body or shooting fact'}
+  forbidden_key_tokens:
+    # A profile key (at any depth) that holds one of these tokens is refused by the builder and the loader.
+    [face, facial, headshot, skin, hair, beard, race, ethnic, nationality, health, injur, medical, surgery, illness,
+     body_fat, tattoo, birth, dob, date_of_birth, brace, tape, wrap, goggle, mask, sleeve, pad, hometown]
+  forbidden_value_words:
+    # A stored wording (the exact sentence copied from a source) that holds one of these words is refused; the
+    # fact is then stored with the wording cut to the allowed part.
+    [injury, injured, surgery, torn, fracture, concussion, illness, rehab, hair, dreadlocks, braids, beard, skin,
+     tattoo, born on, birthday, date of birth]
+
+# ---------------------------------------------------------------------------------------------------------------
+# Source classes and privacy classes
+# ---------------------------------------------------------------------------------------------------------------
+source_classes:
+  held_feed: {what: 'licensed play-by-play feed held privately; we count from it', accepted: true}
+  held_roster: {what: 'roster records of the licensed data provider, already pulled', accepted: true}
+  public_registry: {what: 'registry/rosters.csv of this repo (public roster facts for Michigan State)', accepted: true}
+  official_roster: {what: 'the official athletics roster page of the school', accepted: true}
+  official_measurement: {what: 'a published combine or team measurement (draft combine, national-team camp)', accepted: true}
+  school_release: {what: 'a news release or a bio on the school''s official athletics site', accepted: true}
+  player_statement: {what: 'the player himself, in public, on the record', accepted: true}
+  reputable_outlet: {what: 'a named news outlet or a named reporter quoting the player, the school or a measurement', accepted: true}
+  video_layer: {what: 'read by one of our video layers, per game, with its error', accepted: true}
+  derived: {what: 'computed from other fields of the profile', accepted: true}
+  forum_or_guess: {what: 'forum post, fan wiki, uncited aggregator, a model''s guess, an estimate by eye', accepted: false}
+privacy_classes:
+  public_listed: 'published by the school or on a public roster. Stored privately with its source; the repo holds counts'
+  public_stated: 'stated in public by the player, the school or an outlet. Stored privately with url, date and exact wording'
+  derived_private: 'counted or computed by us from licensed data. Private; the repo holds aggregates without names'
+  video_private: 'read from video per game. Private; the repo holds aggregates without names'
+  excluded: 'never collected (privacy.excluded)'
+provenance:
+  every_published_value_carries: [value, unit, source_class, source_ref, source_date, read_date, wording]
+  source_ref: 'a url for the web; the held file''s folder date and name for held data; never a search-result page'
+  wording: 'the exact words of the source that state the value (at most one sentence), so a reader can check it'
+  grade: 'every published body measure carries one of: official (read on the measuring body''s own page), official_reported_by_outlet (a combine table as a named outlet reproduces it), school_stated, player_stated, reported_measurer_named, reported_measurer_not_named (lowest; kept, and marked)'
+  two_sources_disagree: 'both are stored; the value of record is the official roster for listed facts and the official measurement for body measures; the disagreement is counted in the coverage file'
+
+# ---------------------------------------------------------------------------------------------------------------
+# Fields. Every field: definition, unit, source class, how it is verified, privacy class, grain, state.
+# ---------------------------------------------------------------------------------------------------------------
+fields:
+  # ---- identity keys ------------------------------------------------------------------------------------------
+  player_id:
+    group: identity
+    definition: 'The project''s player id: the ESPN athlete id (schema/tables/players.yaml). Null when the crosswalk is not held (opponents so far)'
+    unit: null
+    type: string (id_status says espn_and_cbbd or cbbd_only)
+    grain: player
+    source_class: [held_roster, public_registry]
+    verified_by: 'the provider''s sourceId of the roster record equals the espn_id of registry/rosters.csv for the same name and number'
+    privacy_class: public_listed
+    state: filled for Michigan State; null for opponents
+  cbbd_player_id:
+    group: identity
+    definition: 'The data provider''s athlete id, as the play-by-play names the shooter. The key of the counted shooting profile'
+    unit: null
+    type: integer
+    grain: player
+    source_class: [held_feed]
+    verified_by: 'one id never carries two names in the held data (counted in the coverage file)'
+    privacy_class: derived_private
+    state: filled
+  full_name:
+    group: identity
+    definition: 'The name as the play-by-play writes it. Private join key for published facts; never written to the repo'
+    unit: null
+    type: string
+    grain: player
+    source_class: [held_feed, held_roster]
+    verified_by: 'equal between the feed and the roster record where both exist'
+    privacy_class: public_listed
+    state: filled
+  team_id:
+    group: identity
+    definition: 'The provider''s team id of his team in that season: from the roster record where one is held, else the team of most of his games (each game votes once). A game whose feed puts every shot row on one team does not vote; a player seen only in such games has no team (team_from says roster, games or unknown)'
+    unit: null
+    type: integer
+    grain: player x season
+    source_class: [held_feed]
+    verified_by: 'share of his shot rows in voting games that name this team (stored as team_row_share; 1.0 for every profile of this build)'
+    privacy_class: derived_private
+    state: filled
+  is_focus_team:
+    group: identity
+    definition: 'True when a held roster record of Michigan State names him for that season (only these players get web facts). The feed alone never puts a player on the focus team'
+    unit: null
+    type: boolean
+    grain: player x season
+    source_class: [derived]
+    verified_by: 'the held roster record and the official roster page of that season list the same fifteen players (checked for both seasons)'
+    privacy_class: derived_private
+    state: filled
+  season:
+    group: identity
+    definition: 'The season by its ending year (2026 = 2025-26), as the feed writes it'
+    unit: year
+    type: integer
+    grain: player x season
+    source_class: [held_feed]
+    verified_by: 'equal on every row of a game'
+    privacy_class: derived_private
+    state: filled
+  jersey_number:
+    group: identity
+    definition: 'The number on the uniform, as text: 0 and 00 are different numbers'
+    unit: null
+    type: string
+    grain: player x season
+    source_class: [official_roster, held_roster, public_registry]
+    verified_by: 'official roster page against the held roster record; later against the jersey read of the identity layer'
+    privacy_class: public_listed
+    state: filled for Michigan State; empty for opponents (the feed has no numbers)
+  # ---- listed facts -------------------------------------------------------------------------------------------
+  listed_height_cm:
+    group: listed
+    definition: 'Height as the roster lists it (usually in shoes, rounded to an inch, often generous by 2 to 5 cm). The stature unit of the movement fingerprint'
+    unit: cm
+    type: number
+    grain: player x season
+    source_class: [official_roster, held_roster, public_registry]
+    verified_by: 'two sources agree within 2.6 cm (one inch); a larger gap is stored as a disagreement. Later: the lab''s relative height check across games'
+    privacy_class: public_listed
+    state: filled for Michigan State
+  listed_weight_kg:
+    group: listed
+    definition: 'Weight as the roster lists it'
+    unit: kg
+    type: number
+    grain: player x season
+    source_class: [official_roster, held_roster, public_registry]
+    verified_by: 'two sources agree within 2.5 kg, else a stored disagreement. No inference about body composition is drawn from it'
+    privacy_class: public_listed
+    state: filled for Michigan State
+  listed_position:
+    group: listed
+    definition: 'Position as the roster lists it, reduced to G, F or C, with the roster''s own text beside it'
+    unit: null
+    type: 'enum [G, F, C] + text'
+    grain: player x season
+    source_class: [official_roster, held_roster, public_registry]
+    verified_by: 'official roster page against the held roster record'
+    privacy_class: public_listed
+    state: filled for Michigan State where the source states it
+  class_year:
+    group: listed
+    definition: 'Academic class as the roster lists it (freshman, sophomore, junior, senior, graduate; redshirt as written)'
+    unit: null
+    type: 'enum [FR, SO, JR, SR, GR] + text'
+    grain: player x season
+    source_class: [official_roster, public_registry]
+    verified_by: 'official roster page of that season'
+    privacy_class: public_listed
+    state: filled where an official page or the public registry states it
+  shooting_hand:
+    group: listed
+    definition: 'The hand he shoots jump shots and free throws with, where a source states it. Unknown is not right-handed'
+    unit: null
+    type: 'enum [left, right, unknown]'
+    grain: player
+    source_class: [official_roster, reputable_outlet, player_statement]
+    verified_by: 'the stated hand; later the sign of the foot stagger and the release side read from video (the first experiment of the measurement lab checks exactly this)'
+    privacy_class: public_stated
+    state: filled only where published
+  # ---- body measures, published -------------------------------------------------------------------------------
+  wingspan_cm:
+    group: body_published
+    definition: 'Fingertip to fingertip, arms out, as a combine or a team measured it'
+    unit: cm
+    type: number
+    grain: player (dated)
+    source_class: [official_measurement, school_release, official_roster, reputable_outlet]
+    verified_by: 'url, date, exact wording and a grade (provenance.grade); a value whose measurer is not named keeps the lowest grade. Video cannot confirm it as an absolute (measurement lab: not feasible), only a coarse class against height'
+    privacy_class: public_stated
+    state: filled only where published
+  standing_reach_cm:
+    group: body_published
+    definition: 'Fingertip height, one arm up, feet flat, as a combine or a team measured it'
+    unit: cm
+    type: number
+    grain: player (dated)
+    source_class: [official_measurement, school_release, official_roster, reputable_outlet]
+    verified_by: 'as wingspan_cm. No game frame shows it (measurement lab: not feasible)'
+    privacy_class: public_stated
+    state: filled only where published
+  hand_length_cm:
+    group: body_published
+    definition: 'Wrist crease to the tip of the middle finger, as a combine measured it'
+    unit: cm
+    type: number
+    grain: player (dated)
+    source_class: [official_measurement, reputable_outlet]
+    verified_by: 'as wingspan_cm'
+    privacy_class: public_stated
+    state: filled only where published
+  hand_width_cm:
+    group: body_published
+    definition: 'Thumb tip to little-finger tip, hand spread, as a combine measured it'
+    unit: cm
+    type: number
+    grain: player (dated)
+    source_class: [official_measurement, reputable_outlet]
+    verified_by: 'as wingspan_cm'
+    privacy_class: public_stated
+    state: filled only where published
+  height_without_shoes_cm:
+    group: body_published
+    definition: 'Height measured barefoot at a combine or by a team. The outside truth for the bias of listed height'
+    unit: cm
+    type: number
+    grain: player (dated)
+    source_class: [official_measurement, reputable_outlet]
+    verified_by: 'as wingspan_cm'
+    privacy_class: public_stated
+    state: filled only where published
+  shoe_size_stated:
+    group: body_published
+    definition: 'Shoe size (US men''s) only where the player, the school or a reliable outlet states it. Never estimated, never read from a forum or a sales listing'
+    unit: US men's size
+    type: number
+    grain: player (dated)
+    source_class: [player_statement, official_roster, reputable_outlet]
+    verified_by: 'url, date and exact wording. Video gives shoe length to about one size on a 1080p close-up at best (measurement lab section 5), stored apart as a lab measure, never in this field'
+    privacy_class: public_stated
+    state: 'filled only where published (expected: almost none)'
+  # ---- kit per game (video, later) ----------------------------------------------------------------------------
+  shoe_model:
+    group: kit_per_game
+    definition: 'Make and model of the shoes he wears in that game, where a close-up shows it or a source states it for that game'
+    unit: null
+    type: string
+    grain: player x game
+    source_class: [video_layer, reputable_outlet]
+    verified_by: 'two close-ups of the same game agree; changes inside a game are stored as a second row'
+    privacy_class: video_private
+    state: not read yet
+  shoe_colour:
+    group: kit_per_game
+    definition: 'The two dominant colours of the shoes in that game (Lab), read inside the shoe boxes of the pose (identity pack game card)'
+    unit: Lab
+    type: 'two Lab colours'
+    grain: player x game
+    source_class: [video_layer]
+    verified_by: 'same value from the first and the second half; the identity pack owns the reading rule'
+    privacy_class: video_private
+    state: not read yet
+  headband:
+    group: kit_per_game
+    definition: 'None, headband or bandana, with its colour (clothing; identity pack game card)'
+    unit: null
+    type: 'enum + colour'
+    grain: player x game
+    source_class: [video_layer]
+    verified_by: 'as shoe_colour'
+    privacy_class: video_private
+    state: not read yet
+  tights:
+    group: kit_per_game
+    definition: 'None, short or long tights under the shorts, with their colour (clothing; identity pack game card)'
+    unit: null
+    type: 'enum + colour'
+    grain: player x game
+    source_class: [video_layer]
+    verified_by: 'as shoe_colour'
+    privacy_class: video_private
+    state: not read yet
+  arm_and_leg_coverings:
+    group: kit_per_game
+    definition: 'Arm sleeves, knee sleeves and pads. Asked for on 4 Dec 2026; closed, because the owner''s decision of 11 Nov 2026 calls them protective equipment (health-adjacent) and stores none of it'
+    unit: null
+    type: closed
+    grain: player x game
+    source_class: []
+    verified_by: 'not applicable'
+    privacy_class: excluded
+    state: 'closed by the privacy rule until the owner answers open question G-Q1'
+  # ---- shooting profile, counted from play-by-play ------------------------------------------------------------
+  shooting_counted.games:
+    group: shooting_counted
+    definition: 'Held games of that season in which the feed names him as the shooter of at least one shot or free throw'
+    unit: games
+    type: integer
+    grain: player x season
+    source_class: [held_feed]
+    verified_by: 'recount from the held files gives the same number (the build is repeatable; row order inside a clock second is never used)'
+    privacy_class: derived_private
+    state: filled
+  shooting_counted.fga_fgm:
+    group: shooting_counted
+    definition: 'Field-goal attempts and makes (free throws apart)'
+    unit: shots
+    type: '{attempts, makes}'
+    grain: player x season
+    source_class: [held_feed]
+    verified_by: 'for Michigan State: equal to the official player box summed over the same games where the box is held (4 Dec 2026: attempts and makes, threes and free throws equal for 14 of 14 players over 35 games)'
+    privacy_class: derived_private
+    state: filled
+  shooting_counted.by_value:
+    group: shooting_counted
+    definition: 'Attempts and makes by the value of the attempt (2 or 3), as the feed scores it'
+    unit: shots
+    type: '{2: {attempts, makes}, 3: {attempts, makes}}'
+    grain: player x season
+    source_class: [held_feed]
+    verified_by: 'sums to fga_fgm; the feed''s value against the three-point line of the named-spots pack at the shot location (disagreements counted)'
+    privacy_class: derived_private
+    state: filled
+  shooting_counted.by_zone:
+    group: shooting_counted
+    definition: 'Attempts and makes by court region: the court_region partition of config/named_spots.yaml (restricted area, paint, short mid, long mid by angle, corner, wing, slot and top three, backcourt; left and right apart), from the shot location of the feed turned into the attacked-rim frame. Shots without a location are counted under no_location'
+    unit: shots
+    type: '{region: {attempts, makes}}'
+    grain: player x season
+    source_class: [held_feed]
+    verified_by: 'sums to fga_fgm; every located shot falls in exactly one region (test); the same labels as the reference evaluator of the named-spots pack'
+    privacy_class: derived_private
+    state: filled (95.7 % of held attempts have a location)
+  shooting_counted.by_l1_type:
+    group: shooting_counted
+    definition: 'Attempts and makes by level-1 shot type (config/movement_grammar/shot_types.yaml level_1.core: jump shot, layup, dunk, tip), from the play type of the feed'
+    unit: shots
+    type: '{type: {attempts, makes}}'
+    grain: player x season
+    source_class: [held_feed]
+    verified_by: 'sums to fga_fgm; no held shot row is left without a type (test on the held data)'
+    privacy_class: derived_private
+    state: filled
+  shooting_counted.by_l1_detail:
+    group: shooting_counted
+    definition: 'Attempts and makes by the finer description the feed writes in its long text form (pull-up, step-back, turnaround, floating, hook, driving layup, alley-oop dunk, tip-in), with the number of his attempts in games that have that text form as the denominator. A plain description means the scorer added no word, not that the shot was plain'
+    unit: shots
+    type: '{detail: {attempts, makes}, attempts_in_long_text_games: n}'
+    grain: player x season
+    source_class: [held_feed]
+    verified_by: 'sums to his attempts in long-text games; no description is left unmapped (test on the held data)'
+    privacy_class: derived_private
+    state: filled where the feed has the long text form
+  shooting_counted.assisted:
+    group: shooting_counted
+    definition: 'Made field goals with and without an assist, by value. The feed marks assists on makes only'
+    unit: makes
+    type: '{2: {assisted, unassisted}, 3: {assisted, unassisted}}'
+    grain: player x season
+    source_class: [held_feed]
+    verified_by: 'sums to the makes of by_value'
+    privacy_class: derived_private
+    state: filled
+  shooting_counted.free_throws:
+    group: shooting_counted
+    definition: 'Free-throw attempts and makes'
+    unit: free throws
+    type: '{attempts, makes}'
+    grain: player x season
+    source_class: [held_feed]
+    verified_by: 'for Michigan State: equal to the official player box where held'
+    privacy_class: derived_private
+    state: filled
+  shooting_counted.feed_distance:
+    group: shooting_counted
+    definition: 'Median and quartiles of the distance the long text form states for his jump shots, by value'
+    unit: m
+    type: '{2: {n, q25, median, q75}, 3: {...}}'
+    grain: player x season
+    source_class: [held_feed]
+    verified_by: 'against the distance from the rim of the shot location (same shots)'
+    privacy_class: derived_private
+    state: filled where the feed has the long text form
+  # ---- slots the video layers fill later ----------------------------------------------------------------------
+  video.release_height:
+    group: video_slots
+    definition: 'Ball centre height when it leaves the hand, over stature, per shot type (measurement lab section 4, release height). Within one player first; between players only after the 3-D arc fit is validated'
+    unit: stature (listed height)
+    type: '{shot_type: {mean, sd, n, error}}'
+    grain: player x season x shot type
+    source_class: [video_layer]
+    verified_by: 'repeatability gate of the measurement lab (odd and even games); free throws are the clean case'
+    privacy_class: video_private
+    state: not measured yet
+  video.release_point_offset:
+    group: video_slots
+    definition: 'Where the ball leaves the hand relative to the body: sideways from the mid-shoulder point and forward of it, at release'
+    unit: torso lengths (neck point to mid-hip)
+    type: '{shot_type: {side, forward, n, error}}'
+    grain: player x season x shot type
+    source_class: [video_layer]
+    verified_by: 'repeatability gate; the side must follow the shooting hand'
+    privacy_class: video_private
+    state: not measured yet
+  video.shooting_pocket:
+    group: video_slots
+    definition: 'Where he brings the ball before the shot starts upward: the ball''s lowest point between gather and set (the dip), as height over stature and as sideways offset from the mid-hip point, with the side'
+    unit: 'stature (height); torso lengths (offset)'
+    type: '{shot_type: {height, side_offset, side, n, error}}'
+    grain: player x season x shot type
+    source_class: [video_layer]
+    verified_by: 'repeatability gate; dip depth and ball low point of the lab''s jump-shot feature list'
+    privacy_class: video_private
+    state: not measured yet
+  video.set_point_height:
+    group: video_slots
+    definition: 'Ball height at the set point (the last frame before the final upward push of the shooting arm), over stature'
+    unit: stature (listed height)
+    type: '{shot_type: {mean, sd, n, error}}'
+    grain: player x season x shot type
+    source_class: [video_layer]
+    verified_by: 'repeatability gate'
+    privacy_class: video_private
+    state: not measured yet
+  video.base_width:
+    group: video_slots
+    definition: 'Distance between the feet on the floor at the last two-foot contact before take-off, over stature, with the foot stagger along the line to the rim'
+    unit: stature (listed height)
+    type: '{shot_type: {width, stagger, n, error}}'
+    grain: player x season x shot type
+    source_class: [video_layer]
+    verified_by: 'repeatability gate; the sign of the stagger must follow the shooting hand'
+    privacy_class: video_private
+    state: not measured yet
+  video.release_time:
+    group: video_slots
+    definition: 'Seconds from the dip to the release and from the gather (or the catch) to the release'
+    unit: s
+    type: '{shot_type: {dip_to_release, gather_to_release, n, error}}'
+    grain: player x season x shot type
+    source_class: [video_layer]
+    verified_by: 'repeatability gate; key moments within 2 frames 90 % of the time (lab section 8)'
+    privacy_class: video_private
+    state: not measured yet
+  video.shot_type_mix:
+    group: video_slots
+    definition: 'How often he takes each level-2 shot type, with footwork and hand (config/movement_grammar/shot_types.yaml level_2)'
+    unit: shots
+    type: '{type: {attempts, makes}}'
+    grain: player x season
+    source_class: [video_layer]
+    verified_by: 'level-2 acceptance of the shot-type list (95 % tier) on held-out games'
+    privacy_class: video_private
+    state: not measured yet
+
+groups:
+  identity: 'keys'
+  listed: 'facts a roster lists'
+  body_published: 'body measures and shoe size, only as published, each with source and date'
+  kit_per_game: 'what he wears in one game; read from video later'
+  shooting_counted: 'the shooting profile counted from the held play-by-play'
+  video_slots: 'what the video layers fill later; every slot starts as not measured yet'
+
+# ---------------------------------------------------------------------------------------------------------------
+# Rules of the build
+# ---------------------------------------------------------------------------------------------------------------
+build_rules:
+  order_free: 'Row order inside one clock second is not stable in the feed. The counts use each shot row by itself; nothing reads the row before or after it'
+  one_pull_per_game: 'A game held in several pulls is read from its newest pull inside the chosen folder range'
+  unattributed: 'A shot row without a shooter id is counted in the coverage file and credited to nobody'
+  web: 'Michigan State players only. Official roster page first; then a small number of searches for published wingspan, standing reach, shooting hand and shoe size. One request at a time, no login, a generic client, no personal identity, no owner or project name in a query. Budget: about 40 requests for this version'
+  opponents: 'Opponent players get the counted shooting profile and nothing from the web'
+  split: 'A profile used as a prior for a model that is scored on held-out games must be built without those games; the builder takes a list of game ids to leave out (not used by this first version, which trains nothing)'
+
+open_questions:
+  - id: G-Q1
+    question: 'Arm sleeves, knee sleeves and pads per game: wanted as kit (4 Dec 2026), but excluded as protective equipment by the decision of 11 Nov 2026.'
+    recommendation: 'Keep them closed. If the vision engine needs them to keep a track through contact, read them inside the identity layer as an unnamed appearance vector that is never stored as a labelled item.'
+  - id: G-Q2
+    question: 'Project id for opponent players: the feed gives the provider''s athlete id only.'
+    recommendation: 'Key opponents by the provider id now; add the ESPN id when a roster pull for the opponents of a recorded game is approved (one call per team and season).'
+  - id: G-Q3
+    question: 'Shoe size: published for almost nobody.'
+    recommendation: 'Leave the field empty and ask the equipment staff only when staff contact is allowed again; do not estimate.'
+
+journal:
+  - {version: 0.1.0, date: '2026-12-04', what: 'First version: schema, exclusions with a test, the counted shooting profile for every shooter of the held play-by-play, listed facts and published measures for Michigan State, video slots open.'}
