@@ -63,3 +63,13 @@ Four that still need something from you, because a yes cannot do them:
 - Record two or three games this season at 1080p and 59.94 fps.
 - Your weekly labelling hours, and the 56 "gold v0" confirmations.
 - Any paid data source (for example a paid odds history): nothing is bought without your written yes.
+
+## Market sources (decided 3 and 4 Dec 2026)
+
+| Source | Decision | Why |
+|---|---|---|
+| ESPN public odds feed | On | No account needed; read-only; every Division I game |
+| CBBD betting lines | On when the new key exists | Aldemir rotates the key later |
+| Paid odds history | Off | Aldemir, 4 Dec: "no budget" |
+| Kalshi | Looked over once by hand, on Aldemir's instruction; **no automated collection** | Kalshi lists men's college basketball games. Its Developer Agreement (v1.1, section 3) limits the API to a member's own trading, forbids storing API data for any other purpose (3.1) and forbids benchmarking use (3.5); breaking it can suspend the account. Collection needs Kalshi's written permission first. |
+| Polymarket | Off until its terms are read | Same check as Kalshi before anything is stored |
