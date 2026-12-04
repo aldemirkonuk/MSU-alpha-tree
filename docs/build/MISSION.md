@@ -89,7 +89,7 @@ one commit at a time. State lives in `coord/BOARD.md` (one dated row per finishe
 | Stream | Owner session | Paths | State |
 |---|---|---|---|
 | A Orchestration, requirements, markets, specification packs | lead (this document's author) | `coord/`, `docs/`, `config/`, `src/msu_alpha/markets/` | running |
-| B Vision pipeline on real video: environment, L0 to L3 first run, bake-offs | msu-colab | `src/msu_alpha/vision/`, `tests/vision/`, `tools/vision/`, `results/vision/` | offered 3 Dec |
+| B Vision pipeline on real video: environment, L0 to L3 first run, bake-offs | msu-colab | `src/msu_alpha/vision/`, `tests/vision/`, `tools/vision/`, `results/vision/` | taken 4 Dec (msu-colab); M0 in progress |
 | C Identity on real video (L4), built on the identity pack | lead until B has tracks | `src/msu_alpha/identity/` | after B |
 | D Body, measurement lab and movement fingerprint (L6) | open | `src/msu_alpha/body/`, `src/msu_alpha/fingerprint/` | pose bake-off can start with B; the rest after B |
 | E Play-by-play product: state fold, metrics, win probability, market comparison | lead | `src/msu_alpha/state/`, `src/msu_alpha/metrics/` | next |
