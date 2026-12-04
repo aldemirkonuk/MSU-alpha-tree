@@ -1,0 +1,1981 @@
+pack: freeze_exit
+version: 0.1.0
+date: '2026-12-03'
+owner: lead session for Aldemir
+status: proposal
+baseline: 8 of 8
+state_at_writing: >-
+  Aldemir lifted the build freeze on 3 Dec 2026, before this checklist was finished. The 18 items that blocked the
+  lift were decided that day (docs/decisions/2026-12-03_freeze_lift.md). This pack is therefore what that page calls
+  it: the list of open items carried into the build. It still states what a clean exit needs, who owes each thing and
+  how it is checked. An item marked blocking now blocks the build step named in its "blocks" line, not the lift.
+scope: >-
+  What must be true for the exit from the freeze to be clean, in ten sections (A to J). Each item is one sentence that
+  is true or false, with its owner, its check and its status. Auto items are run by
+  tools/specgen/freeze_exit/check.py and their status is written by that tool, never by hand. Manual items name what
+  the owner looks at and says.
+files:
+  pack: config/freeze_exit.yaml (this file)
+  checker: tools/specgen/freeze_exit/check.py (auto checks and the three writers), felib.py (helpers, readers of the other packs)
+  tests: tests/freeze_exit/
+  results: results/freeze_exit/status.json (last checker run, aggregates only), results/freeze_exit/tests.json (written only by check.py --run-tests)
+  generator: tools/specgen/freeze_exit/gen_doc.py with doc_template.md (writes the page; --check compares the page on disk)
+  page: docs/freeze_exit_checklist.md (generated from this file and status.json; never edited by hand)
+commands:
+  check: python tools/specgen/freeze_exit/check.py
+  fill_statuses: python tools/specgen/freeze_exit/check.py --write --json
+  page: python tools/specgen/freeze_exit/gen_doc.py (always after fill_statuses, because the page prints the last run)
+  suite: python tools/specgen/freeze_exit/check.py --run-tests
+
+principles:
+  P1: 'The requirements are signed off: one named revision, with its scope, and the open lists attached.'
+  P2: 'Every decision that changes what is built first is made and written where the builder reads it.'
+  P3: 'Nothing built in the first week has to be thrown away because of an item that was still open.'
+  P4: 'The repo is reproducible and clean: declared dependencies, one command that checks it, no private data, no copyrighted file.'
+  P5: 'What waits for film or for MSU staff is named, has a place where it will be settled, and blocks no step of P0.'
+  P6: 'A decision is not closed until the file it changes says so. Every decision of 3 Dec that changes a file has a check on that file.'
+  P7: 'Nothing here is typed in about another pack. Versions, open questions and verdicts are read from that pack when the checker runs.'
+
+how_to_read:
+  item_keys: 'statement, why, owner, kind, check, blocking, blocks or when, effort, depends_on, status, evidence. Decisions also carry recommended and unblocks. Risks carry acceptable_because and reopens_when. An item that costs Aldemir time carries ask: the line the page puts in front of him. asked_in names the item whose answer also closes this one.'
+  owner: 'aldemir (only he can do it), session (a Claude session; the lead unless a stream owns the path), msu_staff, requirements_session (the keeper of the live document).'
+  blocking: 'true: must be true before the build step named in "blocks". false: may close later; "when" names the day of the first week or the milestone.'
+  status: 'done, open, not_started or not_applicable. For an auto item the checker writes it: pass is done, fail is open, and "cannot be checked on this machine" stays open.'
+  effort: 'Time of the owner, not of the machine.'
+  day_0: '2026-12-03 (the lift). Day 1 is the first working session after it.'
+
+private_inputs:
+  note: 'Paths under the private store (MSU_ALPHA_PRIVATE, default ~/MSU-Alpha-3-private). The checker reads them when they exist and says so when they do not. Nothing is copied from there.'
+  live_export: work/live_doc_export_2026-11-11/sections_after_batch3
+  keeper_log: work/requirements_keeper/maintainer_changes.jsonl
+  patterns_file: work/freeze_exit_2026-11-11/checklist/private_patterns.txt
+private_shapes:
+  - '\d{4}-\d{2}-\d{2}_[A-Za-z]+_at_[A-Za-z]+_\d{5,}'
+private_modules: [build_msu]
+
+packs:
+  named_spots:
+    baseline: 1
+    yaml: [config/named_spots.yaml]
+    version_from: config/named_spots.yaml
+    pages: [docs/data/named_spots.md]
+    lint: [[tools/specgen/named_spots/check.py, --step, '0.5']]
+    page_checks: [[tools/specgen/named_spots/gen_doc.py, --check], [tools/specgen/named_spots/gen_svg.py, --check]]
+    results: [results/named_spots_test/check_summary.json, results/named_spots_test/cbbd_summary.json, results/named_spots_test/proptest_summary.json, results/named_spots_test/speed.json]
+  movement_grammar:
+    baseline: 2
+    yaml: [config/movement_grammar/*.yaml]
+    version_from: null
+    pages: []
+    lint: []
+    page_checks: []
+    results: []
+  identity:
+    baseline: 3
+    yaml: [config/identity_pack.yaml]
+    version_from: config/identity_pack.yaml
+    pages: [docs/data/identity_pack.md]
+    lint: []
+    page_checks: [[tools/specgen/identity/gen_doc.py, --check]]
+    results: [results/identity_test/sportvu_harness.json]
+  live_state:
+    baseline: 4
+    yaml: [config/live_state/core.yaml]
+    version_from: config/live_state/core.yaml
+    pages: [docs/data/live_game_state.md]
+    lint: [[tools/specgen/live_state/lslib.py, --check]]
+    page_checks: [[tools/specgen/live_state/gen_doc.py, --check]]
+    results: [results/live_state_test/harness.json, results/live_state_test/measured_sensors.json, results/live_state_test/full_read_earlier.json]
+  views:
+    baseline: 5
+    yaml: [config/views/core.yaml]
+    version_from: config/views/core.yaml
+    pages: [docs/data/views_catalogue.md, docs/data/views_catalogue_reference.md]
+    lint: [[tools/specgen/views/vwlib.py, --check]]
+    page_checks: [[tools/specgen/views/gen_doc.py, --check], [tools/specgen/views/gen_wireframes.py, --check]]
+    results: []
+  data_platform:
+    baseline: 6
+    yaml: [config/data_platform.yaml]
+    version_from: config/data_platform.yaml
+    pages: [docs/data/data_platform.md]
+    lint: [[tools/specgen/platform/dplib.py, --check, --final]]
+    page_checks: [[tools/specgen/platform/gen_doc.py, --check]]
+    results: [results/platform_test/integration.json, results/platform_test/lineage.json, results/platform_test/pbp_versions.json, results/platform_test/query_layer.json, results/platform_test/team_neutral.json]
+  gold_v1:
+    baseline: 7
+    yaml: [config/gold_v1/core.yaml]
+    version_from: config/gold_v1/core.yaml
+    pages: [docs/data/gold_v1_plan.md, docs/data/gold_v1_guide.md, docs/data/gold_v1_sets.md]
+    lint: [[tools/specgen/gold/gllib.py, --check]]
+    page_checks: [[tools/specgen/gold/gen_doc.py, --check]]
+    results: [results/gold_test/budget.json, results/gold_test/sampler.json]
+
+change_sets:
+  # The order in which the proposed schema changes are applied (decision 10 of 3 Dec), one commit each, with tests.
+  - {order: 1, file: schema/named_spots_changes.yaml, pack: named_spots, note: 'First. Must be rewritten against pack 0.3.4 before it is applied (FX-D-05).'}
+  - {order: 2, file: schema/platform_changes.yaml, pack: data_platform, note: 'Holds the home / away renames that four packs and the metric registry read. Every later set is written in the new names.'}
+  - {order: 3, file: schema/live_state_changes.yaml, pack: live_state, note: 'After the renames. The record-time columns wait for FX-D-04.'}
+  - {order: 4, file: schema/views_changes.yaml, pack: views, note: 'Reads the new names already.'}
+  - {order: 5, file: schema/tables_proposed_changes.yaml, pack: null, note: 'The column set of 18 Oct. Last, because parts of it are overtaken by the sets above (FX-D-02, FX-D-03).'}
+  - {order: 6, file: schema/identity_changes.yaml, pack: identity, note: 'Not named in decision 10. Proposed here: after identity 0.3.0 has its acceptance line (FX-C-05).'}
+
+harnesses:
+  rule: >-
+    Decision 9 of 3 Dec: code written under the freeze is evidence, an oracle or a seed. Promotion rule: a tool
+    becomes a seed only when (1) its pack names it as the reference for a stored output, (2) it moves into src/ with
+    its tests in one commit and the tests pass against the moved copy, (3) the copy under tools/ is deleted in that
+    commit, and (4) the pack's journal records the move. src/ never imports from tools/ (FX-G-02).
+  classes:
+    evidence: 'Proof for a requirement or a decision. Deleted once production reproduces its result; the pack says which result.'
+    retired: 'A one-off generator whose inputs are gone. Its outputs stay as dated records. Deleted, or kept with a first line that says retired.'
+    oracle: 'Reference code the production code is tested against. Stays under tools/, never imported by src/.'
+    seed: 'Becomes production code by the promotion rule.'
+    generator: 'Writes a generated page or picture from a pack. Stays under tools/.'
+    check: 'A lint or checker. Stays under tools/ and becomes a step of the one-command check.'
+    tool: 'An operating tool used in the build (measuring, sampling). Stays under tools/ with its tests.'
+    stream: 'Tooling of a running build stream. Its owner decides; not freeze code.'
+  folders:
+    tools/state: {class: evidence, note: 'K09 fold harness. Deleted with tests/state in one commit when the production fold reproduces its results on the 37 games (decision 12). Four platform prototypes import it until then.'}
+    tools/benchmarks: {class: evidence, note: 'K09 storage benchmark, synthetic data. Its numbers are in docs/requirements_review/k09_state_storage_research.md. Delete, unless DuckDB is installed (FX-B-09) and the numbers are to be reproduced.'}
+    tools/specgen/synthesis: {class: retired, note: 'Wrote docs/requirements_review. Inputs were a session folder that no longer exists.'}
+    tools/specgen/ontology: {class: retired, note: 'Wrote config/game_ontology.yaml. Same dead inputs; validate.py cannot run.'}
+    tools/specgen/core_tables: {class: retired, note: 'Wrote schema/tables. Same dead inputs.'}
+    tools/specgen/state_tables: {class: retired, note: 'Needs a fragment folder that no longer exists.'}
+    tools/specgen/k09_tables: {class: retired, note: 'One-shot generator of three table specs. Decide with the three folders above.'}
+    tools/specgen/named_spots:
+      class: oracle
+      files:
+        spotlib.py: {class: seed, note: 'The named-spot evaluator: seed of the labeller (P0.10, R-MD-10).'}
+        check.py: {class: check}
+        gen_doc.py: {class: generator}
+        gen_svg.py: {class: generator}
+        bench.py: {class: evidence, note: 'Result is in results/named_spots_test/speed.json.'}
+    tools/specgen/movement:
+      class: oracle
+      note: 'The eight family detectors and mvlib: about 2,440 tests bind to them. The production labeller must pass the same tests.'
+      files:
+        sportvu.py: {class: evidence, note: 'Stays only while SportVU is an accepted research source (FX-B-03).'}
+        realdata.py: {class: evidence, note: 'As sportvu.py.'}
+    tools/specgen/identity:
+      class: oracle
+      note: 'Classified finally when 0.3.0 closes (the pack is being edited).'
+      files:
+        harness.py: {class: evidence, note: 'Until the first real tracks exist; then a gold-set evaluation or deleted.'}
+        sportvu_truth.py: {class: evidence, note: 'As harness.py.'}
+        metrics.py: {class: seed, note: 'The identity metrics (wrong locked labels, coverage).'}
+        gen_doc.py: {class: generator}
+    tools/specgen/live_state:
+      class: oracle
+      files:
+        harness.py: {class: evidence, note: 'Replay on the 33 broadcasts. Imports one private module (FX-F-10).'}
+        measure_real.py: {class: tool, note: 'The tool of the live delay measurement (FX-C-11).'}
+        lslib.py: {class: check}
+        gen_doc.py: {class: generator}
+    tools/specgen/platform:
+      class: oracle
+      note: 'fold_all, lineage, pbp_versions: oracles until the production writer passes the same tests; fold_all goes with tools/state.'
+      files:
+        dplib.py: {class: check, note: 'Its private-root guard is a seed for the one shared guard R-RG-11 asks for.'}
+        query_layer.py: {class: seed, note: 'With sql/: the views and metric bindings.'}
+        gen_doc.py: {class: generator}
+    tools/specgen/gold:
+      class: oracle
+      files:
+        sampler.py: {class: tool, note: 'Labelling starts from its manifests: the tool of record for P0.9.'}
+        gllib.py: {class: check}
+        gen_doc.py: {class: generator}
+    tools/specgen/views:
+      class: generator
+      files:
+        vwlib.py: {class: check}
+    tools/specgen/freeze_exit: {class: check}
+    tools/vision: {class: stream, note: 'Stream B (msu-colab).'}
+    tools/product: {class: stream, note: 'Stream E (the play-by-play product).'}
+
+waits:
+  # What only film or MSU staff can settle. needed_by is the first phase or milestone that needs it; none is a P0 step.
+  - {id: W-01, what: 'Named spots: capture radii, band edges, cut angles, lift / drift / fill timing, zone and press anchors', settles: 'first labelled MSU games (named spots page, section 12)', needed_by: P1, owner: session}
+  - {id: W-02, what: 'Identity: legible-read rate, repeat-misread rate, substitution timing against video, re-identification on masked crops', settles: 'gold sets on the first labelled MSU game', needed_by: M2, owner: session}
+  - {id: W-03, what: 'Movement grammar: tracker noise, first step, reaction time, matchup model refit, everything at 59.94 fps', settles: 'tracks on MSU film and the R-ST-10 labels', needed_by: P3, owner: session}
+  - {id: W-04, what: 'NCAA press and trap rules (two placeholder values)', settles: 'labelled NCAA presses in the review tool', needed_by: P4, owner: aldemir}
+  - {id: W-05, what: 'Elevator decision test (relative 40 % against absolute 0.5 m)', settles: 'gold labels', needed_by: P3, owner: session}
+  - {id: W-06, what: 'Whistle and horn recall; intermission length; whether cues restart the inferred clock limit', settles: 'recordings already held', needed_by: P2, owner: session}
+  - {id: W-07, what: 'Delay of the play-by-play feed and of the stream against real time', settles: 'one live MSU game with an outside time reference (FX-C-11)', needed_by: P8, owner: session}
+  - {id: W-08, what: 'Coach-quiz pass marks, pose error at broadcast distance, load coverage and drift values', settles: 'the first processed games', needed_by: P1, owner: session}
+  - {id: W-09, what: 'One tape measure on a real court; short corner and "elbow extended" on film', settles: 'a court visit and footage', needed_by: P1, owner: aldemir}
+  - {id: W-10, what: 'ShotTracker player ids for MSU home games as identity truth', settles: 'MSU staff', needed_by: M2, owner: msu_staff}
+  - {id: W-11, what: 'Recording standard (1080p, 59.94 fps, main wide camera) agreed with whoever records MSU games', settles: 'MSU staff', needed_by: P1, owner: msu_staff}
+  - {id: W-12, what: 'Staff words: zone names, hard against soft switch, pick-up point edges, MSU set names', settles: 'MSU staff; parameters until then', needed_by: P3, owner: msu_staff}
+  - {id: W-13, what: 'Timeout purposes, coach reactions, Synergy play types, staff as viewers', settles: 'MSU staff', needed_by: P8, owner: msu_staff}
+  - {id: W-14, what: 'CCA officials manual before officials'' mechanics are labelled', settles: 'the manual, private store only', needed_by: P2, owner: aldemir}
+
+sections:
+  A:
+    title: Requirements sign-off
+    intent: 'The live document is the source of truth. One revision is signed; the public copy follows it.'
+    items:
+      FX-A-01:
+        statement: 'One revision of the live requirements is signed off, and the sign-off names its scope.'
+        why: 'It is the written entry condition of P0. Without a named revision nobody can say which text a task was built against.'
+        owner: aldemir
+        kind: sign_off
+        check: {type: auto, fn: decision_rows, args: {file: docs/decisions/2026-12-03_freeze_lift.md, rows: [1, 5]}, how: 'Rows 1 and 5 of the decision page each carry a decision.'}
+        blocking: true
+        blocks: 'P0 as a whole'
+        effort: 'done'
+        depends_on: []
+        status: done
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md rows 1 and 5: revision 759, main tab signed, other tabs reference.'
+      FX-A-02:
+        statement: 'coord/PROTOCOL.md states one freeze state, lifted, with its date, and holds no second lifting rule.'
+        why: 'Two texts said how the freeze ends. A runner that reads the wrong one runs nothing, or runs too early.'
+        owner: aldemir
+        kind: sign_off
+        check: {type: auto, fn: text, args: {file: coord/PROTOCOL.md, must_contain: ['BUILD FREEZE LIFTED'], must_not_contain: ['by editing this line', 'until a task with status']}, how: 'The file says BUILD FREEZE LIFTED and neither old lifting rule.'}
+        blocking: true
+        blocks: 'the runner loop'
+        effort: 'done'
+        depends_on: [FX-A-01]
+        status: done
+        evidence: 'coord/PROTOCOL.md line 3, recorded by the lead on his words of 3 Dec.'
+      FX-A-03:
+        statement: 'The freeze exceptions that were given only in chat are written in coord/PROTOCOL.md as dated history.'
+        why: 'Work done under an unwritten exception looks like a breach of the freeze to the next reader.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: text, args: {file: coord/PROTOCOL.md, must_contain: ['B1G+ downloads', 'stream delay', 'labelling']}, how: 'The history section names the three exceptions.'}
+        blocking: false
+        when: 'done at the lift'
+        effort: 'none'
+        depends_on: [FX-A-02]
+        status: done
+        evidence: 'coord/PROTOCOL.md, section "Build freeze, history".'
+      FX-A-04:
+        statement: 'No row of the live requirements still carries the marker "pending sign-off".'
+        why: 'A row that still waits for a sign-off that was given reads as not binding.'
+        owner: requirements_session
+        kind: repo_state
+        check: {type: auto, fn: live_markers, args: {marker: 'pending sign-off'}, how: 'Count of the marker in the private working copy of the live document is 0.'}
+        blocking: true
+        blocks: 'the public export (FX-A-06)'
+        effort: 'none for Aldemir (decision 3)'
+        depends_on: [FX-A-01]
+        status: done
+        evidence: 'results/freeze_exit/status.json'
+      FX-A-05:
+        statement: 'Every requirement edit approved on 3 Dec (CH-240 to CH-307) is applied to the live document, or superseded by name.'
+        why: 'The packs were answered with "yes to all recommended". Until the edits land, the requirement text and the packs disagree.'
+        owner: requirements_session
+        kind: repo_state
+        check: {type: auto, fn: keeper_changes, args: {first: 240, last: 307}, how: 'The keeper''s change log (private) lists every CH id from 240 to 307 as applied or superseded.'}
+        blocking: true
+        blocks: 'the public export (FX-A-06)'
+        effort: 'none for Aldemir'
+        depends_on: [FX-A-01]
+        status: done
+        evidence: 'results/freeze_exit/status.json; docs/decisions/2026-12-03_freeze_lift.md, paragraph "Yes to recommended per pack".'
+      FX-A-06:
+        statement: 'docs/requirements.md is a scrubbed export of the signed revision: it names the revision, holds the requirement ids of the live document and no private path.'
+        why: 'The repo is how sessions talk. A public copy that lags the live document makes a task cite an id nobody else can look up.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: requirements_export, args: {file: docs/requirements.md, min_ids: 800, forbidden: ['MSU-Alpha-3-private', 'pending sign-off', '/Users/']}, how: 'The file names its revision in its first lines, holds at least 800 requirement ids (the same set as the live copy when that is readable) and none of the forbidden strings.'}
+        blocking: true
+        blocks: 'every task file that cites a requirement id for a session that cannot read the private copy'
+        effort: 'none for Aldemir (he said yes to publishing on 3 Dec)'
+        depends_on: [FX-A-04, FX-A-05]
+        status: done
+        evidence: 'results/freeze_exit/status.json'
+      FX-A-07:
+        statement: 'config/hypotheses.yaml holds the same hypothesis ids as the live registry.'
+        why: 'A hypothesis is registered before it is tested. A test of H11 to H25 run from this file would be unregistered.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: hypotheses, args: {file: config/hypotheses.yaml, expect_count: 25}, how: 'Ids of the file against the ids in the hypothesis section of the live copy (or 25 when that copy is not readable).'}
+        blocking: false
+        when: 'before P0p runs a hypothesis baseline (H3, H4, H10)'
+        effort: 'none for Aldemir'
+        depends_on: [FX-B-12]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-A-08:
+        statement: 'Every requirement id cited by a pack exists in the live requirements.'
+        why: 'Each pack lint checks only the shape of an id. A cited id that was merged or dropped would bind code to nothing.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: requirement_ids_resolve, args: {}, how: 'Every R- id found in the pack files is one of the ids of the live copy.'}
+        blocking: false
+        when: 'on every run of the checker'
+        effort: 'none'
+        depends_on: []
+        status: done
+        evidence: 'results/freeze_exit/status.json'
+      FX-A-09:
+        statement: 'Section 39 of the live document lists as open only questions that are still open.'
+        why: 'Fifteen answered questions still read as open there. He is asked again what he already answered.'
+        owner: requirements_session
+        kind: repo_state
+        check: {type: manual, how: 'The keeper ticks or rewords each row and cites the decision; the lead reads section 39 and finds no answered question listed as open.'}
+        blocking: false
+        when: 'day 2, in the same batch as FX-A-04'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'Inventory of 3 Dec, rows C-01 to C-15 (private work folder).'
+      FX-A-10:
+        statement: 'Every requirement row carries its phase tag.'
+        why: 'The phase gates say a phase ends when its Shall rows pass. Without tags nobody can list the rows of P0.'
+        owner: requirements_session
+        kind: repo_state
+        check: {type: manual, how: 'The keeper reports the number of rows without a phase tag; it is 0.'}
+        blocking: false
+        when: 'day 5 (the phase-gates section says: after sign-off)'
+        effort: 'none for Aldemir'
+        depends_on: [FX-A-05]
+        status: not_started
+        evidence: 'Live document, section "Phase gates": "Phase tags on individual rows come later".'
+
+  B:
+    title: Decisions
+    intent: 'One list. The 18 that blocked the lift are decided. What is left for Aldemir is ordered for one sitting in step 5 of the exit sequence: the short answers first (about 15 minutes), then the ones that cost him time.'
+    items:
+      FX-B-01:
+        statement: 'Each of the 18 decisions that blocked the lift has a recorded answer.'
+        why: 'They were the contradictions between accepted packs and the entry conditions of P0.'
+        owner: aldemir
+        kind: decision
+        check: {type: auto, fn: decision_rows, args: {file: docs/decisions/2026-12-03_freeze_lift.md, count: 18}, how: 'The decision page has 18 rows and each carries a decision.'}
+        blocking: true
+        blocks: 'P0 as a whole'
+        effort: 'done'
+        depends_on: []
+        status: done
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md'
+      FX-B-02:
+        statement: 'No pack lists as open a question whose recommended answer was accepted on 3 Dec.'
+        why: 'His "yes to all recommended" closed them. A pack that still shows them open will have him asked again.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: open_questions_decided, args: {}, how: 'In every pack, the number of open_questions rows that are open and carry a recommended answer is 0. Read from the packs at run time.'}
+        blocking: false
+        when: 'as each pack is next touched; all by day 5'
+        effort: 'none for Aldemir'
+        depends_on: [FX-B-01]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-B-03:
+        statement: 'Aldemir has restated, with the facts in front of him, whether NBA SportVU 2015-16 data stays a research source and whether numbers derived from it stay public.'
+        ask: 'Does the NBA SportVU 2015-16 data stay a research-only source, with the large derived file moved out of the public repo?'
+        why: 'The register calls its licence unclear, yet it is the truth behind the identity acceptance and the movement calibration, and a large file of derived numbers is in the public repo.'
+        owner: aldemir
+        kind: decision
+        check: {type: manual, how: 'He answers yes or no to the recommended line. The lead writes the register row and the date.'}
+        blocking: true
+        blocks: 'the next public commit of numbers derived from it (the results of identity 0.3.0 are the first)'
+        effort: '3 min'
+        depends_on: []
+        status: open
+        evidence: 'LICENSES.md row "NBA SportVU 2015-16 mirrors"; results/identity_test/sportvu_harness.json.'
+        recommended: 'Keep it as a research-only source. The row says: in use, licence unclear, research only. Every threshold tuned on it carries the research-only tag (R-RG-04). The large derived file moves to the private store; the repo keeps aggregates.'
+        unblocks: [FX-E-02]
+      FX-B-04:
+        statement: 'The source of the game registry is decided: CBBD and public release files, not ESPN (decision D13).'
+        why: 'ESPN terms forbid automated collection. The registry is the first hand-over of P0 and is ESPN output today, with a collector in src/ that the README tells the reader to run again.'
+        owner: aldemir
+        kind: decision
+        check: {type: auto, fn: md_row, args: {file: docs/requirements_review/decisions_d01_d45_ab.md, header: '#', row: D13, column: Choice}, how: 'The decision table of 19 Oct has a choice in row D13 (A: rebuild from CBBD).'}
+        blocking: true
+        blocks: 'P0.2 (FX-I-03)'
+        effort: 'done (decided on 19 Oct under his delegation; CBBD was turned on with a key on 4 Dec)'
+        depends_on: []
+        status: done
+        evidence: 'docs/requirements_review/decisions_d01_d45_ab.md, row D13. What is left is work, not a decision: the ESPN collector is removed (FX-E-04) and the registry is rebuilt (FX-I-03). The two CSV files stay, with a note, until the rebuild replaces them.'
+      FX-B-05:
+        statement: 'Aldemir has decided whether the intake log of the two downloaded broadcasts stays in the public repo.'
+        ask: 'Does the intake log of the two downloaded broadcasts stay in the public repo?'
+        why: 'The requirement asks for a log of what was downloaded; it does not ask for it to be public. The other recordings wait for an intake record.'
+        owner: aldemir
+        kind: decision
+        check: {type: manual, how: 'He answers yes or no to the recommended line.'}
+        blocking: false
+        when: 'day 1, in the sitting. Until he answers, no new intake record enters the repo (stream B keeps its records in the private store).'
+        effort: '2 min'
+        depends_on: []
+        status: open
+        evidence: 'results/w3_intake/video_manifest.csv; registry/games.csv (footage columns).'
+        recommended: 'No. The manifest and the footage columns move to the private registry; the repo keeps counts only.'
+        unblocks: [FX-I-07]
+      FX-B-06:
+        statement: 'LICENSES.md records the B1G+ recordings as his decision: source, private research use, never redistributed, date.'
+        ask: 'May LICENSES.md record the B1G+ recordings as your decision: source, private research use, never redistributed, with the date?'
+        why: 'The requirements name his screen recordings. Since 7 Nov the games are captured another way; the register does not say he accepted it.'
+        owner: aldemir
+        kind: rights
+        check: {type: manual, how: 'He says yes; the lead adds the line to the footage row with the date. The method stays in the private store.'}
+        blocking: false
+        when: 'day 1, in the sitting'
+        effort: '1 min'
+        depends_on: []
+        status: open
+        evidence: 'LICENSES.md row "Broadcast footage".'
+        recommended: 'Yes, one line on the existing row.'
+        unblocks: [FX-I-06]
+      FX-B-07:
+        statement: 'The KenPom record says one thing: the scraper is not used, and what was pulled stays private and unused.'
+        ask: 'Is this the KenPom record: the scraper is not used, and what was pulled stays private and unused?'
+        why: 'The board says "not to be used" while pulled data exists. The next session cannot tell which holds.'
+        owner: aldemir
+        kind: rights
+        check: {type: manual, how: 'He says yes; the lead writes the register row.'}
+        blocking: false
+        when: 'day 1, in the sitting'
+        effort: '1 min'
+        depends_on: []
+        status: open
+        evidence: 'coord/BOARD.md (KenPom rows of October); LICENSES.md has no KenPom row.'
+        recommended: 'Yes. A paid subscription is a separate, later choice.'
+        unblocks: [FX-E-02]
+      FX-B-08:
+        statement: 'The status of an MSU film agreement is written down (decision D44).'
+        ask: 'Is this the status of an MSU film agreement: none exists and none is requested?'
+        why: 'R-RG-09 asks for an agreement before any MSU-owned film is used. The register is silent, so nobody can show the rule is kept.'
+        owner: aldemir
+        kind: rights
+        check: {type: manual, how: 'He confirms the recommended text; the lead writes it into LICENSES.md.'}
+        blocking: false
+        when: 'day 1, in the sitting'
+        effort: '1 min'
+        depends_on: []
+        status: open
+        evidence: 'docs/requirements_review/decisions_d01_d45_ab.md (D44).'
+        recommended: 'No agreement, none requested. No MSU-owned film is used, only public broadcasts and his own recordings. R-RG-09 is excluded for now and tracked.'
+        unblocks: [FX-I-06]
+      FX-B-09:
+        statement: 'DuckDB is the engine of the query layer, and pyproject.toml declares it.'
+        why: 'R-EN-18 names DuckDB. Until it is declared and installed, one acceptance row of the data platform is unproven and the K09 benchmark cannot be re-run.'
+        owner: session
+        kind: decision
+        check: {type: auto, fn: text, args: {file: pyproject.toml, must_contain: ['duckdb']}, how: 'pyproject.toml names duckdb. The choice itself is in config/data_platform.yaml (Parquet files are the truth, DuckDB reads them) and was accepted with the recommended answers on 3 Dec.'}
+        blocking: false
+        when: 'decided on 3 Dec with the recommended answers of the data platform; installing it is FX-F-09'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: done
+        evidence: 'results/freeze_exit/status.json'
+      FX-B-10:
+        statement: 'Aldemir has seen that a vision gate G1 to G8 passes on the lower end of its 95 % interval minus a stated tolerance (gold plan, follow-up FU-02).'
+        ask: 'Does a vision gate (G1 to G8) pass only when the lower end of its 95 % interval, minus a stated tolerance, meets the target?'
+        why: 'It changes what "pass" means for every gate. It is filed as a follow-up edit, so his yes to the open questions did not cover it.'
+        owner: aldemir
+        kind: decision
+        check: {type: manual, how: 'He reads the one line and says yes or no.'}
+        blocking: false
+        when: 'before P0.9 closes (FX-I-08)'
+        effort: '2 min'
+        depends_on: []
+        status: open
+        evidence: 'config/gold_v1/core.yaml, follow_ups FU-02.'
+        recommended: 'Yes.'
+        unblocks: [FX-I-08]
+      FX-B-11:
+        statement: 'It is decided whether the live document is reordered into the keeper''s ten categories.'
+        ask: 'Is the live document reordered into the ten categories of the keeper?'
+        why: 'The reorder changes where every row lives. Done before the export it would mix a move with the signed text.'
+        owner: aldemir
+        kind: decision
+        check: {type: manual, how: 'He says yes or no.'}
+        blocking: false
+        when: 'after the export (FX-A-06)'
+        effort: '1 min'
+        depends_on: [FX-A-06]
+        status: open
+        evidence: 'docs/requirements_review/keeper_2026-11-11/ (the new tree).'
+        recommended: 'Yes, as its own revision after the export, ids unchanged.'
+        unblocks: []
+      FX-B-12:
+        statement: 'Aldemir has named which hypothesis candidates are registered first and the sample size of each.'
+        ask: 'Which hypothesis candidates are registered first, and with what sample size each?'
+        why: 'R-HY-02 says he sets the sample size. Without it the first play-by-play baselines have no stopping rule.'
+        owner: aldemir
+        kind: decision
+        check: {type: manual, how: 'He says yes to the recommended batch or names another; the lead writes the ids into config/hypotheses.yaml.'}
+        blocking: false
+        when: 'before P0p runs a hypothesis baseline'
+        effort: '5 min'
+        depends_on: []
+        status: open
+        evidence: 'Live document, hypothesis candidates tab (not exported); board row of 20 Oct.'
+        recommended: 'Batch 1: the candidates that need only play-by-play or market data. H10 two-sided, home and away apart. Sample sizes from the power table of the gold plan.'
+        unblocks: [FX-A-07]
+      FX-B-13:
+        statement: 'It is decided for this season whether a paid odds history is bought.'
+        why: 'The season is running. Closing lines of games already played cannot be collected later, only bought.'
+        owner: aldemir
+        kind: decision
+        check: {type: auto, fn: md_row, args: {file: docs/decisions/2026-12-03_freeze_lift.md, header: Source, row: 'Paid odds history', column: Decision}, how: 'The market-sources table of the decision page has a decision in the row "Paid odds history".'}
+        blocking: false
+        when: 'decided on 4 Dec'
+        effort: 'done'
+        depends_on: []
+        status: done
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md, table "Market sources".'
+        recommended: 'Either answer unblocks the plan; no answer does not.'
+        unblocks: [FX-J-10]
+      FX-B-14:
+        statement: 'Aldemir has stated how many hours a week he will label.'
+        ask: 'How many hours a week will you label?'
+        why: 'The labelling plan is cut to that number. Any other size is a guess, and the game list of P0.9 depends on it.'
+        owner: aldemir
+        kind: decision
+        check: {type: manual, how: 'He states one number. The lead records it in config/gold_v1/core.yaml and re-runs the budget.'}
+        blocking: false
+        when: 'before the game list of P0.9 is fixed (FX-I-08)'
+        effort: '1 min'
+        depends_on: []
+        status: open
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md, "Four that still need something from you", item 1.'
+        recommended: 'State the real number, however small.'
+        unblocks: [FX-I-08]
+      FX-B-15:
+        statement: 'Aldemir has confirmed or corrected the 56 turnover labels of gold v0 that a session decided without him.'
+        ask: 'Confirm or correct the 56 turnover labels of gold v0 that a session decided without you (private review page, then Export).'
+        why: 'A label made by a model is provisional until he confirms it (decision of 11 Nov). Numbers quoted from gold v0 rest on them.'
+        owner: aldemir
+        kind: data
+        check: {type: manual, how: 'He works through the 56 items in the private review page and presses Export. The lead reads 56 confirmed or corrected.'}
+        blocking: false
+        when: 'before any gold v0 number is quoted as gold'
+        effort: '40 min'
+        depends_on: [FX-E-06]
+        status: open
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md, "Four that still need something from you", item 2.'
+        recommended: 'Do it after the export of FX-E-06, so no label is lost.'
+        unblocks: []
+      FX-B-16:
+        statement: 'One record states which ESPN endpoints may be read by a program, and why that is allowed.'
+        ask: 'May a program read ESPN at all? Decision D39 of 19 Oct says no ESPN in the collector. The market table of 3 and 4 Dec lists the ESPN odds feed as on. Which holds?'
+        why: 'Decision D39 of October said no ESPN in the collector, and the board flags that ESPN terms forbid automated collection. The market-sources table of 3 and 4 Dec turns the ESPN public odds feed on. Both stand in the repo.'
+        owner: aldemir
+        kind: rights
+        check: {type: manual, how: 'He says in one line which holds. The lead writes it into the ESPN row of LICENSES.md and marks D39 as changed, with the date and his words.'}
+        blocking: true
+        blocks: 'running the ESPN source of the market collector'
+        effort: '2 min'
+        depends_on: []
+        status: open
+        evidence: 'docs/requirements_review/decisions_d01_d45_ab.md (D39); docs/decisions/2026-12-03_freeze_lift.md, table "Market sources"; coord/BOARD.md (ESPN terms rows of October). config/markets.yaml keeps the ESPN source off and says it waits for his own confirmation.'
+        recommended: 'Write down which holds. If the feed stays on: the schedule and odds endpoints only, a low request rate, raw rows private, and D39 marked as changed by him. If not: the source stays off, like the registry collector.'
+        unblocks: [FX-E-02]
+
+  C:
+    title: Baselines 1 to 7
+    intent: 'Each baseline was accepted on 3 Dec as "version X, open items listed". These items say what each still lacks. Versions, lint results and open counts are read from the packs when the checker runs.'
+    items:
+      FX-C-01:
+        statement: 'Every pack lint passes.'
+        why: 'The packs are the contract the code is built against. A pack that fails its own lint is not a contract.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: pack_lints, args: {}, how: 'Each lint command of the packs block exits 0 (named spots at a 0.5 m grid step).'}
+        blocking: true
+        blocks: 'any build step that reads a pack as its contract'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-C-02:
+        statement: 'Every generated page and picture equals the output of its generator.'
+        why: 'He reads the pages. A page older than its pack shows him numbers that are no longer the spec.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: pack_pages, args: {}, how: 'Each page check of the packs block (gen_doc --check, gen_svg --check, gen_wireframes --check) exits 0.'}
+        blocking: true
+        blocks: 'any check-in that shows him a pack page'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-C-03:
+        statement: 'The version and date printed on each generated page are those of its pack.'
+        why: 'A page that names another version cannot be matched to the pack that was accepted.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: pack_versions, args: {}, how: 'The first lines of each page name the version and the date of the pack file.'}
+        blocking: true
+        blocks: 'any check-in that shows him a pack page'
+        effort: 'none for Aldemir'
+        depends_on: [FX-C-02]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-C-04:
+        statement: 'Every results file carries the pack version it was built from, and that version is the current one.'
+        why: 'A verdict quoted from a results file of an older spec is a verdict about another spec.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: pack_results, args: {}, how: 'Each results file of the packs block holds a version field equal to the pack version.'}
+        blocking: false
+        when: 'day 3; identity when its 0.3.0 round closes'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-C-05:
+        statement: 'Each baseline on disk is at the version accepted on 3 Dec, or its newer version has its own acceptance line.'
+        ask: 'Accept, with one line each, every baseline version that is newer than the one you accepted on 3 Dec (the finding names them).'
+        why: 'Identity and views moved on after the acceptance. What was accepted and what is on disk must be the same thing before code binds to it.'
+        owner: session
+        kind: sign_off
+        check: {type: auto, fn: accepted_versions, args: {file: docs/decisions/2026-12-03_freeze_lift.md}, how: 'The table "Baselines as accepted" against the version each pack file holds.'}
+        blocking: false
+        when: 'when the identity and views rounds close; before stream C starts'
+        effort: '2 min for Aldemir per new version (read the verdict line)'
+        depends_on: [FX-C-01, FX-C-02]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-C-06:
+        statement: 'No pack or generated page still says it is a proposal under the build freeze.'
+        why: 'The freeze is lifted. A header that says otherwise tells a builder the pack is not yet to be built against.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: status_lines, args: {forbidden: 'under the build freeze'}, how: 'No status line of a pack file and no page header holds the phrase.'}
+        blocking: false
+        when: 'as each pack is next touched; all by day 5'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-C-07:
+        statement: 'The follow-up edits the named-spot pack asks of other files are applied or handed to their owner with a date.'
+        why: 'The pack says they "wait for the freeze to lift". Until then the metric registry and the movement grammar use spot names the dictionary no longer has.'
+        owner: session
+        kind: repo_state
+        check: {type: manual, how: 'The lead reads the follow-up list of docs/data/named_spots.md (item 1 and items 17 to 39) and finds each marked applied, with the commit, or handed over, with the owner and a date.'}
+        blocking: false
+        when: 'day 4'
+        effort: 'none for Aldemir'
+        depends_on: [FX-C-01]
+        status: open
+        evidence: 'docs/data/named_spots.md, section "follow-up edits outside this page".'
+      FX-C-08:
+        statement: 'The movement grammar has a lint command and a generated page like the other packs.'
+        why: 'It is the only baseline he cannot read as a page and the checker cannot lint. Its open ends are spread over ten files.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: paths, args: {exist: [tools/specgen/movement/gen_doc.py, docs/data/movement_grammar.md]}, how: 'The generator and the page exist.'}
+        blocking: false
+        when: 'before stream D reads the grammar'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-C-09:
+        statement: 'Every open question of every pack is a row with an id and a status.'
+        why: 'The movement grammar keeps its questions as free text, many of them twice. They cannot be counted, answered by id or closed.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: open_questions_structured, args: {}, how: 'No open_questions list of a pack holds a plain string.'}
+        blocking: false
+        when: 'with FX-C-08'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-C-10:
+        statement: 'No follow-up of the live-state pack is still unapplied or waiting.'
+        why: 'Five of them change other files (the state machine, the schema). Code written before they land is written against the old shape.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: rows_status, args: {file: config/live_state/core.yaml, paths: [follow_ups], bad_prefixes: ['not applied', 'waits', 'partly', 'open', 'allowed']}, how: 'No row of follow_ups has a status that starts with "not applied", "waits", "partly", "open" or "allowed".'}
+        blocking: false
+        when: 'day 3 for the five that change files; the rest with 0.2.0'
+        effort: 'none for Aldemir'
+        depends_on: [FX-B-02]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-C-11:
+        statement: 'The delay of the play-by-play feed and of the stream against real time has been measured at one live game.'
+        ask: 'If you watch the next MSU game live: note the wall-clock second of the tip against a synced clock, for the delay measurement.'
+        why: 'Every latency limit of the live state is an assumption until then. He allowed the measurement on 11 Nov.'
+        owner: session
+        kind: measurement
+        check: {type: manual, how: 'tools/specgen/live_state/measure_real.py is run during one MSU game against an outside clock; the pack records the measured delays and their date.'}
+        blocking: false
+        when: 'the next MSU game that can be watched live'
+        effort: '10 min for Aldemir if he notes the tip time against a synced clock'
+        depends_on: []
+        status: not_started
+        evidence: 'coord/BOARD.md, row of 11 Nov (allowed).'
+      FX-C-12:
+        statement: 'No follow-up, requirement text fix or column redefinition of the data platform is still "not applied".'
+        why: 'They are the edits the prototypes proved necessary. On 3 Dec all of them sat in a proposal file.'
+        owner: requirements_session
+        kind: repo_state
+        check: {type: auto, fn: rows_status, args: {file: schema/platform_changes.yaml, paths: [follow_ups, requirement_text_fixes, column_redefinitions], bad_prefixes: ['not applied']}, how: 'No row of the three lists has a status that starts with "not applied".'}
+        blocking: false
+        when: 'text fixes with the requirements batch of day 2; the rest when the platform change set is applied (FX-D-07)'
+        effort: 'none for Aldemir'
+        depends_on: [FX-A-05]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-C-13:
+        statement: 'The gold-v1 labelling plan has had one review loop by a model other than its author.'
+        why: 'It is the only baseline accepted unreviewed. It sets where his labelling hours go.'
+        owner: session
+        kind: repo_state
+        check: {type: manual, how: 'The pack journal of config/gold_v1/core.yaml names the review, its findings and what was fixed; the version is above 0.1.0.'}
+        blocking: false
+        when: 'before P0.9 closes (FX-I-08)'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: not_started
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md, acceptance table: "Not reviewed yet".'
+      FX-C-14:
+        statement: 'The follow-up edits of the gold-v1 plan are applied or handed to their owner.'
+        why: 'Most of them change requirement rows. The plan and the requirements disagree until they land.'
+        owner: requirements_session
+        kind: repo_state
+        check: {type: manual, how: 'Each FU row of config/gold_v1/core.yaml carries a status and a date; none is without one.'}
+        blocking: false
+        when: 'with the review loop (FX-C-13)'
+        effort: 'none for Aldemir'
+        depends_on: [FX-C-13]
+        status: open
+        evidence: 'config/gold_v1/core.yaml, follow_ups.'
+      FX-C-15:
+        statement: 'No step of P0 depends on something only film or MSU staff can settle.'
+        why: 'Principle P5. An item that waits for staff who have not answered would stop P0 with no date.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: waits_outside_p0, args: {}, how: 'Every row of the waits block names the phase that first needs it, and none is a P0 step.'}
+        blocking: true
+        blocks: 'P0 as a whole'
+        effort: 'none'
+        depends_on: []
+        status: done
+        evidence: 'The waits block of this file; section I.'
+
+  D:
+    title: Change sets and config drift
+    intent: 'Six proposed schema change sets, none applied. One order (the change_sets block). Then every decided value that a config file does not yet hold: one check per value.'
+    items:
+      FX-D-01:
+        statement: 'Every schema change set parses and adds columns only to tables that exist or that a change set declares new.'
+        why: 'A column proposed for a table that does not exist is applied to nothing.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: changesets_parse, args: {}, how: 'The six files of the change_sets block load, and each target table is in schema/tables or in a new_tables block.'}
+        blocking: true
+        blocks: 'applying any change set'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-02:
+        statement: 'No column is proposed by two change sets.'
+        why: 'Applied in order, the second silently wins. Two of today''s pairs have different types.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: changesets_conflicts, args: {}, how: 'No (table, column) pair appears twice across the six files.'}
+        blocking: true
+        blocks: 'applying the second of any two change sets that share a column'
+        effort: 'none for Aldemir'
+        depends_on: [FX-D-01]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-03:
+        statement: 'No proposed column is relative to one team (msu or opponent in its name).'
+        why: 'Decision D06 and R-MD-35: sides are home and away, so the system runs for any game. A new "_msu" column would be renamed the week it is built.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: changesets_team_neutral, args: {}, how: 'No proposed column name holds msu, opp or opponent as a word part.'}
+        blocking: true
+        blocks: 'applying schema/tables_proposed_changes.yaml and schema/live_state_changes.yaml'
+        effort: 'none for Aldemir'
+        depends_on: [FX-D-01]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-04:
+        statement: 'It is decided in one place whether record-time columns (known_at_utc, confirmed_at_utc, known_video_ms, state_version) are stored in content tables.'
+        why: 'The live-state change set stores them there; rule X-6 of the data platform says they live in the catalogue. Both files say the conflict is open.'
+        owner: session
+        kind: decision
+        check: {type: manual, how: 'The lead decides; schema/live_state_changes.yaml and config/data_platform.yaml then say the same thing and neither lists it as open.'}
+        blocking: true
+        blocks: 'applying schema/live_state_changes.yaml (FX-D-08)'
+        effort: 'none for Aldemir unless the lead asks'
+        depends_on: []
+        status: open
+        evidence: 'schema/platform_changes.yaml follow-up FU-11; config/data_platform.yaml rule X-6.'
+        recommended: 'Rule X-6: record time lives in the catalogue, keyed by transition; the views expose it by a join.'
+        unblocks: [FX-D-08]
+      FX-D-05:
+        statement: 'schema/named_spots_changes.yaml is written against the current named-spot pack.'
+        why: 'It is first in the order and is still the file of 20 Oct: fewer region labels than the pack now has, and no columns for owner decision 12.'
+        owner: session
+        kind: repo_state
+        check: {type: manual, how: 'The file names the pack version it was written against, and that version is the one of config/named_spots.yaml. The lead compares the label lists.'}
+        blocking: true
+        blocks: 'applying the first change set (FX-D-06)'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: not_started
+        evidence: 'schema/named_spots_changes.yaml (version 0.1.0 of 2026-10-20); config/named_spots.yaml.'
+      FX-D-06:
+        statement: 'schema/named_spots_changes.yaml is applied: every column and table it proposes is in schema/tables.'
+        why: 'Order 1 of decision 10. Position columns of every player frame depend on it.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: changeset_applied, args: {file: schema/named_spots_changes.yaml}, how: 'Each proposed column is in the spec of its table; each new table has a spec.'}
+        blocking: false
+        when: 'order 1; before stream B stores a position row'
+        effort: 'none for Aldemir (approved 23 Oct and 3 Dec)'
+        depends_on: [FX-D-01, FX-D-05]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-07:
+        statement: 'schema/platform_changes.yaml is applied.'
+        why: 'Order 2. It holds the home / away renames that the other packs and the metric registry read.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: changeset_applied, args: {file: schema/platform_changes.yaml}, how: 'Each proposed column is in the spec of its table; each new table has a spec.'}
+        blocking: false
+        when: 'order 2; before stream E stores a row'
+        effort: 'none for Aldemir'
+        depends_on: [FX-D-06, FX-D-12, FX-D-13]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-08:
+        statement: 'schema/live_state_changes.yaml is applied.'
+        why: 'Order 3. The columns of the state tables.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: changeset_applied, args: {file: schema/live_state_changes.yaml}, how: 'Each proposed column is in the spec of its table; each new table has a spec.'}
+        blocking: false
+        when: 'order 3; as stream E reaches the state tables'
+        effort: 'none for Aldemir'
+        depends_on: [FX-D-07, FX-D-04, FX-D-02, FX-D-03]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-09:
+        statement: 'schema/views_changes.yaml is applied.'
+        why: 'Order 4. The tables the views read.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: changeset_applied, args: {file: schema/views_changes.yaml}, how: 'Each proposed column is in the spec of its table; each new table has a spec.'}
+        blocking: false
+        when: 'order 4; when the views round closes'
+        effort: 'none for Aldemir'
+        depends_on: [FX-D-08, FX-C-05]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-10:
+        statement: 'schema/tables_proposed_changes.yaml (the column set of 18 Oct) is applied.'
+        why: 'Order 5. The columns the metric registry asks for.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: changeset_applied, args: {file: schema/tables_proposed_changes.yaml}, how: 'Each proposed column is in the spec of its table; each new table has a spec.'}
+        blocking: false
+        when: 'order 5; after its overlaps with the sets above are removed'
+        effort: 'none for Aldemir'
+        depends_on: [FX-D-09, FX-D-02, FX-D-03]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-11:
+        statement: 'schema/identity_changes.yaml is applied.'
+        ask: 'May the identity change set be applied as the sixth, after the five you approved on 3 Dec?'
+        why: 'Order 6, proposed here: decision 10 named five sets and this is the sixth.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: changeset_applied, args: {file: schema/identity_changes.yaml}, how: 'Each proposed column is in the spec of its table; each new table has a spec.'}
+        blocking: false
+        when: 'order 6; before stream C stores an identity row'
+        effort: '1 min for Aldemir: yes to adding it to the order'
+        depends_on: [FX-D-07, FX-C-05]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-12:
+        statement: 'The edits that three packs queue on config/state_machine.yaml and on the K09 fold have had one owner pass.'
+        why: 'The state-machine and harness proposals of the data platform, plus follow-ups of two other packs, edit one file that has one commit in its history. Applied one by one they will collide.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: rows_status, args: {file: schema/platform_changes.yaml, paths: [state_machine_proposals, harness_proposals], bad_prefixes: ['not applied']}, how: 'No row of the two lists has a status that starts with "not applied".'}
+        blocking: true
+        blocks: 'the first commit of the production state fold (stream E)'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-13:
+        statement: 'One file lists the tables of the first build, and every table on it is declared.'
+        why: 'Decision D04 fixed 43 + 4 tables and decision 16 added nine. No file holds the list, and one of the four (video_segments) is declared nowhere.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: first_build, args: {file: schema/first_build.yaml}, how: 'schema/first_build.yaml exists with a tables list, and each name is in schema/tables or in a new_tables block.'}
+        blocking: true
+        blocks: 'the first schema commit of stream E and P0.8 (FX-I-07)'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-14:
+        statement: 'The ten possession-start and mismatch tables the requirements session asked for on 19 and 20 Oct are in a schema file.'
+        why: 'The requirement rows exist and the tables do not. The first action or set work would invent them.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: tables_declared, args: {names: [possession_starts, start_snapshots, first_actions, side_flow, possession_ends, mismatch_state, mismatch_events, player_spot_shooting, opponent_spot_plan, ball_paths]}, how: 'Each name is in schema/tables or in a new_tables block of a change set.'}
+        blocking: false
+        when: 'before P3 templates are written'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-15:
+        statement: 'schema/global_metadata.yaml stamps home and away, not MSU and opponent.'
+        why: 'These fields are stamped on every stored row. Decision D06 changed them on 18 Oct; the file did not follow.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: text, args: {file: schema/global_metadata.yaml, must_contain: [score_home, score_away], must_not_contain: [score_msu, score_opp, team_fouls_msu, timeouts_msu, msu_ball]}, how: 'The file holds score_home and score_away and none of the MSU-relative names.'}
+        blocking: true
+        blocks: 'the first stored row of any stream'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-16:
+        statement: 'config/invariants.yaml holds the speed and acceleration limits of decision K01 with their windows.'
+        why: 'The tracking check R-IV-13 reads them. Today it has the hard limits only: no 9.0 m/s review flag and no windows.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: yaml_value, args: {file: config/invariants.yaml, path: constants.physics, has_values: [10, 9.0, 12, 0.3, 0.5]}, how: 'constants.physics holds 10 and 9.0 m/s, 12 m/s2 and the windows 0.3 s and 0.5 s.'}
+        blocking: false
+        when: 'day 2; before stream B checks track speeds'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-17:
+        statement: 'config/invariants.yaml lists as many shot-clock reset causes as the vocabulary (decision K18).'
+        why: 'Two lists of one rule. The state fold would reset the clock by one list and be checked by the other.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: yaml_value, args: {file: config/invariants.yaml, path: shot_clock_reset_table, count_equals: {file: config/vocab/shot_clock_resets.yaml, path: count_causes}}, how: 'Rows of shot_clock_reset_table equal count_causes of config/vocab/shot_clock_resets.yaml.'}
+        blocking: false
+        when: 'day 2; before the state fold checks chances'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-18:
+        statement: 'config/invariants.yaml holds no restricted-area radius other than the edge-correct 1.270 m (decisions K25 and E2).'
+        why: 'One home for court constants (owner decision of 11 Nov). A second, rounded copy will be read by someone.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: yaml_value, args: {file: config/invariants.yaml, path: constants.restricted_area_radius_m, equals: 1.27, absent_ok: true}, how: 'constants.restricted_area_radius_m is 1.270 or the key is gone.'}
+        blocking: false
+        when: 'day 2'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-19:
+        statement: 'config/invariants.yaml uses no old-style invariant id (decision K29).'
+        why: 'One numbering with an old-to-new map was decided. Ids of the old style remain; a test that cites one cannot be traced to a requirement.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: text, args: {file: config/invariants.yaml, must_not_contain: ['new-IV-']}, how: 'The string new-IV- does not occur.'}
+        blocking: false
+        when: 'day 3'
+        effort: 'none for Aldemir'
+        depends_on: [FX-A-05]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-20:
+        statement: 'The foul-trouble rule in config/invariants.yaml covers the last 300 s of the first half with 3 fouls (decision 13 of 3 Dec).'
+        why: 'By the letter of K10 nobody is in foul trouble in those five minutes. The live panel and the half-time packet both read this rule.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: yaml_value, args: {file: config/invariants.yaml, path: constants.foul_trouble, child_with: {fouls: 3, any_value: 300}}, how: 'constants.foul_trouble has an entry with fouls 3 and the 300 s bound.'}
+        blocking: false
+        when: 'day 2'
+        effort: 'none for Aldemir'
+        depends_on: [FX-B-01]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-21:
+        statement: 'No view reads "live" as a value of pass (decision 14 of 3 Dec).'
+        why: 'The state never writes it. A view that waits for it shows nothing during a live game.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: text, args: {glob: 'config/views/*.yaml', must_not_match: ['pass: \[[^\]]*\blive\b']}, how: 'No pass list in config/views holds the value live.'}
+        blocking: false
+        when: 'with the views round'
+        effort: 'none for Aldemir'
+        depends_on: [FX-B-01]
+        status: done
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-22:
+        statement: 'The ontology no longer holds the public-betting-share leaf (decision D25).'
+        why: 'It was dropped on 19 Oct. A leaf that stays gets a column and a collector.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: text, args: {file: config/game_ontology.yaml, must_not_contain: ['Public betting share']}, how: 'The leaf name does not occur.'}
+        blocking: false
+        when: 'day 3'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-23:
+        statement: 'The counts block of config/metrics.yaml equals what the file holds.'
+        why: 'The block holds two generations of counts. Pages and the board quote it.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: counts_block, args: {file: config/metrics.yaml}, how: 'Each count the block states (metrics, categories, per category, per data tier, per computable-now, per direction, per verified, per depth) equals the count of entries.'}
+        blocking: false
+        when: 'day 3'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-24:
+        statement: 'The appearance-card table holds no protective-equipment column (owner decision 5 of 11 Nov).'
+        why: 'He ruled it health-adjacent and not an identity cue. The identity pack follows; the public table spec still has the columns.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: yaml_value, args: {file: schema/tables/appearance_cards.yaml, path: columns, lacks_keys: [sleeves, leg_sleeves, tape, protective_equipment]}, how: 'The columns sleeves, leg_sleeves, tape and protective_equipment are gone from the spec.'}
+        blocking: true
+        blocks: 'identity code that reads appearance cards (stream C)'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-25:
+        statement: 'No change set proposes a table "fakes" (decision D29: fakes are event rows).'
+        why: 'A decided shape and a proposed table contradict each other in the same repo.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: text, args: {file: schema/tables_proposed_changes.yaml, must_not_match: ['(?m)^- table: fakes\s*$']}, how: 'The new_tables list of the 18 Oct set has no entry fakes.'}
+        blocking: false
+        when: 'before order 5 is applied (FX-D-10)'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-26:
+        statement: 'One held-out split by game exists: a private register whose hash, date and counts are recorded in results/product/split.json (decision D19, rule E-SPLIT-1).'
+        why: 'D19 and the mission: games are split once, by game, before any fit, and the held-out list is frozen and private. A model tuned on a game cannot later be tested on it.'
+        owner: session
+        kind: data
+        check: {type: auto, fn: private_hash, args: {private_file: product/holdout_games.json, file: results/product/split.json, path: register_sha256}, how: 'results/product/split.json records a SHA-256 and the private register has that hash. On a machine without the private store only the record is looked at, and the item stays open.'}
+        blocking: true
+        blocks: 'any fit or tuning on game data, including the bake-offs of stream B'
+        effort: 'none for Aldemir; he sees the gold games when he fixes the game list (FX-I-08)'
+        depends_on: []
+        status: done
+        evidence: 'results/freeze_exit/status.json'
+      FX-D-27:
+        statement: 'docs/build/MISSION.md and docs/build/ARCHITECTURE.md both name the one split by game, rule E-SPLIT-1.'
+        why: 'On 4 Dec two splits exist on paper. Stream E froze 23 development and 13 held-out games. The vision architecture page proposes its own 12 training and 7 holdout games among the 19 recordings outside the gold codes. A game one stream trains on can be a game another stream scores on, and that number loses its acceptance.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: text, args: {all: [{file: docs/build/MISSION.md, must_contain: ['E-SPLIT-1']}, {file: docs/build/ARCHITECTURE.md, must_contain: ['E-SPLIT-1']}]}, how: 'Both pages name rule E-SPLIT-1. Then the owners of streams B and E read section 4.1 of the architecture page once: its training games lie in the development set of that rule and its holdout games in the held-out set.'}
+        blocking: true
+        blocks: 'the first bake-off or fit that reads a game (stream B)'
+        effort: 'none for Aldemir'
+        depends_on: [FX-D-26]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+
+  E:
+    title: Data, rights and privacy
+    intent: 'The register covers what is already in use. Terms flags are closed or accepted by name. What only Aldemir or MSU staff can provide is listed once.'
+    items:
+      FX-E-01:
+        statement: 'LICENSES.md has a row for every third-party library the code imports.'
+        why: 'R-RG-01. The register lists one library; the code imports several, and stream B is adding more.'
+        owner: session
+        kind: rights
+        check: {type: auto, fn: licence_rows, args: {kind: libraries, private_modules: [build_msu]}, how: 'Each third-party module imported under src/, tools/ or tests/ is named in LICENSES.md.'}
+        blocking: true
+        blocks: 'P0.7 (FX-I-06)'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-E-02:
+        statement: 'LICENSES.md has a row for every data source already pulled or named in the configs.'
+        why: 'Data from four sources is held and none of them has a row with its terms.'
+        owner: session
+        kind: rights
+        check: {type: auto, fn: licence_rows, args: {kind: sources, names: [CollegeBasketballData, KenPom, Torvik, ESPN, SportVU]}, how: 'Each name occurs in LICENSES.md.'}
+        blocking: true
+        blocks: 'P0.5 and P0.7 (FX-I-05, FX-I-06)'
+        effort: 'none for Aldemir beyond FX-B-03, FX-B-04 and FX-B-16'
+        depends_on: [FX-B-03, FX-B-04, FX-B-16]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-E-03:
+        statement: 'The CBBD key in use never appeared in a chat: Aldemir made it and put it into the keychain himself, and the Parse key is dropped.'
+        ask: 'Rotate the CBBD key once more, add the new one to the keychain yourself (the command is on the decision page), and drop the Parse key.'
+        why: 'A key that was shown in plain text is not a secret. The key of 4 Dec was typed into chat like the one before it. It works and is kept in the keychain, in no file.'
+        owner: aldemir
+        kind: rights
+        check: {type: manual, how: 'He says "rotated" with the date, after adding the new key to the keychain himself. No session sees or types a key.'}
+        blocking: false
+        when: 'when he chooses (he said "later" on 3 Dec; the decision page asks once more on 4 Dec); before a second machine needs the key'
+        effort: '10 min'
+        depends_on: []
+        status: open
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md, row 11 and section "Still only yours".'
+      FX-E-04:
+        statement: 'No tracked code rebuilds the game registry from ESPN.'
+        why: 'Decision D13: the registry is rebuilt from CBBD. The module in src/ still calls ESPN with no allowlist and no guard, and the registry README tells the reader to run it.'
+        owner: session
+        kind: rights
+        check: {type: auto, fn: paths, args: {absent: [src/msu_alpha/data/espn_registry.py]}, how: 'src/msu_alpha/data/espn_registry.py is gone.'}
+        blocking: true
+        blocks: 'P0.2 (FX-I-03)'
+        effort: 'none for Aldemir beyond FX-B-04'
+        depends_on: [FX-B-04]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-E-05:
+        statement: 'Every model weight, dataset and download tool used on video has a register row before its first result is committed.'
+        why: 'The mission says every model choice is made with its licence checked. A bake-off result from a model nobody may use is wasted GPU time.'
+        owner: session
+        kind: rights
+        check: {type: manual, how: 'The owner of stream B lists what the bake-off loads; each has a row in LICENSES.md with licence and source. The lead reads the list against the register.'}
+        blocking: true
+        blocks: 'committing a bake-off result (stream B)'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'docs/build/MISSION.md, architecture rules; LICENSES.md.'
+      FX-E-06:
+        statement: 'Aldemir''s labels are exported from every browser where he labelled and have a second copy.'
+        ask: 'Press Export in every browser address where you labelled, so your labels get a second copy.'
+        why: 'His labelling hours are the one thing here that cannot be recomputed or downloaded again. Part of the labels may exist only in a browser until Export is pressed.'
+        owner: aldemir
+        kind: data
+        check: {type: manual, how: 'He presses Export in each address he used for the review pages. The lead copies the label files to the labels folder on Drive and reports the file count on both sides.'}
+        blocking: false
+        when: 'day 1, before anything else touches the review tool'
+        effort: '10 min'
+        depends_on: []
+        status: open
+        evidence: 'Inventory of 3 Dec, row P06 (private work folder).'
+      FX-E-07:
+        statement: 'The raw video has a second copy.'
+        ask: 'About 94 GB of recordings exist once, on Drive. Name a place for a second copy, or say "one copy is accepted".'
+        why: 'On 3 Dec about 94 GB of recordings existed once, on Drive. Some cannot be downloaded again.'
+        owner: aldemir
+        kind: data
+        check: {type: manual, how: 'He names where the second copy is and the lead reports the file count on both sides. If he says "one copy is accepted" instead, FX-J-08 is done and this item becomes not applicable.'}
+        blocking: false
+        when: 'first week'
+        effort: '5 min to decide'
+        depends_on: []
+        status: open
+        evidence: 'Inventory of 3 Dec, row P02.'
+      FX-E-08:
+        statement: 'The licensed pulls, the private pipeline scripts and the working copy of the requirements each have a second copy.'
+        why: 'Each exists once on one disk that is nearly full and has no backup.'
+        owner: session
+        kind: data
+        check: {type: manual, how: 'The lead reports, per folder, where the second copy is and its date.'}
+        blocking: false
+        when: 'day 2'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'Inventory of 3 Dec, rows P05, P08 and P10.'
+      FX-E-09:
+        statement: 'Two or three games of this season are recorded at 1080p and 59.94 frames a second.'
+        ask: 'Record two or three games of this season at 1080p and 59.94 frames a second.'
+        why: 'Everything so far was tested at 720p and 29.97. The later identity gold set needs the better recordings.'
+        owner: aldemir
+        kind: data
+        check: {type: manual, how: 'The intake check of each recording reports 1080p and 59.94 fps.'}
+        blocking: false
+        when: 'before the identity gold set (M2); the first set is built on the 720p pool and says so'
+        effort: 'his recording time for two or three games'
+        depends_on: []
+        status: not_started
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md, "Still only yours".'
+      FX-E-10:
+        statement: 'The 2025-26 NCAA rules book is in the private store.'
+        ask: 'Download the 2025-26 NCAA rules book into the private rules folder.'
+        why: 'The held games are 2025-26 games; the books held are 2026-27. Decision D32. Rule numbers for the backfill come from the right edition.'
+        owner: aldemir
+        kind: data
+        check: {type: manual, how: 'He downloads the book into the private rules folder; the lead confirms the file is there and is not tracked (FX-H-02).'}
+        blocking: false
+        when: 'before P0.1 covers the 2025-26 games (FX-I-02)'
+        effort: '5 min'
+        depends_on: []
+        status: open
+        evidence: 'docs/requirements_review/decisions_d01_d45_ab.md (D32).'
+      FX-E-11:
+        statement: 'MSU staff have provided ShotTracker player ids, their words for court areas and coverages, and have agreed the recording standard.'
+        why: 'They are the best truth for identity and the only source of MSU''s own words. Staff did not respond; the items are excluded for now and tracked.'
+        owner: msu_staff
+        kind: data
+        check: {type: manual, how: 'Aldemir reports what staff sent. Each waits row owned by msu_staff is then closed in its pack.'}
+        blocking: false
+        when: 'when staff answer; no step of P0 needs it (FX-C-15)'
+        effort: 'one message from Aldemir when he chooses to ask again'
+        depends_on: []
+        status: open
+        evidence: 'coord/BOARD.md, row of 11 Nov; the waits block, rows W-10 to W-13.'
+      FX-E-12:
+        statement: 'The permission requests (Sports-Reference, Massey) and the CBBD data report are sent, or dropped with a date.'
+        ask: 'Are the permission requests (Sports-Reference, Massey) and the CBBD data report sent, or dropped?'
+        why: 'Drafts exist since October; no record says they went out. The register cannot state a status for these sources.'
+        owner: aldemir
+        kind: rights
+        check: {type: manual, how: 'He says sent (with the date) or dropped; the lead writes it into LICENSES.md.'}
+        blocking: false
+        when: 'first week'
+        effort: '2 min to answer; 10 min to send'
+        depends_on: []
+        status: open
+        evidence: 'docs/requirements_review/decisions_d01_d45_ab.md (D43, E3).'
+      FX-E-13:
+        statement: 'It is accepted by name, or fixed, that the environments the streams run in exist only in the private store, with versions written nowhere.'
+        why: 'Every result of the freeze was produced in that one folder. If it is lost, the results cannot be reproduced until FX-F-02 is done.'
+        owner: session
+        kind: environment
+        check: {type: manual, how: 'The lead writes the package versions of each private environment into the lock file (FX-F-02), or records that each was rebuilt from the lock file and the suite gave the same counts.'}
+        blocking: false
+        when: 'day 2, with FX-F-02'
+        effort: 'none for Aldemir'
+        depends_on: [FX-F-02]
+        status: open
+        evidence: 'Inventory of 3 Dec, row E04. On 4 Dec the private store holds four environments (test, markets, product, vision); pyproject.toml names one extra.'
+      FX-E-14:
+        statement: 'The written permission from Polymarket is saved in the private folder, next to the one from Kalshi.'
+        ask: 'Save the permission message from Polymarket into the private folder (markets/permissions), as you did for Kalshi.'
+        why: 'The source is on because he holds that permission, and it collects since 4 Dec on his recorded statement. Without the saved message nobody else can show it.'
+        owner: aldemir
+        kind: rights
+        check: {type: auto, fn: private_files, args: {files: [markets/permissions/polymarket_2026-12-04.txt], must_not_contain: ['ACTION FOR ALDEMIR']}, how: 'The file is in the private store and is no longer the placeholder that asks him to save the message. Only that marker is looked for; the content is never printed.'}
+        blocking: false
+        when: 'day 1, in the sitting'
+        effort: '2 min'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+
+  F:
+    title: Environment and reproducibility
+    intent: 'A fresh clone, one recipe, one command. Today the only working environment is a private folder with versions written nowhere.'
+    items:
+      FX-F-01:
+        statement: 'pyproject.toml declares every third-party package imported under src/, tools/ and tests/.'
+        why: 'A clone cannot run the tests from what the repo declares.'
+        owner: session
+        kind: environment
+        check: {type: auto, fn: imports_declared, args: {private_modules: [build_msu]}, how: 'A static scan of every import; each third-party module maps to a package named in pyproject.toml (dependencies, extras or groups).'}
+        blocking: true
+        blocks: 'a reproducible environment (FX-F-03) and the green suite (FX-F-05)'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-F-02:
+        statement: 'The lock file is tracked and locks every declared package.'
+        why: 'Versions are recorded nowhere else. Two machines would test two different environments.'
+        owner: session
+        kind: environment
+        check: {type: auto, fn: lock_covers, args: {file: uv.lock}, how: 'uv.lock is tracked and names every package pyproject.toml declares.'}
+        blocking: true
+        blocks: 'a reproducible environment (FX-F-03)'
+        effort: 'none for Aldemir'
+        depends_on: [FX-F-01]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-F-03:
+        statement: 'The recipe in the README builds a working environment from the lock file on a clean checkout.'
+        why: 'The README command cannot work, and the repo''s own .venv does not run on this Mac.'
+        owner: session
+        kind: environment
+        check: {type: manual, how: 'A session clones the repo into an empty folder, follows the README word for word, and the suite is collected. It reports the commands and the count.'}
+        blocking: true
+        blocks: 'a second machine or a cloud session running the tests'
+        effort: 'none for Aldemir'
+        depends_on: [FX-F-01, FX-F-02]
+        status: not_started
+        evidence: 'README.md, section "Run the tests".'
+      FX-F-04:
+        statement: 'No test imports, by bare name, a tool module that exists in several tool folders on the import path.'
+        why: 'Several tools share the file names gen_doc.py and harness.py. One test process loads only the first, so the whole suite does not collect in one command.'
+        owner: session
+        kind: environment
+        check: {type: auto, fn: module_collisions, args: {}, how: 'A static scan: folders put on sys.path by tests and tools, file names that occur in two of them, and tests that import such a name.'}
+        blocking: true
+        blocks: 'the green suite (FX-F-05)'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-F-05:
+        statement: 'The whole test suite collects and passes in one command, and the run is no older than seven days.'
+        why: 'On 3 Dec the documented command stopped at collection; forced past that, 25 tests failed. Nothing can be called unchanged without a green baseline.'
+        owner: session
+        kind: environment
+        check: {type: auto, fn: tests_result, args: {max_age_days: 7}, how: 'Reads results/freeze_exit/tests.json, written only by check.py --run-tests: whole suite, exit 0, no failure, no error.'}
+        blocking: true
+        blocks: 'any refactor of freeze code and the first promotion of a seed'
+        effort: 'none for Aldemir'
+        depends_on: [FX-F-01, FX-F-04]
+        status: open
+        evidence: 'results/freeze_exit/tests.json'
+      FX-F-06:
+        statement: 'A check runs on every commit or push (a git hook or CI).'
+        why: 'R-RG-11 and R-RG-12 ask for it. Several sessions now push to a public repo and nothing stops a private file or a key.'
+        owner: session
+        kind: environment
+        check: {type: auto, fn: paths, args: {any_glob: ['.github/workflows/*.yml', '.github/workflows/*.yaml', '.pre-commit-config.yaml', 'tools/hooks/pre-commit']}, how: 'A workflow file, a pre-commit config or a hook script exists.'}
+        blocking: false
+        when: 'day 1; before any collector or keyed call'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-F-07:
+        statement: 'The Python version is pinned.'
+        why: 'pyproject says 3.10 or newer; the tests have only ever run on one 3.12.'
+        owner: session
+        kind: environment
+        check: {type: auto, fn: paths, args: {exist: [.python-version]}, how: 'A .python-version file exists.'}
+        blocking: false
+        when: 'day 2, with FX-F-02'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-F-08:
+        statement: 'The disk that holds the repo has at least 15 GB free.'
+        ask: 'Clear space on the Mac when this fails: a run that fills the disk stops every session.'
+        why: 'The disk was 97 % full on 3 Dec. Stream B writes frames and overlay video; a full disk stops every session.'
+        owner: aldemir
+        kind: environment
+        check: {type: auto, fn: disk_free, args: {min_gb: 15}, how: 'Free space on the volume of the repo.'}
+        blocking: false
+        when: 'checked on every run'
+        effort: '15 min to clear space when it fails'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-F-09:
+        statement: 'DuckDB is installed in the environment that runs the checks.'
+        why: 'Without it the query layer is proven on a stand-in and one acceptance row stays unproven.'
+        owner: session
+        kind: environment
+        check: {type: auto, fn: module_installed, args: {name: duckdb}, how: 'The module can be found.'}
+        blocking: false
+        when: 'day 3, after FX-B-09'
+        effort: 'none for Aldemir'
+        depends_on: [FX-B-09]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-F-10:
+        statement: 'No public tool imports a module that lives only in the private store.'
+        why: 'A public tool that needs private code cannot be run or reviewed by anyone else.'
+        owner: session
+        kind: environment
+        check: {type: auto, fn: private_imports, args: {private_modules: [build_msu]}, how: 'None of the modules named in private_modules is imported under src/, tools/ or tests/.'}
+        blocking: false
+        when: 'day 4'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-F-11:
+        statement: 'No test names a dated private folder.'
+        why: 'Two tests point at an export folder by its date. The next export gets a new name and the tests then read the old text or skip.'
+        owner: session
+        kind: environment
+        check: {type: auto, fn: text, args: {glob: 'tests/**/*.py', must_not_match: ['live_doc_export_20\d\d', 'work/[a-z_]+_20\d\d-\d\d-\d\d']}, how: 'No test file holds a folder name with a date in it; the one pointer lives in a config.'}
+        blocking: false
+        when: 'day 3'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+
+  G:
+    title: Evidence harnesses
+    intent: 'Per tool: delete, keep as oracle, or promote. The classes, the rule for promotion and the proposal per folder are in the harnesses block.'
+    items:
+      FX-G-01:
+        statement: 'Every tool file has a class in the harnesses block.'
+        why: 'Decision 9 of 3 Dec. A tool without a class gets copied into src/ or deleted by whoever meets it first.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: harness_coverage, args: {}, how: 'Each .py file under tools/ falls under a folder of the block and its class is one of the eight.'}
+        blocking: true
+        blocks: 'the first promotion of a seed'
+        effort: '5 min for Aldemir to read the folder table once'
+        depends_on: []
+        status: done
+        evidence: 'results/freeze_exit/status.json'
+      FX-G-02:
+        statement: 'Nothing under src/ imports from tools/.'
+        why: 'The rule that keeps an oracle an oracle. Production code that imports its own reference cannot be tested against it.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: src_imports_tools, args: {}, how: 'A static scan of src/ for imports of tool modules and for sys.path lines that name tools.'}
+        blocking: true
+        blocks: 'every commit to src/'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: done
+        evidence: 'results/freeze_exit/status.json'
+      FX-G-03:
+        statement: 'tools/state/README.md states the rule of 3 Dec: the harness is removed when the production fold reproduces its results on the 37 games.'
+        why: 'The README still says "remove it before production". Followed to the letter it deletes a module that the platform tests import.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: text, args: {file: tools/state/README.md, must_contain: ['reproduces'], must_not_contain: ['remove it before production']}, how: 'The README names the new rule and no longer the old one.'}
+        blocking: false
+        when: 'day 1 (two lines of text). Until then decision 12 holds: nobody deletes tools/state.'
+        effort: 'none for Aldemir (decision 12)'
+        depends_on: [FX-B-01]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-G-04:
+        statement: 'No tool reads from a session temp folder.'
+        why: 'The early generators point at a session folder that no longer exists. They cannot run, and their outputs (the ontology, the table specs, the dictionaries) cannot be rebuilt from the repo.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: dead_paths, args: {}, how: 'No .py file under tools/ names a system temp folder.'}
+        blocking: false
+        when: 'day 3: delete the retired folders or mark each file retired and remove the path'
+        effort: 'none for Aldemir'
+        depends_on: [FX-G-01]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-G-05:
+        statement: 'Every test that reads the private store skips cleanly on a machine without it.'
+        why: 'Reviewed by reading only. A cloud session or CI has no private store; a test that fails there makes the suite useless.'
+        owner: session
+        kind: environment
+        check: {type: manual, how: 'A session runs the suite once with MSU_ALPHA_PRIVATE set to an empty folder and reports skipped and failed counts; failed is 0.'}
+        blocking: false
+        when: 'with the first green run (FX-F-05)'
+        effort: 'none for Aldemir'
+        depends_on: [FX-F-05]
+        status: not_started
+        evidence: 'Inventory of 3 Dec, row E09.'
+      FX-G-06:
+        statement: 'The data dictionary pages are rebuilt from schema/tables, or marked as dated records.'
+        why: 'Their generator is one of the dead ones, and the table specs changed on 2 Dec. The pages now describe columns that were removed.'
+        owner: session
+        kind: repo_state
+        check: {type: manual, how: 'Each docs/data/dictionary_*.md either names the commit of schema/tables it was built from, or says in its first line that it is a record of its date.'}
+        blocking: false
+        when: 'day 4'
+        effort: 'none for Aldemir'
+        depends_on: [FX-G-04]
+        status: not_started
+        evidence: 'Inventory of 3 Dec, row GEN-09.'
+
+  H:
+    title: Repo hygiene
+    intent: 'The repo is public. Nothing private, nothing copyrighted, nothing stale on the first page a visitor reads.'
+    items:
+      FX-H-01:
+        statement: 'No tracked file holds the key or the id of a private recording.'
+        why: 'The keys name which broadcasts are held. Footage is private research use only.'
+        owner: session
+        kind: rights
+        check: {type: auto, fn: tracked_scan, args: {kind: private_keys}, how: 'Every tracked text file against the public key shape and, when the private store is present, the private key list. Only file names and counts are reported.'}
+        blocking: true
+        blocks: 'every push'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: done
+        evidence: 'results/freeze_exit/status.json'
+      FX-H-02:
+        statement: 'No video, model weight, data file or rule document is tracked.'
+        why: 'Footage and rule books are copyrighted; licensed rows may not be redistributed.'
+        owner: session
+        kind: rights
+        check: {type: auto, fn: tracked_forbidden, args: {patterns: ['*.mp4', '*.mov', '*.mkv', '*.ts', '*.m3u8', '*.webm', '*.vtt', '*.parquet', '*.npy', '*.npz', '*.pt', '*.pth', '*.onnx', '*.pdf', 'docs/rules/*', '.env', '*.pem']}, how: 'No tracked path matches a forbidden pattern.'}
+        blocking: true
+        blocks: 'every push'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: done
+        evidence: 'results/freeze_exit/status.json'
+      FX-H-03:
+        statement: 'No tracked file holds a string shaped like a key or a token.'
+        why: 'Two keys already appeared in chat. A key in a public repo is found by scanners within minutes.'
+        owner: session
+        kind: rights
+        check: {type: auto, fn: tracked_scan, args: {kind: secrets}, how: 'Every tracked text file against three key and token patterns.'}
+        blocking: true
+        blocks: 'every push'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: done
+        evidence: 'results/freeze_exit/status.json'
+      FX-H-04:
+        statement: 'No tracked file holds an absolute path of a local machine.'
+        why: 'They name a user account and break on every other machine. Most are links in the movement-grammar files.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: tracked_scan, args: {kind: abs_paths, skip: ['uv.lock']}, how: 'Every tracked text file against home-folder and temp-folder path patterns.'}
+        blocking: false
+        when: 'day 2'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-H-05:
+        statement: '.gitignore keeps out web video, captions, secret files and text extracted from the rule books.'
+        why: 'It covers the rule PDFs but not their text, and not .webm, .vtt or .env. Stream B now works with video inside the repo folder.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: gitignore_covers, args: {samples: [clip.webm, captions.vtt, .env, key.pem, docs/rules/rules_book.txt]}, how: 'Each sample path is matched by a pattern of .gitignore.'}
+        blocking: true
+        blocks: 'video work inside the repo folder (stream B)'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-H-06:
+        statement: 'The working tree is clean.'
+        why: 'Usage limits have stopped work four times. What is not committed is lost or half-known to the next session.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: git_clean, args: {}, how: 'git status --porcelain prints nothing.'}
+        blocking: false
+        when: 'at the end of every session'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-H-07:
+        statement: 'The README states the current phase, points at the build mission and gives a test command that works.'
+        why: 'It says "requirements and research phase" and gives a command that cannot work. It is the first page of a public repo.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: text, args: {file: README.md, must_contain: ['docs/build/MISSION.md'], must_not_contain: ['requirements and research phase', 'uv run --with pytest --with pyyaml pytest']}, how: 'The README names docs/build/MISSION.md and holds neither stale line.'}
+        blocking: false
+        when: 'day 1'
+        effort: 'none for Aldemir'
+        depends_on: [FX-F-03]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-H-08:
+        statement: 'The header of coord/BOARD.md states the current state.'
+        why: 'Every session reads it first. It says the freeze is active and the live document is at revision 66.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: text, args: {file: coord/BOARD.md, must_not_contain: ['Build freeze ACTIVE', 'live doc rev 66']}, how: 'The header holds neither stale line.'}
+        blocking: false
+        when: 'day 1'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-H-09:
+        statement: 'No task file is paused.'
+        why: 'Decision 8 cancelled task 002. Its file still says paused, and it predates the identity pack.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: text, args: {glob: 'coord/tasks/*.md', must_not_contain: ['status: paused']}, how: 'No file under coord/tasks has status paused.'}
+        blocking: false
+        when: 'day 1'
+        effort: 'none for Aldemir'
+        depends_on: [FX-B-01]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-H-10:
+        statement: 'data/README.md describes the Drive layout as it is.'
+        why: 'The documented folders and the real ones differ. An intake script written from the README writes to the wrong place.'
+        owner: session
+        kind: repo_state
+        check: {type: manual, how: 'The lead lists the top two levels of the Drive folder and compares them with the README; they agree.'}
+        blocking: false
+        when: 'day 2; before P0.8 (FX-I-07)'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: open
+        evidence: 'Inventory of 3 Dec, rows ST-16 and P16.'
+
+  I:
+    title: The first week after exit
+    intent: 'The ten steps of P0 and the market track, each as a first task with what it needs from this list. The protocol edits of the lift are done (FX-A-02).'
+    items:
+      FX-I-01:
+        statement: 'One file names every build stream with one owner and its paths.'
+        why: 'Several sessions work on one repo. Without owned paths they edit the same file.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: text, args: {file: docs/build/MISSION.md, must_contain: ['Workstreams and who owns what', 'Owner session']}, how: 'docs/build/MISSION.md holds the workstream table.'}
+        blocking: true
+        blocks: 'any second session starting work'
+        effort: 'done'
+        depends_on: [FX-A-02]
+        status: done
+        evidence: 'docs/build/MISSION.md'
+      FX-I-02:
+        statement: 'P0.1 Rules: every value of the rules config cites a rule number, and Aldemir has marked it verified.'
+        ask: 'Read the list of rule values with their citations and mark it verified (when the session hands it over).'
+        why: 'The state fold and every invariant rest on these values.'
+        owner: aldemir
+        kind: sign_off
+        check: {type: manual, how: 'The lead shows him the list of values with their citations (config/vocab/rules_edition.yaml); he marks it verified. Done-when of P0.1.'}
+        blocking: false
+        when: 'days 2 and 3'
+        effort: '20 min to read and mark'
+        depends_on: [FX-D-17, FX-D-18, FX-E-10]
+        status: not_started
+        evidence: 'Live document, phase gates, step P0.1.'
+      FX-I-03:
+        statement: 'P0.2 Registry: the game registry is built from CBBD and carries the columns of decision D15.'
+        why: 'Every table joins on it. It is ESPN output today and lacks the video, bench and basket columns.'
+        owner: session
+        kind: data
+        check: {type: auto, fn: text, args: {all: [{file: registry/games.csv, must_contain: [cbbd_game_id]}, {file: registry/README.md, must_not_contain: [espn_registry]}]}, how: 'registry/games.csv has the column cbbd_game_id and the README no longer tells the reader to run the ESPN collector. Then R-FD-01, R-FD-02 and R-FD-09 pass.'}
+        blocking: false
+        when: 'days 1 to 3; the CBBD key is in the keychain since 4 Dec'
+        effort: 'none for Aldemir'
+        depends_on: [FX-B-04, FX-E-04, FX-D-13]
+        status: open
+        evidence: 'results/freeze_exit/status.json'
+      FX-I-04:
+        statement: 'P0.3 Rosters: rosters with jersey-number history exist for MSU and every opponent with footage.'
+        why: 'Identity locks on team and jersey number. The roster file is marked incomplete.'
+        owner: session
+        kind: data
+        check: {type: manual, how: 'R-FD-03 passes: a run record on registry/rosters.csv.'}
+        blocking: false
+        when: 'days 3 and 4'
+        effort: 'none for Aldemir'
+        depends_on: [FX-I-03]
+        status: not_started
+        evidence: 'Live document, phase gates, step P0.3.'
+      FX-I-05:
+        statement: 'P0.5 External data: play-by-play, shot locations, ratings, lines and referee lists are pulled with raw copies and passing data contracts.'
+        why: 'The play-by-play track and the market comparison start from these tables.'
+        owner: session
+        kind: data
+        check: {type: manual, how: 'The R-DQ Shall rows pass on every pulled table: one run record per table.'}
+        blocking: false
+        when: 'days 4 and 5, inside the monthly call budget of the decision page'
+        effort: 'none for Aldemir'
+        depends_on: [FX-E-02, FX-I-03]
+        status: not_started
+        evidence: 'Live document, phase gates, step P0.5.'
+      FX-I-06:
+        statement: 'P0.7 Rights: the register is complete and the rights rules are written.'
+        why: 'R-RG-01 to R-RG-08. Access audits and the retention list do not exist yet.'
+        owner: session
+        kind: rights
+        check: {type: manual, how: 'R-RG-01 to R-RG-08 pass: the register rows (FX-E-01, FX-E-02), the footage and agreement lines (FX-B-06, FX-B-08), an access audit and a retention list.'}
+        blocking: false
+        when: 'day 2'
+        effort: 'none for Aldemir beyond the sitting'
+        depends_on: [FX-E-01, FX-E-02, FX-B-03, FX-B-05, FX-B-06, FX-B-08]
+        status: not_started
+        evidence: 'Live document, phase gates, step P0.7.'
+      FX-I-07:
+        statement: 'P0.8 Storage and run records: the Drive layout, the first-build schemas and the run-record format pass a dry run.'
+        why: 'Every later output is stored by these rules. Stream B already produces numbers.'
+        owner: session
+        kind: repo_state
+        check: {type: manual, how: 'R-EN-01, R-EN-07 and R-RR-01 pass on a dry run that writes one run record.'}
+        blocking: false
+        when: 'days 3 to 5'
+        effort: 'none for Aldemir'
+        depends_on: [FX-D-13, FX-D-15, FX-H-10, FX-B-05]
+        status: not_started
+        evidence: 'Live document, phase gates, step P0.8.'
+      FX-I-08:
+        statement: 'P0.9 Gold-v1 protocol: Aldemir has reviewed the labelling guide, the label tool is in the register and the game list is fixed.'
+        ask: 'Read the labelling guide (docs/data/gold_v1_guide.md), say reviewed, and confirm the game list.'
+        why: 'P1 starts only when gold-v1 is labelled. The guide is a draft he has not read.'
+        owner: aldemir
+        kind: sign_off
+        check: {type: manual, how: 'He reads docs/data/gold_v1_guide.md and says reviewed; the guide then has a version without "draft"; LICENSES.md has the tool; the game list excludes the held-out games.'}
+        blocking: false
+        when: 'week 2'
+        effort: '1 h to read the guide'
+        depends_on: [FX-B-10, FX-B-14, FX-C-13, FX-D-26]
+        status: not_started
+        evidence: 'Live document, phase gates, step P0.9.'
+      FX-I-09:
+        statement: 'P0.10 Vocabulary: every term used in templates is defined in metres, degrees and seconds.'
+        why: 'The named-spot dictionary defines the terms; the vocabulary map and the metric registry must use its names.'
+        owner: session
+        kind: repo_state
+        check: {type: manual, how: 'R-MD-10 passes: every term of config/vocabulary_map.yaml resolves to an entry of config/named_spots.yaml or a measured definition.'}
+        blocking: false
+        when: 'day 5'
+        effort: 'none for Aldemir'
+        depends_on: [FX-C-07]
+        status: not_started
+        evidence: 'Live document, phase gates, step P0.10.'
+      FX-I-10:
+        statement: 'P0.4 Player and coach cards v1: every card field is filled or marked "not public", with source and date.'
+        why: 'The cards feed the pre-game record and the views.'
+        owner: session
+        kind: data
+        check: {type: manual, how: 'The R-PC and R-CC Shall rows pass.'}
+        blocking: false
+        when: 'week 2, after the rosters'
+        effort: 'none for Aldemir'
+        depends_on: [FX-I-04]
+        status: not_started
+        evidence: 'Live document, phase gates, step P0.4.'
+      FX-I-11:
+        statement: 'P0.6 Pre-game card: the frozen pre-game record exists for three upcoming games.'
+        why: 'It is what every prediction is later scored against.'
+        owner: session
+        kind: data
+        check: {type: manual, how: 'R-CX-18 passes on three upcoming games.'}
+        blocking: false
+        when: 'week 2'
+        effort: 'none for Aldemir'
+        depends_on: [FX-I-03, FX-I-12]
+        status: not_started
+        evidence: 'Live document, phase gates, step P0.6.'
+      FX-I-12:
+        statement: 'P0m Markets: the collector has stored rows from at least one source that needs no key.'
+        why: 'Allowed since 18 Oct. On 3 Dec nothing had been collected, a month into the season. Every game day without a snapshot is lost.'
+        owner: session
+        kind: data
+        check: {type: auto, fn: run_rows, args: {glob: 'results/markets_*/run_*.json', key: rows_by_source, sources: [kalshi, polymarket]}, how: 'A run summary under results/markets_<date>/ counts at least one stored row for Kalshi or Polymarket. The summaries hold counts only; the rows are in the private store.'}
+        blocking: false
+        when: 'day 1 (the most time-sensitive item of this list)'
+        effort: 'none for Aldemir'
+        depends_on: []
+        status: done
+        evidence: 'results/freeze_exit/status.json'
+
+  J:
+    title: Risks accepted at exit
+    intent: 'What the build starts with, knowingly. Each risk says why it is acceptable and what reopens it. Done means somebody with the right to accept it did, in writing.'
+    items:
+      FX-J-01:
+        statement: 'It is accepted that the identity pack was proven on simulated cues over NBA SportVU motion, not on MSU video.'
+        why: 'A wrong name on a track corrupts every player stat. The claim "zero wrong locked labels" is so far a simulation result.'
+        owner: aldemir
+        kind: sign_off
+        check: {type: manual, how: 'The acceptance table of the decision page states it in those words.'}
+        blocking: false
+        when: 'accepted on 3 Dec'
+        effort: 'done'
+        depends_on: []
+        status: done
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md, acceptance table, row 3.'
+        acceptable_because: 'The pack locks a name only on team and number read twice; milestone M2 tests exactly this on a hand-checked MSU sample before any stat uses a name.'
+        reopens_when: 'One wrong locked label on the hand-checked sample of M2.'
+      FX-J-02:
+        statement: 'The data platform has no failed acceptance row beyond the four accepted on 3 Dec.'
+        why: 'A fifth failed row would be a new defect hiding behind an old acceptance.'
+        owner: session
+        kind: repo_state
+        check: {type: auto, fn: acceptance_failed, args: {file: config/data_platform.yaml, allowed: [ACC-DP-TN-4, ACC-DP-LN-9, ACC-DP-LN-10, ACC-DP-PV-9]}, how: 'The failed acceptance rows of the pack, read at run time, are among the four named.'}
+        blocking: false
+        when: 'checked on every run'
+        effort: 'none'
+        depends_on: [FX-B-01]
+        status: done
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md row 17.'
+        acceptable_because: 'Each of the four is stated in the pack with its cause and an owner question; none is hidden.'
+        reopens_when: 'A fifth row fails, or the production fold fails one of the four in a new way.'
+      FX-J-03:
+        statement: 'It is accepted that the keys shown in chat stay unrotated for now.'
+        why: 'Anyone who saw the chat can use the key.'
+        owner: aldemir
+        kind: rights
+        check: {type: manual, how: 'Row 11 of the decision page says "later" in his words; the section "Still only yours" repeats the ask on 4 Dec.'}
+        blocking: false
+        when: 'accepted on 3 Dec'
+        effort: 'done'
+        depends_on: [FX-E-03]
+        status: done
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md row 11.'
+        acceptable_because: 'The key in use sits in the keychain and in no file; its exposure is the chat of 4 Dec. It is a read-only data key: misuse can use up the monthly call allowance and change nothing.'
+        reopens_when: 'Use he does not recognise on the provider''s usage page, or the key copied to a second machine before FX-E-03 is done.'
+      FX-J-04:
+        statement: 'It is accepted that about 180 pack questions and 66 requirement edits were answered with one "yes to all recommended", unread one by one.'
+        why: 'Some recommended answers change a number or a screen he will see.'
+        owner: aldemir
+        kind: decision
+        check: {type: manual, how: 'The decision page quotes his words.'}
+        blocking: false
+        when: 'accepted on 3 Dec'
+        effort: 'done'
+        depends_on: []
+        status: done
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md, "Yes to recommended per pack".'
+        acceptable_because: 'Each answer stays visible in its pack with the date, and "change N" overrules any of them.'
+        reopens_when: 'An accepted answer changes a number or a screen he sees: it is shown to him at the next check-in.'
+      FX-J-05:
+        statement: 'It is accepted that nothing has been validated at 1080p and 59.94 frames a second.'
+        why: 'Thresholds in frames and pixels were tuned at 720p and 29.97. They may not carry over.'
+        owner: aldemir
+        kind: measurement
+        check: {type: manual, how: 'The decision page says the first identity gold set is built on the 720p pool and says so.'}
+        blocking: false
+        when: 'accepted on 3 Dec'
+        effort: 'done'
+        depends_on: [FX-E-09]
+        status: done
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md, "Four that still need something from you", item 3.'
+        acceptable_because: 'The packs state limits in seconds and metres since the audit; the first results are labelled with the recording quality.'
+        reopens_when: 'The first 1080p, 59.94 recording is processed.'
+      FX-J-06:
+        statement: 'It is accepted that everything that depends on MSU staff is excluded for now.'
+        why: 'Staff words and ShotTracker ids are the best truth for sets and identity.'
+        owner: aldemir
+        kind: decision
+        check: {type: manual, how: 'The board row of 11 Nov records it.'}
+        blocking: false
+        when: 'accepted on 11 Nov'
+        effort: 'done'
+        depends_on: [FX-E-11]
+        status: done
+        evidence: 'coord/BOARD.md, row of 2026-11-11T17:00Z.'
+        acceptable_because: 'No P0 step needs staff (FX-C-15); parameters stand in until they answer.'
+        reopens_when: 'Staff answer, or the product gate P8 is reached.'
+      FX-J-07:
+        statement: 'It is accepted that the build runs on one Mac with little free disk and under usage limits that have stopped work four times.'
+        why: 'A stop in the middle of a job loses whatever was not committed.'
+        owner: aldemir
+        kind: environment
+        check: {type: manual, how: 'The operating rules of the mission state it and the rule that answers it.'}
+        blocking: false
+        when: 'accepted on 3 Dec'
+        effort: 'done'
+        depends_on: []
+        status: done
+        evidence: 'docs/build/MISSION.md, operating rules.'
+        acceptable_because: 'Every job must be resumable from the repo and the private work folder; heavy runs go to a cloud GPU.'
+        reopens_when: 'A job that cannot be resumed after a stop.'
+      FX-J-08:
+        statement: 'It is accepted, by name, that the raw video exists in one copy.'
+        asked_in: FX-E-07
+        why: 'A lost Drive folder loses recordings that cannot be downloaded again.'
+        owner: aldemir
+        kind: data
+        check: {type: manual, how: 'He says "one copy is accepted", or FX-E-07 is done with a second copy.'}
+        blocking: false
+        when: 'first week'
+        effort: 'none beyond FX-E-07'
+        depends_on: [FX-E-07]
+        status: open
+        evidence: 'Inventory of 3 Dec, row P02. Nobody has accepted it yet.'
+        acceptable_because: 'Not yet argued. If accepted: Drive keeps deleted files for 30 days, and most games can be recorded again from the archive while the season pass lasts.'
+        reopens_when: 'A sync error, a quota notice, or the end of the season pass.'
+      FX-J-09:
+        statement: 'It is accepted that the labelling plan enters the build unreviewed.'
+        why: 'It decides where his labelling hours go.'
+        owner: aldemir
+        kind: sign_off
+        check: {type: manual, how: 'The acceptance table of the decision page says "Not reviewed yet" for baseline 7.'}
+        blocking: false
+        when: 'accepted on 3 Dec'
+        effort: 'done'
+        depends_on: [FX-C-13]
+        status: done
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md, acceptance table, row 7.'
+        acceptable_because: 'No label is made from it before P0.9, and P0.9 needs his review of the guide (FX-I-08).'
+        reopens_when: 'P0.9 starts, or a label is made by the plan before the review loop (FX-C-13).'
+      FX-J-10:
+        statement: 'It is accepted, by name, that market prices of this season''s games played so far were not collected.'
+        why: 'Closing lines of past games can only be bought, and not all of them.'
+        owner: aldemir
+        kind: data
+        check: {type: manual, how: 'The market-sources table of the decision page says the paid history is off, in his words.'}
+        blocking: false
+        when: 'accepted on 4 Dec'
+        effort: 'done'
+        depends_on: [FX-B-13]
+        status: done
+        evidence: 'docs/decisions/2026-12-03_freeze_lift.md, table "Market sources": paid odds history off, "no budget".'
+        acceptable_because: 'He set the budget. The value milestone M5 compares with markets from the day collection starts, and says so.'
+        reopens_when: 'M5 planning, or a paid history becomes affordable.'
+
+exit_sequence:
+  note: 'The ordered steps of the exit. Steps 1 to 3 happened on 3 Dec. A step is done when all its items are done; the page generator derives that, nothing is typed here.'
+  steps:
+    - {step: 1, who: aldemir, what: 'Says the freeze is lifted. The lead records it at the top of coord/PROTOCOL.md and writes the chat-only exceptions into its history.', items: [FX-A-01, FX-A-02, FX-A-03]}
+    - {step: 2, who: session, what: 'The 18 blocking decisions and the acceptance of each baseline are written on one page.', items: [FX-B-01]}
+    - {step: 3, who: session, what: 'The build mission names the streams, their owners and their paths.', items: [FX-I-01]}
+    - {step: 4, who: session, what: 'Guards first: .gitignore gaps closed, a hook or CI in place, the three hygiene scans green, the held-out register recorded, and one split by game named on every build page.', items: [FX-H-05, FX-F-06, FX-H-01, FX-H-02, FX-H-03, FX-D-26, FX-D-27]}
+    - {step: 5, who: aldemir, what: 'One sitting: the two answers that block (SportVU, ESPN), then the short answers of section B, then Export of his labels. The page adds up the minutes.', items: [FX-B-03, FX-B-16, FX-B-05, FX-B-06, FX-B-07, FX-B-08, FX-E-14, FX-B-10, FX-B-12, FX-B-14, FX-E-06]}
+    - {step: 6, who: requirements_session, what: 'One requirements batch: the 66 approved edits, the markers removed, section 39 cleaned. Then the scrubbed export to docs/requirements.md.', items: [FX-A-05, FX-A-04, FX-A-09, FX-A-06]}
+    - {step: 7, who: session, what: 'Environment: dependencies declared, lock file, module names made unique, one green run of the whole suite, the README recipe tried on a clean checkout.', items: [FX-F-01, FX-F-02, FX-F-04, FX-F-05, FX-F-03]}
+    - {step: 8, who: session, what: 'Decisions into files: harness README, task 002, README and board header, the drifted config values, the global metadata, the appearance-card columns.', items: [FX-G-03, FX-H-09, FX-H-07, FX-H-08, FX-D-15, FX-D-16, FX-D-17, FX-D-18, FX-D-20, FX-D-24]}
+    - {step: 9, who: session, what: 'Schema: the registry decision of D13 carried out, the first-build list, the named-spot change set rewritten, overlaps and team-relative columns removed, the record-time question decided, one owner pass on the state machine.', items: [FX-B-04, FX-D-13, FX-D-05, FX-D-01, FX-D-02, FX-D-03, FX-D-04, FX-D-12]}
+    - {step: 10, who: session, what: 'Change sets applied in the order of the change_sets block, one commit each, with tests, as the build reaches them.', items: [FX-D-06, FX-D-07, FX-D-08, FX-D-09, FX-D-10, FX-D-11]}
+    - {step: 11, who: session, what: 'Rights: register rows for libraries, sources and models; the ESPN collector removed.', items: [FX-E-01, FX-E-02, FX-E-04, FX-E-05]}
+    - {step: 12, who: session, what: 'Harnesses: every tool classed, retired generators removed or marked. tools/state is deleted only when the production fold reproduces it.', items: [FX-G-01, FX-G-02, FX-G-04]}
+    - {step: 13, who: session, what: 'Packs in sync: every lint green, every page equal to its generator and at its pack version, the identity and views rounds closed with an acceptance line.', items: [FX-C-01, FX-C-02, FX-C-03, FX-C-15, FX-C-05]}
+    - {step: 14, who: aldemir, what: 'When he chooses (he said "later"): a CBBD key that never appeared in a chat goes into the keychain by his own hand, and the Parse key is dropped.', items: [FX-E-03]}
+
+first_week:
+  note: 'Day 0 is 3 Dec 2026. Days are working sessions, not calendar days. Items by the day they should close.'
+  day_1: [FX-I-12, FX-H-05, FX-F-06, FX-D-26, FX-D-27, FX-E-06, FX-B-03, FX-B-04, FX-B-16, FX-B-05, FX-B-06, FX-B-07, FX-B-08, FX-B-09, FX-E-14, FX-B-10, FX-B-12, FX-B-14, FX-H-07, FX-H-08, FX-H-09, FX-G-03]
+  day_2: [FX-A-05, FX-A-04, FX-A-09, FX-A-06, FX-F-01, FX-F-02, FX-E-13, FX-F-07, FX-F-04, FX-I-06, FX-E-08, FX-H-04, FX-H-10, FX-D-15, FX-D-16, FX-D-17, FX-D-18, FX-D-20]
+  day_3: [FX-F-05, FX-F-03, FX-G-05, FX-I-02, FX-I-03, FX-D-13, FX-D-05, FX-D-01, FX-D-02, FX-D-03, FX-D-04, FX-D-12, FX-D-19, FX-D-22, FX-D-23, FX-C-04, FX-C-10, FX-F-09, FX-F-11, FX-G-04]
+  day_4: [FX-I-04, FX-I-05, FX-C-07, FX-G-06, FX-F-10, FX-D-06, FX-D-24, FX-E-01, FX-E-02, FX-E-04, FX-E-05]
+  day_5: [FX-I-07, FX-I-09, FX-A-10, FX-B-02, FX-C-06, FX-D-07]
+  after_week_1: [FX-I-08, FX-I-10, FX-I-11, FX-C-13, FX-C-14, FX-C-08, FX-C-09, FX-C-05, FX-C-11, FX-C-12, FX-D-08, FX-D-09, FX-D-10, FX-D-11, FX-D-14, FX-D-21, FX-D-25, FX-E-09, FX-E-11, FX-B-11, FX-B-15, FX-A-07]
+  any_day_aldemir: [FX-E-03, FX-E-07, FX-E-10, FX-E-12, FX-J-08]
+  every_run: [FX-A-08, FX-C-01, FX-C-02, FX-C-03, FX-C-15, FX-F-08, FX-H-06, FX-J-02]
+
+cut:
+  # What the three inventories of 3 Dec held (598 rows) and this list leaves out, with the reason.
+  - {what: 'About 180 open questions of the packs, one row each', why: 'Answered by "yes to all recommended" on 3 Dec. One item reads their state from the packs (FX-B-02).'}
+  - {what: 'The 81 per-file rows of tool classes', why: 'Folded into the harnesses block: a class per folder, exceptions per file.'}
+  - {what: 'Decisions K01 to K29 and D01 to D45 that are applied and not drifted (about 55 rows)', why: 'Nothing to do. Only drifted values have an item, one each.'}
+  - {what: 'Goal 9, the movement fingerprint', why: 'No longer parked: it is stream D of the mission and has its own milestone (M6). Not part of the exit.'}
+  - {what: 'A standing push rule', why: 'Settled by coord/PROTOCOL.md after the lift: stage own paths, push at once.'}
+  - {what: 'The one-time page fetch, a monthly cap for the outside consultant, the "trapezoid of excellence"', why: 'Each has a standing answer (no, later) and nothing in P0 reads it.'}
+  - {what: 'Terms of Kalshi and Polymarket', why: 'Decided on 4 Dec: on, public market data only, by written permission. What is left is one item (FX-E-14).'}
+  - {what: 'A public file registry/holdout_games.csv', why: 'The first version of this list asked for it. The mission and the gold plan (question OQ-GL-17) keep the held-out list private; the repo holds its hash and counts (FX-D-26).'}
+  - {what: 'One load-coverage threshold (K13), pulled-player window (K21), the 206 cm rule (D28)', why: 'Metric-registry values that no P0 step reads. They belong to the registry owner''s next pass.'}
+  - {what: 'Old spot labels in src/msu_alpha/geometry.py, stale "proposal" texts in the vocabulary files, the inbox numbering collision, ignored local clutter', why: 'Cosmetic. Fixed when the file is next touched.'}
+  - {what: 'Intake records for the 34 other recordings; notebook pins; copyleft and patent review', why: 'Entry conditions of P1 or later, not of the exit.'}
+  - {what: 'acceptance_tests.yaml covering the 518 ids of 18 Oct only', why: 'A record of its date. The live rows carry their own acceptance text.'}
+
+journal:
+  - date: '2026-12-03'
+    version: 0.1.0
+    by: lead session (checklist agent)
+    entry: >-
+      First version. Written from three inventories of 3 Dec (decisions 289 rows, repo 146, environment 163), the
+      phase-gates section of the live requirements, the protocol, the board, the decision page and the mission.
+      The freeze was lifted the same day, before this list existed, so the list is framed as what the exit still
+      owes; "blocking" names the build step an item blocks. 130 items in ten sections. Auto statuses are written by
+      check.py. Corrections to the brief, found by reading the repo: the lag window and foul trouble already follow
+      K02 and K10 in config/invariants.yaml; uv.lock and docs/research are tracked; there is a sixth change set
+      (identity); the live copy is revision 759 with about 850 ids. The file name check.py is also used by the
+      named-spot tools, so this tool is never put on the import path (it loads its helper by file path). The repo
+      moved while this was written: the live document reached revision 902 and its public copy was committed, the
+      market sources were decided on 4 Dec, and pyproject.toml gained an extra. The items follow that state; the
+      checker reads it again on every run.
+  - date: '2026-12-04'
+    version: 0.1.0
+    by: lead session (doc agent)
+    entry: >-
+      The page generator and a skeptic review, before the first publication. Not blocking any more: the key
+      rotation (FX-E-03; CBBD was turned on with a key in the keychain on 4 Dec), the intake log (FX-B-05; nothing
+      new of that kind enters the repo meanwhile), the Polymarket message (FX-E-14; the source collects on his
+      recorded statement) and the harness README (FX-G-03; two lines of text). Not his decision any more: the
+      registry source (FX-B-04; D13 decided it on 19 Oct) and DuckDB (FX-B-09; chosen in the data platform and
+      declared). Corrected: FX-D-26 asked for a public list of held-out games; the mission and the gold plan keep
+      that list private, and stream E drew and hashed it on 4 Dec, so the item now checks the hash. New: FX-D-27,
+      because two pages draw two different splits by game. Now checked by the machine: FX-B-04, FX-B-09, FX-D-26,
+      FX-E-14, FX-I-12 (three new checks: private_files, private_hash, run_rows). FX-E-07 and FX-J-08 asked the
+      same question twice; it is asked once. Items that cost Aldemir time carry the line the page shows him (ask).
+      His blocking list went from seven items to two.
