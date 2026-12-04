@@ -278,7 +278,7 @@ BAD = [
     ("unknown audience", LIVE, lambda r: r.update(audience=["owner", "fans"]), "audience"),
     ("audience the privacy class forbids", LIVE, lambda r: r.update(audience=["owner", "public_demo"]), "audience public_demo may not see a view of privacy class msu_staff"),
     ("unknown privacy class", LIVE, lambda r: r.update(privacy="everyone"), "privacy 'everyone' is not one of"),
-    ("player grain in a public view", REVIEW, lambda r: r.update(grain="player-game", privacy="public_demo", audience=["public_demo"]), "an individual player output cannot have privacy class public_demo"),
+    ("player grain in a public view", REVIEW, lambda r: r.update(grain="player_game", privacy="public_demo", audience=["public_demo"]), "an individual player output cannot have privacy class public_demo"),
     ("video in a shareable view", REVIEW, lambda r: r.update(privacy="shareable_aggregate", audience=["owner"]), "cannot show video"),
     ("export the class forbids", LIVE, lambda r: r["interactions"].append({"action": "export", "at": "view", "target": "rows", "produces": "sql"}), "does not allow the export sql"),
     ("export of an unknown kind", STUDIO, lambda r: r["interactions"].append({"action": "export", "at": "view", "target": "a clip", "produces": "video_upload"}), "export produces 'video_upload'"),

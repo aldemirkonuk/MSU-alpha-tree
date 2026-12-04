@@ -1,6 +1,6 @@
 pack: views
-version: 0.1.0
-date: '2026-11-20'
+version: 0.1.1
+date: '2026-12-03'
 owner: Mac session for Aldemir
 status: proposal under the build freeze (baseline 5 of 8). No product screen is built. Every limit is an engineering proposal; each one says whether it is measured, published, decided or assumed.
 scope: >-
@@ -47,7 +47,7 @@ conventions:
     matchup_layer: the prediction layer "player A against player B"
   units: metres (m), seconds (s), degrees (deg), probability 0-1 shown as percent, points. Metric labels only on every screen (R-VZ-07).
   counts: Counts of fields, tables, metrics and categories are read from the packs at lint time. None is hard-coded here.
-  staff_status: 'Decision of 11 Nov 2026 and R-PR-19: views for MSU staff are listed with audience msu_staff and are excluded until staff respond. Their tests run with the owner as viewer.'
+  staff_status: 'Decision of 11 Nov 2026 and R-PR-19: views for MSU staff are listed with audience msu_staff and are excluded until staff respond. Their tests run with the owner as viewer, except the privacy audit ACC-VW-P1: it also renders each of them as a staff reader, so that an owner-only element cannot hide behind the owner seat.'
   no_faces: 'Decision of 11 Nov 2026: no headshots anywhere. No view shows or needs a face image. A player is shown by name, number, team mark and appearance card.'
   evidence_tags:
     rule: 'Every evidence string starts with one of these tags and a colon. The lint rejects any other start.'
@@ -64,26 +64,38 @@ conventions:
   param_links:
     mirrors: 'A param that repeats a value of another config names it as mirrors: <file>:<dotted key>. The lint checks that both are equal.'
     measured_key: 'A param taken from a results file names it (measured_file, measured_key, measured_round; measured_one_minus when the param is 1 minus the stored share). The lint checks the value.'
-  grains: [frame, second, event, possession, chance, player-game, lineup stint, game, team-season, player-season, season, item, run, model version, market-game, opponent, team-half, coach]
-  grains_note: 'The first eight plus team-season are the query-layer grains of R-EN-18. The rest are needed by cards (player-season, opponent), simulations (season), review screens (item), platform reports (run), model cards (model version), market views (market-game), the half-time packet (team-half) and the coach card (coach). Three Studio views keep the grain item and define their item (a parameter, a label type, a hypothesis) in the record.'
+  grains: [frame, second, event, possession, chance, lineup_stint, player_game, team_game, game, player_season, team_season, season, item, run, model version, market-game, opponent, team-half, coach]
+  query_grains: [frame, second, event, possession, chance, lineup_stint, player_game, team_game, game, player_season, team_season]
+  grains_note: 'query_grains are the eleven query-layer grains of the data platform (config/data_platform.yaml conventions.grains, R-EN-18), with its spelling; the lint checks the list against that file. A view with one of these grains reads the query-layer view of that grain. The other grains have no query-layer view: season (simulations), item (review screens), run (platform reports), model version (model cards), market-game (market views), opponent (the scouting packet), team-half (the half-time packet) and coach (the coach card). Three Studio views keep the grain item and define their item (a parameter, a label type, a hypothesis) in the record.'
   phases: [P0, P0m, P0p, P1, P2, P3, P4, P5, P6, P7, P8, exists]
   phase_names: {P0: Foundation, P0m: Market collection (parallel), P0p: Play-by-play track (parallel), P1: Vision, P2: Events and possessions, P3: Actions and sets, P4: Defense, P5: Value, P6: Prediction, P7: Markets, P8: Product, exists: a private tool already in use}
-  phases_note: 'phase = the first project phase whose hand-over gives every input of a useful minimum version of the view. "exists" = a private tool or page already in use.'
+  phases_note: 'phase = the first project phase whose hand-over gives every input of a useful minimum version of the view. "exists" = a private tool or page already in use. An element may state a later phase of its own. An element that mixes early and late inputs keeps the early phase and names the late ones under later, with the phase by which the last input of that tier or table has arrived. The page lists every such element at that phase (section 10).'
+  phase_rank: {P0: 0, exists: 0, P0m: 1, P0p: 1, P1: 2, P2: 3, P3: 4, P4: 5, P5: 6, P6: 7, P7: 8, P8: 9}
+  phase_rank_note: 'P0m and P0p run beside P0 and beside each other: neither gives the inputs of the other. From P1 on a phase gives everything before it.'
+  tier_phases: {box: P0, external_only: P0, pbp: P0p, market: P0m, tracking_broadcast: P1, tracking_pro_only: P8, experimental: P8}
+  tier_phases_note: 'tracking_pro_only and experimental are research-only tiers of the registry: no phase delivers them, so an element that reads one cannot be earlier than P8. No view reads one today.'
+  table_phases: {tracks: P1, player_positions: P1, ball_states: P1, identity_frames: P1}
+  phase_lint: 'The phase of an element (its own, else that of its view) is not earlier than the phase of the data tier of every metric it reads (data_tier of config/metrics.yaml through tier_phases) and of every tracking table it reads (table_phases). An element that also works without the late inputs names them: later: {tier or table: phase}. Until that phase their part shows a dash and the phase that brings it. tier_phases gives the earliest phase of a tier; a tracking metric that needs events, sets or value arrives later still, and the element says so.'
+  ticking_refresh_classes: [per_frame, per_second, per_tenth]
   element_kinds: [tile, chart, court, timeline, table, video, overlay, control]
   baselines: [named_spots, movement_grammar, identity_pack, live_state, state_machine, metrics]
 
 view_record:
   required: [id, name, surface, audience, privacy, question, grain, as_of, refresh, elements, interactions, degraded, empty_state, requirements, depends_on, phase, acceptance, wireframe]
   optional: [notes, decisions, covers_all_live_state, not_shown, definitions, min_width_px, params, wireframe_states]
-  element_keys: [key, kind, shows, inputs, number_rule, grade_rule, component, embeds, as_of, identity_rule, by_grade, by_level, definitions, requirements, numbers, layers, phase, notes]
-  interaction_keys: [action, at, target, to, produces, notes]
-  as_of: '{view: as_of_known | as_of_event | mixed, pass: [blind | anchored | pbp_only | live]}. A live_panel view is as_of_known. A mixed view writes as_of on every element.'
-  refresh: '{class: a key of refresh_classes, budget_s: number (optional override), evidence: tag and text}. Without budget_s the budget of the class applies.'
-  element: '{key, kind, shows, inputs: {live_state, tables, metrics, spots, events}, number_rule, grade_rule} and optionally component, embeds, as_of, identity_rule, by_grade, by_level, definitions, requirements, numbers, notes.'
-  number_rule: 'One block or a list of blocks {class: a key of display_contract.numbers.classes, plus the parts that class asks for}. Needed on every element that shows a number: any element with metrics, and every tile, chart and table unless it states numbers: none.'
-  grade_rule: 'Needed on every element that shows data, except a control. The word contract (the mapping of display_contract.grades applies as written), or {grade: what this element does instead}. An override may only show less; it never shows a value as better than its grade.'
+  element_keys: [key, kind, shows, inputs, number_rule, grade_rule, component, embeds, as_of, identity_rule, by_grade, by_level, definitions, requirements, numbers, layers, phase, later, audience, pit_rule, blind_rule, notes]
+  interaction_keys: [action, at, target, to, produces, excludes, notes]
+  as_of: '{view: as_of_known | as_of_event | mixed, pass: [blind | anchored | pbp_only]}. The pass values are those the live state writes; live is a mode of a run, not a pass. A live_panel view is as_of_known. A mixed view writes as_of on every element. An element may not read another as-of than its view unless the view is mixed.'
+  refresh: '{class: a key of refresh_classes, also: [further classes] (optional), budget_s: number (optional override of the budget of class), evidence: tag and text}. Without budget_s the budget of the class applies. A view that redraws on more than one trigger names the others under also; each keeps the budget of its class. A live_panel view names a ticking class (conventions.ticking_refresh_classes).'
+  element: '{key, kind, shows, inputs: {live_state, tables, metrics, spots, events}, number_rule, grade_rule} and optionally component, embeds, as_of, identity_rule, by_grade, by_level, definitions, requirements, numbers, phase, later, audience, pit_rule, blind_rule, notes.'
+  number_rule: 'One block or a list of blocks {class: a key of display_contract.numbers.classes, plus the parts that class asks for}. Needed on every element that shows a number: any element with metrics (numbers: none cannot hide a metric), and every tile, chart and table unless it states numbers: none. A part says where it stands beside the number; a part that says none, not printed or in the inspector is refused (display_contract.numbers.part_negations).'
+  grade_rule: 'Needed on every element that shows data, except a control. The word contract (the mapping of display_contract.grades applies as written), or {grade: what this element does instead}. An override may only show less; it never shows a value as better than its grade. The lint reads the words: display_contract.grades.text_lint.'
+  later: 'Optional. {registry tier or phased table: phase}: inputs of the element that arrive after its phase (conventions.phase_lint). The phase is the one by which the last input of that tier or table has arrived; the notes of the element say which part comes when.'
+  audience: 'Optional. A part of the audience of the view: the element is shown to these readers only and is left off every export of the view (display_contract.privacy). An element that reads an owner-only column must state it.'
+  pit_rule: 'Needed on an element that reads a point-in-time flag (display_contract.as_of.pit_flag_pattern): refuse or mark. An as_of_known element uses refuse.'
+  blind_rule: 'Needed on every element of the views of display_contract.blind.views that can show a guess, a confidence, a posterior, a probable name or an earlier answer: one sentence that says what it shows on a blind item.'
   degraded: 'All six keys D1_bug_away, D2_off_main, D3_replay, D4_break, D5_no_video and feed_stale. A value is a sentence, or the word default (the default of the surface applies).'
-  interactions: 'A list of {action: a key of interaction_grammar.actions, at: an element key or the word view, target: plain words, to: a view key (optional), produces: an export kind (export only)}.'
+  interactions: 'A list of {action: a key of interaction_grammar.actions, at: an element key or the word view, target: plain words, to: a view key (optional), produces: an export kind (export only), excludes: [element keys left off the export]}. An export of a view names under excludes every element whose audience is narrower than that of the view.'
   depends_on: '{baselines: [names of conventions.baselines], tables: [table names]}. The lint checks that every baseline and table an element reads is declared.'
   wireframe: 'docs/data/views/<file>.svg, or null. A wireframe is drawn by tools/specgen/views/gen_wireframes.py from the record and this file; it is never drawn by hand. It labels every element it draws with the element key.'
   wireframe_states: 'Optional. {degradation level: docs/data/views/<file>.svg} for the same view drawn at another level (the live panel at D1 and D3). wireframe is the view at D0.'
@@ -213,6 +225,20 @@ display_contract:
         visible_in: review_queue_only
         in_words: 'The value is hidden from every view. Its place shows the dash of "unknown" with the reason "under review". Only the review queue and the review item screen show the contradicted value, hatched.'
     badge_texts: {prov: prov, est: est, age: '<n> s ago', reason: '- <reason>', under review: '- under review'}
+    text_lint:
+      rule: 'What the lint reads in the words of a record. A by_grade text carries one of the marks of its grade (say_any), unless it starts with one of absent_prefixes (the grade does not occur in the element). A by_grade text and a grade_rule override never name an appearance the grade may not have (never). A by_level text of a replay or a break never says solid. The patterns are regular expressions, matched in lower case after the phrases of negated_ok are taken out.'
+      limit: 'A word check. It refuses the upgrades that can be said in these words. It does not understand a sentence; the render test ACC-VW-G1 is the proof on a built screen.'
+      absent_prefixes: [not used, no row, not counted, not ranked, not drawn, only without]
+      negated_ok: [never shown solid, before it is solid, solid again]
+      by_grade:
+        inferred: {say_any: [prov, wider band, stricter, '\bring\b'], never: ['no (prov )?badge', 'no prov\\b', 'no mark']}
+        carried: {say_any: ['\bage\b', '\bago\b', greyed, held, unverified, stale, dashed, unconfirmed], never: ['\bsolid\b', 'no age', 'no badge']}
+        imputed: {say_any: ['\best', hollow, outline, region], never: ['\bsolid\b', '\bfilled\b']}
+        unknown: {say_any: [dash, '\bgap\b', no marker, no number, '"\?"'], never: ['\bsolid\b', '\b\d+:\d\d\b', '\bzero\b']}
+        quarantined: {say_any: [dash, unknown, hidden, hatched, '\bgap\b', under review, no marker], never: ['\bsolid\b', 'never a dash', 'never unknown']}
+      by_level:
+        D3_replay: {never: ['\bsolid\b']}
+        D4_break: {never: ['\bsolid\b']}
     review_views: [review_queue, review_item]   # the only views that may show a quarantined value
     params:
       offscreen_marker_max_s: {value: 10.0, unit: s, why: 'an off-screen marker is drawn this long, hollow with its region, then removed', evidence: 'config: config/live_state/core.yaml profile observation, offscreen_imputed_max_s (decision K15, requirement R-DT-07)', mirrors: 'config/live_state/core.yaml:profiles.observation.params.offscreen_imputed_max_s.value'}
@@ -225,12 +251,19 @@ display_contract:
     rules:
       locked_or_hold: 'A player is shown by a locked label, or as HOLD with the candidate list. Never a provisional or unconfirmed label. This is the only rule a live_panel view and any as_of_known element may use (OD-10).'
       probable_flagged_offline: 'Offline views may also show the probable tier on the video and court layers, with the word "probable" on the mark. It never appears in a tile, a table or a stat, and never on a live view (OD-8).'
-    hold_display: 'HOLD is drawn as a neutral marker with "?" and the candidates in order of posterior. Team is shown when the team is known.'
+    hold_display: 'HOLD is drawn as a neutral marker with "?". Every HOLD carries a candidate list and a flag (config/identity_pack.yaml outputs.per_frame: candidates_open and candidate_kind). A closed list is shown as "one of" with the candidates in order of posterior. An open list is shown as "these or another": it is a hint, not the set. A HOLD of kind class_unknown has no list and shows "?" alone. Team is shown when the team is known.'
+    hold_columns: [identity_frames.candidates_open, identity_frames.candidate_kind]
+    switch_log_kinds: [alarm, window_alarm, class_alarm, lineup_conflict, release_substitution, offline_split, live_vs_offline, review_hold, invariant_break]
+    switch_log_kinds_source: 'config/identity_pack.yaml outputs.switch_log.fields (the entry "kind (...)"). The lint reads the kinds from that file and compares. A view that shows the switch log names these kinds and no other. The pack has no kind for a relabel the owner makes in the Studio (OQ-VW-29, FU-VW-16).'
     no_face: No element shows a face crop or a headshot. An identity item shows the jersey, the kit and the appearance card.
     live_state_fields: [player_identity, ball_handler, lineup_home, lineup_away, matchups, player_positions, player_fouls, foul_trouble]
     column_pattern: '(^|_)player_id$|^player_ids$|^(passer|receiver|screener|user|defender|attacker|shooter|holder|handler|rim_protector|ball_handler_player)_id$'
     banned_column_pattern: 'headshot|face|portrait|photo'
-    lint: 'An element that reads one of live_state_fields, or a table column matching column_pattern, states identity_rule. A banned column is never an input.'
+    banned_cue_column_pattern: 'sleeve|(^|_)tape($|_)|brace|(^|_)wraps?($|_)'
+    banned_cue_note: 'Owner decision of 11 Nov 2026 (R-ID-12, R-ID-16; config/identity_pack.yaml forbidden_cues protective_equipment; schema/identity_changes.yaml IDR-1): tape, sleeves, braces and wraps are not identity cues and are not shown. The columns stay in schema/tables/appearance_cards.yaml until IDR-1 is applied; no view reads them.'
+    probable_column_pattern: '(^|_)probable_'
+    vote_column_pattern: '^jersey_number_voted$'
+    lint: 'An element that reads one of live_state_fields, or a table column matching column_pattern, probable_column_pattern or vote_column_pattern, states identity_rule. A count of frames per tier (the column tier) is not a label and is not bound by the probable rule. A banned column is never an input. A column of the probable tier (probable_column_pattern) is refused on a live_panel view and on any as_of_known element, and in any tile, table, chart, timeline or control, whatever identity_rule says (OD-8, OD-10). An unlocked jersey vote (vote_column_pattern) is refused on a live_panel view and on any as_of_known element; offline it is evidence on the review screens. An element that reads the live-state field player_identity reads hold_columns.'
 
   # Rule 3 -------------------------------------------------------------------------------------------------------------
   numbers:
@@ -279,6 +312,10 @@ display_contract:
         must_show: [n, descriptive_mark]
         needs: [link]
         example: '4 timeouts called during opponent runs (descriptive, n = 4)'
+    part_negations:
+      rule: 'A part of a number_rule says where the part stands beside the number. A value that matches one of these patterns says the part is absent, and is refused. A must_show part stands on the element itself: in the row, on the mark, or once in the legend, footer or caption of the element. The inspector is one selection away and does not count.'
+      must_show: ['^(none|no|not printed|not shown|not stated|n/?a|-)\b', 'in the inspector', 'not printed']
+      needs: ['^(none|no|not printed|not shown|n/?a|-)\b(?!_)']
     link_kinds:
       frames: The video frames or the clip of the row (clip_index, proposed table).
       rows: The rows behind an aggregate, opened as a list; each row links to its frames.
@@ -298,10 +335,17 @@ display_contract:
     rules:
       as_of_known: 'What the system knew at t. A live view reads only this. It prints the known-at time and the age of the oldest value on screen.'
       as_of_event: 'What was true at t. A review view reads this and prints the pass (blind, anchored, pbp_only) and the state version.'
-      mixed: 'A view that shows both marks every element with its as-of. The Studio offers a switch "what was true / what we knew".'
+      mixed: 'A view that shows both marks every element with its as-of. The Studio offers a switch "what was true / what we knew". An element never reads another as-of than its view says, unless the view is mixed (the lint refuses it).'
       banner: 'Every view carries the as-of banner (component as_of_banner). It is never hidden.'
       frozen: 'A card or packet is frozen at a snapshot. It prints the snapshot time and shows nothing dated after it.'
-    passes: [live, blind, anchored, pbp_only]
+      point_in_time: 'A row that carries a point-in-time flag (pit_flag_pattern) and is not point-in-time was built with data dated after its snapshot. An as_of_known element refuses it: a dash and the words "not point-in-time". An as_of_event element may show it, marked.'
+    passes: [blind, anchored, pbp_only]
+    passes_source: 'config/live_state/fields_meta.yaml field pass (LS-KEY-02). The lint checks this list against the domain of that field. live is a mode of a run (run_records.mode, proposed in schema/live_state_changes.yaml), not a pass: a live run with the feed is expected to write anchored and one without it blind (open question OQ-LS-16 of the live-state pack, OQ-VW-42 here).'
+    live_run_rule: 'A live view and the half-time packet read the rows of a run whose mode is live. They never read a post run (mode post_blind or post_anchored): a post run is built from the final play-by-play and would bring later knowledge into an as-known display. Until run_records.mode is applied the pass alone cannot tell the two apart on a recorded game; the render test ACC-VW-R3 checks it on the pilot games.'
+    pit_flag_pattern: 'is_point_in_time$'
+    pit_rules:
+      refuse: 'A row whose flag is false is not shown: a dash and "not point-in-time". Nothing is computed from it.'
+      mark: 'A row whose flag is false is shown with the mark "not point-in-time" beside every number built from it. Allowed on an as_of_event element only.'
 
   # Rule 5 -------------------------------------------------------------------------------------------------------------
   degraded:
@@ -312,6 +356,27 @@ display_contract:
       - A worse level changes the view at once. A better level waits for the return rule of each field.
       - During a replay, review, timeout or break a derived value holds its last value and is marked held, with the reason. It does not tick.
       - A view that cannot show its content at a level shows a card that names the level and what is missing.
+      - 'A live panel follows the limits of the live state, not limits of its own: its record mirrors every param of live_limit_mirrors, and its tiles are written in those names.'
+    live_like:
+      rule: 'Every element of a live panel that reads the live state says what it shows at every grade (by_grade) and at every level (by_level). So does every as_of_known element of any other view that reads a live-state field whose profile is not one of static_profiles. A control needs by_level only. The rule hangs on the surface and on the as-of, never on an optional key of the record; a live_panel record states covers_all_live_state: true.'
+      static_profiles: [fixed]
+      static_note: 'A field of profile fixed (config/live_state/core.yaml profiles.fixed) is set before tip and never changes in a game: it has no grade path to describe. The elements of a frozen pre-game card read such fields only.'
+    live_limit_mirrors:
+      - 'config/live_state/core.yaml:profiles.clock.params.clock_inferred_max_s.value'
+      - 'config/live_state/core.yaml:profiles.clock.params.clock_carried_max_s.value'
+      - 'config/live_state/core.yaml:profiles.clock.params.clock_inferred_max_last_minute_s.value'
+      - 'config/live_state/fields_scoreboard.yaml:fields.game_clock_s.params.clock_tenths_below_s.value'
+      - 'config/live_state/fields_scoreboard.yaml:fields.game_clock_s.params.clock_correction_max_s.value'
+      - 'config/live_state/fields_scoreboard.yaml:fields.game_clock_s.params.clock_relock_after_s.value'
+      - 'config/live_state/fields_scoreboard.yaml:fields.game_clock_s.params.clock_relock_confirm_after_s.value'
+      - 'config/live_state/fields_scoreboard.yaml:fields.game_clock_running.params.running_flag_inferred_max_s.value'
+      - 'config/live_state/fields_scoreboard.yaml:fields.shot_clock_s.params.shot_clock_inferred_max_s.value'
+      - 'config/live_state/fields_scoreboard.yaml:fields.shot_clock_s.params.shot_clock_carried_max_s.value'
+      - 'config/live_state/core.yaml:profiles.counter.params.no_whistle_inferred_max_s.value'
+      - 'config/live_state/core.yaml:profiles.counter.params.make_confirm_window_s.value'
+      - 'config/live_state/core.yaml:profiles.counter.params.counter_stale_after_s.value'
+      - 'config/live_state/core.yaml:profiles.status.params.status_carried_max_s.value'
+      - 'config/live_state/core.yaml:profiles.roster.params.lineup_unverified_after_s.value'
     defaults:
       live_panel:
         D1_bug_away: 'Clocks are shown by grade: provisional, then greyed with age and interval, then a dash. Score and counts stay solid while CV watches the ball and rim; else greyed with age.'
@@ -370,6 +435,8 @@ display_contract:
       - 'An element that colours by team uses shape, dash or a direct label for any second variable; it does not also use the categorical set.'
       - Court and charts sit on the dark chart surface in both themes. Text pages follow the theme.
       - The no-data style lies outside every scale - a hatched neutral cell.
+      - 'A cell or mark filled from a scale is outlined in mark.cell_edge. The dark end of a scale sits near the chart surface (ratio_on_chart of each scale), so the outline, not the fill, is what makes the cell seen.'
+      - 'A cell is never told from its neighbour by fill alone: the value is printed in the cell where there is room, and always on selection.'
     themes:
       light:
         bg.page: '#FFFFFF'
@@ -406,6 +473,7 @@ display_contract:
       mark.region: '#9AA3AF'
       mark.no_data: '#6B7480'
       mark.attention: '#E69F00'
+      mark.cell_edge: '#B4BCC8'
     team_marks: {home: {token: team.home, shape: circle, label_text: text.on_team_home}, away: {token: team.away, shape: square, label_text: text.on_team_away}}
     yaml_note: 'The background of a pair is written bg and the place of an interaction is written at, because a bare on is read as true by YAML.'
     text_pairs:   # every text / background pair a view may use; ratio = WCAG 2.1 contrast, computed (vwlib.contrast) and checked by the lint
@@ -431,6 +499,7 @@ display_contract:
       - {mark: mark.region, bg: bg.chart, ratio: {light: 7.04, dark: 7.04}}
       - {mark: mark.no_data, bg: bg.chart, ratio: {light: 3.79, dark: 3.79}}
       - {mark: mark.attention, bg: bg.chart, ratio: {light: 7.98, dark: 7.98}}
+      - {mark: mark.cell_edge, bg: bg.chart, ratio: {light: 9.38, dark: 9.38}}
     categorical:
       source: 'published: Okabe and Ito, Color Universal Design (2002, revised 2008). The eight hex values are the widely reproduced set; assumed: the source page shows them only in a figure. Slot 8 is a light neutral in place of black, because the chart surface is dark.'
       use_on: bg.chart
@@ -450,11 +519,17 @@ display_contract:
       use: 'more of one thing (density, time, value). Low is dark and sits near the chart surface; high is bright.'
       source: 'published: Nunez, Anderton and Renslow, PLOS ONE 2018 (built so that readers with and without red-green deficiency see it alike). assumed: the five stops are written from the R viridisLite listing and are re-checked by the wireframe step.'
       stops: ['#00204D', '#414D6B', '#7C7B78', '#BCAF6F', '#FFEA46']
+      ratio_on_chart: [1.12, 2.14, 4.24, 8.13, 14.64]
+      outline: mark.cell_edge
+      contrast_note: 'Computed contrast of each stop on bg.chart, checked by the lint. The two low stops are below graphic_contrast_min by design (low is dark), so every cell is outlined in mark.cell_edge.'
     diverging:
       name: purple-orange
       use: 'above or below a reference (expected, average, zero). The mid stop is the reference and is the lightest.'
       source: 'published: ColorBrewer PuOr, 7 classes, marked colour-blind safe. assumed: the seven stops are written from the ColorBrewer listing and are re-checked by the wireframe step. Purple and orange are used so that the scale is never read as home against away.'
       stops: ['#B35806', '#F1A340', '#FEE0B6', '#F7F7F7', '#D8DAEB', '#998EC3', '#542788']
+      ratio_on_chart: [3.69, 8.60, 14.16, 16.77, 12.96, 6.00, 1.73]
+      outline: mark.cell_edge
+      contrast_note: 'Computed contrast of each stop on bg.chart, checked by the lint. The purple end is below graphic_contrast_min, so every cell is outlined in mark.cell_edge. On the dark surface the light mid stop is the most salient mark although it means "at the reference"; a scheme with a dark mid stop is open question OQ-VW-41.'
     text_sizes:
       caption_px: {value: 12, unit: px, why: 'smallest text on any view: badges, ages, n and intervals', evidence: 'assumed: common floor for secondary text on phones; checked on the first wireframes at 375 px'}
       body_px: {value: 14, unit: px, why: 'labels and table text', evidence: 'assumed: one step above the caption; checked on the first wireframes'}
@@ -472,6 +547,18 @@ display_contract:
       reading: 'Works at reading_min_width_px. The court drawing, a table and a timeline may scroll inside their own box (the standard exempts maps, diagrams, video, data tables and toolbars).'
       workspace: 'Desktop only, at least workspace_min_width_px. The 375 px rule does not bind it (open question OQ-VW-4).'
     banned_units: [ft, feet, foot, inch, inches, yd, yard, yards, mph, lb, lbs]
+    wireframe_fixture:
+      rule: 'A wireframe shows made-up data only. Its two teams, its jersey numbers, its number pairs written with a hyphen (scores, runs, clock windows) and its one player name come from this fixture, and every capitalised word it prints is in words. A text outside the fixture stops the generator and fails the wireframe test, so the name of a real team, player, coach, arena or broadcaster, or a score written as a pair, cannot be drawn without being added here, where a reader of the pack sees it. Limit: a single number (a rate, a clock, one side of a score) is made up in the generator and no check can tell it from a real one; without a name it points to no game.'
+      teams: [Home, Away]
+      home_numbers: ['1', '3', '11', '15', '22', '30', '44']
+      away_numbers: ['0', '2', '4', '5', '12', '15', '21', '33']
+      number_note: 'Both teams may wear 15: the HOLD example of the wireframes is "Away #2 or #15".'
+      number_pairs: ['70-68', '66-63', '21-25', '74-71', '30-33', '6-0', '20-15', '15-10', '10-5', '5-0']
+      number_pairs_note: 'Five running scores of the swing-play table, one run, and the four clock windows of a half in minutes. All made up.'
+      player_name: Player 1
+      words: [AND, An, Away, BETWEEN, BONUS, Claude, Columns, Display, FROM, FROZEN, Feb, Generated, Greyed, HOLD, Home, Horns, Its, LIVE, Layered, Live, Made, Never, 'No', Only, Outlined, Player, Possession, RECORDED, REPLAY, Removed, Review, SELECT, Solid, Studio, The, WHERE, Where]
+      words_note: 'Every capitalised word the nine drawings print today: sentence starts, state words (LIVE, RECORDED, FROZEN, REPLAY, HOLD, BONUS), the words of one query, the set name Horns, the month of the made-up snapshot, and Claude as the name of a labeller. Element keys are not words, and neither are ids (VW-LIVE-01, R-EN-18, M-IMP-063, LS-TIME-03, K06, P6, D0).'
+      id_pattern: '\b(?:VW|R|M|LS|OQ|ACC|FU)-[A-Z]+-\d+[a-z]?\b'
 
   # Rule 7 -------------------------------------------------------------------------------------------------------------
   privacy:
@@ -510,7 +597,33 @@ display_contract:
       sql: The query text of a selection, with metric ids (R-AS-06).
       aggregate_table: Aggregates only, through the published-number gate (R-EN-23, R-DQ-15). No row-level data.
       page: The rendered page without video frames.
-    player_grains: [player-game, player-season]
+    player_grains: [player_game, player_season]
+    owner_only_columns:
+      pattern: 'is_private_note$'
+      audience: [owner]
+      why: 'schema/tables/availability.yaml is_private_note: true for the private notes of the owner, never shared (R-RG-06). An element that reads such a column states audience [owner]; it is shown to him alone and left off every export of the view.'
+      row_rule: 'A row whose flag is true is read by an owner-only element and by nothing else. An element with a wider audience reads only rows whose flag is false; it does not read the flag, so the query layer must leave such rows out for every reader who is not the owner (FU-VW-22). ACC-VW-P1 counts the rows.'
+    element_rules:
+      - 'An element may narrow the audience of its view (audience). Every export of the view names the narrowed elements under excludes.'
+      - 'A view whose class holds no player-level output reads no player column (display_contract.identity.column_pattern).'
+      - 'A view whose class has no clip_reference export holds no clip export control, and one without video holds no video element.'
+
+  # Label honesty: what a review screen hides on a blind item ---------------------------------------------------------
+  blind:
+    requirement: [R-HR-05, R-HR-06, R-HR-07]
+    source: 'config/gold_v1/core.yaml protocol.pre_label_policy and quality_control (reshow, adjudication). The policy is read from that file; it is not copied here.'
+    policy: 'config/gold_v1/core.yaml:protocol.pre_label_policy'
+    blind_item: 'An item is blind when it is an audit item, a blind re-show, an adjudication, or an item of a label type for which the pre-label policy of gold-v1 opens no guess: every type it has not measured blind at or above its prelabel_min_accuracy, and every item under the confidence floor it states for an open type. Every other item is open.'
+    rule: 'On a blind item nothing on the screen, and nothing one click before it, shows the guess of the system, its confidence, a posterior, a probable name, the result of a rule that makes the guess, or an earlier answer, until the answer of the reviewer is stored.'
+    views: [review_queue, review_item]
+    components: [inspector]
+    column_pattern: 'model_guess|(^|_)confidence$|posterior|^value$|^coverage_|_rule_fired$|^label_player_id$|^agrees_with_previous$|^prelabel_by$|^corrected_value$|^evidence_'
+    lint: 'Every element of these views that reads a column matching column_pattern, uses one of components, or may show the probable tier states blind_rule. The lint checks that policy resolves in the labelling plan.'
+    label_units:
+      source: 'config/gold_v1/core.yaml:protocol.tools.by_unit'
+      rule: 'Every label unit of the labelling plan has a screen of this catalogue or is drawn in the outside tool. The lint reads the units and the tool chosen for each from the plan: a unit whose choice is the review tool stands under screens, any other under outside.'
+      screens: {item: review_item, possession: review_item, event: review_item, chance: review_item, clip: review_item, instant: review_item.variant_instant, interval: review_item.variant_interval, frame: review_item.variant_instant}
+      outside: {box: external_labelling_tool, player-frame: external_labelling_tool, track: external_labelling_tool, point: external_labelling_tool}
 
   # Rule 8 -------------------------------------------------------------------------------------------------------------
   ids_only:
@@ -655,7 +768,7 @@ components:
     behaviour:
       - Each level shows its count and its headline number, by the number rule.
       - Choosing a branch filters the view and moves the playhead to its start.
-    requirements: [R-AS-07]
+    requirements: [R-VZ-06d]
   command_palette:
     kind: control
     purpose: Every action as a command.
@@ -686,7 +799,8 @@ interaction_grammar:
     export: {gesture: Export on a selection, result: 'one of the export kinds the privacy class allows (rule 7)', requirement: R-PR-19}
     edit: {gesture: change a label, a boundary, a parameter or a model version, result: 'a draft state version with a diff; the current version is untouched (R-AS-03)', requirement: R-AS-03}
     promote: {gesture: Promote on a draft, result: 'the draft becomes the current version; owner only (R-AS-03)', requirement: R-AS-03}
-    undo: {gesture: Undo, result: 'the previous version is restored byte for byte (R-AS-09)', requirement: R-AS-09}
+    undo: {gesture: Undo, result: 'the previous state version is restored byte for byte (R-AS-09). It applies to state versions and drafts only; a stored label is withdrawn, never undone', requirement: R-AS-09}
+    withdraw_label: {gesture: Undo on the answer bar, result: 'the last answer of this session is withdrawn by a new row of review_labels; the earlier row stays readable (append-only, R-HR-05)', requirement: R-HR-05}
     confirm: {gesture: one key or one tap, result: 'copies the guess into a label with who, when, model version and tool version (R-HR-05)', requirement: R-HR-02}
     correct: {gesture: pick another answer, result: 'writes the reviewer''s label beside the guess (R-HR-05)', requirement: R-HR-02}
     abstain: {gesture: one key, result: '"not visible" or "cannot tell" stored as an answer', requirement: R-HR-02}
@@ -715,21 +829,24 @@ interaction_grammar:
       x: not this
       u: cannot tell
       1-9: pick answer 1 to 9
-      z: undo
+      z: undo (a state version) or withdraw the last answer (a review item)
 
 # ---------------------------------------------------------------------------------------------------------------------
 refresh_classes:
   policy: 'Decision K23: latency is measured and reported per view and per game. No budget below is a gate. A budget exists so that a measured number has something to be compared with.'
-  budget_meaning: 'budget_s = planning time from the trigger of the class to the view showing the result.'
+  budget_meaning: 'budget_s = planning time from the trigger of the class to the view showing the result. A lead time before tip is not a budget: it is a param of the class (pre_game.params). ACC-VW-L1 compares a measured trigger-to-view time with budget_s only.'
   per_frame:
     trigger: a new video frame at the playhead
     budget_s: {value: 0.0334, unit: s, why: 'one frame; video, court and overlays stay within one frame of each other', evidence: 'requirement: R-VZ-01 and R-AS-12 (one frame; 33.37 ms at 29.97 fps, config/live_state/core.yaml sensor cv_tracking)'}
   per_second:
     trigger: one second of game or video time
     budget_s: {value: 1.0, unit: s, why: 'clocks tick and ages count up once a second', evidence: 'measured: the scorebug shows whole seconds above 1:00 (results/w3_intake/scorebug_summary.md)'}
+  per_tenth:
+    trigger: 'a tenth of a second of game time while the game clock is below 1:00 and shown in tenths (live-state param clock_tenths_below_s)'
+    budget_s: {value: 0.1, unit: s, why: 'the clock tile shows tenths under 1:00, so it is redrawn every tenth there', evidence: 'config: config/live_state/fields_scoreboard.yaml field game_clock_s, clock_tenths_step_s', mirrors: 'config/live_state/fields_scoreboard.yaml:fields.game_clock_s.params.clock_tenths_step_s.value'}
   on_event:
     trigger: a typed transition or a change of grade in the live state; a heartbeat when nothing changes
-    budget_s: {value: 0.5, unit: s, why: 'from the state holding a change to the panel showing it', evidence: 'config: config/live_state/core.yaml latency_budget (frame_to_state_p95_s 0.3 s + state_to_view_s 0.2 s; both assumed there, measured per run)'}
+    budget_s: {value: 0.5, unit: s, why: 'from the state holding a change to the panel showing it', evidence: 'config: config/live_state/core.yaml latency_budget (frame_to_state_p95_s + state_to_view_s; both assumed there, measured per run)', mirrors: ['config/live_state/core.yaml:latency_budget.end_to_end.frame_to_state_p95_s.value', 'config/live_state/core.yaml:latency_budget.end_to_end.state_to_view_s.value']}
     params:
       heartbeat_s: {value: 5.0, unit: s, why: 'the panel proves it is alive when nothing changes', evidence: 'published: Sportradar NBA push feeds send a heartbeat every 5 s; our own value is measured at the first live capture'}
       live_model_refresh_s: {value: 10.0, unit: s, why: 'a live model output follows its inputs within this time (95th percentile)', evidence: 'requirement: R-PR-11'}
@@ -748,13 +865,14 @@ refresh_classes:
     trigger: the video or the final play-by-play of the game is in the private store
     budget_s: {value: 3600.0, unit: s, why: 'post-game views are ready the same evening', evidence: 'assumed: one hour; replaced by the measured time from full video to notes on the 3 pilot games (R-VZ-09)'}
   half_time:
-    trigger: 'the horn that ends the first half (transition T21 into the intermission), on the live or the blind pass'
+    trigger: 'the horn that ends the first half (transition T20, period end), on a live run'
     budget_s: {value: 300.0, unit: s, why: 'the packet can be read before the teams return', evidence: 'assumed: a third of the 900 s intermission (param halftime_intermission_s of the half-time packet); replaced by the time measured from the first-half horn to the page on the 3 pilot games (requirement R-VZ-08; reported, not a gate, decision K23)'}
   pre_game:
-    trigger: the frozen snapshot of the game
-    budget_s: {value: 900.0, unit: s, why: 'the last snapshot is taken this long before tip and the card shows nothing dated after it', evidence: 'requirement: R-CX-18 (a snapshot at T minus 900 s)'}
+    trigger: the frozen snapshot of the game is taken
+    budget_s: {value: 300.0, unit: s, why: 'from the snapshot to the card or packet showing it', evidence: 'assumed: a third of the 900 s between the last snapshot and tip, so the card can be read 600 s before tip; replaced by the build time measured on the 3 pilot games'}
     params:
-      packet_ready_before_tip_s: {value: 86400.0, unit: s, why: 'the scouting packet is ready one day before tip', evidence: 'requirement: R-OS-07 (packet ready 24 h before tip)'}
+      snapshot_lead_s: {value: 900.0, unit: s, why: 'the last snapshot of a card is taken this long before tip and the card shows nothing dated after it. A lead time, not a latency', evidence: 'requirement: R-CX-18 (a snapshot at T minus 900 s)'}
+      packet_ready_before_tip_s: {value: 86400.0, unit: s, why: 'the scouting packet is on screen one day before tip, so its snapshot is taken at least budget_s before that. A lead time, not a latency', evidence: 'requirement: R-OS-07 (packet ready 24 h before tip)'}
 
 # ---------------------------------------------------------------------------------------------------------------------
 # The index: every view, its id, its surface and the file that holds its record. Complete; the records follow.
@@ -826,6 +944,7 @@ out_of_scope:
   jev_verification_packet: 'R-HR-18. Shown to a model, not to a person.'
   labelling_guides: 'R-HR-15. Written guides. The review item screen shows the guide version.'
   private_review_tools_code: 'The two private tools in use (turnover review, screens tagging) are catalogued as variants of review_item (R-PR-18). Their code and data stay private and are not described here.'
+  external_labelling_tool: 'The outside tool the gold-v1 plan chooses for box, player-frame, track and point labels (config/gold_v1/core.yaml protocol.tools: CVAT, self-hosted on the Mac of the owner). It is not a screen of this system and is not in use yet. What it must do to keep the label rules of this catalogue: store the label-row fields of the plan (protocol.label_row_fields) with every label; show an item blind where the pre-label policy opens no guess; hold no face crop; keep the video on local disk. Its exported label rows fall under ACC-VW-B1. Its licence is entered in the licence register first (R-HR-14). Whether R-PR-18 asks for more is OQ-VW-43.'
 
 # ---------------------------------------------------------------------------------------------------------------------
 # Inventory: every output named by a requirement or by an owner input, and where it lives. A row points to a view
@@ -899,6 +1018,10 @@ inventory:
     - {item: Scoreboard discrepancy, req: [R-SB-01], view: review_item, element: variant_scoreboard}
     - {item: Appearance card, req: [R-ID-12], view: review_item, element: appearance_card}
     - {item: Consistency re-show (blind), req: [R-HR-06], view: review_item, element: blind_reshow}
+    - {item: Adjudication of a re-show that differs (gold-v1), req: [R-HR-06], view: review_item, element: adjudication}
+    - {item: 'Look again: the blind label of the session differs (gold-v1)', req: [R-HR-12], view: review_item, element: look_again}
+    - {item: 'Clock instant and frame class confirm (gold-v1 label units instant, frame)', req: [R-HR-12], view: review_item, element: variant_instant}
+    - {item: 'State interval as change points (gold-v1 label unit interval)', req: [R-HR-12], view: review_item, element: variant_interval}
     - {item: Label counts per class, req: [R-HR-08], view: review_queue, element: label_counts}
     - {item: Learning curve, req: [R-HR-09], view: model_bench, element: learning_curve}
     - {item: Labeller agreement, req: [R-HR-06, R-HR-10, R-HR-16], view: labeller_agreement_report}
@@ -940,6 +1063,7 @@ inventory:
     - {item: Identity switch log, req: [R-ID-17], view: identity_quality_report, element: switch_log}
     - {item: Latency per game (reported, K23), req: [R-SY-21], view: game_processing_report, element: latency}
     - {item: Invariant-break list, req: [R-IV-40], view: game_processing_report, element: invariant_breaks}
+    - {item: 'Per-game diff of the blind and the anchored pass, field by field', req: [R-SR-13], view: game_processing_report, element: pass_diff}
     # the ten groups of the live game state (elements of the one panel)
     - {item: 'Live state group: keys and stamps', live_state_group: keys, view: live_game_state_panel, element: as_of_banner}
     - {item: 'Live state group: time', live_state_group: time, view: live_game_state_panel, element: clock_period}
@@ -973,8 +1097,8 @@ inventory:
     - {item: 'Stat category TREE, decision trees', metric_category: TREE, view: metric_browser}
     # owner inputs
     - {item: 'Owner input: layers from game to player, a tree to walk down', view: studio_game_canvas, element: tree_navigator, component: tree_navigator}
-    - {item: 'Owner input: the layered tree on the win-probability chart', req: [R-AS-07], view: win_probability_chart, element: tree, component: tree_navigator}
-    - {item: 'Owner input: the layered tree on the post-game report', req: [R-AS-07], view: postgame_report, element: tree, component: tree_navigator}
+    - {item: 'Owner input: the layered tree on the win-probability chart (game, half, five-minute windows)', req: [R-VZ-06d], view: win_probability_chart, element: tree, component: tree_navigator}
+    - {item: 'Owner input: the layered tree on the post-game report', req: [R-VZ-06d], view: postgame_report, element: tree, component: tree_navigator}
     - {item: 'Owner input: flag uncertain moments for him to label', view: review_queue}
     - {item: 'Owner input: court geometry in metres and degrees', view: possession_explorer, element: court, component: top_down_court}
     # not views
@@ -986,32 +1110,33 @@ inventory:
     - {item: JEV verification packet, req: [R-HR-18], out_of_scope: jev_verification_packet}
     - {item: Labelling guides, req: [R-HR-15], out_of_scope: labelling_guides}
     - {item: Code and data of the private review tools, out_of_scope: private_review_tools_code}
+    - {item: 'Outside labelling tool for boxes, tracks and points (gold-v1)', req: [R-HR-14], out_of_scope: external_labelling_tool}
     - {item: Movement fingerprint profile (goal 9), req: [R-FP-01], future: movement_fingerprint_profile}
 
 # ---------------------------------------------------------------------------------------------------------------------
 acceptance:
   - {id: ACC-VW-1, level: lint, runnable_now: true, metric: lint, scope: this pack, threshold: 'tools/specgen/views/vwlib.py --check reports 0 problems', on_fail: spec defect - fix before 0.1.x is accepted, requirement: R-PR-17}
   - {id: ACC-VW-2, level: lint, runnable_now: true, metric: coverage of the inventory, scope: 'the R-VZ and R-AS rows, R-PR-14 to 16, the review screens, the cards and packets, the 10 live-state groups, the registry categories, the platform screens', threshold: 'every one maps to a view, an element, a component, out_of_scope or future_views; every required row is cited by a record', on_fail: add the view or the reason, requirement: R-PR-17}
-  - {id: ACC-VW-3, level: lint, runnable_now: true, metric: palette contrast, scope: every pair of text_pairs and graphic_pairs in both themes and every categorical colour on the chart surface, threshold: 'text at least 4.5:1, marks at least 3:1, the stored ratio equals the computed one', on_fail: change the token, requirement: R-VZ-07}
+  - {id: ACC-VW-3, level: lint, runnable_now: true, metric: palette contrast, scope: 'every pair of text_pairs and graphic_pairs in both themes, every categorical colour and every stop of the sequential and the diverging scale on the chart surface', threshold: 'text at least 4.5:1, marks at least 3:1, the stored ratio equals the computed one; a scale stop may lie below 3:1 only when the scale names an outline token that is itself a checked mark on the chart surface', on_fail: change the token, requirement: R-VZ-07}
   - {id: ACC-VW-4, level: lint, runnable_now: true, metric: the catalogue pages are current, scope: docs/data/views_catalogue.md and docs/data/views_catalogue_reference.md, threshold: 'tools/specgen/views/gen_doc.py --check passes: both pages equal what the pack generates; every view id, element key, component, contract rule and acceptance id is on them; no placeholder is left; the first page stays under 450 000 bytes', on_fail: run the generator and read the diff, requirement: R-PR-17}
-  - {id: ACC-VW-R1, level: render, runnable_now: false, metric: render test, scope: every view; first the ten of R-VZ-06, threshold: 'the view renders from the stored tables of a pilot game with no missing input', on_fail: view or input defect, requirement: R-VZ-06a}
+  - {id: ACC-VW-R1, level: render, runnable_now: false, metric: render test, scope: every view; first the ten of R-VZ-06, threshold: 'at its phase the view renders from the stored tables of a pilot game with no missing input; an element is tested at its own phase, and an input it names under later shows a dash and the phase that brings it until that phase', on_fail: view or input defect, requirement: R-VZ-06a}
   - {id: ACC-VW-R2, level: render, runnable_now: false, metric: sync, scope: views with video and court, threshold: 'at 100 random instants video frame, court and state panel refer to the same game-clock instant; offset at most 1 frame on a whistle check', on_fail: clock-map or player defect, requirement: R-AS-01}
   - {id: ACC-VW-R3, level: render, runnable_now: false, metric: panel equals the as-of view, scope: the live panel at any instant of a recorded game, threshold: 0 differences from the as_of_known view of the stored truth on the pilot games, on_fail: panel defect, requirement: R-PR-15}
   - {id: ACC-VW-R4, level: render, runnable_now: false, metric: overlay alignment, scope: every overlay, threshold: 'within 0.1 m of its track and within 1 frame of the video', on_fail: overlay defect, requirement: R-VZ-04}
-  - {id: ACC-VW-N1, level: audit, runnable_now: false, metric: number-link audit, scope: 20 random numbers per view, threshold: every one clicks through to the right moment, on_fail: link defect, requirement: R-VZ-02}
+  - {id: ACC-VW-N1, level: audit, runnable_now: false, metric: number-link audit, scope: 20 random numbers per view, threshold: 'every one clicks through to the right moment: the clip that opens holds the key frame of the row the number was built from, the playhead lands within 1 frame of that key frame (the tolerance of ACC-VW-R2), and the clip window is the one of its event type (R-HR-02). A number built from many rows opens the list of those rows, and each row passes the same test', on_fail: link defect, requirement: R-VZ-02}
   - {id: ACC-VW-N2, level: audit, runnable_now: false, metric: number completeness, scope: every number on every view, threshold: 'no number without the parts its class asks for; no estimate below its minimum n drawn on a scale', on_fail: view defect, requirement: R-VZ-03}
   - {id: ACC-VW-N3, level: audit, runnable_now: false, metric: numbers resolve to ids, scope: every number on every view, threshold: '0 numbers defined only in a view; a number equals the value of its metric id from the query layer', on_fail: move the definition to the registry, requirement: R-PR-14}
-  - {id: ACC-VW-S1, level: style, runnable_now: false, metric: style check, scope: every rendered view, threshold: 'metric labels only, palette tokens only, text contrast at least 4.5:1, reading views usable at 375 px', on_fail: style defect, requirement: R-VZ-07}
-  - {id: ACC-VW-S2, level: style, runnable_now: true, metric: wireframe check, scope: every wireframe of docs/data/views, threshold: 'every wireframe a record names exists, parses, and equals what gen_wireframes.py generates; it labels only element keys of its view, uses only colour tokens of this file, holds no text wider than its box at the stated width and no text below the caption size, names no banned unit and shows no real game data', on_fail: wireframe defect, requirement: R-VZ-07}
-  - {id: ACC-VW-G1, level: render, runnable_now: false, metric: grade honesty, scope: a seeded value at each grade on each view, threshold: 'drawn with the appearance of its grade; never a better one; a quarantined value shown nowhere but the review screens', on_fail: view defect, requirement: R-PR-15}
+  - {id: ACC-VW-S1, level: style, runnable_now: false, metric: style check, scope: every rendered view, threshold: 'metric labels only, palette tokens only, text contrast at least 4.5:1. A reading view is usable at 375 px when, drawn at reading_min_width_px, no text is wider than its box, no text is below caption_px, the page does not scroll sideways (a court, a table or a timeline may scroll inside its own box) and every touch target is at least touch_target_px on each side: the measures of ACC-VW-S2, taken on the rendered view', on_fail: style defect, requirement: R-VZ-07}
+  - {id: ACC-VW-S2, level: style, runnable_now: true, metric: wireframe check, scope: every wireframe of docs/data/views, threshold: 'every wireframe a record names exists, parses, and equals what gen_wireframes.py generates; it labels only element keys of its view, uses only colour tokens of this file, holds no text wider than its box at the stated width and no text below the caption size, names no banned unit and shows no real game data: every capitalised word it prints is a word of visual_standard.wireframe_fixture (so no name of a real team, player, coach, arena or broadcaster; the teams are Home and Away), every jersey number and every number pair written with a hyphen is one of that fixture, and no picture is embedded', on_fail: wireframe defect, requirement: R-VZ-07}
+  - {id: ACC-VW-G1, level: render, runnable_now: false, metric: grade honesty, scope: a seeded value at each grade on each view, threshold: 'drawn with the appearance of its grade; never a better one; a quarantined value shown nowhere but the review screens. Seeded cases on the live panel include an unconfirmed clock step at D0 (another clock taken after clock_relock_after_s, and a fall of at most clock_correction_max_s): the tile is greyed or prov with the word unconfirmed and the seconds since the step, and prints no interval and no "ago"; and a shot clock past shot_clock_greyed_max_s: a dash', on_fail: view defect, requirement: R-PR-15}
   - {id: ACC-VW-G2, level: render, runnable_now: false, metric: degraded states, scope: a seeded stretch at each level D1-D5 and a stale feed on each view, threshold: 'the view shows what its record says; it is never blank without a reason', on_fail: view defect, requirement: R-PR-15}
-  - {id: ACC-VW-I1, level: audit, runnable_now: false, metric: identity display, scope: the live panel and every stat, threshold: '0 provisional or probable labels on a live view; 0 stats that read a probable label', on_fail: view defect, requirement: R-ID-19}
-  - {id: ACC-VW-P1, level: audit, runnable_now: false, metric: privacy audit, scope: every export path and every view, threshold: '0 video frames and 0 face crops outside the private store; exports write only what the privacy class allows', on_fail: block the export, requirement: R-PR-19}
-  - {id: ACC-VW-P2, level: lint, runnable_now: true, metric: access class, scope: every record, threshold: 'every view has a privacy class and an audience the class allows; no video and no player grain in a shareable or public view', on_fail: spec defect, requirement: R-PR-19}
+  - {id: ACC-VW-I1, level: audit, runnable_now: false, metric: identity display, scope: the live panel and every stat, threshold: '0 provisional or probable labels and 0 unlocked jersey votes on a live view; 0 stats that read a probable label; every HOLD drawn with its list marked open or closed, and a HOLD of kind class_unknown with no list', on_fail: view defect, requirement: R-ID-19}
+  - {id: ACC-VW-P1, level: audit, runnable_now: false, metric: privacy audit, scope: every export path and every view, threshold: '0 video frames and 0 face crops outside the private store; exports write only what the privacy class allows. Every view a staff reader may see is also rendered and exported as a staff reader: 0 elements with a narrower audience shown, 0 owner-only columns and 0 rows flagged owner-only in the page or its export', on_fail: block the export, requirement: R-PR-19}
+  - {id: ACC-VW-P2, level: lint, runnable_now: true, metric: access class, scope: every record, threshold: 'every view has a privacy class and an audience the class allows; no video, no player grain, no player column and no clip export in a shareable or public view; an element that reads an owner-only column is owner-only and is named under excludes by every export of its view', on_fail: spec defect, requirement: R-PR-19}
   - {id: ACC-VW-L1, level: audit, runnable_now: false, metric: latency, scope: every view with a refresh budget, threshold: 'measured and reported per game beside its budget; not a gate (K23)', on_fail: report only, requirement: R-VZ-08}
   - {id: ACC-VW-H1, level: audit, runnable_now: false, metric: half-time box equality, scope: the half-time packet on the 3 pilot games, threshold: '100 % of counting numbers equal the official half-time box; the time from the first-half horn to the page is reported beside its budget', on_fail: packet or fold defect, requirement: R-VZ-08}
-  - {id: ACC-VW-B1, level: audit, runnable_now: false, metric: label honesty, scope: every stored label and every review item, threshold: 'every label carries who, when, the guide version, the tool version and the model version; 0 gold items without the confirmation of the owner (decision of 11 Nov 2026); the guess is hidden on 100 % of audit items and blind re-shows until the answer is stored', on_fail: review tool defect, requirement: R-HR-05}
-  - {id: ACC-VW-E1, level: render, runnable_now: false, metric: edits are drafts, scope: every edit action, threshold: 'the current state version stays byte-identical until promotion; undo restores the previous version byte for byte', on_fail: Studio defect, requirement: R-AS-03}
+  - {id: ACC-VW-B1, level: audit, runnable_now: false, metric: label honesty, scope: 'every stored label (also the rows the outside labelling tool exports) and every review item', threshold: 'every label carries who, when, the guide version, the tool version and the model version; 0 gold items without the confirmation of the owner (decision of 11 Nov 2026); on 100 % of blind items (audit items, blind re-shows, adjudications, and items of a label type for which the pre-label policy opens no guess) no element of the review item screen or of the queue shows the guess, its confidence, a posterior, a probable name, a rule result or an earlier label until the answer is stored; 0 re-shows earlier than reshow_min_gap_days after the first label; in an adjudication the two labels carry no name and their order is random (checked over the stored orders)', on_fail: review tool defect, requirement: R-HR-05}
+  - {id: ACC-VW-E1, level: render, runnable_now: false, metric: edits are drafts, scope: 'every edit action on a state version (edit, promote, undo). A stored label is outside this test: it is append-only and is withdrawn by a new row (withdraw_label, ACC-VW-B1)', threshold: 'the current state version stays byte-identical until promotion; undo restores the previous state version byte for byte; after withdraw_label every earlier row of review_labels is still stored unchanged', on_fail: Studio defect, requirement: R-AS-03}
   - {id: ACC-VW-Q1, level: render, runnable_now: false, metric: selection to query, scope: every selection, threshold: 'exports its SQL; running it again returns the same rows', on_fail: Studio defect, requirement: R-AS-06}
 
 journal:
@@ -1045,6 +1170,47 @@ journal:
     step: follow-up
     entries:
       - 'FU-VW-2 done: the column rosters.headshot_url is removed from schema/tables/rosters.yaml (owner decision of 11 Nov 2026). schema/views_changes.yaml lists no removal any more; the note of player_card.identity_block says that no birth date and no headshot link is stored. No view, id or limit changed.'
+
+  - date: '2026-12-03'
+    step: review 1
+    entries:
+      - 'Review round 1: three independent reviewers (attack VA, evidence VE, trace VT), 36 findings (2 blockers, 21 major, 13 minor). Each was reproduced on 0.1.0 before it was touched; all 36 reproduced, and all 36 are applied. Where a part of a fix belongs to the owner or to another pack, the entry names the open question or the follow-up. The work was done in two sittings; the second checked every finding again. Counts, 0.1.0 to 0.1.1: elements 369 to 376, inventory rows 136 to 142, actions 19 to 20, refresh classes 9 to 10, mirrored params 16 to 53, open questions 40 to 43 (35 open, 8 closed or merged), follow-ups 13 to 22. Tests: 129 new (tests/views/test_views_review1.py), all 129 fail on 0.1.0; 337 pass. No older test was weakened; one was moved to the new grain spelling.'
+      - 'VA-01. Wrong: at D0 the clock tile read "Solid" while the state held a clock taken against its own track (carried or inferred, no interval, up to 240 s); the carried text would have printed "0 s ago" and an interval. Changed: carried, inferred and D0 say what an unconfirmed step shows (greyed or prov, the word unconfirmed, the seconds since the step, no interval, no "ago"); the banner names it; three relock limits are mirrored; ACC-VW-G1 seeds the case; the D1 drawing shows both kinds. Evidence: reference fuser 0.1.1 (carried at D0 with no interval from t=17 to t=45; a fall inferred the same way).'
+      - 'VA-02. Wrong: the tile promised a shot clock "prov" for 3 s and shown for 30 s; the state gives 1 s and 10 s, and has its own limits for the last minute and the running flag. The D1 drawing showed a shot clock the state had dropped, and "running?". Changed: the panel mirrors every limit of display_contract.degraded.live_limit_mirrors (15; the lint asks for each); D1 is written per value; the generator reads the limits from the record, so at 12 s the shot clock is a dash and the flag is greyed with its age. Evidence: fuser (carried 2 s after a reading under 1:00); the generator stops when a limit of the record is changed.'
+      - 'VA-03. Wrong: the lint read no word of by_grade, by_level or grade_rule, so a carried clock "Solid, no age" passed. Changed: display_contract.grades.text_lint gives, per grade, the marks a text must carry and the words it may not; it is applied to by_grade, to grade_rule overrides and to the replay and break levels. It is a word check and says so; the proof on a built screen stays ACC-VW-G1 (FU-VW-21). Evidence: the reviewer''s doctored records A and B gave 0 problems on 0.1.0 and are refused now.'
+      - 'VA-04. Wrong: a part of a number_rule could say "none", "not printed" or "in the inspector", and numbers: none hid a metric. Changed: display_contract.numbers.part_negations; an element with metrics always shows a number; 12 parts rewritten in 9 elements (the age of the observability tile, the band on the pass arrow and the leverage bar, versions in a legend or footer, the error of three measurements). Evidence: doctored records C and D, 0 problems before, refused now.'
+      - 'VA-05. Wrong: on an audit item or a re-show only two elements hid anything; the variant panels, the court, the queue and its inspector showed rule results, posteriors, a probable name or earlier labels. Changed: display_contract.blind says what a blind item is and what no element may show on it; 15 elements of the two review screens state blind_rule and the lint asks for it; ACC-VW-B1 covers every element and the queue; the review item wireframe is drawn as a blind item. Evidence: the lint with any blind_rule removed.'
+      - 'VA-06. Wrong: the identity check tested the rule word, never the columns, so a live table of probable names passed. Changed: probable_column_pattern and vote_column_pattern in the contract; a probable column is refused on a live panel, on any as_of_known element and in any tile, table, chart, timeline or control; an unlocked jersey vote is refused live; the lineup tile no longer reads the voted number. Not taken from the suggestion: tier (a count of frames per tier is not a label) and candidate_posteriors (the HOLD list OD-10 allows). Evidence: doctored records H and K.'
+      - 'VA-07. Wrong: the panel read pass in [live, blind, anchored] and the packet [live, blind]; the state never writes live, and the packet said it never reads the anchored pass, which is the pass of a live run with the feed. The half-time trigger named T21. Changed: passes are [blind, anchored, pbp_only], checked against the live-state field; a live view reads a run whose mode is live and never a post run (live_run_rule); the trigger is T20. This is the recommended answer of OQ-LS-16, not yet the owner''s: OQ-VW-42. Evidence: doctored record I; FU-LS-15 items 2 and 3.'
+      - 'VA-08. Wrong: after a whistle heard off camera the foul tile showed "prov" where the state holds carried at once, and its inferred text had no end where the state ends the claim after 30 s. Changed: no_whistle_prov_max_s mirrored; inferred is bounded by it; carried names its three causes; the D2 text greys the count with its age; the same for timeouts left. Evidence: config/live_state/fields_scoreboard.yaml (CONFIRM_WINDOW, step_at 0) and profile counter.'
+      - 'VA-09. Wrong: the checks that a live tile states every grade and level, and the coverage of all live-state fields, ran only when the optional key covers_all_live_state was set. Changed: display_contract.degraded.live_like: the checks hang on the surface and on the as-of; the key is required on a live panel; an as_of_known element elsewhere that reads a moving live-state field states both tables too (four elements gained them); fields of profile fixed are exempt. Evidence: doctored record E, 0 problems before, 30 now.'
+      - 'VA-10. Wrong: the as-known ratings block of the pre-game card showed a snapshot that is not point-in-time with a mark, so a rating built with later games could stand on a frozen card. Changed: as_of.point_in_time and pit_rules (refuse, mark); an element that reads such a flag states pit_rule, and an as_of_known element must refuse: a dash and "not point-in-time", no gap computed. Applied to the card and to the scouting packet. Evidence: the lint with pit_rule set to mark or removed.'
+      - 'VA-11. Wrong: only a live panel was barred from event-time elements; an as-known packet with as_of_event blocks passed, and the processing report held an as-known latency block in an as-of-event view without saying so. Changed: an element may not read another as-of than its view unless the view is mixed; the processing report is mixed and every section states its as-of. Evidence: doctored record F.'
+      - 'VA-12. Wrong: the owner''s private availability note and its flag were inputs of two staff cards and of their page export; only a note said "owner alone". Aggregate views could hold player columns or a clip export unseen. Changed: element key audience; owner_only_columns in the contract; the note has its own owner-only element on both cards and every export of the view excludes it; a player column or a clip export is refused where the class has none; ACC-VW-P1 also renders as a staff reader. OQ-VW-26 and OQ-VW-39 are closed by this. Evidence: doctored record G and four lint cases.'
+      - 'VA-13. Wrong: three drawings left out parts their records promise (no band in a possession or action row, no n or interval at a spot), and the D1 panel, 12 s after D0, printed the same counters. Changed: a band in every row, makes over attempts and the interval at every spot, counters 12 s on. Tests cover these drawings; a general check of every drawn number against its number_rule is FU-VW-20.'
+      - 'VA-14. Wrong: a heat-map cell whose band crosses zero was drawn in the mid stop, the colour of a stored zero. Changed: the cell keeps the colour of its stored value and carries a hatch and a ring outside the scale; the definition says an uncertain value is not zero.'
+      - 'VE-01. Wrong: 28 elements of P0 and P0p views read metrics of a later data tier with no phase of their own, so the phase table and ACC-VW-R1 were wrong. Changed: tier_phases, table_phases and phase_rank in the conventions; the lint compares every element with the tier of its metrics and with four tracking tables; 9 elements gained a phase of their own (mini_court, the court of the review item, seven play-by-play blocks of P0 views) and 26 name their late inputs under later (they keep an early part: official assists, play-by-play columns, registry text); section 10 lists them at the late phase; ACC-VW-R1 tests an element at its own phase. Limit: the schema states no phase per table, so only the four raw tracking tables are checked. Evidence: 28 elements read a later tier unsaid on 0.1.0; now none does (the lint). The reviewer''s script, which does not know later, still lists the 23 that name the tier under later.'
+      - 'VE-02. Wrong: the appearance card of the review item showed sleeves, leg sleeves and tape, which the owner decision of 11 Nov 2026 removed. Changed: the three inputs and the words are gone; banned_cue_column_pattern refuses such a column in any view; the wireframe row is redrawn. The columns stay in the schema until IDR-1 is applied (FU-VW-18).'
+      - 'VE-03. Wrong: five inputs used names that data platform 0.1.1 renames; one (pre_win_prob) is relative to the offence while the curve is the home side. Changed: the views read pre_win_prob_off with the side conversion written out, margin_home, lineup_home and lineup_away; the lint refuses any column a schema change set renames or drops. Evidence: the reviewer''s scan, 5 hits before, 0 now.'
+      - 'VE-04. Wrong: the live panel was on_event only (a 5 s heartbeat), though its clocks and ages tick; per_second was used by no view. Changed: refresh.also; the panel is on_event, also per_second and per_tenth (a new class for tenths under 1:00, mirrored from the live state); a live panel must name a ticking class.'
+      - 'VE-05. Wrong: three budgets were not trigger-to-view times: pre_game held a lead time, the scouting packet''s 86400 s read as "ready at tip", and the telestrator used post_game with 2 s and a 375 px width on a workspace surface. Changed: pre_game budget 300 s with the lead times as params; the packet uses the class; the telestrator is on_select at 1280 px; the lint checks the width of a workspace view.'
+      - 'VE-06. Wrong: undo meant a byte-for-byte restore in the grammar and a new withdrawing row on the review item. Changed: undo is for state versions; the new action withdraw_label is append-only; ACC-VW-E1 is narrowed to state versions and checks that earlier label rows stay.'
+      - 'VE-07 and VT-08. Wrong: the clip windows lacked the transition window of R-HR-02 and the turnover window of the labelling plan. Changed: every window is a param that mirrors config/gold_v1/core.yaml protocol.review_windows; turnover 3 s before and 2 s after; transition from the secure catch to the first shot.'
+      - 'VE-08. Wrong: scale stops were never contrast-checked; the low sequential stops and the purple end are near the chart surface (1.12, 2.14, 1.73). Changed: ratio_on_chart stored and checked for all 12 stops; a scale with a stop under 3 to 1 must name an outline token (mark.cell_edge, 9.38); ACC-VW-3 covers the stops; drawn cells are outlined. The choice of a diverging scale with a dark middle is the owner''s: OQ-VW-41.'
+      - 'VE-09. Wrong: the on_event budget was a hand-typed sum of two live-state values. Changed: mirrors may be a list whose sum the value must equal; the budget uses it. No config value is typed by hand any more (a test checks every param).'
+      - 'VE-10. Wrong: three acceptance rows had no machine pass mark. Changed: ACC-VW-S2: a closed fixture of made-up content (teams, jersey numbers, number pairs, one player name, 37 capitalised words) that the generator and a test enforce; ACC-VW-N1: within 1 frame of the key frame, in the clip window of its event type; ACC-VW-S1: the measures of S2 on the rendered view, with touch targets of 44 px.'
+      - 'VT-01. Wrong: the review item prefilled the guess on every normal item; the labelling plan shows a pre-label only for a type measured blind at or above its accuracy line (today turnover kind and clock readings). Changed: the guess is shown only on an open item, read from the plan (display_contract.blind.policy), not copied; OQ-VW-9 is closed with the plan as its answer; R-HR-02 still says prefilled: FU-VW-15.'
+      - 'VT-02. Wrong: the live panel showed HOLD candidates without the open flag the identity pack attaches to every HOLD. Changed: hold_columns in the contract; the lineup tile, the court and the flag feed read candidates_open and candidate_kind; a closed list reads "one of", an open one "these or another", class_unknown has no list. The live-state field carries no flag yet: FU-VW-14.'
+      - 'VT-03. Wrong: the adjudication, the look-again step and the re-show floor of the labelling plan had no screen; the catalogue asked 5 % only. Changed: elements adjudication and look_again on the review item; re-show params mirror the plan (5 %, at least 60 items, 7 days); the agreement report names both steps and keeps an item blind until its adjudication.'
+      - 'VT-04. Wrong: the agreement report used kappa 0.75 on 50 shared possessions; the plan asks 0.8 for gate labels, 0.75 for class labels, 100 shared items, and other statistics for time, point and identity labels. Changed: the thresholds mirror the plan and the matrix shows the statistic of the label kind with its line. R-HR-10 and R-HR-14 still state the older values: FU-VW-15.'
+      - 'VT-05. Wrong: the plan''s label units instant, interval, frame, box, track and point had no screen and no out-of-scope entry. Changed: variants variant_instant and variant_interval; display_contract.blind.label_units maps every unit of the plan to a screen or to the outside tool, checked against the plan; out_of_scope external_labelling_tool says what that tool must do. Whether R-PR-18 asks for more: OQ-VW-43.'
+      - 'VT-06. Wrong: the switch log listed four kinds, one of which (offline correction) the identity pack does not have, and left out six. Changed: the nine kinds are in the contract and checked against the pack; the report names them. The pack has no kind for a relabel by the owner: OQ-VW-29 says so and FU-VW-16 asks for one.'
+      - 'VT-07. Wrong: R-SR-13 asks for a per-game diff of the blind and the anchored pass; no view served it. Changed: element pass_diff on the processing report, an inventory row, and the proposed table pass_diffs.'
+      - 'VT-09. Wrong: this pack and the labelling plan proposed the same review_labels columns under different names. Changed: seconds_spent, confirmed_by and confirmed_at, the names of the plan; label_history reads the guide version and the confirmation (FU-VW-19 for the two fields that exist under other names).'
+      - 'VT-10. Wrong: the layered tree was traced to R-AS-07, which is about shortcuts. Changed: the tree component, both tree elements and their inventory rows cite R-VZ-06d.'
+      - 'VT-11. Wrong: seven questions were answered by committed material or repeated another. Changed: OQ-VW-7, 9, 10 and 17 closed with their sources; 28 merged into 7 and 37 into 13; 15 points to OQ-LS-5 of the live-state pack.'
+      - 'VT-12. Wrong: the grains note named eight query grains with other spellings; the platform has eleven. Changed: query_grains equals the platform list and is checked against it; team_game added; views use lineup_stint, player_game, player_season.'
+      - 'Also in this version: schema/views_changes.yaml 0.1.1 (22 column additions, 12 new tables); the half-time packet proposal no longer says "never anchored". One reviewer case that was not a finding stays uncaught: an empty state written as zeros (FU-VW-21). The catalogue page now prints the first journal entry of each step and the reference page the journal in full: with one entry per finding the first page had come within 4 000 bytes of its cap of 450 000.'
 
 open_questions:
   - id: OQ-VW-1
@@ -1088,8 +1254,8 @@ open_questions:
     topic: studio
     raised_by: core
     question: 'May the Studio show probable identity labels?'
-    recommended: 'Yes, on the video and court layers only, flagged "probable", offline. The embedded game-state panel keeps the live rule: locked or HOLD.'
-    status: open
+    recommended: 'Yes, on the video and court layers only, flagged "probable", offline. The embedded game-state panel keeps the live rule: locked or HOLD. A probable name is never printed in a table row (was OQ-VW-28).'
+    status: 'closed 3 Dec 2026 - answered by committed material: config/identity_pack.yaml, confidence_and_abstention (the probable tier exists offline only, is flagged wherever it is shown and never feeds a stat; OD-8, OD-10). Rule 2 of the contract holds it. OQ-VW-28 is merged here.'
   - id: OQ-VW-8
     topic: contract
     raised_by: core
@@ -1101,14 +1267,14 @@ open_questions:
     topic: studio
     raised_by: core
     question: 'Is the model guess prefilled on every review item?'
-    recommended: 'Prefilled on normal items. Hidden on the 10 % audit share and on the 5 % blind re-shows.'
-    status: open
+    recommended: 'No. The guess is shown only for a label type the pre-label policy of gold-v1 opens (measured blind at or above its accuracy line, above its confidence floor). It is hidden on every other item, and on audit items, blind re-shows and adjudications.'
+    status: 'closed 3 Dec 2026 - answered by config/gold_v1/core.yaml protocol.pre_label_policy, with another answer than this pack gave in 0.1.0 (review finding VT-01). R-HR-02 still says "prefilled": FU-VW-15.'
   - id: OQ-VW-10
     topic: contract
     raised_by: core
     question: 'Are staff views listed now although staff are excluded?'
     recommended: 'Yes. Audience msu_staff, status excluded until staff respond. Tests run with the owner as viewer.'
-    status: open
+    status: 'closed 3 Dec 2026 - answered by committed material: the Exceptions cell of R-PR-19 ("Staff views listed but excluded until staff respond") and the decision of 11 Nov 2026; conventions.staff_status states it.'
   - id: OQ-VW-11
     topic: requirement text
     raised_by: core
@@ -1127,8 +1293,8 @@ open_questions:
     raised_by: core
     first: true
     question: 'Should the live win-probability tile be drawn before the model exists?'
-    recommended: 'No. The tile shows a dash with "no model before P6" (R-PR-09). No wireframe shows a made-up live probability as if it existed.'
-    status: open
+    recommended: 'No. The tile shows a dash with "no model before P6" (R-PR-09). No wireframe of the live panel shows a made-up live probability. The layered-tree wireframe may show a post-game curve with made-up numbers, because it is marked made-up and "from P6" (was OQ-VW-37).'
+    status: 'open. OQ-VW-37 is merged here (the made-up curve of the layered-tree wireframe).'
   - id: OQ-VW-14
     topic: live
     raised_by: live
@@ -1140,8 +1306,8 @@ open_questions:
     topic: live
     raised_by: live
     question: 'Which foul-trouble flag goes on the half-time packet?'
-    recommended: 'The cut-off of the first second of the second half, with the plain 2 and 4 foul counts beside it. K10 has no cut-off for the last 300 s of the first half; that stays open in the live-state pack.'
-    status: open
+    recommended: 'The cut-off of the first second of the second half, with the plain 2 and 4 foul counts beside it. For the last 300 s of the first half K10 has no cut-off: the live-state pack recommends 3 fouls (OQ-LS-5), and the packet follows whatever is answered there.'
+    status: 'open - the same question as OQ-LS-5 of the live-state pack (config/live_state/core.yaml). It is asked there once; no second answer is needed here.'
   - id: OQ-VW-16
     topic: live
     raised_by: live
@@ -1153,7 +1319,7 @@ open_questions:
     raised_by: live
     question: 'What planning time does the half-time packet get?'
     recommended: '300 s after the horn, a third of the 900 s intermission. Reported, not a gate (K23).'
-    status: open
+    status: 'closed 3 Dec 2026 - not a question: the value is refresh_classes.half_time.budget_s, an assumed planning time that is reported and never a gate (K23). It is replaced by the time measured on the pilot games.'
   - id: OQ-VW-18
     topic: live
     raised_by: live
@@ -1207,7 +1373,7 @@ open_questions:
     raised_by: review
     question: 'The owner''s private availability notes sit on cards that staff may see. Who sees the note?'
     recommended: 'The owner alone. The line is marked private and is left off every export.'
-    status: open
+    status: 'closed 3 Dec 2026 - answered by R-RG-06 and schema/tables/availability.yaml (is_private_note: never shared). Applied in 0.1.1: the note has its own element with audience owner, and every export of the card excludes it (review finding VA-12).'
   - id: OQ-VW-27
     topic: reports
     raised_by: review
@@ -1219,13 +1385,13 @@ open_questions:
     raised_by: studio
     question: 'Should the review screens print a probable name in a table row?'
     recommended: 'No. Read it on the clip and court layers, flagged. Revisit if reviewing probable runs proves slow.'
-    status: open
+    status: 'merged into OQ-VW-7 (3 Dec 2026): the identity pack answers both.'
   - id: OQ-VW-29
     topic: requirement text
     raised_by: studio
     first: true
     question: 'R-AS-03 lets the Studio relabel an identity. R-ID-17 says a locked label never swaps. Which stands?'
-    recommended: 'Both: a relabel is an offline correction row in the switch log plus a draft version. Nothing changes in place.'
+    recommended: 'Both: nothing changes in place. A relabel is a draft version, and the answer of the owner is written to the switch log. The identity pack has no kind for such a row: its nine kinds (display_contract.identity.switch_log_kinds) are alarms, splits and review asks, not answers. Until it has one, the answer is stored in the review status of the row that raised the item. The identity owner is asked to add a kind (FU-VW-16).'
     status: open
   - id: OQ-VW-30
     topic: requirement text
@@ -1275,7 +1441,7 @@ open_questions:
     raised_by: doc
     question: 'The layered-tree wireframe shows a post-game win-probability curve with made-up numbers, although no model exists before P6. Acceptable?'
     recommended: 'Yes. It is marked made-up and "from P6". The live tile still shows a dash until the model exists (OQ-VW-13).'
-    status: open
+    status: 'merged into OQ-VW-13 (3 Dec 2026).'
   - id: OQ-VW-38
     topic: requirement text
     raised_by: doc
@@ -1286,14 +1452,32 @@ open_questions:
     topic: contract
     raised_by: doc
     question: 'Should an element be able to narrow the audience of its view (an owner-only line inside a staff card)?'
-    recommended: 'Not yet. Two elements need it and say so in their notes. Add the key when a third case appears.'
-    status: open
+    recommended: 'Yes. The element key audience narrows the audience of the view; an element that reads an owner-only column must state it, and every export of the view names it under excludes.'
+    status: 'closed 3 Dec 2026 - applied in 0.1.1 (review finding VA-12): an element may state audience; the lint checks it against the owner-only columns and against every export of the view. The recommendation "not yet" did not hold: a private note sat on two staff cards and their page export with nothing but a sentence to stop it.'
   - id: OQ-VW-40
     topic: contract
     raised_by: doc
     first: true
     question: 'Which way up is a court drawn? The named-spots picture has the rim at the bottom with +x on the right. That is the mirror image of what a camera above the floor sees.'
     recommended: 'Overhead: rim at the top, the attacker''s right on the right. Every court of the wireframes is drawn so. Coordinates and ids do not change; the named-spots picture is redrawn or labelled as a mirrored plot (FU-VW-13).'
+    status: open
+  - id: OQ-VW-41
+    topic: contract
+    raised_by: review 1
+    question: 'The diverging scale has its lightest stop in the middle. On the dark chart surface that makes "at the reference" the brightest cell, and the strongest purple the faintest (1.73 to 1 against the surface). Keep the scale?'
+    recommended: 'Keep purple-orange for now. Every cell filled from a scale is outlined (mark.cell_edge, 9.38 to 1), a cell whose band crosses zero is hatched, and the value is printed on selection. Choose a diverging scale with a dark middle when the first value map is drawn from real data; both ends must then reach 3 to 1 on the chart surface.'
+    status: open
+  - id: OQ-VW-42
+    topic: live
+    raised_by: review 1
+    question: 'What does a live run write as pass? The live state writes blind, anchored or pbp_only; "live" is a mode of a run. In 0.1.0 the panel read pass in [live, blind, anchored] and the half-time packet [live, blind], so a live game with the feed had no row the packet could read.'
+    recommended: 'As OQ-LS-16 of the live-state pack recommends: a live run with the feed writes anchored, one without writes blind, and run_records.mode tells a live run from a post run. This pack reads it that way since 0.1.1: pass in [blind, anchored], and only rows of a run whose mode is live.'
+    status: 'open - the same question as OQ-LS-16 of the live-state pack; one answer serves both packs.'
+  - id: OQ-VW-43
+    topic: studio
+    raised_by: review 1
+    question: 'R-PR-18 asks that every review tool in use for labelling is a catalogued view. The gold-v1 plan draws boxes, tracks and floor points in an outside tool (CVAT, self-hosted). Is an out-of-scope entry enough for it?'
+    recommended: 'Yes. The catalogue lists the tool under out_of_scope with what it must do (store the label-row fields, show an item blind where no guess is open, hold no face crop, keep the video local), and ACC-VW-B1 checks the label rows it exports. Its screens are not ours to specify.'
     status: open
 
 # Edits this baseline asks of other files. None is made here.
@@ -1307,7 +1491,16 @@ follow_ups:
   - {id: FU-VW-7, owner: 'requirements keeper', where: 'R-AS-03 and R-ID-17; R-HR-20', what: 'Resolve the two conflicts of the Studio rows.', why: 'See OQ-VW-29 and OQ-VW-30.'}
   - {id: FU-VW-8, owner: 'registry owner', where: 'config/metrics.yaml', what: 'Add ids for the pipeline quality scores (HOTA, IDF1, identity accuracy, kappa).', why: 'Rule 8 cannot bind a number that has no id (OQ-VW-38).'}
   - {id: FU-VW-9, owner: 'named-spots owner', where: 'docs/data/named_spots_court.svg', what: 'Relabel the three guide arcs in metres.', why: 'The drawing prints three imperial labels; R-VZ-07 asks metric labels only on every screen.'}
-  - {id: FU-VW-10, owner: 'live-state owner', where: 'decision K10', what: 'Give the foul-trouble cut-off for the last 300 s of the first half.', why: 'The half-time packet shows the flag (OQ-VW-15).'}
+  - {id: FU-VW-10, owner: 'live-state owner', where: 'decision K10', what: 'Give the foul-trouble cut-off for the last 300 s of the first half.', why: 'The half-time packet shows the flag. This is OQ-LS-5 of the live-state pack; it is asked there, not a second time here (OQ-VW-15).'}
   - {id: FU-VW-11, owner: 'views, next round', where: 'tools/specgen/views/vwlib.py', what: 'Check the text of shows against the inputs of the element.', why: 'Some elements describe a field that has no column yet; schema/views_changes.yaml lists them, the lint does not catch a new one.'}
   - {id: FU-VW-12, owner: 'views, next round', where: 'config/views/core.yaml components.as_of_banner', what: 'Let a view that reads no live state use the banner without naming the live-state baseline.', why: 'The model card must declare the baseline only because of the banner.'}
   - {id: FU-VW-13, owner: 'named-spots owner', where: 'docs/data/named_spots_court.svg and tools/specgen/named_spots/gen_svg.py', what: 'Redraw the picture as an overhead view (rim at the top), or say on it that it is a mirrored plot.', why: 'The frame is left-handed with z up, so x right and y up shows left and right swapped against video (OQ-VW-40).'}
+  - {id: FU-VW-14, owner: 'live-state owner', where: 'config/live_state/fields_play.yaml field player_identity', what: 'Carry the open flag and the kind of the candidate list (candidates_open, candidate_kind of the identity pack) in the live-state field.', why: 'A HOLD with an open list is a hint, not the set. The field carries candidates only, so the panel reads the two columns from identity_frames beside it (review finding VT-02).'}
+  - {id: FU-VW-15, owner: 'requirements keeper', where: 'R-HR-02, R-HR-06, R-HR-10, R-HR-14', what: 'R-HR-02: say "the guess is shown where the pre-label policy opens it" instead of "model guess prefilled", and add the turnover window (3 s before, 2 s after). R-HR-06: add the floor of 60 re-shows per label type and the gap of 7 days. R-HR-10 and R-HR-14: say which lines stand, kappa 0.75 on 50 shared possessions or the 0.8 (gate) and 0.75 (class) on 100 shared items of the gold-v1 plan.', why: 'The views follow the gold-v1 plan (config/gold_v1/core.yaml), which is later and stricter than these rows (review findings VT-01, VT-03, VT-04, VT-08).'}
+  - {id: FU-VW-16, owner: 'identity owner', where: 'config/identity_pack.yaml outputs.switch_log', what: 'Add a kind for a relabel the owner makes in the Studio or on the review item screen (for example owner_relabel).', why: 'R-AS-03 and R-ID-17 both hold only if a relabel is a row of the switch log. None of the nine kinds is an answer of a person (OQ-VW-29, review finding VT-06).'}
+  - {id: FU-VW-17, owner: 'live-state owner', where: 'config/live_state/core.yaml FU-LS-15 and OQ-LS-16', what: 'Mark FU-LS-15 as applied by views 0.1.1: (1) the panel mirrors the limits of the shot clock, the last minute and the running flag; (2) the half-time horn is T20; (4) the wireframes are drawn again. (3) is applied the way OQ-LS-16 recommends and changes if the answer differs.', why: 'The follow-up is recorded there as not applied; the files it names are of this baseline (review findings VA-02, VA-07).'}
+  - {id: FU-VW-18, owner: 'schema owner', where: 'schema/tables/appearance_cards.yaml', what: 'Apply IDR-1 of schema/identity_changes.yaml: drop sleeves, leg_sleeves and tape.', why: 'Owner decision of 11 Nov 2026. No view reads the columns and the lint refuses them, but they still exist in the schema (review finding VE-02).'}
+  - {id: FU-VW-19, owner: 'gold-v1 owner', where: 'config/gold_v1/core.yaml protocol.label_row_fields', what: 'Say that labelled_at, tool_version and seconds_spent, confirmed_by and confirmed_at are columns of review_labels: the first two exist as labelled_at_utc and tool; the last three are proposed in schema/views_changes.yaml under the names of the plan.', why: 'Two proposals named the same columns differently; this pack now uses the names of the plan for the new ones (review finding VT-09).'}
+  - {id: FU-VW-20, owner: 'views, next round', where: 'tools/specgen/views/gen_wireframes.py and tests/views', what: 'Check every number a wireframe draws against the number_rule of its element, not only the cases of review 1 (the band in each possession and action row, n and interval at each spot, the ages of the D1 panel).', why: 'The wireframe tests of 0.1.1 cover the drawings the review named; a new drawing could again leave out a part its record promises (review finding VA-13).'}
+  - {id: FU-VW-21, owner: 'views, next round', where: 'config/views/core.yaml display_contract.grades.text_lint', what: 'Replace the word check of grade texts by a small closed vocabulary per grade, or by a field per grade (mark, badge, age) the lint can compare with the grade table.', why: 'The word check refuses the upgrades that can be said in its words; a sentence can still say a better appearance in other words. The proof on a built screen is ACC-VW-G1 (review finding VA-03). The same holds for an empty state: one written as zeros ("0 - 0, 0 fouls") still passes the lint, which only asks that the text exists.'}
+  - {id: FU-VW-22, owner: 'data-platform owner', where: 'config/data_platform.yaml (query layer) and schema/tables/availability.yaml', what: 'Serve a row whose is_private_note is true to the owner only: leave it out of every query-layer view for any other reader.', why: 'The staff elements of the player card and the pre-game card read availability rows without the flag. The catalogue keeps the note in an owner-only element, but only the query layer can keep a private row out of a staff query (review finding VA-12).'}

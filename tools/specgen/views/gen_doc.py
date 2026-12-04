@@ -1,9 +1,11 @@
 """Generate the two pages of the views catalogue from config/views/*.yaml and schema/views_changes.yaml.
 
 docs/data/views_catalogue.md            the page to read: contract, map, every view with its inputs by id, coverage,
-                                        phases, open questions, follow-ups, journal (prose from doc_template.md)
+                                        phases, open questions, follow-ups, the first journal entry of each step
+                                        (prose from doc_template.md)
 docs/data/views_catalogue_reference.md  the rules of every element in full: number rule, grade rule, every grade and
-                                        level, interactions, definitions, the inventory and the metrics read
+                                        level, interactions, definitions, the inventory, the metrics read and the
+                                        journal in full
 
 The catalogue is two pages because a rendered Markdown page is cut off near 500 KiB; the first page must stay under
 MAX_PAGE_BYTES so that its last sections (the open questions) are never cut.
@@ -110,7 +112,8 @@ class Doc:
         rf = rec["refresh"]
         cls = self.core["refresh_classes"][rf["class"]]
         b = rf.get("budget_s", cls["budget_s"]["value"])
-        return f"{code(rf['class'])}, budget {num(float(b))} s" + (" (own budget)" if "budget_s" in rf else "")
+        also = "".join(f"; also {code(a)}, budget {num(float(self.core['refresh_classes'][a]['budget_s']['value']))} s" for a in rf.get("also") or [])
+        return f"{code(rf['class'])}, budget {num(float(b))} s" + (" (own budget)" if "budget_s" in rf else "") + also
 
     def as_of(self, rec):
         a = rec["as_of"]
@@ -168,6 +171,12 @@ class Doc:
             tags.append(f"identity {code(el['identity_rule'])}")
         if el.get("phase"):
             tags.append(f"from {el['phase']}")
+        for k, ph in (el.get("later") or {}).items():
+            tags.append(f"{k.replace('_', ' ')} inputs from {ph}")
+        if el.get("audience"):
+            tags.append(f"shown to {', '.join(el['audience'])} only; left off every export")
+        if el.get("pit_rule"):
+            tags.append(f"a row that is not point-in-time: {code(el['pit_rule'])}")
         if el.get("layers"):
             tags.append("layers: " + ", ".join(el["layers"]))
         if el.get("requirements"):
@@ -177,6 +186,8 @@ class Doc:
     @staticmethod
     def more_cell(el):
         out = [f"*{d}*" for d in el.get("definitions") or []]
+        if el.get("blind_rule"):
+            out.append(f"On a blind item: {el['blind_rule']}")
         if el.get("notes"):
             out.append(f"Note: {' '.join(str(el['notes']).split())}")
         return "<br>".join(out)
@@ -261,6 +272,7 @@ class Doc:
         for it in rec["interactions"]:
             to = f" \u2192 [{self.index[it['to']]['id']}](#{slug(self.heading(it['to']))})" if it.get("to") else ""
             prod = f" (produces {code(it['produces'])})" if it.get("produces") else ""
+            prod += f" (leaves out {codes(it['excludes'])})" if it.get("excludes") else ""
             rows.append([code(it["action"]), "the view" if it["at"] == "view" else code(it["at"]), f"{it['target']}{to}{prod}" + (f" {it['notes']}" if it.get("notes") else "")])
         o += [f"**Interactions ({len(rows)})**", "", table(["Action", "At", "Target"], rows), ""]
         if rec.get("not_shown"):
@@ -290,7 +302,8 @@ class Doc:
                 ["Named-spots ids and layers, events", f"{len(used['spots'])} and {len(used['events'])}"],
                 ["Wireframes", f"{wires} drawings of {sum(1 for r in views.values() if r.get('wireframe'))} views, and the grade legend"],
                 ["Acceptance tests", f"{len(core['acceptance'])}, of which {now} run now"],
-                ["Open questions", f"{len(core['open_questions'])}, each with a recommended answer"]]
+                ["Open questions", f"{sum(1 for q in core['open_questions'] if str(q['status']).startswith('open'))} open, each with a recommended answer; "
+                                   f"{sum(1 for q in core['open_questions'] if not str(q['status']).startswith('open'))} closed or merged"]]
         return table(["What", "Count"], rows)
 
     def grade_table(self):
@@ -301,7 +314,9 @@ class Doc:
     def identity(self):
         i = self.dc["identity"]
         return bullets([f"**Locked or HOLD.** {i['rules']['locked_or_hold']}", f"**Probable, flagged, offline.** {i['rules']['probable_flagged_offline']}",
-                        f"**HOLD on screen.** {i['hold_display']}", f"**No face.** {i['no_face']}", f"Source: {i['source']}"])
+                        f"**HOLD on screen.** {i['hold_display']}", f"**No face.** {i['no_face']}", f"**No protective equipment.** {i['banned_cue_note']}",
+                        f"**What the lint refuses.** {i['lint']}",
+                        f"**Switch-log kinds.** {', '.join(code(k) for k in i['switch_log_kinds'])}. {i['switch_log_kinds_source']}", f"Source: {i['source']}"])
 
     def number_classes(self):
         rows = [[code(k), c["what"], ", ".join(c["must_show"]), ", ".join(c["needs"]), c["example"]] for k, c in self.dc["numbers"]["classes"].items()]
@@ -310,7 +325,9 @@ class Doc:
 
     def as_of_section(self):
         a = self.dc["as_of"]
-        return bullets(f"**{k}.** {v}" for k, v in a["rules"].items()) + f"\n\nPasses: {', '.join(a['passes'])}. Source: {a['source']}"
+        return (bullets(f"**{k}.** {v}" for k, v in a["rules"].items()) + f"\n\nPasses: {', '.join(a['passes'])}. {a['passes_source']}\n\n**Live runs.** {a['live_run_rule']}\n\n"
+                + "**A row that is not point-in-time** (an element that reads such a flag states one of these):\n\n" + bullets(f"{code(k)}: {v}" for k, v in a["pit_rules"].items())
+                + f"\n\nSource: {a['source']}")
 
     def degraded_defaults(self):
         d = self.dc["degraded"]["defaults"]
@@ -334,17 +351,34 @@ class Doc:
               f"Second channel beside colour: {', '.join(cat['second_channel'])}. {cat['on_light_note']}", ""]
         for k in ("sequential", "diverging"):
             sc = vs[k]
-            o += [f"**{k.capitalize()} scale: {sc['name']}.** {sc['use']} Stops: {' '.join(sc['stops'])}. {sc['source']}", ""]
+            o += [f"**{k.capitalize()} scale: {sc['name']}.** {sc['use']} Stops: {' '.join(sc['stops'])}. {sc['source']}", "",
+                  table(["Stop", "Hex", "Ratio on the chart surface"], [[str(i + 1), hx, f"{r:.2f}"] for i, (hx, r) in enumerate(zip(sc["stops"], sc["ratio_on_chart"]))]), "",
+                  f"Outline of every cell: {code(sc['outline'])}. {sc['contrast_note']}", ""]
         o += ["**Team marks.** " + "; ".join(f"{t}: {m['shape']}, {code(m['token'])}, label {code(m['label_text'])}" for t, m in vs["team_marks"].items()) + ".", ""]
         o += ["**Text sizes**", "", params_table(vs["text_sizes"]), "", "**Limits**", "", params_table(vs["params"]), ""]
-        o += ["**Width rules**", "", bullets(f"{code(k)}: {v}" for k, v in vs["width_rules"].items()), "", f"Units never shown: {', '.join(vs['banned_units'])}."]
+        o += ["**Width rules**", "", bullets(f"{code(k)}: {v}" for k, v in vs["width_rules"].items()), "", f"Units never shown: {', '.join(vs['banned_units'])}.", ""]
+        fx = vs["wireframe_fixture"]
+        o += [f"**Made-up content of the wireframes.** {fx['rule']} Teams: {', '.join(fx['teams'])}. Jersey numbers: Home {', '.join(fx['home_numbers'])}; Away {', '.join(fx['away_numbers'])}. "
+              f"{fx['number_note']} Number pairs: {', '.join(fx['number_pairs'])}. {fx['number_pairs_note']} Player name: {fx['player_name']}. "
+              f"Capitalised words ({len(fx['words'])}): {', '.join(fx['words'])}. {fx['words_note']}"]
         return "\n".join(o)
 
     def privacy(self):
         p = self.dc["privacy"]
         rows = [[code(k), ", ".join(c["audiences"]), "yes" if c["video"] else "no", "yes" if c["player_level"] else "no", codes(c["exports"])] for k, c in p["classes"].items()]
+        oc = p["owner_only_columns"]
         return bullets(p["rules"]) + "\n\n" + table(["Class", "Who may see it", "Video", "Player-level output", "May export"], rows) \
-            + "\n\nExport kinds:\n\n" + bullets(f"{code(k)}: {v}" for k, v in p["exports"].items())
+            + "\n\nExport kinds:\n\n" + bullets(f"{code(k)}: {v}" for k, v in p["exports"].items()) \
+            + "\n\nInside a view:\n\n" + bullets(list(p["element_rules"]) + [f"Owner-only columns (pattern {code(oc['pattern'])}, audience {', '.join(oc['audience'])}): {oc['why']} {oc['row_rule']}"])
+
+    def blind(self):
+        b = self.dc["blind"]
+        lu = b["label_units"]
+        rows = [[u, f"{self.link(t.partition('.')[0])}" + (f" element {code(t.partition('.')[2])}" if "." in t else "")] for u, t in lu["screens"].items()]
+        rows += [[u, f"not a screen ({code(t)})"] for u, t in lu["outside"].items()]
+        return (bullets([f"**Blind item.** {b['blind_item']}", f"**Rule.** {b['rule']}", f"**Where.** Views {', '.join(self.link(v) for v in b['views'])}; component {codes(b['components'])}.",
+                         f"**Lint.** {b['lint']} Column pattern: {code(b['column_pattern'])}.", f"Source: {b['source']} Requirements: {', '.join(b['requirement'])}."])
+                + f"\n\n**Label units.** {lu['rule']}\n\n" + table(["Label unit", "Where it is labelled"], rows))
 
     def surfaces(self):
         rows = []
@@ -394,7 +428,7 @@ class Doc:
         for k, r in rc.items():
             if k in ("policy", "budget_meaning"):
                 continue
-            n_views = sum(1 for v in self.views.values() if v["refresh"]["class"] == k)
+            n_views = sum(1 for v in self.views.values() if v["refresh"]["class"] == k or k in (v["refresh"].get("also") or []))
             b = r["budget_s"]
             rows.append([code(k), r["trigger"], f"{num(b['value'])} s", b["why"], b["evidence"], str(n_views)])
             for pk, pv in (r.get("params") or {}).items():
@@ -456,6 +490,8 @@ class Doc:
         for ph in conv["phases"]:
             views = [k for k in self.index if self.views[k]["phase"] == ph]
             later = [f"{self.index[k]['id']} {code(e['key'])}" for k in self.index for e in self.views[k]["elements"] if e.get("phase") == ph and self.views[k]["phase"] != ph]
+            later += [f"{self.index[k]['id']} {code(e['key'])} ({what.replace('_', ' ')} inputs)" for k in self.index for e in self.views[k]["elements"]
+                      for what, lph in (e.get("later") or {}).items() if lph == ph]
             if not views and not later:
                 continue
             rows.append([f"{ph} {conv['phase_names'][ph]}", ", ".join(f"{self.link(k)} {self.index[k]['name']}" for k in views) or "none", ", ".join(later) or "none"])
@@ -506,8 +542,17 @@ class Doc:
               table(["Change file", "Columns read", "Tables"], rows)]
         return "\n".join(o)
 
-    def journal(self):
-        return "\n\n".join(f"**{j['date']}, step {j['step']}**\n\n" + bullets(j["entries"]) for j in self.core["journal"])
+    JOURNAL_HEAD = "Journal in full"
+
+    def journal(self, full=True):
+        """Every entry (the reference page), or the first entry of each step with a count of the others (the catalogue page)."""
+        if full:
+            return "\n\n".join(f"**{j['date']}, step {j['step']}**\n\n" + bullets(j["entries"]) for j in self.core["journal"])
+        out = []
+        for j in self.core["journal"]:
+            more = len(j["entries"]) - 1
+            out.append(f"**{j['date']}, step {j['step']}**\n\n" + bullets(j["entries"][:1]) + (f"\n- and {more} more entr{'y' if more == 1 else 'ies'} on the reference page" if more else ""))
+        return "\n\n".join(out)
 
     # the page -----------------------------------------------------------------------------------------------
     def build(self):
@@ -518,16 +563,21 @@ class Doc:
             "COUNTS": self.counts(),
             "RULES_SUMMARY": bullets(dc["summary"]),
             "GRADE_TABLE": self.grade_table(),
-            "GRADE_RULES": bullets(dc["grades"]["rules"]) + "\n\n" + params_table(dc["grades"]["params"]) + f"\n\nSource: {dc['grades']['source']}",
+            "GRADE_RULES": bullets(dc["grades"]["rules"]) + "\n\n" + params_table(dc["grades"]["params"])
+            + f"\n\n**The words of a record are checked.** {dc['grades']['text_lint']['rule']} {dc['grades']['text_lint']['limit']}\n\nSource: {dc['grades']['source']}",
             "IDENTITY": self.identity(),
-            "NUMBER_RULES": bullets(dc["numbers"]["rules"]),
+            "NUMBER_RULES": bullets(list(dc["numbers"]["rules"]) + [dc["numbers"]["part_negations"]["rule"]]),
             "NUMBER_CLASSES": self.number_classes(),
             "NUMBER_PARAMS": params_table(dc["numbers"]["params"]),
             "AS_OF": self.as_of_section(),
-            "DEGRADED_RULES": bullets(dc["degraded"]["rules"]) + f"\n\nSource: {dc['degraded']['source']}",
+            "DEGRADED_RULES": bullets(list(dc["degraded"]["rules"]) + [dc["degraded"]["live_like"]["rule"] + " " + dc["degraded"]["live_like"]["static_note"]])
+            + "\n\nLimits of the live state a live panel mirrors (the lint checks each one): " + ", ".join(code(m.partition(":")[2].rsplit(".", 2)[-2]) for m in dc["degraded"]["live_limit_mirrors"])
+            + f".\n\nSource: {dc['degraded']['source']}",
             "DEGRADED_DEFAULTS": self.degraded_defaults(),
             "VISUAL": self.visual(),
             "PRIVACY": self.privacy(),
+            "BLIND": self.blind(),
+            "PHASE_RULE": f"{core['conventions']['phases_note']} {core['conventions']['phase_lint']} {core['conventions']['phase_rank_note']}",
             "IDS_ONLY": bullets(dc["ids_only"]["rules"]),
             "SURFACES": self.surfaces(),
             "AUDIENCES": table(["Audience", "Who", "Status"], [[code(k), a["who"], a["status"]] for k, a in core["audiences"].items()]),
@@ -544,7 +594,8 @@ class Doc:
             "ACCEPTANCE": self.acceptance(),
             "FOLLOW_UPS": self.follow_ups(),
             "SCHEMA_CHANGES": self.schema_changes(),
-            "JOURNAL": self.journal(),
+            "JOURNAL": self.journal(full=False),
+            "JOURNAL_LINK": f"[{self.JOURNAL_HEAD.lower()}]({REFERENCE}#{slug(self.reference_journal_heading())})",
         }
         for s in core["surfaces"]:
             rep[f"SURFACE_{s.upper()}"] = self.surface_section(s)
@@ -555,12 +606,15 @@ class Doc:
             out = out.replace("{{" + k + "}}", str(v))
         return html_safe(out)
 
+    def reference_journal_heading(self):
+        return f"{len(SURFACE_TITLE) + 3}. {self.JOURNAL_HEAD}"
+
     def build_reference(self):
         core = self.core
         o = ["# Views catalogue: reference", "", f"Date: {core['date']}. Version {core['version']}. Status: {core['status']}", "",
              f"This page is generated from `config/views/*.yaml` by `tools/specgen/views/gen_doc.py`. Do not edit it by hand. It is the second page of the "
              f"[views catalogue]({PAGE}): for every view the number rule and the grade rule of each element in full, what each element shows at every grade "
-             "and level, the interactions and the definitions; then the inventory of every named output and the metrics the views read. "
+             "and level, the interactions and the definitions; then the inventory of every named output, the metrics the views read and the journal in full. "
              "Start with the catalogue page; come here to check one element.", ""]
         n = 1
         for s_, title in SURFACE_TITLE.items():
@@ -568,7 +622,8 @@ class Doc:
             o += [f"## {n}. {title}", "", "\n\n".join(self.reference_block(k) for k in keys), ""]
             n += 1
         o += [f"## {n}. Where every named output lives", "", "Every output named by a requirement or by an owner input, and the view, element, component or contract rule that holds it.", "",
-              self.inventory(), "", f"## {n + 1}. Metrics the views read", "", "By registry id (`config/metrics.yaml`). A view lists ids and never a formula.", "", self.metrics(), ""]
+              self.inventory(), "", f"## {n + 1}. Metrics the views read", "", "By registry id (`config/metrics.yaml`). A view lists ids and never a formula.", "", self.metrics(), "",
+              f"## {self.reference_journal_heading()}", "", "Every entry of the journal of the pack. The catalogue page prints the first entry of each step.", "", self.journal(), ""]
         return html_safe("\n".join(o))
 
     def checks(self, text, ref):

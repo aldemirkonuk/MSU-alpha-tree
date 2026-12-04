@@ -1,8 +1,8 @@
 # Views catalogue: reference
 
-Date: 2026-11-20. Version 0.1.0. Status: proposal under the build freeze (baseline 5 of 8). No product screen is built. Every limit is an engineering proposal; each one says whether it is measured, published, decided or assumed.
+Date: 2026-12-03. Version 0.1.1. Status: proposal under the build freeze (baseline 5 of 8). No product screen is built. Every limit is an engineering proposal; each one says whether it is measured, published, decided or assumed.
 
-This page is generated from `config/views/*.yaml` by `tools/specgen/views/gen_doc.py`. Do not edit it by hand. It is the second page of the [views catalogue](views_catalogue.md): for every view the number rule and the grade rule of each element in full, what each element shows at every grade and level, the interactions and the definitions; then the inventory of every named output and the metrics the views read. Start with the catalogue page; come here to check one element.
+This page is generated from `config/views/*.yaml` by `tools/specgen/views/gen_doc.py`. Do not edit it by hand. It is the second page of the [views catalogue](views_catalogue.md): for every view the number rule and the grade rule of each element in full, what each element shows at every grade and level, the interactions and the definitions; then the inventory of every named output, the metrics the views read and the journal in full. Start with the catalogue page; come here to check one element.
 
 ## 1. Live panel
 
@@ -16,7 +16,8 @@ Entry on the catalogue page: [VW-LIVE-01](views_catalogue.md#vw-live-01-live-gam
 - no back-dating: a late feed row, a correction (T18), a replay found afterwards, an identity lock gained later or a stat correction changes the panel only from its own known-at time on (live-state rule LATE_CORRECTION).
 - age: stamp_age_s of the value, the seconds since its last observation. It is printed as "&lt;n> s ago" whenever the grade is carried or imputed; a solid value prints no age. The banner prints the oldest age on screen.
 - viewer time: known_at_utc is the event time plus the stream delay plus processing. The banner prints the stream delay, so a reader in the arena knows how far behind the panel runs.
-- recorded game: the panel reads the as_of_known view of the stored state, also for the anchored pass. It never reads as_of_event.
+- recorded game: the panel reads the as_of_known view of the stored state of a run made in live mode (run_records.mode = live, a proposed column). A live run with the feed is expected to write pass anchored and one without it blind (OQ-LS-16 of the live-state pack, open). The panel never reads a post run, which is built from the final play-by-play, and never reads as_of_event.
+- redraw: on every event and grade change (on_event), once a second for the running clocks and every "&lt;n> s ago" (per_second), and every tenth of a second while the game clock is under clock_tenths_below_s (per_tenth). Each trigger keeps the budget of its class.
 
 **Elements: the rules in full**
 
@@ -24,19 +25,19 @@ Entry on the catalogue page: [VW-LIVE-01](views_catalogue.md#vw-live-01-live-gam
 |---|---|---|---|
 | `as_of_banner` | **live_state**: grade = the worst grade of the tiles below; age = the oldest age of the tiles below, in whole seconds; "all fresh" when no value is carried or imputed; link = state | contract | Note: As known: the known-at time is that of the newest value on screen. When the stream delay is not measured the banner says "stream delay not measured" and prints video time only; it never prints a wall-clock time it cannot stand behind. On a recorded game the banner prints the instant chosen and the state version current at it. |
 | `game_header` | **official**: source = the registry row of the game; as_of = the pre-game snapshot time; link = none_fixed | contract | Note: As known: the header is the frozen pre-game snapshot. A crew change or a roster fix entered after tip shows only from its own known-at time. No age is printed; the snapshot time is. |
-| `clock_period` | **live_state**: grade = by rule 1; age = printed when the clock is carried; the guaranteed interval is printed with it; link = state | contract | Note: As known: in a hidden stretch the panel shows the dead-reckoned value that was on screen then. When the bug returns and the estimate was off, the past instants keep the estimate; the miss is logged and only the as_of_event view is re-graded (live-state rule SNAP_AND_LOG). A stop or start cue re-anchors the estimate from the frame the cue was heard, not before. |
+| `clock_period` | **live_state**: grade = by rule 1; age = printed when the clock is carried, with the guaranteed interval. An unconfirmed step prints the seconds since the step in its place, and no interval; link = state | contract | Note: As known: in a hidden stretch the panel shows the dead-reckoned value that was on screen then. When the bug returns and the estimate was off, the past instants keep the estimate; the miss is logged and only the as_of_event view is re-graded (live-state rule SNAP_AND_LOG). A stop or start cue re-anchors the estimate from the frame the cue was heard, not before. Unconfirmed step: a reading the held clock cannot have reached is refused until it has stood for clock_relock_after_s. Then the state takes it, graded carried (another clock) or inferred (a fall), with no guaranteed interval, until it is confirmed (clock_relock_confirm_after_s of read time, a scorebook row, or a review answer). Nothing but its own persistence backs such a clock, so the tile never draws it solid and never gives it an age or an interval the state does not hold. |
 | `score` | **live_state**: grade = by rule 1; age = printed when carried; "stale" is added after counter_stale_mark_s; link = state | contract | *run: the primary rule (net at least 8 points in 120 s) and the broadcast "a-b" form are both printed with their names (K05)*<br>Note: As known: a make seen by CV shows as "prov" from the frame the rule fired and turns solid at the frame the bug or the feed agreed. If neither agrees inside make_confirm_window_s the score stays "prov" and a row appears in the flag feed. A make withdrawn later (T18) stays on screen for every instant before the withdrawal was known. A stat correction after the game never appears on the panel. |
 | `foul_tracker` | **live_state**: grade = by rule 1; age = printed when carried; a whistle with no feed row yet prints "foul pending &lt;n> s"; link = state | contract | *foul trouble: the cut-off table of the live-state field foul_trouble (K10 as changed, R-SR-20). The rule that fired is printed beside the flag.*<br>Note: As known: a player foul changes at the instant its feed row was known, not at the whistle. Between whistle and row the tile shows "foul pending" and no player count moves. A foul re-assigned to another player later changes the tile only from the known-at time of the correction. |
 | `bench_board` | **live_state**: grade = by rule 1; age = printed on every greyed row; stint seconds are game-clock seconds and stop with the clock; link = state | contract | *foul trouble: the same config table as the foul tracker; the 2 / 4 rule is a named second view (R-SR-20). No cut-off is written in this record.*<br>*bench order: players in foul trouble first, then by seconds on the bench. The order is a display choice and changes no value.*<br>Note: As known: a substitution moves a player between blocks at the instant its row or an identity lock was known. A substitution the feed reports late does not move him earlier on a recorded game. The board is built from the feed by name and number (the roster number, not the number CV read); it needs no face image and shows none. It is the long form of the foul tracker and is rendered and tested with it (the foul tracker carries the requirement row of the foul view). |
 | `timeouts_left` | **live_state**: grade = by rule 1; age = printed when carried; a break with no owner yet prints "timeout - team pending &lt;n> s"; link = state | contract | Note: As known: a timeout is charged on screen when its feed row or the bug count was known. A called timeout that turned into a media timeout is shown as charged until the row that says otherwise was known. A challenge is shown as used from the review start; whether it is kept shows only when the outcome row was known. |
 | `possession_ball` | **live_state**: grade = by rule 1; age = printed when carried; "seconds since control changed" is itself an age and is a dash when control is not known; link = state | contract | Note: As known: a change of control shows at the frame CV saw it. If the scorebook later credits another team, or the anchored pass moves the instant, the panel of that instant is unchanged. The possession number shown is the count as known then; a possession split found later renumbers nothing on a past instant. |
-| `lineup_identity` | **live_state**: grade = by rule 1; age = printed when carried; a HOLD prints how long it has lasted; link = state | contract, except<br>**inferred**: Not used for identity. A player is locked or HOLD; there is no provisional label (OD-10).<br>**carried**: The lineup is greyed with the word "unverified" after a dead ball out of view. | Note: As known: a lock gained later is never back-dated; for the earlier instants the player stays on HOLD. An identity split found offline, or a probable label, never appears here (OD-8, OD-10). |
+| `lineup_identity` | **live_state**: grade = by rule 1; age = printed when carried; a HOLD prints how long it has lasted; link = state | contract, except<br>**inferred**: Not used for identity. A player is locked or HOLD; there is no provisional label (OD-10).<br>**carried**: The lineup is greyed with the word "unverified" after a dead ball out of view. | Note: As known: a lock gained later is never back-dated; for the earlier instants the player stays on HOLD. An identity split found offline, or a probable label, never appears here (OD-8, OD-10). The number shown is the roster number; the jersey number CV voted is never printed on the panel. The live-state field player_identity carries no open flag yet, so the tile reads candidates_open and candidate_kind from the per-frame identity output (identity_frames, proposed) until it does (FU-VW-14). Lineups come from the feed at P0p; locks and HOLD lists arrive with the identity run at P1. |
 | `mini_court` | **live_state**: grade = by rule 1; age = an off-screen marker prints the seconds since the player was last seen; the ball line prints "ball not seen &lt;n> s"; link = state | contract | Note: As known: positions are those of the causal tracker at that frame. Nothing is smoothed with later frames and no track is filled in backward. An off-screen marker is the forward estimate made then. The court is drawn toward the attacked rim; the half-court side flips only when basket_attacked_home changes. The live court draws no trails, no pass arrows and no acceleration (K03); those belong to the possession explorer. Stricter than the review court on purpose: at D2 and worse the live court is hidden, not estimated. |
 | `situation` | **model**: band = a static band around the value; no needle and no animation; model_version = printed under the value; link = state<br>**live_state**: grade = the worst grade and the oldest age of the driving inputs; age = printed when the band is widened; link = state | contract, except<br>**carried**: The value is held and marked "held" with the stoppage kind. It does not tick.<br>**unknown**: No number. The reason is named: clock unknown, score stale, or "no model before P6". | *clutch: at most 300 s left and margin at most 5, with the last-240 s flag beside it (K06)*<br>*garbage time: the win-probability rule first, the CTG-adapted and source flags beside it (K28)*<br>Note: As known: the value at t is the engine started from the as_of_known state at t; it uses no input that became known later. Replaying a recorded game with another model version is a new run and the tile prints that version; the inputs stay as known. When wp_rule of garbage time is unknown the CTG-adapted flag is shown, labelled as the fallback rule. |
-| `wp_leverage_strip` | **model**: band = a static band around the line; no needle, no animation, no smoothing; model_version = printed in the legend; link = state<br>**live_state**: grade = the grade of each stretch of the line; age = a held stretch prints how long it has been held; link = state | contract, except<br>**carried**: The line is flat and dashed for the held stretch, marked "held" with the reason.<br>**unknown**: A gap in the line with the reason printed over it. Nothing is interpolated across a gap. | *run shading: the register rule (M-SIT-025, K05), named in the legend*<br>*swing: the change between two consecutive published values (M-SIT-058). The strip marks the swing_marks_max largest so far (R-PR-12).*<br>*clutch and garbage-time stretches are bands on the axis; each names its rule (K06, K28)*<br>*high leverage: the mark of the live-state field leverage, relative to the game so far*<br>Note: As known: every point sits at the game clock of its state and keeps the value that was published then. Nothing is redrawn. A corrected score moves the line only from the known-at time of the correction; the earlier stretch stays as it was shown. The what-was-true series (as_of_event) is a different series and belongs to the review chart (win_probability_chart). The strip never caps or smooths a swing: a change the state held back is a gap and a row in the flag feed (R-PR-11). Refresh target: within live_model_refresh_s of a scoreboard change, measured and reported, not a gate (K23). |
-| `tactics` | **live_state**: grade = by rule 1; age = printed when carried; link = state<br>**label**: confidence = printed beside every label; version = in the inspector; link = state | contract | *coverage: the 4 coarse classes always; a fine coverage only at confidence 0.8 or more (K04)*<br>Note: As known: the label shown is the live belief at that second, the best candidate so far. The final label of the possession, known only at its end, is not shown early and does not replace what was shown. Up to three set candidates are in the inspector. |
-| `flag_feed` | **live_state**: grade = the grade of the flagged value; age = every row prints how long its flag has been open; a cleared row prints when it closed; link = state<br>**label**: confidence = the confidence that fell under its threshold, printed with the threshold; version = the flag config version, in the inspector; link = state | contract | *triggers: the six of R-HR-01 - identity or jersey number unsure, ball lost or a scramble, player count not 10, scoreboard against play-by-play, set match unsure or no template, coverage or matchup unclear after a switch. Their thresholds live in the flag config of R-HR-01; none is written in this record.*<br>*state flags: a value in quarantine, and a confirm window that closed without its second sensor (live-state rules QUARANTINE and CONFIRM_WINDOW). They are listed with the six.*<br>*one row per cause: ten frames of the same crossing are one row with its age.*<br>Note: As known: a row appears at the frame its flag entered the state and leaves flag_cleared_linger_s after its cause cleared, as known then. A flag found only later - by the anchored pass, by an offline identity split, by a gold check - never appears in the feed of a past instant; it exists in the review queue only. The feed asks nothing of the reader during a game: labelling happens afterward in the review queue. At 375 px it shows flag_feed_rows_max rows. An identity row shows "?" and the candidates, never a face crop. |
-| `observability` | **live_state**: grade = by rule 1; age = not printed: these values are re-read every frame; the banner carries the age of the level; link = state | contract | Note: As known: the marks are what the detectors said at that frame. A replay found only after its transitions were written shows as live play for the instants before it was found. |
+| `wp_leverage_strip` | **model**: band = a static band around the line; no needle, no animation, no smoothing; model_version = printed in the legend; link = state<br>**live_state**: grade = the grade of each stretch of the line; age = a held stretch prints how long it has been held; link = state | contract, except<br>**carried**: The line is flat and dashed for the held stretch, marked "held" with the reason.<br>**unknown**: A gap in the line with the reason printed over it. Nothing is interpolated across a gap. | *run shading: the register rule (M-SIT-025, K05), named in the legend*<br>*swing: the change between two consecutive published values (M-SIT-058). The strip marks the swing_marks_max largest so far (R-PR-12).*<br>*clutch and garbage-time stretches are bands on the axis; each names its rule (K06, K28)*<br>*high leverage: the mark of the live-state field leverage, relative to the game so far*<br>*sides: the line is the home win probability (predictions.wp_home_live). possessions.pre_win_prob_off is relative to the team on offence (possessions.team_id); for a bar it is turned to the home side: the value itself on a home possession, 1 minus the value on an away possession.*<br>Note: As known: every point sits at the game clock of its state and keeps the value that was published then. Nothing is redrawn. A corrected score moves the line only from the known-at time of the correction; the earlier stretch stays as it was shown. The what-was-true series (as_of_event) is a different series and belongs to the review chart (win_probability_chart). The strip never caps or smooths a swing: a change the state held back is a gap and a row in the flag feed (R-PR-11). Refresh target: within live_model_refresh_s of a scoreboard change, measured and reported, not a gate (K23). |
+| `tactics` | **live_state**: grade = by rule 1; age = printed when carried; link = state<br>**label**: confidence = printed beside every label; version = the rule-set or model version of each label, printed once in the footer of the tile; link = state | contract | *coverage: the 4 coarse classes always; a fine coverage only at confidence 0.8 or more (K04)*<br>Note: As known: the label shown is the live belief at that second, the best candidate so far. The final label of the possession, known only at its end, is not shown early and does not replace what was shown. Up to three set candidates are in the inspector. |
+| `flag_feed` | **live_state**: grade = the grade of the flagged value; age = every row prints how long its flag has been open; a cleared row prints when it closed; link = state<br>**label**: confidence = the confidence that fell under its threshold, printed with the threshold; version = the flag config version, printed once above the rows; link = state | contract | *triggers: the six of R-HR-01 - identity or jersey number unsure, ball lost or a scramble, player count not 10, scoreboard against play-by-play, set match unsure or no template, coverage or matchup unclear after a switch. Their thresholds live in the flag config of R-HR-01; none is written in this record.*<br>*state flags: a value in quarantine, and a confirm window that closed without its second sensor (live-state rules QUARANTINE and CONFIRM_WINDOW). They are listed with the six.*<br>*one row per cause: ten frames of the same crossing are one row with its age.*<br>Note: As known: a row appears at the frame its flag entered the state and leaves flag_cleared_linger_s after its cause cleared, as known then. A flag found only later - by the anchored pass, by an offline identity split, by a gold check - never appears in the feed of a past instant; it exists in the review queue only. The feed asks nothing of the reader during a game: labelling happens afterward in the review queue. At 375 px it shows flag_feed_rows_max rows. An identity row shows "?" and the candidates, marked "one of" (closed list) or "these or another" (open list), never a face crop. Feed and state flags are listed from P0p; identity, ball and count flags arrive with tracking at P1. |
+| `observability` | **live_state**: grade = by rule 1; age = printed beside a carried mark (the audio mark through a replay or a break). The other marks are re-read every frame and are never carried; link = state | contract | Note: As known: the marks are what the detectors said at that frame. A replay found only after its transitions were written shows as live play for the instants before it was found. |
 
 **Every element at every grade and level (15)**
 
@@ -46,8 +47,8 @@ Entry on the catalogue page: [VW-LIVE-01](views_catalogue.md#vw-live-01-live-gam
 |---|---|
 | grade confirmed | The line reads "all solid". |
 | grade observed | The line reads "all solid". |
-| grade inferred | The line names the tiles that hold a "prov" value. |
-| grade carried | The line names the oldest carried value and its age ("clock 12 s ago"). |
+| grade inferred | The line names the tiles that hold a "prov" value. A fall of the clock that is not confirmed yet is named "clock unconfirmed". |
+| grade carried | The line names the oldest carried value and its age ("clock 12 s ago"). A clock taken as an unconfirmed step is named without an age or an interval: the line reads "clock unconfirmed &lt;n> s", with the seconds since the step. It never prints "0 s ago" for it. |
 | grade imputed | The line counts the off-screen players drawn as estimates. |
 | grade unknown | The line counts the tiles that show a dash and gives the commonest reason. |
 | grade quarantined | Counted with unknown, as "under review". The value is in the review queue only. |
@@ -84,13 +85,13 @@ Entry on the catalogue page: [VW-LIVE-01](views_catalogue.md#vw-live-01-live-gam
 |---|---|
 | grade confirmed | Solid digits. Tenths under 1:00. |
 | grade observed | Solid digits. |
-| grade inferred | Solid digits with "prov". The clock is dead-reckoned from the last reading. |
-| grade carried | Greyed digits, "&lt;n> s ago" and the interval "between 7:31 and 7:42". |
+| grade inferred | Solid digits with "prov". Dead-reckoned from the last reading: for clock_prov_max_s, or for clock_prov_last_minute_max_s once that reading is under clock_tenths_below_s. Also an unconfirmed fall (the bug showed the clock drop faster than time, by at most clock_correction_max_s): "prov" with the word "unconfirmed" and the seconds since the fall, no interval, for up to clock_relock_confirm_after_s. The running flag is "prov" for running_flag_prov_max_s only, the shot clock for shot_clock_prov_max_s only. |
+| grade carried | Greyed digits, "&lt;n> s ago" and the interval "between 7:31 and 7:42". The running flag and the shot clock are greyed with their own age; the shot clock up to shot_clock_greyed_max_s after its last reading or cue. An unconfirmed step is drawn differently: the bug shows another clock that has stood for clock_relock_after_s. The tile shows those digits greyed with the word "unconfirmed" and the seconds since the step. It prints neither "ago" nor an interval, because the state holds neither, for up to clock_relock_confirm_after_s. |
 | grade imputed | Not used for a clock. |
-| grade unknown | A dash and "bug away &lt;n> s". The interval stays printed. |
+| grade unknown | A dash and "bug away &lt;n> s". The interval stays printed. The shot clock is a dash from shot_clock_greyed_max_s after its last reading or cue. |
 | grade quarantined | Shown as unknown: a dash and "under review". |
-| D0 full | Solid. |
-| D1 bug away | "prov" for clock_prov_max_s, then greyed with age and interval up to clock_greyed_max_s, then a dash. A median stretch (6 s) ends greyed; nine in ten end before the dash. The shot clock follows the game clock. |
+| D0 full | Solid while the readings confirm the held clock. After a step the held clock cannot explain (a fall faster than time, or another clock) the tile is "prov" or greyed with the word "unconfirmed" and the seconds since the step, with no interval, until the step is confirmed (at most clock_relock_confirm_after_s). The period label and the running flag read with such a clock are drawn no better than it. The bug is on screen the whole time, so the level stays D0. |
+| D1 bug away | Game clock: "prov" for clock_prov_max_s (clock_prov_last_minute_max_s once the last reading is under clock_tenths_below_s), then greyed with age and interval up to clock_greyed_max_s, then a dash. A median stretch (6 s) ends greyed; nine in ten end before the dash. Running flag: "prov" for running_flag_prov_max_s, then greyed with its age. The shot clock has its own, shorter limits: "prov" for shot_clock_prov_max_s, greyed with its age up to shot_clock_greyed_max_s after its last reading or cue, then a dash. |
 | D2 off the main camera | As read while the bug is on screen; else as D1. |
 | D3 replay | Frozen at the last live value, greyed. A clock seen inside the replay is never shown. |
 | D4 break | Frozen, greyed, with the age of the freeze. |
@@ -122,14 +123,14 @@ Entry on the catalogue page: [VW-LIVE-01](views_catalogue.md#vw-live-01-live-gam
 |---|---|
 | grade confirmed | Solid. Feed row and bug count agree (the bug shows team fouls up to its cap). |
 | grade observed | Solid. One source: the feed, or the bug. |
-| grade inferred | Team fouls solid with "prov": the feed is quiet and no whistle was heard, so the count is held by rule. Bonus and fouls to give take "prov" with it. |
-| grade carried | Greyed with age: a whistle of unknown cause was heard and no feed row says what it was. Bonus is a dash when the carried count is one below a threshold. |
+| grade inferred | Team fouls solid with "prov" for at most no_whistle_prov_max_s after the last reading: audio is present, no whistle was heard, and neither the bug count nor a healthy feed watches, so the count is held by rule. Bonus and fouls to give take "prov" with it. After that the count is greyed. |
+| grade carried | Greyed with age. Three causes: a whistle of unknown cause was heard and no feed row or bug reading says what it was (greyed at once); no whistle was heard but nothing has watched the count for longer than no_whistle_prov_max_s; or the audio is away. Bonus is a dash when the carried count is one below a threshold. |
 | grade imputed | Not used for a count. |
 | grade unknown | A dash and the reason. A foul-trouble flag is a dash while the clock interval lies across a cut-off instant. |
 | grade quarantined | Shown as unknown: a dash and "under review" (the bug label and the count disagree). |
 | D0 full | Solid. The bug count is checked against the fold up to its cap of 10. |
 | D1 bug away | Team fouls from the feed, solid. Without bug and feed, greyed with age. |
-| D2 off the main camera | As read; a whistle heard off camera marks team fouls "prov" until the feed row arrives. |
+| D2 off the main camera | As read. A whistle heard off camera greys team fouls with their age until the feed row or a bug reading arrives; it is never "prov". |
 | D3 replay | Frozen, greyed. |
 | D4 break | Frozen, greyed. |
 | D5 no video | From the feed while it is healthy. |
@@ -160,8 +161,8 @@ Entry on the catalogue page: [VW-LIVE-01](views_catalogue.md#vw-live-01-live-gam
 |---|---|
 | grade confirmed | Solid. Feed row and bug agree. |
 | grade observed | Solid. One source. |
-| grade inferred | Solid with "prov": a break has started and the charge is set by rule before the feed row; or a review is in progress and the charge waits for its outcome. |
-| grade carried | Greyed with age: a break whose owner is not known while the feed is quiet. |
+| grade inferred | Solid with "prov": a break has started and the charge is set by rule before the feed row; or a review is in progress and the charge waits for its outcome; or, for at most no_whistle_prov_max_s after the last reading, audio is present, no whistle was heard and nothing watches the count. |
+| grade carried | Greyed with age: a break whose owner is not known while the feed is quiet; or nothing has watched the count for longer than no_whistle_prov_max_s; or the audio is away. |
 | grade imputed | Not used for a count. |
 | grade unknown | A dash and the reason ("no feed and the bug shows no timeouts"). |
 | grade quarantined | Shown as unknown: a dash and "under review". |
@@ -201,9 +202,9 @@ Entry on the catalogue page: [VW-LIVE-01](views_catalogue.md#vw-live-01-live-gam
 | grade inferred | Not used. No provisional label (OD-10). |
 | grade carried | Greyed with "unverified" after a dead ball out of view for lineup_unverified_after_s. |
 | grade imputed | Not used in this tile. An off-screen player keeps his locked name; only his court marker is hollow. |
-| grade unknown | HOLD: "?" with the candidates in order of posterior and the seconds on HOLD. A slot that is not known is a dash. |
+| grade unknown | HOLD: "?" and the seconds on HOLD. A closed candidate list is shown as "one of", with the candidates in order of posterior. An open list is shown as "these or another": the player may be outside it, so it is a hint. A HOLD of kind class_unknown has no list and shows "?" alone. A slot that is not known is a dash. |
 | grade quarantined | Shown as unknown: a dash and "under review" (a lineup conflict between the feed and the cues). |
-| D0 full | Ten names solid; a player on HOLD shows "?" and his candidates. |
+| D0 full | Ten names solid; a player on HOLD shows "?" and his candidate list, marked open or closed. |
 | D1 bug away | No change. |
 | D2 off the main camera | Solid in live play. "unverified" after a dead ball that was not seen. |
 | D3 replay | Frozen, greyed. |
@@ -217,7 +218,7 @@ Entry on the catalogue page: [VW-LIVE-01](views_catalogue.md#vw-live-01-live-gam
 |---|---|
 | grade confirmed | Filled marker with the jersey number. |
 | grade observed | Filled marker with the jersey number. A filled ball. |
-| grade inferred | Filled marker with a ring and "?": the position is seen, the identity is on HOLD. Ball: a ring on the holder while the ball is hidden in his hands. |
+| grade inferred | Filled marker with a ring and "?": the position is seen, the identity is on HOLD. The inspector lists the candidates and says "one of" (closed list) or "these or another" (open list). Ball: a ring on the holder while the ball is hidden in his hands. |
 | grade carried | Players and ball are not drawn at this grade (a position is never carried). An official is drawn greyed at the place last seen. |
 | grade imputed | Hollow outline with its 95 % region and the seconds since last seen, for at most offscreen_marker_max_s; then removed. No slow fade. |
 | grade unknown | No marker. The line "&lt;n> of 10 drawn" says how many are missing. |
@@ -296,7 +297,7 @@ Entry on the catalogue page: [VW-LIVE-01](views_catalogue.md#vw-live-01-live-gam
 | grade inferred | A row only when a confirm window closed without the second sensor ("score prov - not confirmed"). |
 | grade carried | No row inside the carry limit. A row "stale" after counter_stale_mark_s. |
 | grade imputed | No row. An off-screen estimate is normal operation. |
-| grade unknown | A row when the cause is one of the six triggers; an identity on HOLD gets its row after hold_flag_after_s. A value that is unknown only because of a replay or a break has no row. |
+| grade unknown | The tile of the value shows the dash. Here: a row when the cause is one of the six triggers; an identity on HOLD gets its row after hold_flag_after_s. A value that is unknown only because of a replay or a break has no row. |
 | grade quarantined | A row that names the field and says "under review". The contradicted reading is hidden here and the tile shows a dash (unknown). Only the review queue shows the reading. |
 | D0 full | Rows of open flags; "nothing open" when there is none. |
 | D1 bug away | No row for the missing bug: it is normal. Scoreboard flags wait until the bug is back. |
@@ -313,7 +314,7 @@ Entry on the catalogue page: [VW-LIVE-01](views_catalogue.md#vw-live-01-live-gam
 | grade confirmed | Not used. |
 | grade observed | A quiet mark per value. |
 | grade inferred | The mark with "prov": the shot-type or replay detector is unsure, and the stricter level applies. |
-| grade carried | The audio mark greyed through a replay or a break. |
+| grade carried | The audio mark greyed, with its age, through a replay or a break. |
 | grade imputed | Tracking quality counts the off-screen players under "est". |
 | grade unknown | A dash on the mark: stream lost, or court mapping below its gate. |
 | grade quarantined | Shown as unknown: a dash and "under review". |
@@ -356,11 +357,11 @@ Entry on the catalogue page: [VW-REV-01](views_catalogue.md#vw-rev-01-possession
 | `possession_header` | **official**: source = the final play-by-play; as_of = the anchored pass; link = frames<br>**model**: band = printed beside each value; model_version = under the tile; link = frames<br>**measurement**: unit = seconds; error = the clock tolerance of the stretch (1 s above 1:00); link = frames | contract |  |
 | `video` | no number | contract |  |
 | `court` | no number | contract |  |
-| `trails_and_arrows` | **model**: band = printed in the inspector; the arrow carries only the sign and size of the change; model_version = in the inspector; link = frames | contract, except<br>**imputed**: A trail through an off-screen stretch is dotted and hollow. No arrow starts or ends at an imputed point.<br>**unknown**: The trail stops. It is not joined across the gap. | *screen: the mark says whether the strict or the loose rule fired* |
+| `trails_and_arrows` | **model**: band = printed with the change on the label of the arrow, as "+0.12 (0.05 to 0.19)"; model_version = printed once in the legend of the layer; link = frames | contract, except<br>**imputed**: A trail through an off-screen stretch is dotted and hollow. No arrow starts or ends at an imputed point.<br>**unknown**: The trail stops. It is not joined across the gap. | *screen: the mark says whether the strict or the loose rule fired* |
 | `value_curve` | **model**: band = a fading band round the line; never bare bar ends; model_version = printed in the chart corner; link = frames | contract, except<br>**carried**: Through a replay or a break the line holds its last value and is marked "held".<br>**unknown**: A gap in the line with the reason. The line is not joined across it. | Note: The credits of one action sum to its value change (R-VL-02). A credit reads locked identities only; a probable label never enters it. |
 | `action_list` | **model**: band = printed beside each change; model_version = in the table foot; link = frames | contract |  |
 | `set_overlay` | **label**: confidence = printed beside the set name; version = the template version beside it; link = frames | contract |  |
-| `matchups` | **label**: confidence = the matchup probability of each pair; version = in the inspector; link = frames<br>**measurement**: unit = centimetres for height, metres per second for speed; error = printed beside each gap; link = frames | contract |  |
+| `matchups` | **label**: confidence = the matchup probability of each pair; version = the rule set and model version, printed once in the legend of the layer; link = frames<br>**measurement**: unit = centimetres for height, metres per second for speed; error = printed beside each gap; link = frames | contract |  |
 | `timeline` | no number | contract |  |
 | `filter_bar` | no number | n/a (control) | *clutch (K06)*<br>*garbage time (K28)*<br>*run (K05)*<br>*transition class (the repo rule; other definitions are named when chosen)* |
 | `clip_export` | no number | n/a (control) |  |
@@ -485,7 +486,7 @@ Entry on the catalogue page: [VW-REV-04](views_catalogue.md#vw-rev-04-heat-maps)
 
 - subject and scope: one player, one lineup, one set or one team; one game or the season to date. Both are printed in the title of every map.
 - cell: one cell of the fine grid, in the named-spots frame, both ends of the floor folded onto the attacked rim.
-- scales: the sequential scale for seconds and counts; the diverging scale for value, with zero at the mid stop. A cell that was never observed takes the no-data style. No data is not zero.
+- scales: the sequential scale for seconds and counts; the diverging scale for value, with zero at the mid stop. A cell that was never observed takes the no-data style. No data is not zero. An uncertain value is not zero either: a cell whose band crosses zero keeps the colour of its stored value and is hatched; the mid stop is the colour of a stored value at the reference and of nothing else (rule 3: a view never rounds away what a model said).
 - what is binned: only positions whose error is at most position_sigma_max_m of the display contract (R-CG-08). The legend prints the share of floor seconds binned.
 - court partition: the legend names it (fine grid, court region or named spot).
 
@@ -496,10 +497,10 @@ Entry on the catalogue page: [VW-REV-04](views_catalogue.md#vw-rev-04-heat-maps)
 | `as_of_banner` | no number | n/a (control) |  |
 | `filter_bar` | no number | n/a (control) | *garbage time (K28)*<br>*transition class (the repo rule; other definitions are named when chosen)* |
 | `layer_picker` | no number | n/a (control) |  |
-| `shot_density` | **official**: source = shot rows of the final play-by-play; the location source of the shots is named in the legend; as_of = the anchored pass or pbp_only; link = frames<br>**measurement**: unit = metres; error = the location error of the source, printed in the legend (play-by-play coordinates against video where both exist); link = frames | contract, except<br>**unknown**: A shot with no location is in no cell. The legend counts such shots. |  |
+| `shot_density` | **official**: source = shot rows of the final play-by-play; the location source of the shots is named in the legend; as_of = the anchored pass or pbp_only; link = frames<br>**measurement**: unit = metres; error = the location error of the source, printed in the legend (play-by-play coordinates against video where both exist); link = frames | contract, except<br>**unknown**: A shot with no location is in no cell. The legend counts such shots. | Note: Drawn from play-by-play coordinates at P0p. The check of those coordinates against the video (the one tracking metric of the element) arrives with shot events at P2. |
 | `occupancy` | **measurement**: unit = seconds per cell; error = only positions within the error limit are binned; the share of floor seconds binned is printed in the legend; link = frames | contract, except<br>**inferred**: Not binned.<br>**carried**: Not binned.<br>**imputed**: Never binned. Imputed seconds are counted in the legend as "not seen".<br>**unknown**: Not binned. A cell with no observed second takes the no-data style. |  |
 | `touch_map` | **label**: confidence = the confidence of the touch and drive rows, as a range in the legend; version = the grammar version in the legend; link = frames<br>**descriptive**: n = the touches and drives of the subject in the scope; descriptive_mark = the word "descriptive" in the legend; link = rows | contract, except<br>**imputed**: A touch whose catch point is imputed is not drawn. It is counted in the legend. |  |
-| `value_map` | **model**: band = a cell whose band crosses zero is drawn in the mid stop; model_version = in the legend; link = rows<br>**estimate**: n = touches in the cell; interval = printed in the cell read-out; level = 0.95; link = rows; min_n = default | contract |  |
+| `value_map` | **model**: band = the cell is filled with the stored value on the diverging scale. A cell whose band crosses zero keeps that fill and carries a hatch and a ring in mark.cell_edge, outside the scale. The read-out prints value and band; model_version = in the legend; link = rows<br>**estimate**: n = touches in the cell; interval = printed in the cell read-out; level = 0.95; link = rows; min_n = default | contract |  |
 | `zone_table` | **official**: source = made and attempted shots of the final play-by-play; as_of = the anchored pass or pbp_only; link = frames<br>**estimate**: n = attempts or touches in the zone; interval = printed after each rate; level = 0.8; link = rows; min_n = registry<br>**measurement**: unit = seconds; error = the share of floor seconds binned; link = frames | contract |  |
 | `inspector` | no number | n/a (control) |  |
 
@@ -533,7 +534,7 @@ Entry on the catalogue page: [VW-REV-05](views_catalogue.md#vw-rev-05-passing-ne
 | `as_of_banner` | no number | n/a (control) |  |
 | `filter_bar` | no number | n/a (control) | *garbage time (K28)*<br>*transition class (the repo rule)* |
 | `network` | **official**: source = official assists of the final play-by-play; as_of = the anchored pass or pbp_only; link = frames<br>**label**: confidence = the confidence of the pass rows, as a range in the legend; version = the grammar version in the legend; link = frames<br>**model**: band = in the pair table; an edge carries only the sign and size of the value; model_version = in the legend; link = rows<br>**descriptive**: n = the edges and passes of the scope; descriptive_mark = the word "descriptive" beside every centrality number; link = rows | contract, except<br>**imputed**: A pass with either end off the main camera is not an edge of the tracking layer. | Note: The official-assist layer is drawn from P0p. The tracked-pass layer needs P3 and the value layer P5. |
-| `pair_table` | **official**: source = official assists of the final play-by-play; as_of = the anchored pass or pbp_only; link = frames<br>**estimate**: n = passes of the pair; interval = printed after each rate; level = 0.95; link = rows; min_n = default<br>**model**: band = printed beside the value per pass; model_version = in the table foot; link = frames | contract |  |
+| `pair_table` | **official**: source = official assists of the final play-by-play; as_of = the anchored pass or pbp_only; link = frames<br>**estimate**: n = passes of the pair; interval = printed after each rate; level = 0.95; link = rows; min_n = default<br>**model**: band = printed beside the value per pass; model_version = in the table foot; link = frames | contract | Note: Official assists per pair from P0p. Tracked passes, potential assists and the gap to the official count need P3; value added per pass needs P5. Until then those columns show a dash and the phase. |
 | `player_table` | **official**: source = the official box of the game; as_of = the pull time of the box; link = rows<br>**estimate**: n = possessions on the floor, or passes; interval = printed after each rate; level = 0.95; link = rows; min_n = default<br>**descriptive**: n = the passes of the scope; descriptive_mark = the word "descriptive" in the head of the centrality columns; link = rows | contract |  |
 | `court_arrows` | no number | contract, except<br>**imputed**: No arrow starts or ends at an imputed point. |  |
 | `inspector` | no number | n/a (control) |  |
@@ -570,10 +571,31 @@ Entry on the catalogue page: [VW-REV-06](views_catalogue.md#vw-rev-06-layered-wi
 | `tree` | no number | n/a (control) |  |
 | `wp_curve` | **model**: band = a fading band round the line; never bare bar ends; model_version = printed in the chart corner; link = frames<br>**official**: source = score events of the final play-by-play; as_of = the anchored pass or pbp_only; link = frames | contract, except<br>**carried**: Through a replay, a review or a break the line holds its value and is marked "held".<br>**unknown**: A gap with the reason where the model had no input. The line is not joined across it. |  |
 | `half_and_windows` | **model**: band = the interval of the forecast drawn as a fading band on the bar; model_version = model family, level and simulation id under the bars; link = rows<br>**official**: source = the realised margin from the final play-by-play; as_of = the anchored pass or pbp_only; link = rows | contract, except<br>**unknown**: A span with no forecast frozen before it began shows a dash and "no forecast before this span". A forecast made later is never drawn in its place. |  |
-| `leverage_strip` | **model**: band = printed in the inspector for the selected possession; model_version = in the chart corner; link = frames | contract |  |
+| `leverage_strip` | **model**: band = a fading cap on each bar; the selected bar prints its value and band beside it; model_version = in the chart corner; link = frames | contract |  |
 | `swing_plays` | **model**: band = printed beside each change; model_version = in the table foot; link = frames<br>**official**: source = clock and score of the final play-by-play; as_of = the anchored pass or pbp_only; link = frames | contract |  |
 | `game_flow` | **official**: source = the score sequence of the final play-by-play; as_of = the anchored pass or pbp_only; link = rows<br>**model**: band = printed beside the mean win probability; model_version = under the tile; link = rows | contract |  |
 | `inspector` | no number | n/a (control) |  |
+
+**Every element at every grade and level (1)**
+
+`half_and_windows`
+
+| At | Shows |
+|---|---|
+| grade confirmed | Not used: a forecast is a model output. |
+| grade observed | The realised margin of a finished span, solid, from the final play-by-play. |
+| grade inferred | The bar of the forecast with its band and "prov" in the legend: every forecast is a model output, frozen before its span. |
+| grade carried | Not drawn: a forecast of an earlier span is never held forward to a span that has none. |
+| grade imputed | Not used. |
+| grade unknown | A dash and "no forecast before this span". |
+| grade quarantined | Shown as unknown: a dash and "under review". |
+| D0 full | Every span with a frozen forecast. |
+| D1 bug away | No change. The window of a span is read from the play-by-play clock of a recorded game. |
+| D2 off the main camera | No change. |
+| D3 replay | No change. Replays never enter a number. |
+| D4 break | No change. Breaks never enter a number. |
+| D5 no video | The forecasts of the play-by-play model are drawn and the model is named. |
+| feed stale | A span whose forecast was frozen while the feed was stale is drawn with the note "feed stale at the freeze". |
 
 **Interactions (8)**
 
@@ -717,7 +739,7 @@ Entry on the catalogue page: [VW-STU-01](views_catalogue.md#vw-stu-01-studio-gam
 | `court` | no number | contract |  |
 | `state_panel` | **live_state**: grade = by rule 1; age = as on the live panel; link = state | contract | Note: The embedded panel keeps the live identity rule: locked or HOLD. What was true at the instant, and how late it became known, is shown in the inspector beside each value. |
 | `timeline` | **descriptive**: n = the seconds of the game with audio; descriptive_mark = the loudness curve is marked descriptive - for hypothesis use only; link = frames | contract |  |
-| `layers` | **measurement**: unit = metres, square metres; error = from the position error of the players involved, printed in the inspector; link = frames<br>**model**: band = in the inspector; model_version = in the inspector; link = frames | contract, except<br>**imputed**: A box or id of an off-screen player is not drawn on video. On the court it is the hollow marker with its region.<br>**unknown**: Nothing is drawn. The layer list says how many objects the layer could not draw. | Note: A probable identity label may appear on the ids layer, with the word "probable" on the mark (OD-8). The value heat map uses the sequential scale; a cell with too few cases takes the no-data style. |
+| `layers` | **measurement**: unit = metres, square metres; error = from the position error of the players involved, printed beside the value on the label of the layer; link = frames<br>**model**: band = printed beside the value on the label of the mark, and as the read-out of a heat-map cell; model_version = printed once in the legend of the layer; link = frames | contract, except<br>**imputed**: A box or id of an off-screen player is not drawn on video. On the court it is the hollow marker with its region.<br>**unknown**: Nothing is drawn. The layer list says how many objects the layer could not draw. | Note: A probable identity label may appear on the ids layer, with the word "probable" on the mark (OD-8). The value heat map uses the sequential scale; a cell with too few cases takes the no-data style. |
 | `layer_list` | no number | n/a (control) |  |
 | `inspector` | no number | n/a (control) | Note: Selectable objects (R-AS-02): detection box, track, player, ball, score, clock, state segment, transition, event, set, coverage, stat value, model output. |
 | `selection_query` | no number | n/a (control) |  |
@@ -862,7 +884,7 @@ Entry on the catalogue page: [VW-STU-04](views_catalogue.md#vw-stu-04-parameter-
 | `as_of_banner` | no number | n/a (control) |  |
 | `parameter_picker` | no number | n/a (control) |  |
 | `scope_bar` | no number | n/a (control) |  |
-| `sweep_chart` | **estimate**: n = cases at each step; interval = a fading band round the line; level = 0.95; link = rows; min_n = registry | contract | Note: The four metric ids are examples of metrics that declare a parameter. The chart draws every metric that declares the chosen one (the test of R-AS-08). |
+| `sweep_chart` | **estimate**: n = cases at each step; interval = a fading band round the line; level = 0.95; link = rows; min_n = registry | contract | Note: The four metric ids are examples of metrics that declare a parameter. The chart draws every metric that declares the chosen one (the test of R-AS-08). A tracking metric is swept from the phase that brings it (P1 at the earliest); before that its chart shows a dash and that phase. |
 | `win_probability_shift` | **model**: band = a fading band round the line; model_version = printed in the legend; link = rows | contract, except<br>**unknown**: Before a win-probability model exists the chart shows a dash and "no model before P6". The pre-game ratings probability is drawn alone where it depends on the parameter. |  |
 | `flipped_rows` | **descriptive**: n = rows that flip; descriptive_mark = a count of rows, not an estimate; link = rows | contract |  |
 | `rule_variants` | **official**: source = the source named in each column; as_of = the pull time of the source; link = rows<br>**estimate**: n = cases under each definition; interval = printed after each value; level = 0.95; link = rows; min_n = default | contract |  |
@@ -934,6 +956,8 @@ Entry on the catalogue page: [VW-STU-06](views_catalogue.md#vw-stu-06-review-que
 - one queue (R-HR-03): every kind of item waits in the same list. Order: failed gold cases first; then disagreement (between models, between sources, invariant breaks) times downstream impact; a random audit share; identity weakness per player as an input to the score.
 - triggers (R-HR-01): low confidence on an identity or a jersey number; ball lost or a scramble; player count not 10 for longer than the set time; scoreboard against play-by-play; set match below threshold or no template; coverage or matchup unclear after a switch. Further sources: unmatched CV events, crossings with a swap risk (R-DT-24), track gaps over 1 s (R-DT-11), probable identity runs, quarantined values, market-mapping doubts (R-MK-17), unwhistled-contact candidates (R-RF-21), disputes of the outside approver (R-HR-19), manual items.
 - one moment, one item: flags on the same target within the same clip window are folded into one item that lists all its triggers.
+- blind items (display_contract.blind): an audit item, a blind re-show, an adjudication, and every item of a label type for which the pre-label policy of gold-v1 opens no guess. The list, its inspector and the drill-down of the label counts show no guess, no confidence, no posterior and no earlier label of a blind item. An audit item and a re-show are not marked as such in the list.
+- items the labelling plan adds (config/gold_v1/core.yaml quality_control): a blind re-show of a past item, at the earliest reshow_min_gap_days after its first label (param of the review item screen); an adjudication, when a re-show differs from the first label; a look-again item, when the blind label of the session differs from the stored answer of the owner. Each is a queue row with its own trigger.
 - reproducible order (R-HR-03): the score of an item and its parts are stored. The list can be rebuilt from them.
 - editable: the status of an item (defer, skip with a reason, reopen); a manual item added by hand; the weekly budget.
 - an edit creates: a new status row for the item, logged with who and when; a new queue row for a manual item; a draft parameter change for the budget (the owner can raise it at any time, R-HR-04).
@@ -945,12 +969,12 @@ Entry on the catalogue page: [VW-STU-06](views_catalogue.md#vw-stu-06-review-que
 |---|---|---|---|
 | `as_of_banner` | no number | n/a (control) |  |
 | `budget_bar` | **measurement**: unit = hours and seconds; error = the median and the 90th percentile of the time per item are both printed, with the count of items they come from; link = rows | contract |  |
-| `queue_list` | **label**: confidence = the confidence of the model guess; version = the model version of the guess; link = frames<br>**descriptive**: n = flags folded into the item; descriptive_mark = the priority score is a ranking score, not a probability; link = frames | contract, except<br>**quarantined**: Shown hatched, with the two values that contradict each other and the source of each. The queue and the item screen are the only places that show it. |  |
+| `queue_list` | **label**: confidence = the confidence of the model guess, printed beside the guess on an open item; version = the model version of the guess; link = frames<br>**descriptive**: n = flags folded into the item; descriptive_mark = the priority score is a ranking score, not a probability; link = frames | contract, except<br>**quarantined**: Shown hatched, with the two values that contradict each other and the source of each. The queue and the item screen are the only places that show it. | On a blind item: On a blind item the row shows no guess, no confidence and no posterior: the cell reads "hidden until answered". A re-show, an audit item and an adjudication look like any other row. |
 | `trigger_summary` | **descriptive**: n = open items in the cell; descriptive_mark = a count of items, not an estimate; link = rows | contract |  |
-| `label_counts` | **descriptive**: n = labels in the cell; descriptive_mark = a count of labels, not an estimate; link = rows | contract |  |
+| `label_counts` | **descriptive**: n = labels in the cell; descriptive_mark = a count of labels, not an estimate; link = rows | contract | On a blind item: Counts only: no row names an item, so the table shows no guess and no earlier answer of any item. The drill-down to the labels of a cell leaves out every item that is due as a blind re-show or waits for an adjudication, and says how many it left out. |
 | `gold_set_status` | **descriptive**: n = items of the set; descriptive_mark = counts of items; an item is gold only with the confirmation of the owner; link = rows | contract |  |
 | `filter_bar` | no number | n/a (control) |  |
-| `inspector` | no number | n/a (control) |  |
+| `inspector` | no number | n/a (control) | On a blind item: For a blind item the inspector shows the flags behind it and the stored score parts. It shows no guess, no confidence, no posterior and no earlier label of the target. |
 
 **Interactions (10)**
 
@@ -962,7 +986,7 @@ Entry on the catalogue page: [VW-STU-06](views_catalogue.md#vw-stu-06-review-que
 | `filter` | `filter_bar` | label type, trigger, game, player, status, labeller |
 | `edit` | `queue_list` | defer, skip with a reason or reopen an item: a new status row; or add a manual item |
 | `edit` | `budget_bar` | the weekly budget: a draft parameter change → [VW-STU-02](#vw-stu-02-draft-diff-and-promote) |
-| `drill_down` | `label_counts` | the labels of a cell as rows; each row opens its item → [VW-STU-07](#vw-stu-07-review-item-screen) |
+| `drill_down` | `label_counts` | the labels of a cell as rows, without the items due as a blind re-show or waiting for an adjudication; each row opens its item → [VW-STU-07](#vw-stu-07-review-item-screen) |
 | `drill_down` | `gold_set_status` | the agreement report of the label type → [VW-RPT-12](#vw-rpt-12-labeller-agreement-report) |
 | `inspect_query` | `queue_list` | the rows and the stored scores that give the order |
 | `export` | `label_counts` | label counts per type and class, aggregates only (produces `aggregate_table`) |
@@ -974,10 +998,15 @@ Entry on the catalogue page: [VW-STU-07](views_catalogue.md#vw-stu-07-review-ite
 
 **Definitions**
 
-- one screen, four variants. Clip, court, guess, answer keys and label history are the same for every label type. One variant panel is shown, chosen by the label type of the item: turnover, screen, identity, scoreboard. The turnover and the screen variant catalogue the two private tools in use (R-PR-18); their code and data stay private.
+- one screen, one variant panel. Clip, court, guess, answer keys and label history are the same for every item. One variant panel is shown. Four are chosen by the label type of the item: turnover, screen, identity, scoreboard. Two are chosen by its label unit (config/gold_v1/core.yaml protocol.tools.by_unit): instant (a clock instant or a frame class) and interval (a state interval). An item, possession, event, chance or clip label of another type uses clip, court and answer keys alone. The turnover and the screen variant catalogue the two private tools in use (R-PR-18); their code and data stay private.
+- not on this screen: box, player-frame, track and point labels. The gold-v1 plan draws them in an outside tool (out_of_scope external_labelling_tool of config/views/core.yaml; display_contract.blind.label_units maps every label unit to its screen or to that tool).
 - two stored objects: the model guess and the label of a person are separate rows. Confirm copies the guess into a label with who, when, model version and tool version (R-HR-05). Correct writes the label of the reviewer beside the guess. Abstain stores "not visible" or "cannot tell" as an answer.
 - who labels (R-HR-16): the banner names the labeller. A label made by a Claude session is stored apart, is shown with the name Claude wherever it appears, and counts as gold only after the owner confirms it.
-- guess shown or hidden: prefilled on a normal item (R-HR-02). Hidden on an audit item and on a blind re-show, together with every earlier label, until the answer is stored.
+- guess shown or hidden (display_contract.blind): the guess is shown only on an open item. An item is open when the pre-label policy of gold-v1 opens a guess for its label type (config/gold_v1/core.yaml protocol.pre_label_policy: a type measured blind against the labels of the owner at or above prelabel_min_accuracy, and above the confidence floor the policy states for that type) and it is not an audit item, a blind re-show or an adjudication. Every other item is blind: the guess, its confidence, the result of the rule that makes it, a probable name and every earlier label are hidden on every element of the screen until the answer is stored. On 3 Dec 2026 the policy opens turnover kind and clock readings only; screen tags and every type without a blind pilot get no guess. The policy is read from that file and is not copied here. R-HR-02 says "model guess prefilled"; the plan is the later and stricter rule (FU-VW-15).
+- blind re-show (R-HR-06, gold-v1 quality_control.reshow): reshow_share of past items of a label type, and at least reshow_min_items of them (the whole set when it is smaller), are shown again blind, at the earliest reshow_min_gap_days after the first label.
+- adjudication (gold-v1 quality_control.adjudication): when a re-show differs from the first label the owner sees both labels, unmarked and in random order, with the rule of the guide beside them, and decides. The decision is a new label and is the gold label; both earlier labels stay in the history. Where the guide has no rule for the case, the guide gets the edge case and a new version.
+- look again (gold-v1 quality_control.adjudication): when the blind label of the session differs from the stored answer of the owner, the item is shown to him once more, after his answer is stored, with both labels side by side. His answer stands; the label of the session never wins.
+- answer undo is append-only (action withdraw_label): the last answer of the session is withdrawn by a new row of review_labels. No stored row is changed or removed, so this is not the byte-for-byte undo of a state version (R-AS-09).
 - editable: the answer of the reviewer; the clip window of this item (the reviewer can extend it, R-HR-02); a quick reason.
 - an edit creates: a new row of review_labels. A changed mind is another row; the earlier one stays. A label that contradicts a stored state value also writes a correction and opens a draft state version; it never overwrites the value (R-AS-03).
 - never editable: the model guess, an earlier label, the official play-by-play, the scorebug reading as read, the clip window in config, gold membership (only the confirmation of the owner makes an item gold), the labelling guide.
@@ -990,19 +1019,23 @@ Entry on the catalogue page: [VW-STU-07](views_catalogue.md#vw-stu-07-review-ite
 |---|---|---|---|
 | `as_of_banner` | no number | n/a (control) |  |
 | `clip` | no number | contract |  |
-| `court` | no number | contract |  |
-| `guess_panel` | **label**: confidence = printed beside the guess; version = the model version of the guess; link = frames | contract, except<br>**quarantined**: The contradicted value is shown hatched beside the value that contradicts it, each with its source and time. The reviewer decides which stands. |  |
+| `court` | no number | contract | On a blind item: On a blind item the court draws locked labels and HOLD markers only. It shows no probable name and no candidate list, and it does not mark which player the system holds for the item.<br>Note: Positions come from tracking, so the court arrives at P1. Before that a turnover or scoreboard item shows the clip alone. |
+| `guess_panel` | **label**: confidence = printed beside the guess on an open item; version = the model version of the guess; link = frames | contract, except<br>**quarantined**: The contradicted value is shown hatched beside the value that contradicts it, each with its source and time. The reviewer decides which stands. | On a blind item: On a blind item (an audit item, a blind re-show, an adjudication, or a label type for which the pre-label policy opens no guess) the tile reads "guess hidden" until the answer is stored. It prints no guess, no confidence and no model version, and of the triggers only the kind of the item. |
 | `answer_bar` | no number | n/a (control) |  |
 | `variant_turnover` | **official**: source = the official play-by-play, by version; as_of = the play-by-play version of the banner; link = frames | contract |  |
-| `variant_screen` | **label**: confidence = printed beside kind and coverage; version = the rule set and model version of the row; link = frames<br>**measurement**: unit = metres, metres per second, seconds; error = from the position error of screener and user, printed beside each value; link = frames | contract |  |
-| `variant_identity` | **label**: confidence = the posterior of each candidate; version = the identity pack and model version of the run; link = frames | contract | Note: Answers: one of the candidates, "none of these" (the candidate list is open), cannot tell. A locked label is never changed in place: the answer adds a row to the switch log and opens a draft. |
-| `appearance_card` | no number | contract |  |
-| `variant_scoreboard` | **official**: source = each of the three sources, named in its column; as_of = the play-by-play version and the frame of each reading; link = frames<br>**live_state**: grade = by rule 1; age = the lag of each reading in seconds; link = state | contract, except<br>**quarantined**: Both contradicting values are shown hatched with their sources. This is the item that resolves the quarantine. |  |
-| `blind_reshow` | no number | n/a (control) |  |
-| `label_history` | no number | contract |  |
-| `inspector` | no number | n/a (control) |  |
+| `variant_screen` | **label**: confidence = printed beside kind and coverage; version = the rule set and model version of the row; link = frames<br>**measurement**: unit = metres, metres per second, seconds; error = from the position error of screener and user, printed beside each value; link = frames | contract | On a blind item: On a blind item every field of the row of the system is hidden: moment, kind, screener and user, both rule results, the three measurements, the coverage and its confidence. The panel shows the empty answer fields only. Screen tags are blind by the pre-label policy today, so this is the normal state of the panel; the row of the system appears after the answer is stored, as the look-again list. |
+| `variant_identity` | **label**: confidence = the posterior of each candidate; version = the identity pack and model version of the run; link = frames | contract | On a blind item: On a blind item the candidates are listed by roster number, with no posterior, no evidence score and no label of the system; an open list still says "these or another". The switch-log rows, the confusion count and the probable run are hidden until the answer is stored.<br>Note: Answers: one of the candidates, "none of these" (the candidate list is open), cannot tell. A locked label is never changed in place: the answer adds a row to the switch log and opens a draft. |
+| `appearance_card` | no number | contract | Note: The columns sleeves, leg_sleeves and tape still exist in schema/tables/appearance_cards.yaml until the change IDR-1 of schema/identity_changes.yaml is applied. No view reads them; the lint refuses them as inputs. |
+| `variant_scoreboard` | **official**: source = each of the three sources, named in its column; as_of = the play-by-play version and the frame of each reading; link = frames<br>**live_state**: grade = by rule 1; age = the lag of each reading in seconds; link = state | contract, except<br>**quarantined**: Both contradicting values are shown hatched with their sources. This is the item that resolves the quarantine. | On a blind item: On a blind item the three readings are shown with their times and nothing else: not the value the system corrected to, and not which source the authority order makes win. |
+| `blind_reshow` | no number | n/a (control) | On a blind item: Until the answer is stored the control shows nothing: no mark that the item is a re-show, no earlier answer, no "same" or "different". |
+| `adjudication` | no number | contract | On a blind item: An adjudication is blind by construction: neither label carries a name, a time or an order, and the guess and the label history stay hidden until the decision is stored.<br>Note: gold-v1 quality_control.adjudication, rules 1 and 2. The order of the two labels is drawn at random and stored with the decision, so the audit can check that it was not always first-label-first. |
+| `look_again` | no number | contract | On a blind item: Never shown before the answer of the reviewer is stored, so the label of the session cannot lead the first answer.<br>Note: gold-v1 quality_control.adjudication, rule 3, and the verdict of the pre-label policy for screen tags ("used after he has tagged a possession, as a look-again list"). |
+| `variant_instant` | **label**: confidence = the confidence of the reading, printed beside it on an open item; version = the reader version of the row, printed once above the strip; link = frames | contract | On a blind item: On a blind item the crops are shown without the reading of the system and without its confidence. Clock readings are open by the pre-label policy today, so the reading is shown, except on an audit item, a re-show or an adjudication.<br>Note: The page the gold-v1 plan names for the label units instant and frame (protocol.tools.by_unit: "a zoomed crop strip with one confirm key"). A crop shows the scorebug only; no crop of a person is cut. |
+| `variant_interval` | **label**: confidence = the confidence of the segment, printed beside its value on an open item; version = the state version of the segment, printed in the head of the panel; link = frames | contract | On a blind item: On a blind item the clip carries no marker and no value: the reviewer sets both change points himself. The interval of the system appears after the answer is stored. No interval label type is open by the pre-label policy today.<br>Note: The page the gold-v1 plan names for the label unit interval (protocol.tools.by_unit: "state intervals are confirmed as change points on a clip"). |
+| `label_history` | no number | contract | On a blind item: Hidden on a blind item until the answer is stored: the table reads "hidden until answered" and shows no row. |
+| `inspector` | no number | n/a (control) | On a blind item: On a blind item the inspector shows source, time and lineage of the selected object. It shows no value of a model, no confidence, no posterior and no earlier label. |
 
-**Interactions (14)**
+**Interactions (18)**
 
 | Action | At | Target |
 |---|---|---|
@@ -1011,7 +1044,11 @@ Entry on the catalogue page: [VW-STU-07](views_catalogue.md#vw-stu-07-review-ite
 | `confirm` | `answer_bar` | the guess is copied into a label of the reviewer |
 | `correct` | `answer_bar` | another answer is stored beside the guess |
 | `abstain` | `answer_bar` | "not visible" or "cannot tell" is stored as the answer |
-| `undo` | `answer_bar` | the last answer of this session is withdrawn by a new row; the earlier row stays readable |
+| `withdraw_label` | `answer_bar` | the last answer of this session is withdrawn by a new row; the earlier row stays readable |
+| `correct` | `adjudication` | one of the two unmarked labels, or a third, is stored as the decision |
+| `correct` | `look_again` | the owner keeps his answer or stores another; the label of the session is never copied by a key |
+| `step` | `variant_instant` | one frame back or forward along the crop strip |
+| `step` | `variant_interval` | a change point one frame back or forward |
 | `edit` | `clip` | extend the clip window for this item; the config window is unchanged |
 | `select` | `court` | a player or the ball; the inspector shows identity state and evidence |
 | `select` | `variant_identity` | a candidate; clip and court mark the chain and the appearance card moves to him |
@@ -1048,6 +1085,27 @@ Entry on the catalogue page: [VW-STU-08](views_catalogue.md#vw-stu-08-coach-quiz
 | `score_table` | **estimate**: n = questions of the type; interval = printed after each share; level = 0.95; link = rows; min_n = default | contract |  |
 | `inspector` | no number | n/a (control) |  |
 
+**Every element at every grade and level (1)**
+
+`system_answer`
+
+| At | Shows |
+|---|---|
+| grade confirmed | Not used: an answer of the system is a belief, not a value two sources agree on. |
+| grade observed | The ball handler and a matchup seen on the main camera at the pause are solid. |
+| grade inferred | The answer with "prov" and its confidence. This is the normal state of a set, a scheme and a next action: the belief of the system at the pause. |
+| grade carried | Greyed with its age: a belief held from before a cut away. The row says "held". |
+| grade imputed | Not used: a moment with an off-screen estimate inside the question is not drawn. |
+| grade unknown | A dash and "no answer" with the reason (HOLD on the player asked about, no set matched). The question is scored as not answered. |
+| grade quarantined | Shown as unknown: a dash and "under review". The question is not scored. |
+| D0 full | The answers as held at the pause. |
+| D1 bug away | No change. No question asks about the clock. |
+| D2 off the main camera | Not reached: a moment off the main camera is not drawn. |
+| D3 replay | Not reached: a replay frame is never a quiz moment. |
+| D4 break | Not reached: a break is never a quiz moment. |
+| D5 no video | No quiz for the stretch: a card "no video". |
+| feed stale | No change. The quiz reads the blind pass. |
+
 **Interactions (7)**
 
 | Action | At | Target |
@@ -1080,7 +1138,7 @@ Entry on the catalogue page: [VW-STU-09](views_catalogue.md#vw-stu-09-metric-bro
 |---|---|---|---|
 | `as_of_banner` | no number | n/a (control) |  |
 | `filter_bar` | no number | n/a (control) |  |
-| `registry_table` | **descriptive**: n = metrics in the registry as counted at render time; descriptive_mark = registry facts, not game numbers; link = none_fixed | contract |  |
+| `registry_table` | **descriptive**: n = metrics in the registry as counted at render time; descriptive_mark = registry facts, not game numbers; link = none_fixed | contract | Note: A row is registry text and is shown from the first day for every tier. What arrives later is the value: "computable now" reads "no" with the phase of the data tier until that phase (market at P0m, tracking at P1 or later). |
 | `metric_page` | no number | n/a (no data) |  |
 | `sample_value` | **estimate**: n = cases behind the value; interval = printed after the value; level = 0.95; link = rows; min_n = registry<br>**official**: source = the official box score or play-by-play where the metric is a count of it; as_of = the version of the source; link = rows | contract | Note: The two ids are examples (a counted and a box-score possession figure). The tile serves whichever id is selected. |
 | `used_by` | no number | n/a (no data) |  |
@@ -1150,7 +1208,8 @@ Entry on the catalogue page: [VW-RPT-01](views_catalogue.md#vw-rpt-01-half-time-
 - snapshot: the packet is frozen at one instant inside the intermission. It reads only values whose known_at_utc is at most the snapshot. It prints the snapshot time and the play-by-play pull time.
 - no second look: a stat correction, a late feed row or a replay found after the snapshot never changes a packet. A rebuild is a new packet with a new snapshot time; both are kept.
 - one page per team: the same nine elements, written for the team of the page. The score block and the data basis are the same on both pages.
-- recorded game: the packet is built by replaying the first half in live mode. Second-half rows and the anchored pass are never read. That is what makes the latency number of R-VZ-08 honest.
+- recorded game: the packet is built by replaying the first half in live mode (run_records.mode = live, a proposed column). Second-half rows and a post run are never read: a post run is built from the final play-by-play. That is what makes the latency number of R-VZ-08 honest. A live run with the feed is expected to write pass anchored and one without it blind (OQ-LS-16, open); the pass alone does not tell a live run from a post run.
+- horn: the first half ends with transition T20 (period end). The latency of R-VZ-08 is counted from its known-at time. T21 only starts the intermission.
 - half numbers are descriptions: a rate of one half is printed with its counts and the word "descriptive". It is not drawn against a scale and carries no interval (see notes).
 
 **Elements: the rules in full**
@@ -1304,7 +1363,7 @@ Entry on the catalogue page: [VW-RPT-01](views_catalogue.md#vw-rpt-01-half-time-
 | grade inferred | Counted under its label in a column of its own, "prov" (a set named from its first actions only, a pair with a player on HOLD). |
 | grade carried | Not counted. A label held through a replay is one label, counted once. |
 | grade imputed | Not counted in the mix: a coverage needs its four players seen. |
-| grade unknown | Counted in the row "unsure or no template". The row is always printed, also when it is the largest. |
+| grade unknown | No number of its own: counted in the row "unsure or no template". The row is always printed, also when it is the largest. |
 | grade quarantined | Shown as unknown: counted in the row "unsure or no template". |
 | D0 full | Shown in full. |
 | D1 bug away | No change. |
@@ -1323,7 +1382,7 @@ Entry on the catalogue page: [VW-RPT-01](views_catalogue.md#vw-rpt-01-half-time-
 | grade inferred | A row marked "prov": a credited player was on HOLD, or the possession rests on a provisional score. |
 | grade carried | Not ranked. |
 | grade imputed | Not ranked: a possession with an off-screen estimate inside its key action is left out and counted in the footer. |
-| grade unknown | Fewer than top_possessions_n rows, and the footer says why. |
+| grade unknown | No row for it: fewer than top_possessions_n rows are listed, and the footer says why. |
 | grade quarantined | Shown as unknown: the possession is left out and counted in the footer as "under review". |
 | D0 full | Three rows. |
 | D1 bug away | No change. A game clock that was estimated prints its interval. |
@@ -1368,7 +1427,7 @@ Entry on the catalogue page: [VW-RPT-02](views_catalogue.md#vw-rpt-02-post-game-
 | `data_basis` | **descriptive**: n = the possessions and game seconds of the game; descriptive_mark = the word "descriptive" under the tile; link = rows | contract |  |
 | `notes_list` | **estimate**: n = printed in the note; interval = printed in the note with its level; level = 0.95; link = frames; min_n = registry<br>**official**: source = the official box or the final play-by-play; as_of = the pull time printed in the banner; link = frames<br>**model**: band = printed in the note; model_version = under the note; link = frames<br>**descriptive**: n = printed in the note; descriptive_mark = the word "descriptive" at the end of the sentence; link = frames | contract, except<br>**inferred**: No note is written on a value that is still provisional after the anchored pass.<br>**carried**: No note is written on a carried value.<br>**imputed**: No note is written on imputed positions.<br>**unknown**: Fewer than ten rows, and the line "n of 10" (see the empty state). | *a note may cite any metric of the registry; the ids listed here are the pool the first version draws from* |
 | `left_out` | **estimate**: n = printed in the row; interval = printed in the row; level = 0.95; link = rows; min_n = registry<br>**descriptive**: n = printed in the row; descriptive_mark = the word "descriptive" in the row; link = rows | contract | Note: For the owner and the analyst: it lets the ranking be checked. It is not part of the sheet a coach reads. |
-| `build_line` | **measurement**: unit = seconds; error = none: the difference of two logged times; link = rows | contract |  |
+| `build_line` | **measurement**: unit = seconds; error = the step of the two logged times, printed with the value ("to the second"); link = rows | contract |  |
 | `inspector` | no number | n/a (control) |  |
 
 **Interactions (5)**
@@ -1449,7 +1508,7 @@ Entry on the catalogue page: [VW-RPT-04](views_catalogue.md#vw-rpt-04-opponent-s
 |---|---|---|---|
 | `as_of_banner` | no number | n/a (control) |  |
 | `data_basis` | **descriptive**: n = the games of the opponent before the snapshot; descriptive_mark = the word "descriptive" under the tile; link = rows | contract |  |
-| `opponent_normal` | **estimate**: n = games and possessions before the snapshot; interval = printed after each value; level = 0.95; link = rows; min_n = default<br>**official**: source = the rating system named in the row, from its snapshot dated on or before the day before tip; as_of = the date of the rating snapshot; link = none_fixed | contract, except<br>**carried**: A value that falls back on last season is greyed and says "prior season". |  |
+| `opponent_normal` | **estimate**: n = games and possessions before the snapshot; interval = printed after each value; level = 0.95; link = rows; min_n = default<br>**official**: source = the rating system named in the row, from its snapshot dated on or before the day before tip. A snapshot that is not point-in-time is not shown: a dash and "not point-in-time"; as_of = the date of the rating snapshot; link = none_fixed | contract, except<br>**carried**: A value that falls back on last season is greyed and says "prior season". |  |
 | `style` | **estimate**: n = possessions before the snapshot; interval = printed after each value; level = 0.95; link = rows; min_n = default<br>**label**: confidence = the share of chances with a matched set, in the section head; version = the template version in the section foot; link = frames | contract, except<br>**unknown**: A row that needs video and has none shows a dash and "no footage". |  |
 | `defense_profile` | **estimate**: n = games and possessions before the snapshot; interval = printed after each value; level = 0.95; link = rows; min_n = default<br>**label**: confidence = the confidence of each scheme and coverage class; version = the grammar version in the section foot; link = frames | contract, except<br>**unknown**: A row that needs video and has none shows a dash and "no footage". | *coverage: the 4 coarse classes always; the fine class only at confidence 0.8 or more (K04)*<br>Note: The play-by-play rows (shooting allowed by zone, forced turnovers) are drawn from P0p. See the notes of the record on R-OS-03. |
 | `players` | **estimate**: n = games and attempts on the card; interval = printed after each value; level = 0.95; link = rows; min_n = registry | contract |  |
@@ -1630,7 +1689,9 @@ Entry on the catalogue page: [VW-RPT-09](views_catalogue.md#vw-rpt-09-game-proce
 
 **Definitions**
 
-- one page per game and run, read top to bottom: verdict, intake, usable share, completeness, distributions, possession counts, official-record checks, invariant breaks, time at each level, latency, cost, revisions.
+- one page per game and run, read top to bottom: verdict, intake, usable share, completeness, distributions, possession counts, pass diff, official-record checks, invariant breaks, time at each level, latency, cost, revisions.
+- mixed as-of: every section reads what was true (as of event) except latency, which reads what was known and when (as known). The banner prints both lines and every section carries its as-of.
+- pass diff (R-SR-13): the blind pass against the anchored pass of the same game and the same mode, field by field. It is the error estimate of the video pipeline where no label exists. It is a report of this page, not a gate.
 - latency (decision K23): measured and reported beside its budget, per field and per view. It is never a pass or fail line on this page.
 - invariant breaks: each break is named by its invariant id, with the row and the frame. A value held in quarantine is named here by rule and row; the contradicted value itself is shown only on the review screens.
 - drift (K17): games 1 to 10 of a source tier show quantiles only. A drift verdict appears from game 11.
@@ -1649,6 +1710,7 @@ Entry on the catalogue page: [VW-RPT-09](views_catalogue.md#vw-rpt-09-game-proce
 | `completeness` | **descriptive**: n = rows of the table in this game; descriptive_mark = an exact share for this game, not an estimate; link = rows | contract |  |
 | `distributions` | **descriptive**: n = rows of the field in this game and games in the baseline; descriptive_mark = quantiles only until 10 games of the same source tier exist; a verdict from game 11; link = rows | contract |  |
 | `possession_counts` | **official**: source = the source named in each column; as_of = the pull time of each source; link = rows | contract |  |
+| `pass_diff` | **estimate**: n = the game seconds both passes hold a value, printed in the row; interval = printed after each share; level = 0.95; link = frames; min_n = default<br>**descriptive**: n = the fields compared; descriptive_mark = the words "one game: descriptive" under the table; the share of one game is not an accuracy of the pipeline; link = frames | contract, except<br>**unknown**: A field one pass does not hold (a scorebook-only field in the blind pass) shows a dash and "not in the blind pass". It is left out of the agreement and counted under the table. | Note: R-SR-13 asks for a per-game diff report field by field. The blind pass needs video, so the section arrives at P1; a game with play-by-play only has no blind pass and says so. The diff compares two runs of the same mode (live with live, post with post; config/live_state/fields_meta.yaml field pass). The table pass_diffs is proposed in schema/views_changes.yaml. |
 | `official_record_checks` | **official**: source = the official record named in each row; as_of = the play-by-play and box version of the banner; link = rows<br>**measurement**: unit = metres; error = the position error of the release point, printed beside the difference; link = frames | contract |  |
 | `invariant_breaks` | **descriptive**: n = breaks per invariant in this game; descriptive_mark = counts of this game, not estimates; link = frames | contract |  |
 | `level_time` | **measurement**: unit = seconds and share of game time; error = whole seconds; a boundary is known to one second; link = frames | contract |  |
@@ -1657,7 +1719,28 @@ Entry on the catalogue page: [VW-RPT-09](views_catalogue.md#vw-rpt-09-game-proce
 | `revisions` | **official**: source = the official play-by-play and box score; as_of = the time each version became known; link = rows | contract |  |
 | `inspector` | no number | n/a (control) |  |
 
-**Interactions (8)**
+**Every element at every grade and level (1)**
+
+`latency`
+
+| At | Shows |
+|---|---|
+| grade confirmed | Not used: a delay is measured, not confirmed by a second source. |
+| grade observed | The delay as measured from the stored known-at stamps of the run. |
+| grade inferred | The delay with "prov" where the wall-clock time of the event is an estimate; its error is printed beside it. |
+| grade carried | Not used: a delay is not held forward from another game or run. |
+| grade imputed | Not used. |
+| grade unknown | A dash and "not measured": the field never changed in the game, or the run stored no known-at time. |
+| grade quarantined | Shown as unknown: a dash and "under review". |
+| D0 full | Every row. |
+| D1 bug away | Rows of fields read from the scorebug print the share of the game they cover. |
+| D2 off the main camera | Rows of fields that need the main camera print the share of the game they cover. |
+| D3 replay | Replays never enter a delay. Their seconds are named under the table. |
+| D4 break | Breaks never enter a delay. Their seconds are named under the table. |
+| D5 no video | Feed rows only. Rows that need video read "no video". |
+| feed stale | Rows of scorebook fields print the seconds the feed was stale; those seconds are left out of the percentiles. |
+
+**Interactions (9)**
 
 | Action | At | Target |
 |---|---|---|
@@ -1668,6 +1751,7 @@ Entry on the catalogue page: [VW-RPT-09](views_catalogue.md#vw-rpt-09-game-proce
 | `drill_down` | `cost` | the run record of the run → [VW-RPT-10](#vw-rpt-10-run-record-and-failure-analysis) |
 | `drill_down` | `official_record_checks` | the rows that differ; each row links to its frames |
 | `inspect_query` | `possession_counts` | the query with the metric ids of each definition |
+| `drill_down` | `pass_diff` | the first instant a field differs between the passes, on the game canvas → [VW-STU-01](#vw-stu-01-studio-game-canvas) |
 | `export` | the view | the report as a page (produces `page`) |
 
 
@@ -1742,6 +1826,27 @@ Entry on the catalogue page: [VW-RPT-11](views_catalogue.md#vw-rpt-11-monitoring
 | `review_load` | **descriptive**: n = open items; descriptive_mark = a count of items, not an estimate; link = rows | contract |  |
 | `inspector` | no number | n/a (control) |  |
 
+**Every element at every grade and level (1)**
+
+`latency_trend`
+
+| At | Shows |
+|---|---|
+| grade confirmed | Not used: a latency is measured, not confirmed by a second source. |
+| grade observed | A point per game, measured from the known-at stamps of its run. |
+| grade inferred | A point with "prov": the stream delay of the game was estimated, so the real-time part of the latency is an estimate. |
+| grade carried | Not drawn: the latency of an earlier game is never held forward to a game that was not measured. |
+| grade imputed | Not used. |
+| grade unknown | A gap in the line and "not measured" for the game. |
+| grade quarantined | Shown as unknown: a gap and "under review". |
+| D0 full | Points and budget lines. |
+| D1 bug away | No change. The seconds of a game at each level are on its processing report. |
+| D2 off the main camera | No change. |
+| D3 replay | No change. Replays never enter a latency. |
+| D4 break | No change. Breaks never enter a latency. |
+| D5 no video | A game with no video has feed latencies only; its video points are a gap. |
+| feed stale | The seconds a feed was stale are left out of the latency of that game and printed beside its point. |
+
 **Interactions (8)**
 
 | Action | At | Target |
@@ -1764,10 +1869,12 @@ Entry on the catalogue page: [VW-RPT-12](views_catalogue.md#vw-rpt-12-labeller-a
 
 - item: one label type (turnover, screen, identity, set, coverage, event).
 - self-agreement (R-HR-06): the share of blind re-shows on which the owner gave the same answer again. Below the line the label type is paused.
-- second labeller (R-HR-10, R-HR-14): agreement beyond chance on a shared sample. Claude is a named labeller; its labels are stored apart (R-HR-16).
+- second labeller (R-HR-10, R-HR-14): agreement on a shared sample. Claude is a named labeller; its labels are stored apart (R-HR-16). There is no second human labeller today, so the pair is the owner against the blind label of the session.
+- statistic by label kind (config/gold_v1/core.yaml quality_control.agreement.by_kind; read from that file, not copied): a class label is scored by agreement beyond chance (kappa); a time label by the share of pairs within the frame tolerance; a point label by the median distance; a box label by the share of pairs that overlap enough; an identity, a reading and a count label by the share of equal pairs. Each kind has a gate line (label types a gate reads) and a class line (the others).
+- too few: an agreement figure is printed as a number only from shared_items_min shared items. Below that the cell reads "too few" with n.
 - gate for AI labels (R-HR-16): labels made by Claude are scored against the labels of the owner per type before any of them is used, and one counts as gold only after the owner confirmed it.
 - editable: nothing.
-- an edit creates: nothing. A disagreement is resolved by the owner on the review item screen, as a new label.
+- an edit creates: nothing. A re-show that differs from the first label is resolved by the owner as an adjudication on the review item screen: both labels unmarked, in random order, with the rule of the guide; the decision is a new label. A difference from the blind label of the session is shown to him once as "look again".
 - never editable: a label, an agreement number, the paused state of a label type (it lifts when agreement is back above the line).
 
 **Elements: the rules in full**
@@ -1776,7 +1883,7 @@ Entry on the catalogue page: [VW-RPT-12](views_catalogue.md#vw-rpt-12-labeller-a
 |---|---|---|---|
 | `as_of_banner` | no number | n/a (control) |  |
 | `self_agreement` | **estimate**: n = items shown again; interval = printed after the share; level = 0.95; link = rows; min_n = default | contract |  |
-| `agreement_matrix` | **estimate**: n = shared possessions in the cell; interval = printed in the cell; level = 0.95; link = rows; min_n = 50 | contract |  |
+| `agreement_matrix` | **estimate**: n = shared items in the cell; interval = printed in the cell; level = 0.95; link = rows; min_n = 100<br>**measurement**: unit = metres for a point label, frames for a time label; error = the spread of the pair differences, printed beside the median; link = rows | contract |  |
 | `ai_label_gate` | **estimate**: n = items labelled by both; interval = printed after the share; level = 0.95; link = rows; min_n = default | contract |  |
 | `disagreement_list` | no number | contract |  |
 | `inspector` | no number | n/a (control) |  |
@@ -1786,7 +1893,7 @@ Entry on the catalogue page: [VW-RPT-12](views_catalogue.md#vw-rpt-12-labeller-a
 | Action | At | Target |
 |---|---|---|
 | `select` | `agreement_matrix` | a cell; the inspector lists the shared items and both labels |
-| `drill_down` | `disagreement_list` | the item on the review item screen → [VW-STU-07](#vw-stu-07-review-item-screen) |
+| `drill_down` | `disagreement_list` | the item on the review item screen: as an adjudication while it waits, else with its history → [VW-STU-07](#vw-stu-07-review-item-screen) |
 | `drill_down` | `self_agreement` | the re-shown items of a label type as rows |
 | `inspect_query` | `ai_label_gate` | the rows and the query behind the agreement |
 | `export` | the view | the agreement numbers per label type as a page (produces `page`) |
@@ -1800,10 +1907,11 @@ Entry on the catalogue page: [VW-RPT-13](views_catalogue.md#vw-rpt-13-identity-q
 
 - label: every number here reads locked labels only. HOLD is a state, counted as HOLD. The probable tier is counted in its own column as a share of frames; a probable name is never printed in a row and never feeds a number (OD-8).
 - recording standard (R-ID-18, OD-9): a game feeds player-level numbers only if recorded at 1080 lines or more and 59.94 frames per second or more. Below that the page says "team-level only".
-- locked labels never swap (R-ID-17): the switch log lists every label change, alarm and offline correction as a row. Nothing in it is overwritten.
+- locked labels never swap (R-ID-17): the switch log lists every label change, alarm and offline split as a row. Nothing in it is overwritten.
+- switch-log kinds: the nine kinds of the identity pack (config/identity_pack.yaml outputs.switch_log; listed in display_contract.identity.switch_log_kinds and checked against that file): alarm, window_alarm, class_alarm, lineup_conflict, release_substitution, offline_split, live_vs_offline, review_hold, invariant_break. The pack has no kind for a relabel the owner makes in the Studio, and none of the nine fits: review_hold is the row that asks for a review, not its answer. Until the pack adds a kind (FU-VW-16) the answer of the owner is written to the review status of the row that raised the item, and the label change itself is a draft state version (R-AS-03, OQ-VW-29).
 - no face: identity rests on jersey, kit, build and movement cues. The page shows no face image and uses none.
 - editable: nothing.
-- an edit creates: nothing. A wrong identity is corrected on the review item screen; that adds a row to the switch log and opens a draft.
+- an edit creates: nothing. A wrong identity is corrected on the review item screen; that writes the answer to the review status of the switch-log row that raised the item and opens a draft. A switch-log row of its own waits for the kind the identity pack lacks (FU-VW-16).
 - never editable: a locked label in place, the switch log, an accuracy number.
 
 **Elements: the rules in full**
@@ -1970,7 +2078,8 @@ Entry on the catalogue page: [VW-CARD-01](views_catalogue.md#vw-card-01-player-c
 | `tendencies` | **estimate**: n = the actions behind the tendency; interval = the posterior interval after each value; level = 0.95; link = rows; min_n = registry | contract, except<br>**unknown**: A tendency below its reliability n shows "too few" and n, never a value (R-PC-11). | Note: Shot-clock use and finishing from play-by-play at P0p. The tendencies that need tracking arrive at P3 to P5 and are hidden until they reach their n. |
 | `spot_shooting_map` | **estimate**: n = attempts at the spot; interval = printed under the rate with its level; level = 0.8; link = rows; min_n = registry | contract, except<br>**unknown**: A shot with no location is at no spot. The count of such shots is printed under the map. | *partition: the named spots of config/named_spots.yaml. The sector and ring chart is the shot chart view.* |
 | `defense_block` | **estimate**: n = possessions or shots defended; interval = the posterior interval after each value; level = 0.95; link = rows; min_n = registry | contract, except<br>**unknown**: Before tracking the rim rows show a dash and "needs tracking". Block and steal rates are shown from the box. |  |
-| `availability_line` | **official**: source = the public report named on the line; as_of = the as-of time of the status; link = none_fixed | contract, except<br>**unknown**: No public report: the line says "no public report". Health is never inferred. | Note: A private note of the owner (availability.is_private_note) is shown to the owner alone and is marked private. |
+| `availability_line` | **official**: source = the public report named on the line; as_of = the as-of time of the status; link = none_fixed | contract, except<br>**unknown**: No public report: the line says "no public report". Health is never inferred. | Note: Public reports only: the line reads the rows whose private flag is false. A private note of the owner has its own element, owner_note. The line does not read the flag, so the query layer has to leave private rows out for a staff reader (FU-VW-22); ACC-VW-P1 counts them. The minutes limit is the public restriction as reported (schema: "Public minutes restriction"); nothing about health is inferred. |
+| `owner_note` | no number | contract |  |
 | `background` | **official**: source = the publication named, with its kind; as_of = the publication date; link = none_fixed | contract, except<br>**unknown**: Nothing published: "not public". | Note: Never a model input (decision D24). |
 | `inspector` | no number | n/a (control) |  |
 
@@ -1982,7 +2091,7 @@ Entry on the catalogue page: [VW-CARD-01](views_catalogue.md#vw-card-01-player-c
 | `drill_down` | `tendencies` | the plays behind a tendency as a list with clip links → [VW-REV-01](#vw-rev-01-possession-explorer) |
 | `drill_down` | `spot_shooting_map` | the shots at a spot → [VW-REV-07](#vw-rev-07-shot-chart-by-sector-and-ring) |
 | `inspect_query` | `production` | the rows and the query with metric ids |
-| `export` | the view | the card as a page (produces `page`) |
+| `export` | the view | the card as a page, without the private note of the owner (produces `page`) (leaves out `owner_note`) |
 
 
 ### VW-CARD-02 Coach card
@@ -2040,9 +2149,10 @@ Entry on the catalogue page: [VW-CARD-03](views_catalogue.md#vw-card-03-pre-game
 | Element | Number rule | Grade rule | Definitions and notes |
 |---|---|---|---|
 | `as_of_banner` | no number | n/a (control) |  |
-| `context` | **official**: source = the schedule and venue registry; as_of = the snapshot time; link = none_fixed<br>**measurement**: unit = kilometres, metres and days; error = none stated: computed from registry coordinates and the schedule; link = none_fixed | contract |  |
-| `ratings` | **official**: source = the rating system named in the row; a snapshot that is not point-in-time is marked; as_of = the date of the rating snapshot; link = none_fixed | contract, except<br>**carried**: When the snapshot of the day before is missing, the nearest earlier one is shown, greyed, with its date. |  |
-| `availability` | **official**: source = the public report named in the row; as_of = the as-of time of the status; link = none_fixed | contract, except<br>**unknown**: No public report: "no public report". A status is never inferred. | Note: A private note of the owner is shown to the owner alone and is marked private. |
+| `context` | **official**: source = the schedule and venue registry; as_of = the snapshot time; link = none_fixed<br>**measurement**: unit = kilometres, metres and days; error = the rounding of each value, printed with it ("to 10 km", "to 10 m", "whole days"); link = none_fixed | contract |  |
+| `ratings` | **official**: source = the rating system named in the row. A snapshot that is not point-in-time was built with later games and is not shown: the row is a dash with "not point-in-time", and no gap between the teams is computed from it; as_of = the date of the rating snapshot; link = none_fixed | contract, except<br>**carried**: When the snapshot of the day before is missing, the nearest earlier one is shown, greyed, with its date. |  |
+| `availability` | **official**: source = the public report named in the row; as_of = the as-of time of the status; link = none_fixed | contract, except<br>**unknown**: No public report: "no public report". A status is never inferred. | Note: Public reports only: the table reads the rows whose private flag is false. A private note of the owner has its own element, owner_notes. The table does not read the flag, so the query layer has to leave private rows out for a staff reader (FU-VW-22); ACC-VW-P1 counts them. The minutes limit is the public restriction as reported. |
+| `owner_notes` | no number | contract |  |
 | `officials_crew_sheet` | **estimate**: n = games worked before the snapshot; interval = printed after each tendency; level = 0.95; link = rows; min_n = default<br>**official**: source = the public listing of the crew; as_of = the as-of time of the listing; link = none_fixed | contract, except<br>**unknown**: Crew not announced at the snapshot: "crew not announced" and no tendency. |  |
 | `predictions` | **model**: band = the interval beside each value; parameter and simulation uncertainty are named apart; model_version = model family, level and simulation id in the row; link = rows | contract, except<br>**unknown**: Before P6, or when no prediction was frozen for this card: a dash and "no model before P6". |  |
 | `prediction_drivers` | **model**: band = printed beside each driver; model_version = in the table foot; link = rows | contract |  |
@@ -2061,7 +2171,7 @@ Entry on the catalogue page: [VW-CARD-03](views_catalogue.md#vw-card-03-pre-game
 | `drill_down` | `mismatch_map` | the matchup board of earlier games of the pair → [VW-REV-02](#vw-rev-02-matchup-board) |
 | `drill_down` | `ratings` | the opponent packet → [VW-RPT-04](#vw-rpt-04-opponent-scouting-packet) |
 | `inspect_query` | `predictions` | the rows and the query with metric ids |
-| `export` | the view | the card as a page (produces `page`) |
+| `export` | the view | the card as a page, without the private notes of the owner (produces `page`) (leaves out `owner_notes`) |
 
 
 ### VW-CARD-04 Model card
@@ -2165,6 +2275,10 @@ Every output named by a requirement or by an owner input, and the view, element,
 | Scoreboard discrepancy | R-SB-01 | [VW-STU-07](#vw-stu-07-review-item-screen) element `variant_scoreboard` |
 | Appearance card | R-ID-12 | [VW-STU-07](#vw-stu-07-review-item-screen) element `appearance_card` |
 | Consistency re-show (blind) | R-HR-06 | [VW-STU-07](#vw-stu-07-review-item-screen) element `blind_reshow` |
+| Adjudication of a re-show that differs (gold-v1) | R-HR-06 | [VW-STU-07](#vw-stu-07-review-item-screen) element `adjudication` |
+| Look again: the blind label of the session differs (gold-v1) | R-HR-12 | [VW-STU-07](#vw-stu-07-review-item-screen) element `look_again` |
+| Clock instant and frame class confirm (gold-v1 label units instant, frame) | R-HR-12 | [VW-STU-07](#vw-stu-07-review-item-screen) element `variant_instant` |
+| State interval as change points (gold-v1 label unit interval) | R-HR-12 | [VW-STU-07](#vw-stu-07-review-item-screen) element `variant_interval` |
 | Label counts per class | R-HR-08 | [VW-STU-06](#vw-stu-06-review-queue) element `label_counts` |
 | Learning curve | R-HR-09 | [VW-STU-03](#vw-stu-03-model-bench) element `learning_curve` |
 | Labeller agreement | R-HR-06, R-HR-10, R-HR-16 | [VW-RPT-12](#vw-rpt-12-labeller-agreement-report) |
@@ -2203,6 +2317,7 @@ Every output named by a requirement or by an owner input, and the view, element,
 | Identity switch log | R-ID-17 | [VW-RPT-13](#vw-rpt-13-identity-quality-report) element `switch_log` |
 | Latency per game (reported | R-SY-21 | [VW-RPT-09](#vw-rpt-09-game-processing-and-data-quality-report) element `latency` |
 | Invariant-break list | R-IV-40 | [VW-RPT-09](#vw-rpt-09-game-processing-and-data-quality-report) element `invariant_breaks` |
+| Per-game diff of the blind and the anchored pass, field by field | R-SR-13 | [VW-RPT-09](#vw-rpt-09-game-processing-and-data-quality-report) element `pass_diff` |
 | Live state group: keys and stamps |  | [VW-LIVE-01](#vw-live-01-live-game-state-panel) element `as_of_banner` |
 | Live state group: time |  | [VW-LIVE-01](#vw-live-01-live-game-state-panel) element `clock_period` |
 | Live state group: score |  | [VW-LIVE-01](#vw-live-01-live-game-state-panel) element `score` |
@@ -2233,8 +2348,8 @@ Every output named by a requirement or by an owner input, and the view, element,
 | Stat category MKT, market |  | [VW-STU-09](#vw-stu-09-metric-browser) |
 | Stat category TREE, decision trees |  | [VW-STU-09](#vw-stu-09-metric-browser) |
 | Owner input: layers from game to player, a tree to walk down |  | [VW-STU-01](#vw-stu-01-studio-game-canvas) element `tree_navigator`; component `tree_navigator` |
-| Owner input: the layered tree on the win-probability chart | R-AS-07 | [VW-REV-06](#vw-rev-06-layered-win-probability-chart) element `tree`; component `tree_navigator` |
-| Owner input: the layered tree on the post-game report | R-AS-07 | [VW-RPT-03](#vw-rpt-03-post-game-report) element `tree`; component `tree_navigator` |
+| Owner input: the layered tree on the win-probability chart (game, half, five-minute windows) | R-VZ-06d | [VW-REV-06](#vw-rev-06-layered-win-probability-chart) element `tree`; component `tree_navigator` |
+| Owner input: the layered tree on the post-game report | R-VZ-06d | [VW-RPT-03](#vw-rpt-03-post-game-report) element `tree`; component `tree_navigator` |
 | Owner input: flag uncertain moments for him to label |  | [VW-STU-06](#vw-stu-06-review-queue) |
 | Owner input: court geometry in metres and degrees |  | [VW-REV-01](#vw-rev-01-possession-explorer) element `court`; component `top_down_court` |
 | Game-day run book | R-EN-26 | not a view (`game_day_run_book`) |
@@ -2245,6 +2360,7 @@ Every output named by a requirement or by an owner input, and the view, element,
 | JEV verification packet | R-HR-18 | not a view (`jev_verification_packet`) |
 | Labelling guides | R-HR-15 | not a view (`labelling_guides`) |
 | Code and data of the private review tools |  | not a view (`private_review_tools_code`) |
+| Outside labelling tool for boxes, tracks and points (gold-v1) | R-HR-14 | not a view (`external_labelling_tool`) |
 | Movement fingerprint profile (goal 9) | R-FP-01 | future view (`movement_fingerprint_profile`) |
 
 ## 7. Metrics the views read
@@ -2660,3 +2776,77 @@ By registry id (`config/metrics.yaml`). A view lists ids and never a formula.
 | `M-TRN-038` | Passed-up break rate (declined / denied / failed) | VW-RPT-03 |
 | `M-TRN-044` | Seconds to defense set and last man back | VW-RPT-03 |
 | `M-TRN-066` | Game possessions and predicted possessions (tempo context) | VW-RPT-09 |
+
+## 8. Journal in full
+
+Every entry of the journal of the pack. The catalogue page prints the first entry of each step.
+
+**2026-11-20, step core**
+
+- Core contract written: eight rules, 13 components, 19 actions, 7 refresh classes, the index of 40 views (1 live, 10 review, 10 studio, 15 report, 4 card), 1 future view, 9 out-of-scope items and an inventory of 116 rows.
+- Number classes added to rule 3 (official, live_state, estimate, model, label, measurement, descriptive). The requirement text "every number with n and interval" cannot hold for a score or a foul count.
+- Refresh classes on_edit and on_run added to the five of the design (Studio edits, platform reports).
+- Three worked records: live_game_state_panel (12 elements, all 94 live-state fields), possession_explorer (14 elements), studio_game_canvas (13 elements).
+- schema/views_changes.yaml seeded with the proposed table clip_index (R-VZ-10): every number link and the clip export read it.
+
+**2026-11-20, step views**
+
+- All 40 records written by three authors: views_live 2 views and 24 elements (the panel grew from 12 to 15 elements: bench board, win-probability and leverage strip, flag feed), views_review 19 views and 172 elements, views_studio 19 views and 173 elements.
+- Screens without an index entry became elements: audit log and live recompute (draft_diff_promote), privacy lane (monitoring_board), identity review and the two private tools (variants of review_item), label counts and gold-set status (review_queue), learning curve (model_bench), latency and invariant breaks (game_processing_report), clip browser, tree and three breakdown tables (postgame_report).
+
+**2026-11-20, step doc**
+
+- Integration. Asked by the authors and applied: grains team-half and coach; refresh classes half_time and on_select; mixed as-of allowed on reports and cards (edge_report and pregame_card are now mixed, 11 elements state their as-of); the FROZEN line of the as-of banner; 18 inventory rows for elements; acceptance tests ACC-VW-H1 (half-time box) and ACC-VW-B1 (label honesty).
+- season_simulation moved from the review surface to the report surface (VW-REV-10 became VW-RPT-16; no id was published before). It has no video and reads at 375 px. The index is now 1 live, 9 review, 10 studio, 16 report, 4 card.
+- The future view lives in one place: future_views of this file now holds what the movement fingerprint profile will read; the copy in views_review.yaml is removed.
+- Lint additions: unknown key in a number_rule block; by_grade for every grade on a live-panel tile; a court names its named-spots layers; wireframe_states; reported requirement rows (R-HR, R-PR-17 to 19) are cited or have a reason.
+- Wireframes: tools/specgen/views/gen_wireframes.py draws 8 wireframes and the grade legend from the records and this file (live panel at D0, D1 and D3, possession explorer, Studio canvas with the inspector open, the layered tree, the review item, the player card). ACC-VW-S2 runs now.
+- Pages: tools/specgen/views/gen_doc.py writes docs/data/views_catalogue.md and docs/data/views_catalogue_reference.md with --check (ACC-VW-4). Two pages because one would pass 500 KiB, where a rendered Markdown page is cut off; the first page is kept under 450 000 bytes by a check.
+- schema/views_changes.yaml completed from the three reports: new tables, column additions and one removal, each with why and requirement id; none applied.
+- Not applied, with the reason: an audience per element (only two elements hold an owner-only line; they say so in their notes); a by_grade rule for views other than the live panel.
+- Court orientation fixed in the contract (visual_standard.court_drawing): overhead, rim at the top. The named-spots picture is a mirrored plot; see OQ-VW-40 and FU-VW-13.
+- Scale stops (cividis, purple-orange) compared again with the published listings from memory; no tool in the test environment can confirm them, so they stay tagged assumed.
+
+**2026-12-02, step follow-up**
+
+- FU-VW-2 done: the column rosters.headshot_url is removed from schema/tables/rosters.yaml (owner decision of 11 Nov 2026). schema/views_changes.yaml lists no removal any more; the note of player_card.identity_block says that no birth date and no headshot link is stored. No view, id or limit changed.
+
+**2026-12-03, step review 1**
+
+- Review round 1: three independent reviewers (attack VA, evidence VE, trace VT), 36 findings (2 blockers, 21 major, 13 minor). Each was reproduced on 0.1.0 before it was touched; all 36 reproduced, and all 36 are applied. Where a part of a fix belongs to the owner or to another pack, the entry names the open question or the follow-up. The work was done in two sittings; the second checked every finding again. Counts, 0.1.0 to 0.1.1: elements 369 to 376, inventory rows 136 to 142, actions 19 to 20, refresh classes 9 to 10, mirrored params 16 to 53, open questions 40 to 43 (35 open, 8 closed or merged), follow-ups 13 to 22. Tests: 129 new (tests/views/test_views_review1.py), all 129 fail on 0.1.0; 337 pass. No older test was weakened; one was moved to the new grain spelling.
+- VA-01. Wrong: at D0 the clock tile read "Solid" while the state held a clock taken against its own track (carried or inferred, no interval, up to 240 s); the carried text would have printed "0 s ago" and an interval. Changed: carried, inferred and D0 say what an unconfirmed step shows (greyed or prov, the word unconfirmed, the seconds since the step, no interval, no "ago"); the banner names it; three relock limits are mirrored; ACC-VW-G1 seeds the case; the D1 drawing shows both kinds. Evidence: reference fuser 0.1.1 (carried at D0 with no interval from t=17 to t=45; a fall inferred the same way).
+- VA-02. Wrong: the tile promised a shot clock "prov" for 3 s and shown for 30 s; the state gives 1 s and 10 s, and has its own limits for the last minute and the running flag. The D1 drawing showed a shot clock the state had dropped, and "running?". Changed: the panel mirrors every limit of display_contract.degraded.live_limit_mirrors (15; the lint asks for each); D1 is written per value; the generator reads the limits from the record, so at 12 s the shot clock is a dash and the flag is greyed with its age. Evidence: fuser (carried 2 s after a reading under 1:00); the generator stops when a limit of the record is changed.
+- VA-03. Wrong: the lint read no word of by_grade, by_level or grade_rule, so a carried clock "Solid, no age" passed. Changed: display_contract.grades.text_lint gives, per grade, the marks a text must carry and the words it may not; it is applied to by_grade, to grade_rule overrides and to the replay and break levels. It is a word check and says so; the proof on a built screen stays ACC-VW-G1 (FU-VW-21). Evidence: the reviewer's doctored records A and B gave 0 problems on 0.1.0 and are refused now.
+- VA-04. Wrong: a part of a number_rule could say "none", "not printed" or "in the inspector", and numbers: none hid a metric. Changed: display_contract.numbers.part_negations; an element with metrics always shows a number; 12 parts rewritten in 9 elements (the age of the observability tile, the band on the pass arrow and the leverage bar, versions in a legend or footer, the error of three measurements). Evidence: doctored records C and D, 0 problems before, refused now.
+- VA-05. Wrong: on an audit item or a re-show only two elements hid anything; the variant panels, the court, the queue and its inspector showed rule results, posteriors, a probable name or earlier labels. Changed: display_contract.blind says what a blind item is and what no element may show on it; 15 elements of the two review screens state blind_rule and the lint asks for it; ACC-VW-B1 covers every element and the queue; the review item wireframe is drawn as a blind item. Evidence: the lint with any blind_rule removed.
+- VA-06. Wrong: the identity check tested the rule word, never the columns, so a live table of probable names passed. Changed: probable_column_pattern and vote_column_pattern in the contract; a probable column is refused on a live panel, on any as_of_known element and in any tile, table, chart, timeline or control; an unlocked jersey vote is refused live; the lineup tile no longer reads the voted number. Not taken from the suggestion: tier (a count of frames per tier is not a label) and candidate_posteriors (the HOLD list OD-10 allows). Evidence: doctored records H and K.
+- VA-07. Wrong: the panel read pass in [live, blind, anchored] and the packet [live, blind]; the state never writes live, and the packet said it never reads the anchored pass, which is the pass of a live run with the feed. The half-time trigger named T21. Changed: passes are [blind, anchored, pbp_only], checked against the live-state field; a live view reads a run whose mode is live and never a post run (live_run_rule); the trigger is T20. This is the recommended answer of OQ-LS-16, not yet the owner's: OQ-VW-42. Evidence: doctored record I; FU-LS-15 items 2 and 3.
+- VA-08. Wrong: after a whistle heard off camera the foul tile showed "prov" where the state holds carried at once, and its inferred text had no end where the state ends the claim after 30 s. Changed: no_whistle_prov_max_s mirrored; inferred is bounded by it; carried names its three causes; the D2 text greys the count with its age; the same for timeouts left. Evidence: config/live_state/fields_scoreboard.yaml (CONFIRM_WINDOW, step_at 0) and profile counter.
+- VA-09. Wrong: the checks that a live tile states every grade and level, and the coverage of all live-state fields, ran only when the optional key covers_all_live_state was set. Changed: display_contract.degraded.live_like: the checks hang on the surface and on the as-of; the key is required on a live panel; an as_of_known element elsewhere that reads a moving live-state field states both tables too (four elements gained them); fields of profile fixed are exempt. Evidence: doctored record E, 0 problems before, 30 now.
+- VA-10. Wrong: the as-known ratings block of the pre-game card showed a snapshot that is not point-in-time with a mark, so a rating built with later games could stand on a frozen card. Changed: as_of.point_in_time and pit_rules (refuse, mark); an element that reads such a flag states pit_rule, and an as_of_known element must refuse: a dash and "not point-in-time", no gap computed. Applied to the card and to the scouting packet. Evidence: the lint with pit_rule set to mark or removed.
+- VA-11. Wrong: only a live panel was barred from event-time elements; an as-known packet with as_of_event blocks passed, and the processing report held an as-known latency block in an as-of-event view without saying so. Changed: an element may not read another as-of than its view unless the view is mixed; the processing report is mixed and every section states its as-of. Evidence: doctored record F.
+- VA-12. Wrong: the owner's private availability note and its flag were inputs of two staff cards and of their page export; only a note said "owner alone". Aggregate views could hold player columns or a clip export unseen. Changed: element key audience; owner_only_columns in the contract; the note has its own owner-only element on both cards and every export of the view excludes it; a player column or a clip export is refused where the class has none; ACC-VW-P1 also renders as a staff reader. OQ-VW-26 and OQ-VW-39 are closed by this. Evidence: doctored record G and four lint cases.
+- VA-13. Wrong: three drawings left out parts their records promise (no band in a possession or action row, no n or interval at a spot), and the D1 panel, 12 s after D0, printed the same counters. Changed: a band in every row, makes over attempts and the interval at every spot, counters 12 s on. Tests cover these drawings; a general check of every drawn number against its number_rule is FU-VW-20.
+- VA-14. Wrong: a heat-map cell whose band crosses zero was drawn in the mid stop, the colour of a stored zero. Changed: the cell keeps the colour of its stored value and carries a hatch and a ring outside the scale; the definition says an uncertain value is not zero.
+- VE-01. Wrong: 28 elements of P0 and P0p views read metrics of a later data tier with no phase of their own, so the phase table and ACC-VW-R1 were wrong. Changed: tier_phases, table_phases and phase_rank in the conventions; the lint compares every element with the tier of its metrics and with four tracking tables; 9 elements gained a phase of their own (mini_court, the court of the review item, seven play-by-play blocks of P0 views) and 26 name their late inputs under later (they keep an early part: official assists, play-by-play columns, registry text); section 10 lists them at the late phase; ACC-VW-R1 tests an element at its own phase. Limit: the schema states no phase per table, so only the four raw tracking tables are checked. Evidence: 28 elements read a later tier unsaid on 0.1.0; now none does (the lint). The reviewer's script, which does not know later, still lists the 23 that name the tier under later.
+- VE-02. Wrong: the appearance card of the review item showed sleeves, leg sleeves and tape, which the owner decision of 11 Nov 2026 removed. Changed: the three inputs and the words are gone; banned_cue_column_pattern refuses such a column in any view; the wireframe row is redrawn. The columns stay in the schema until IDR-1 is applied (FU-VW-18).
+- VE-03. Wrong: five inputs used names that data platform 0.1.1 renames; one (pre_win_prob) is relative to the offence while the curve is the home side. Changed: the views read pre_win_prob_off with the side conversion written out, margin_home, lineup_home and lineup_away; the lint refuses any column a schema change set renames or drops. Evidence: the reviewer's scan, 5 hits before, 0 now.
+- VE-04. Wrong: the live panel was on_event only (a 5 s heartbeat), though its clocks and ages tick; per_second was used by no view. Changed: refresh.also; the panel is on_event, also per_second and per_tenth (a new class for tenths under 1:00, mirrored from the live state); a live panel must name a ticking class.
+- VE-05. Wrong: three budgets were not trigger-to-view times: pre_game held a lead time, the scouting packet's 86400 s read as "ready at tip", and the telestrator used post_game with 2 s and a 375 px width on a workspace surface. Changed: pre_game budget 300 s with the lead times as params; the packet uses the class; the telestrator is on_select at 1280 px; the lint checks the width of a workspace view.
+- VE-06. Wrong: undo meant a byte-for-byte restore in the grammar and a new withdrawing row on the review item. Changed: undo is for state versions; the new action withdraw_label is append-only; ACC-VW-E1 is narrowed to state versions and checks that earlier label rows stay.
+- VE-07 and VT-08. Wrong: the clip windows lacked the transition window of R-HR-02 and the turnover window of the labelling plan. Changed: every window is a param that mirrors config/gold_v1/core.yaml protocol.review_windows; turnover 3 s before and 2 s after; transition from the secure catch to the first shot.
+- VE-08. Wrong: scale stops were never contrast-checked; the low sequential stops and the purple end are near the chart surface (1.12, 2.14, 1.73). Changed: ratio_on_chart stored and checked for all 12 stops; a scale with a stop under 3 to 1 must name an outline token (mark.cell_edge, 9.38); ACC-VW-3 covers the stops; drawn cells are outlined. The choice of a diverging scale with a dark middle is the owner's: OQ-VW-41.
+- VE-09. Wrong: the on_event budget was a hand-typed sum of two live-state values. Changed: mirrors may be a list whose sum the value must equal; the budget uses it. No config value is typed by hand any more (a test checks every param).
+- VE-10. Wrong: three acceptance rows had no machine pass mark. Changed: ACC-VW-S2: a closed fixture of made-up content (teams, jersey numbers, number pairs, one player name, 37 capitalised words) that the generator and a test enforce; ACC-VW-N1: within 1 frame of the key frame, in the clip window of its event type; ACC-VW-S1: the measures of S2 on the rendered view, with touch targets of 44 px.
+- VT-01. Wrong: the review item prefilled the guess on every normal item; the labelling plan shows a pre-label only for a type measured blind at or above its accuracy line (today turnover kind and clock readings). Changed: the guess is shown only on an open item, read from the plan (display_contract.blind.policy), not copied; OQ-VW-9 is closed with the plan as its answer; R-HR-02 still says prefilled: FU-VW-15.
+- VT-02. Wrong: the live panel showed HOLD candidates without the open flag the identity pack attaches to every HOLD. Changed: hold_columns in the contract; the lineup tile, the court and the flag feed read candidates_open and candidate_kind; a closed list reads "one of", an open one "these or another", class_unknown has no list. The live-state field carries no flag yet: FU-VW-14.
+- VT-03. Wrong: the adjudication, the look-again step and the re-show floor of the labelling plan had no screen; the catalogue asked 5 % only. Changed: elements adjudication and look_again on the review item; re-show params mirror the plan (5 %, at least 60 items, 7 days); the agreement report names both steps and keeps an item blind until its adjudication.
+- VT-04. Wrong: the agreement report used kappa 0.75 on 50 shared possessions; the plan asks 0.8 for gate labels, 0.75 for class labels, 100 shared items, and other statistics for time, point and identity labels. Changed: the thresholds mirror the plan and the matrix shows the statistic of the label kind with its line. R-HR-10 and R-HR-14 still state the older values: FU-VW-15.
+- VT-05. Wrong: the plan's label units instant, interval, frame, box, track and point had no screen and no out-of-scope entry. Changed: variants variant_instant and variant_interval; display_contract.blind.label_units maps every unit of the plan to a screen or to the outside tool, checked against the plan; out_of_scope external_labelling_tool says what that tool must do. Whether R-PR-18 asks for more: OQ-VW-43.
+- VT-06. Wrong: the switch log listed four kinds, one of which (offline correction) the identity pack does not have, and left out six. Changed: the nine kinds are in the contract and checked against the pack; the report names them. The pack has no kind for a relabel by the owner: OQ-VW-29 says so and FU-VW-16 asks for one.
+- VT-07. Wrong: R-SR-13 asks for a per-game diff of the blind and the anchored pass; no view served it. Changed: element pass_diff on the processing report, an inventory row, and the proposed table pass_diffs.
+- VT-09. Wrong: this pack and the labelling plan proposed the same review_labels columns under different names. Changed: seconds_spent, confirmed_by and confirmed_at, the names of the plan; label_history reads the guide version and the confirmation (FU-VW-19 for the two fields that exist under other names).
+- VT-10. Wrong: the layered tree was traced to R-AS-07, which is about shortcuts. Changed: the tree component, both tree elements and their inventory rows cite R-VZ-06d.
+- VT-11. Wrong: seven questions were answered by committed material or repeated another. Changed: OQ-VW-7, 9, 10 and 17 closed with their sources; 28 merged into 7 and 37 into 13; 15 points to OQ-LS-5 of the live-state pack.
+- VT-12. Wrong: the grains note named eight query grains with other spellings; the platform has eleven. Changed: query_grains equals the platform list and is checked against it; team_game added; views use lineup_stint, player_game, player_season.
+- Also in this version: schema/views_changes.yaml 0.1.1 (22 column additions, 12 new tables); the half-time packet proposal no longer says "never anchored". One reviewer case that was not a finding stays uncaught: an empty state written as zeros (FU-VW-21). The catalogue page now prints the first journal entry of each step and the reference page the journal in full: with one entry per finding the first page had come within 4 000 bytes of its cap of 450 000.

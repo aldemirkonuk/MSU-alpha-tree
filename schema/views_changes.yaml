@@ -1,12 +1,12 @@
-# Proposed schema changes of the views catalogue (baseline 5, 2026-11-20). PROPOSAL; do not treat as schema.
-# Source of every entry: config/views/*.yaml (0.1.0). No file of schema/tables/ is edited. The requirements session
+# Proposed schema changes of the views catalogue (baseline 5, 2026-12-03). PROPOSAL; do not treat as schema.
+# Source of every entry: config/views/*.yaml (0.1.1). No file of schema/tables/ is edited. The requirements session
 # approves; the schema owner merges. Every entry carries "not applied: proposal for the requirements session".
 # Lint: python tools/specgen/views/vwlib.py --check (a table.column a view reads must exist in schema/tables or be
 # listed in a schema/*_changes.yaml file; this file holds the ones no other baseline proposes).
 # Test: tests/views/test_views_doc.py (no proposed column already exists; every read_by names a real element).
-version: 0.1.0
+version: 0.1.1
 status: proposed (not applied; proposal for the requirements session)
-date: '2026-11-20'
+date: '2026-12-03'
 owner: Mac session for Aldemir (baseline 5 of 8, labels core and doc)
 pack: config/views/ (core.yaml and the three views files)
 reading_order: [column_additions, new_tables, removals, cross_file_notes]
@@ -16,10 +16,10 @@ design: >-
   person reads (half-time packet, notes sheet, model card, pre-game pairings, swing plays), so that a page can be
   rebuilt and compared; (3) the working state of the Studio and the review screens (drafts, the parts of the priority
   score, guide version, time per item, the owner's confirmation); (4) the records behind the platform screens
-  (parameter registry, export log, alerts, JEV calibration). read_by names the view and element that show the value
+  (parameter registry, export log, alerts, JEV calibration, the diff of the two passes). read_by names the view and element that show the value
   (view.element). Most of these elements describe the value in their shows text today and do not list the column as an
   input yet; the column joins their inputs when the proposal is approved.
-counts: {column_additions: 19, tables_touched: 8, new_tables: 11, new_table_columns: 109, removals: 0}
+counts: {column_additions: 22, tables_touched: 8, new_tables: 12, new_table_columns: 120, removals: 0}
 
 # ---------------------------------------------------------------------------------------------------------------------
 column_additions:
@@ -30,13 +30,16 @@ column_additions:
   - {column: priority_parts, type: 'map<string, float>', unit: n/a, requirement: [R-HR-03], read_by: [review_queue.queue_list], definition: 'The parts of the priority score: failed gold case, disagreement, downstream impact, audit draw, identity weakness.', why: 'R-HR-03 orders the one queue by these parts. The table stores only their product, so the order cannot be explained on screen.', status: 'not applied: proposal for the requirements session'}
   - {column: triggers, type: 'list<string>', unit: n/a, requirement: [R-HR-01], read_by: [review_queue.trigger_summary, review_item.guess_panel], definition: 'Every trigger folded into the item, not only the first.', why: 'Several flags of one cause fold into one item (one row per cause). The column trigger holds one value.', status: 'not applied: proposal for the requirements session'}
   - {column: is_audit_item, type: bool, unit: n/a, requirement: [R-HR-03, R-HR-06], read_by: [review_item.guess_panel, review_item.blind_reshow], definition: 'True when the item was drawn for the random audit share. The guess is hidden on it until the answer is stored.', why: 'The review screen must know which items hide the guess; today only blind re-shows are marked (review_labels.is_repeat_blind).', status: 'not applied: proposal for the requirements session'}
+  - {column: item_kind, type: 'enum (flag, manual, audit, reshow, adjudication, look_again)', unit: n/a, requirement: [R-HR-03, R-HR-06, R-HR-12], read_by: [review_queue.queue_list, review_item.guess_panel, review_item.adjudication, review_item.look_again], definition: 'What kind of item the row is. audit, reshow and adjudication are blind; look_again is shown only after the answer of the owner is stored.', why: 'The labelling plan of gold-v1 adds re-shows after 7 days, adjudications and look-again items (config/gold_v1/core.yaml quality_control). The queue has no column that tells them apart, so the screen cannot know which rule of display_contract.blind applies.', status: 'not applied: proposal for the requirements session'}
   - {column: raised_known_at_utc, type: timestamp, unit: UTC, requirement: [R-HR-01, R-PR-15], read_by: [live_game_state_panel.flag_feed], definition: 'When the system first knew of the flag.', why: 'The live flag feed is as known: a flag found offline must never appear for a past instant. The table has no known-at time; the feed works round it with state_frame.flag_ids.', status: 'not applied: proposal for the requirements session'}
   - {column: cleared_known_at_utc, type: timestamp, unit: UTC, requirement: [R-HR-01, R-PR-15], read_by: [live_game_state_panel.flag_feed], definition: 'When the system knew the flag had cleared. Null while open.', why: 'A cleared flag stays in the feed for a short time, greyed; the feed needs the instant it closed.', status: 'not applied: proposal for the requirements session'}
   - {column: status_history, type: 'list<struct<status, at_utc, by>>', unit: n/a, requirement: [R-HR-03, R-HR-05], read_by: [review_queue.queue_list, review_item.label_history], definition: 'Every status the item had, with time and actor.', why: 'The queue shows how an item moved (queued, shown, answered, disputed, closed); status holds only the last value.', status: 'not applied: proposal for the requirements session'}
   review_labels:
-  - {column: guide_version, type: string, unit: n/a, requirement: [R-HR-15], read_by: [review_item.as_of_banner, labeller_agreement_report.agreement_matrix], definition: 'Version of the labelling guide in force when the label was made.', why: 'R-HR-15: a label is read against the guide it was made under. No column holds the version.', status: 'not applied: proposal for the requirements session'}
-  - {column: seconds_on_item, type: float, unit: s, requirement: [R-HR-02], read_by: [review_queue.budget_bar], definition: 'Seconds from the item opening to the answer being stored.', why: 'R-HR-02 sets a median time per item of 20 s, to calibrate. Nothing stores the time, so the median cannot be measured.', status: 'not applied: proposal for the requirements session'}
-  - {column: owner_confirmed_at_utc, type: timestamp, unit: UTC, requirement: [R-HR-16, R-HR-12], read_by: [review_item.label_history, review_queue.gold_set_status, labeller_agreement_report.ai_label_gate], definition: 'When the owner confirmed the label. Null until then.', why: 'Decision of 11 Nov 2026: a label made by Claude counts as gold only after the owner confirms it. gold_set alone does not show that the confirmation happened.', status: 'not applied: proposal for the requirements session'}
+  - {column: guide_version, type: string, unit: n/a, requirement: [R-HR-15], read_by: [review_item.as_of_banner, review_item.label_history, review_item.adjudication, labeller_agreement_report.agreement_matrix], definition: 'Version of the labelling guide in force when the label was made.', why: 'R-HR-15: a label is read against the guide it was made under. No column holds the version.', status: 'not applied: proposal for the requirements session'}
+  - {column: seconds_spent, type: float, unit: s, requirement: [R-HR-02], read_by: [review_queue.budget_bar], definition: 'Seconds from the item opening to the answer being stored. The name is that of the labelling plan (config/gold_v1/core.yaml protocol.label_row_fields); 0.1.0 of this file called it seconds_on_item.', why: 'R-HR-02 sets a median time per item of 20 s, to calibrate. Nothing stores the time, so the median cannot be measured.', status: 'not applied: proposal for the requirements session'}
+  - {column: confirmed_by, type: string, unit: n/a, requirement: [R-HR-16, R-HR-12], read_by: [review_item.label_history, review_queue.gold_set_status], definition: 'Who confirmed the label: the owner. Null until then. Name of the labelling plan (protocol.label_row_fields).', why: 'Decision of 11 Nov 2026: a label made by Claude counts as gold only after the owner confirms it, and every label shows who made it. The confirmation needs its own who, apart from the labeller.', status: 'not applied: proposal for the requirements session'}
+  - {column: confirmed_at, type: timestamp, unit: UTC, requirement: [R-HR-16, R-HR-12], read_by: [review_item.label_history, review_queue.gold_set_status, labeller_agreement_report.ai_label_gate], definition: 'When the owner confirmed the label. Null until then. Name of the labelling plan; 0.1.0 of this file called it owner_confirmed_at_utc. The value is UTC.', why: 'gold_set alone does not show that the confirmation happened, or when.', status: 'not applied: proposal for the requirements session'}
+  - {column: adjudication_order, type: 'enum (first_label_first, first_label_second)', unit: n/a, requirement: [R-HR-06], read_by: [review_item.adjudication], definition: 'On a label that is an adjudication: the order in which the two unmarked labels were shown. Null on any other label.', why: 'The two labels are shown in random order (config/gold_v1/core.yaml quality_control.adjudication). Without the stored order the audit cannot check that it was random (ACC-VW-B1).', status: 'not applied: proposal for the requirements session'}
   error_catalogue:
   - {column: next_fix, type: string, unit: n/a, requirement: [R-RR-03, R-RR-05], read_by: [run_record_report.worst_cases], definition: 'The fix proposed for the cause of this case.', why: 'The failure analysis lists the next fix beside each worst case; the table stops at the cause.', status: 'not applied: proposal for the requirements session'}
   - {column: expected_gain, type: string, unit: n/a, requirement: [R-RR-03, R-RR-05], read_by: [run_record_report.worst_cases], definition: 'The gain the fix is expected to bring, in the unit of the failed requirement, with how it was estimated.', why: 'As next_fix.', status: 'not applied: proposal for the requirements session'}
@@ -104,7 +107,7 @@ new_tables:
     columns:
       - {column: packet_id, type: string, unit: n/a, definition: 'Packet key.'}
       - {column: game_id, type: string, unit: n/a, definition: 'Game key.'}
-      - {column: pass, type: string, unit: n/a, definition: 'Pass the packet was built on (live or blind). Never anchored.'}
+      - {column: pass, type: string, unit: n/a, definition: 'Pass of the live run the packet was built on: anchored when the run had the feed, blind when it had none. The run is always one of mode live (run_records.mode, proposed in schema/live_state_changes.yaml); a post run is never read.'}
       - {column: snapshot_known_at_utc, type: timestamp, unit: UTC, definition: 'The instant the packet is frozen at. It reads nothing known later.'}
       - {column: state_version, type: string, unit: n/a, definition: 'State version read.'}
       - {column: pbp_pulled_at_utc, type: timestamp, unit: UTC, definition: 'Pull time of the play-by-play and the box the packet read.'}
@@ -261,6 +264,26 @@ new_tables:
       - {column: ci95_lo, type: float, unit: share, definition: 'Lower end of the 95 % interval.'}
       - {column: ci95_hi, type: float, unit: share, definition: 'Upper end of the 95 % interval.'}
       - {column: consultant_version, type: string, unit: n/a, definition: 'Model and prompt version of the consultant.'}
+  pass_diffs:
+    status: 'not applied: proposal for the requirements session'
+    requirement: [R-SR-13]
+    grain: one row per game, pair of runs and field of the game state
+    primary_key: [game_id, run_id_blind, run_id_anchored, field]
+    read_by: [game_processing_report.pass_diff]
+    why: 'R-SR-13 asks for a per-game diff report of the blind and the anchored pass, field by field ("Diff report exists for every processed game"). Both passes are stored with a pass column, but no table holds the diff, so the report would be rebuilt each time and could not be compared across runs.'
+    licence: computed by us.
+    columns:
+      - {column: game_id, type: string, unit: n/a, definition: 'Game key.'}
+      - {column: field, type: string, unit: n/a, definition: 'Key of the live-state field compared (config/live_state/core.yaml field_index).'}
+      - {column: run_id_blind, type: string, unit: n/a, definition: 'Run that wrote the blind pass (FK run_records.run_id).'}
+      - {column: run_id_anchored, type: string, unit: n/a, definition: 'Run that wrote the anchored pass.'}
+      - {column: mode, type: string, unit: n/a, definition: 'Mode of both runs (live, or post). The diff never compares a live run with a post run.'}
+      - {column: n_compared, type: int, unit: s, definition: 'Game seconds in which both passes hold a value of the field.'}
+      - {column: n_equal, type: int, unit: s, definition: 'Of those, the seconds in which the two values are equal (inside the tolerance of the field, where it has one).'}
+      - {column: agreement, type: float, unit: share, definition: 'n_equal divided by n_compared. Null when n_compared is 0.'}
+      - {column: max_abs_diff, type: float, unit: unit of the field, definition: 'Largest difference between the two passes, for a numeric field. Null otherwise.'}
+      - {column: first_diff_video_ms, type: int, unit: ms, definition: 'Video time of the first instant the passes differ. Null when they never differ.'}
+      - {column: state_version_blind, type: string, unit: n/a, definition: 'State version of the blind pass that was compared.'}
 
 # ---------------------------------------------------------------------------------------------------------------------
 removals: []   # rosters.headshot_url was the one removal; applied to schema/tables/rosters.yaml on 2026-12-02 (see cross_file_notes)
@@ -268,4 +291,6 @@ removals: []   # rosters.headshot_url was the one removal; applied to schema/tab
 cross_file_notes:
   - 'Applied on 2026-12-02: the column rosters.headshot_url is removed from schema/tables/rosters.yaml (owner decision of 11 Nov 2026: no headshots anywhere; R-PR-19). No removal is pending. The lint of this pack still refuses any headshot, face, portrait or photo column as an input (display_contract.identity.banned_column_pattern).'
   - 'The views also read columns that exist only as proposals of the sister baselines (live state, identity, platform, named spots). The catalogue page counts them per change file. They are not repeated here.'
+  - 'review_labels: the three columns this file proposes now carry the names of the labelling plan (config/gold_v1/core.yaml protocol.label_row_fields: seconds_spent, confirmed_by, confirmed_at), so that the requirements session receives one proposal for the table and not two. Two fields of the plan exist under other names (labelled_at is review_labels.labelled_at_utc, tool_version is review_labels.tool); that is a follow-up for the plan (FU-VW-19), not a new column.'
+  - 'schema/tables/appearance_cards.yaml still holds sleeves, leg_sleeves and tape. They are dropped by IDR-1 of schema/identity_changes.yaml (owner decision of 11 Nov 2026), not by this file. No view reads them.'
   - 'Pipeline quality scores (HOTA, IDF1, identity accuracy, kappa) are read from run_requirement_results by requirement id and metric name. They have no registry id; that is a registry follow-up, not a schema change.'

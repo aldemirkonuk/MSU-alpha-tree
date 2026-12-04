@@ -3,8 +3,10 @@
 Nothing is drawn by hand. View ids and names, element keys and kinds, the palette tokens, the grade marks, the text
 sizes, the degradation levels and the limits of the live panel are read from the pack; the court lines are read from
 the constants of config/named_spots.yaml. Every element a wireframe draws carries its element key (class "key"), so
-the catalogue page can refer to it. The numbers on the screens are made up (they live in this file) and the teams are
-Home and Away. No broadcast frame is shown: a video element is a hatched box.
+the catalogue page can refer to it. The numbers on the screens are made up (they live in this file). The teams, the
+jersey numbers, the score pairs and the one player name come from the fixture of the contract
+(display_contract.visual_standard.wireframe_fixture), and a jersey number outside it stops the run. No broadcast
+frame is shown: a video element is a hatched box.
 
 Before a text is written its width is estimated from its characters and compared with the box it sits in. A text
 that does not fit stops the run, so a wireframe with overflowing text cannot be written. The same estimate is checked
@@ -17,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import math
+import re
 import sys
 from pathlib import Path
 from xml.sax.saxutils import escape
@@ -37,6 +40,21 @@ FOOT = "Generated wireframe. Made-up numbers."
 
 class Overflow(Exception):
     """A text is wider than its box, or smaller than the caption size."""
+
+
+WORD_RE = re.compile(r"\b[A-Z][A-Za-z]+\b")
+PAIR_RE = re.compile(r"(?<![\w.:])\d{1,3}-\d{1,3}(?![\w.:])")
+JERSEY_RE = re.compile(r"#(\d+)")
+
+
+def fixture_problems(text, fx):
+    """What a wireframe text holds that is not in the made-up fixture of the contract (visual_standard.wireframe_fixture):
+    a capitalised word, a number pair written with a hyphen, or a jersey number. [] when the text is clean."""
+    body = re.sub(fx["id_pattern"], " ", str(text))
+    out = [f"the word {w!r}" for w in WORD_RE.findall(body) if w not in fx["words"]]
+    out += [f"the number pair {x!r}" for x in PAIR_RE.findall(body) if x not in fx["number_pairs"]]
+    out += [f"the jersey number #{x}" for x in JERSEY_RE.findall(body) if x not in fx["home_numbers"] and x not in fx["away_numbers"]]
+    return out
 
 
 def text_width(s, size, mono=False, bold=False):
@@ -97,6 +115,14 @@ class Pack:
         self.anchor = {e["id"]: e["anchor"] for e in spots["entries"] if e.get("anchor") and e["layer"] in ("spot", "landmark")}
         self.spots_version = spots["version"]
         self.ls = vwlib.Refs().ls_index()
+        self.fx = vs["wireframe_fixture"]
+        self.home, self.away = self.fx["teams"]
+
+    def num(self, team, number):
+        """A jersey number of the fixture; any other number stops the run."""
+        if str(number) not in self.fx[f"{team}_numbers"]:
+            raise SystemExit(f"jersey number {number} of the {team} team is not in visual_standard.wireframe_fixture")
+        return str(number)
 
     def rec(self, key):
         return self.views[key]
@@ -185,6 +211,9 @@ class Canvas:
         x0 = x if anchor == "start" else x - est if anchor == "end" else x - est / 2
         if x0 < -0.05 or x0 + est > self.w + 0.05:
             self._fail(f"{self.view}: text {s!r} leaves the page ({x0:.0f} to {x0 + est:.0f} of {self.w})")
+        if cls != "key":
+            for what in fixture_problems(s, self.p.fx):
+                self._fail(f"{self.view}: text {s!r} holds {what}, which is not in visual_standard.wireframe_fixture (made-up data only)")
         a = f' font-family="{MONO if mono else SANS}" font-size="{n(size)}"'
         if bold:
             a += ' font-weight="bold"'
@@ -380,15 +409,16 @@ CAMERA = [(-7.62, 12.7), (5.9, 12.7), (5.2, -1.6), (-7.62, -1.6)]
 
 
 def draw_ten(ct, offscreen=True):
+    p = ct.c.p
     for num, X, Y in HOME:
-        ct.player("home", X, Y, num)
+        ct.player("home", X, Y, p.num("home", num))
     for num, X, Y in AWAY:
         if num == "?":
             ct.player("away", X, Y, num, grade="inferred", hold=True)
         elif num == "33" and offscreen:
-            ct.player("away", X, Y, num, grade="imputed", age_s=3)
+            ct.player("away", X, Y, p.num("away", num), grade="imputed", age_s=3)
         else:
-            ct.player("away", X, Y, num)
+            ct.player("away", X, Y, p.num("away", num))
     ct.ball(HOME[0][1] + 0.5, HOME[0][2] + 0.1)
 
 
@@ -424,8 +454,20 @@ def live_panel(p, level):
     rec = p.rec(view)
     assert level in ["D0_full"] + list(rec.get("wireframe_states") or {}), level
     prov_s, grey_s = p.param(view, "clock_prov_max_s"), p.param(view, "clock_greyed_max_s")
+    sc_prov_s, sc_grey_s = p.param(view, "shot_clock_prov_max_s"), p.param(view, "shot_clock_greyed_max_s")
+    run_prov_s = p.param(view, "running_flag_prov_max_s")
+    relock_s, confirm_s = p.param(view, "clock_relock_after_s"), p.param(view, "clock_relock_confirm_after_s")
     away_s = {"D0_full": 0, "D1_bug_away": 12, "D3_replay": 8}[level]            # seconds since the level began
     assert prov_s < 12 <= grey_s                                                   # at 12 s the clock is carried, not yet a dash
+    tick = away_s if level == "D1_bug_away" else 0                                 # D1 is the D0 instant 12 s later: counters have moved on
+    shot_clock_gone = level == "D1_bug_away" and away_s > sc_grey_s                # the state has dropped the shot clock: a dash
+    running_carried = level == "D1_bug_away" and away_s > run_prov_s               # the running flag is greyed with its age
+
+    def later(mmss):
+        """A made-up m:ss counter of the D0 drawing, tick seconds on."""
+        m, sec = mmss.split(":")
+        t = int(m) * 60 + int(sec) + tick
+        return f"{t // 60}:{t % 60:02d}"
     frozen = level == "D3_replay"
     g = "carried" if frozen else "observed"                                        # D3: every tile frozen, greyed
     W, M = rec["min_width_px"], 12
@@ -448,12 +490,14 @@ def live_panel(p, level):
     half = (IW - 8) / 2
     clock_grade = {"D0_full": "observed", "D1_bug_away": "carried", "D3_replay": "carried"}[level]
     bx, by, bw, bh = c.frame("clock_period", M, y, half, 108, grade=clock_grade)
-    c.label(bx, by + 10, "2nd half · " + ("running" if level == "D0_full" else "running?" if level == "D1_bug_away" else "stopped"), bw)
     if level == "D1_bug_away":
+        assert running_carried and shot_clock_gone                                 # what the record says for 12 s without the bug
+        c.label(bx, by + 10, f"2nd half · running {away_s} s ago", bw, fill="text.stale")
         c.value(bx, by + 44, "7:30", bw, grade="carried", size=p.sizes["hero_px"], age_s=away_s)
         c.label(bx, by + 62, "between 7:30 and 7:42", bw, fill="text.stale")
-        c.label(bx, by + 78, "shot clock 6 · 12 s ago", bw, fill="text.stale")
+        c.label(bx, by + 78, f"shot clock – · away {away_s} s", bw, fill="text.stale")
     else:
+        c.label(bx, by + 10, "2nd half · " + ("running" if level == "D0_full" else "stopped"), bw)
         c.value(bx, by + 44, "7:42", bw, grade=clock_grade, size=p.sizes["hero_px"], age_s=away_s)
         c.label(bx, by + 62, "frozen at the last value" if frozen else "tenths under 1:00", bw, fill="text.stale" if frozen else None)
         c.label(bx, by + 78, "shot clock 18", bw, fill="text.stale" if frozen else None)
@@ -474,15 +518,16 @@ def live_panel(p, level):
                    fill="text.stale" if stale else "text.primary" if strong else "text.secondary")
 
     age = f" · {away_s} s ago" if frozen else ""
-    tile("possession_ball", 66, [("Home ball · live · half court" + age, True), ("handler #3 · 4 s since control · possession 71", False)])
+    tile("possession_ball", 66, [(f"{p.home} ball · live · half court" + age, True), (f"handler #{p.num('home', 3)} · {4 + tick} s since control · possession 71", False)])
     y += 74
     tile("foul_tracker", 66, [("6  |  8 BONUS", True), ("team fouls · #44 has 3", False)], w=half)
     tile("timeouts_left", 66, [("3  |  2", True), ("challenge yes | used", False)], x=M + half + 8, w=half)
     y += 74
-    tile("lineup_identity", 84, [("Home  #1  #3  #11  #22  #44", True), ("Away  #0  #5  #12  ?  #33", True),
-                                 ("? is #2 or #15 · HOLD 6 s · stint 3:10", False)])
+    hold = f"one of #{p.num('away', 2)}, #{p.num('away', 15)}"                    # a closed candidate list: "one of" (an open one reads "these or another")
+    tile("lineup_identity", 84, [(f"{p.home}  #1  #3  #11  #22  #44", True), (f"{p.away}  #0  #5  #12  ?  #33", True),
+                                 (f"? {hold} · HOLD {6 + tick} s · stint {later('3:10')}", False)])
     y += 92
-    tile("flag_feed", 66, [("1 open flag", True), ("identity · Away #2 or #15 · HOLD 6 s · queued", False)])
+    tile("flag_feed", 66, [("1 open flag", True), (f"identity · {p.away} ? {hold} · HOLD {6 + tick} s", False)])
     y += 74
     # situation and strip: no model before P6 (open question OQ-VW-13)
     bx, by, bw, bh = c.frame("situation", M, y, IW, 66, grade="unknown")
@@ -517,19 +562,20 @@ def live_panel(p, level):
     bx, by, bw, bh = c.frame("bench_board", M, y, IW, 120, grade=g)
     fill = "text.stale" if frozen else "text.primary"
     c.rows(bx, by + 10, bw, [("Home", 3, "start"), ("fouls", 2, "end"), ("stint", 2, "end"), ("Away", 3, "start"), ("fouls", 2, "end"), ("stint", 2, "end")],
-           [{"cells": r, "fill": fill} for r in (["#44 floor", "3 !", "3:10", "#33 floor", "2", "3:10"], ["#22 floor", "1", "5:42", "#12 floor", "4 !", "0:48"],
-                                                    ["#15 bench", "2", "1:05", "#21 bench", "0", "6:30"], ["#30 bench", "0", "9:12", "#4 bench", "1", "2:17"])])
+           [{"cells": r, "fill": fill} for r in (["#44 floor", "3 !", later("3:10"), "#33 floor", "2", later("3:10")], ["#22 floor", "1", later("5:42"), "#12 floor", "4 !", later("0:48")],
+                                                    ["#15 bench", "2", later("1:05"), "#21 bench", "0", later("6:30")], ["#30 bench", "0", later("9:12"), "#4 bench", "1", later("2:17")])])
     y += 128
     tile("observability", 66, [("replay · bug not shown" if frozen else "main camera · bug hidden" if level == "D1_bug_away" else "main camera · bug visible", True),
                                ("tracking and mapping are not read in a replay" if frozen else "tracking 0.94 · court mapping 0.97 · ball seen", False)], grade="observed")
     y += 74
-    tile("game_header", 66, [("Home vs Away · regular season", True), ("neutral site · crew of 3 · pre-game card", False)], grade="confirmed")
+    tile("game_header", 66, [(f"{p.home} vs {p.away} · regular season", True), ("neutral site · crew of 3 · pre-game card", False)], grade="confirmed")
     y += 74
 
     if level == "D1_bug_away":   # the clock tile through one bug-away stretch, by the limits of the record
         c.text(M, y + 18, "The clock tile through one hidden stretch", IW, bold=True, size=p.sizes["body_px"])
         c.text(M, y + 36, f"limits of the record: prov {n(prov_s)} s, greyed up to {n(grey_s)} s", IW, fill="text.secondary")
-        y += 46
+        c.text(M, y + 54, f"shot clock: prov {n(sc_prov_s)} s, a dash after {n(sc_grey_s)} s · flag: prov {n(run_prov_s)} s", IW, fill="text.secondary")
+        y += 64
         steps = [("0 s", "observed", "7:42", None, None), (f"+{n(prov_s - 1)} s", "inferred", "7:40", None, None),
                  (f"+{away_s} s", "carried", "7:30", away_s, None), (f"+{n(grey_s + 1)} s", "unknown", "", None, f"bug away {n(grey_s + 1)} s")]
         for i, (when, grade, val, a_s, reason) in enumerate(steps):
@@ -538,6 +584,18 @@ def live_panel(p, level):
             c.text(tx + 8, ty + 16, f"{when} · {grade}", half - 16, fill="text.secondary")
             c.value(tx + 8, ty + 42, val, half - 16, grade=grade, age_s=a_s, reason=reason)
         y += 124
+        # the same tile at D0, with the bug on screen, after a step the held clock cannot explain (limits of the record)
+        c.text(M, y + 18, "An unconfirmed step, bug on screen (D0)", IW, bold=True, size=p.sizes["body_px"])
+        c.text(M, y + 36, f"taken after {n(relock_s)} s, unconfirmed up to {n(confirm_s)} s", IW, fill="text.secondary")
+        c.text(M, y + 54, "no interval and no age: the state holds neither", IW, fill="text.secondary")
+        y += 64
+        for i, (what, grade, val, since) in enumerate((("another clock", "carried", "6:35", 20), ("a fall", "inferred", "7:22", 5))):
+            tx = M + (half + 8) * i
+            c.rect(tx, y, half, 72, fill="bg.panel", stroke="mark.region", dash=EDGE_DASH[p.app[grade]["tile_edge"]], rx=6)
+            c.text(tx + 8, y + 16, f"{what} · {grade}", half - 16, fill="text.secondary")
+            c.value(tx + 8, y + 42, val, half - 16, grade=grade)
+            c.text(tx + 8, y + 62, f"unconfirmed {since} s", half - 16, fill="text.stale")
+        y += 80
     c.footer(y)
     return c
 
@@ -554,7 +612,7 @@ def possession_explorer(p):
     c.text(bx + 110, by - 6, "RECORDED · as of event · pass anchored · state version 3f9a12c0 · play-by-play version 4 · level at the playhead: D0 full", bw - 110)
     bx, by, bw, bh = c.frame("filter_bar", M, 88, W - 2 * M, 30)
     x = bx + 90
-    for s in ("game: Home vs Away", "period: 2", "player: any", "lineup: any", "set: any", "coverage: any"):
+    for s in (f"game: {p.home} vs {p.away}", "period: 2", "player: any", "lineup: any", "set: any", "coverage: any"):
         x += c.chip(x, by - 6, s)
     x += c.chip(x, by - 6, "state: clutch, flag K06", active=True)
     c.text(bx + bw, by - 5, "9 possessions left · rates show \"too few\" (n below 30)", 380, fill="text.attention", anchor="end")
@@ -562,13 +620,15 @@ def possession_explorer(p):
     top = 126
     # possession_list
     bx, by, bw, bh = c.frame("possession_list", M, top, 250, 640)
-    rows = [["7:58", "Home", "1", "2", "1.02"], ["7:42", "Away", "1", "0", "0.97"], ["7:21", "Home", "2", "3", "1.08"], ["6:55", "Away", "1", "2", "0.99"],
-            ["6:31", "Home", "1", "0", "1.01"], ["6:12", "Away", "1", "2", "1.12"], ["5:47", "Home", "1", "2", "1.05"], ["5:20", "Away", "2", "0", "0.94"], ["4:58", "Home", "1", "3", "1.03"]]
+    rows = [["7:58", p.home, "1", "2", "1.02", "±0.08"], ["7:42", p.away, "1", "0", "0.97", "±0.09"], ["7:21", p.home, "2", "3", "1.08", "±0.07"],
+            ["6:55", p.away, "1", "2", "0.99", "±0.08"], ["6:31", p.home, "1", "0", "1.01", "±0.10"], ["6:12", p.away, "1", "2", "1.12", "±0.07"],
+            ["5:47", p.home, "1", "2", "1.05", "±0.08"], ["5:20", p.away, "2", "0", "0.94", "±0.11"], ["4:58", p.home, "1", "3", "1.03", "±0.08"]]
     c.rect(bx - 4, by + 18, bw + 8, 20, fill="bg.page", stroke="text.link", rx=4)
-    c.rows(bx, by + 10, bw, [("clock", 3, "start"), ("team", 3, "start"), ("ch", 2, "end"), ("pts", 2, "end"), ("value", 3, "end")], rows)
+    c.rows(bx, by + 10, bw, [("clock", 7, "start"), ("team", 7, "start"), ("ch", 4, "end"), ("pts", 5, "end"), ("value", 8, "end"), ("band", 8, "end")], rows)
     c.label(bx, by + 214, "pts: official, play-by-play v4", bw)
-    c.label(bx, by + 232, "value: model pv-0.2, band in row", bw)
-    c.label(bx, by + 250, "every row opens its frames", bw)
+    c.label(bx, by + 232, "value: model pv-0.2 · band: 95 %,", bw)
+    c.label(bx, by + 250, "half width, in every row", bw)
+    c.label(bx, by + 268, "every row opens its frames", bw)
 
     # video with overlays
     vx, vw = M + 258, 470
@@ -609,13 +669,13 @@ def possession_explorer(p):
     c.poly([ct.px(1.0, 7.9), ct.px(4.4, 5.9)], stroke="text.on_chart", sw=1.5, dash="5 3")
     c.poly([ct.px(-1.83, 4.19), ct.px(-0.6, 6.4)], stroke="mark.attention", sw=1.5, dash="2 3")
     c.tag("trails_and_arrows", bx, by + ct.h + 22, bw)
-    c.text(bx + 140, by + ct.h + 22, "trail, pass +0.08", bw - 140, fill="text.on_chart")
+    c.text(bx + 140, by + ct.h + 22, "+0.08 (0.02 to 0.14)", bw - 140, fill="text.on_chart")
     c.tag("set_overlay", bx, by + ct.h + 40, bw)
     c.text(bx + 100, by + ct.h + 40, "Horns 0.86, left at step 3", bw - 100, fill="text.on_chart")
     # possession_header
     hy = top + ct.h + 82
     bx, by, bw, bh = c.frame("possession_header", cx, hy, cw, 640 - (ct.h + 82))
-    for i, s in enumerate(("Home · dead-ball start · not after a timeout", "16 s · 1 chance · shot clock 30 to 14", "2 points (official, play-by-play v4)",
+    for i, s in enumerate((f"{p.home} · dead-ball start · not after a timeout", "16 s · 1 chance · shot clock 30 to 14", "2 points (official, play-by-play v4)",
                            "value at start 1.02, band 0.94 to 1.10", "model pv-0.2 · seen on main camera 96 %")):
         c.text(bx, by + 12 + 18 * i, s, bw, fill="text.primary" if i < 3 else "text.secondary")
 
@@ -629,9 +689,9 @@ def possession_explorer(p):
         c.text(bx, by + 28 + 32 * i, v, bw)
     bx, by, bw, bh = c.frame("matchups", ix, top + 338, iw, 204)
     c.rows(bx, by + 10, bw, [("pair", 5, "start"), ("share", 3, "end"), ("height", 4, "end")],
-           [["#3 by #0", "88 %", "+0.04 m"], ["#1 by #5", "100 %", "-0.02 m"], ["#11 by #12", "100 %", "0.00 m"], ["#22 by #33", "71 %", "+0.09 m"], ["#44 by ?", "HOLD", "–"]])
-    c.label(bx, by + 140, "1 switch at 7:49", bw)
-    c.label(bx, by + 158, "? is #2 or #15 (HOLD)", bw)
+           [["#3 by #0", "88 %", "+4 ±2 cm"], ["#1 by #5", "100 %", "-2 ±2 cm"], ["#11 by #12", "100 %", "0 ±2 cm"], ["#22 by #33", "71 %", "+9 ±3 cm"], ["#44 by ?", "HOLD", "–"]])
+    c.label(bx, by + 140, "1 switch at 7:49 · rules 0.2", bw)
+    c.label(bx, by + 158, "? one of #2, #15 (HOLD)", bw)
     bx, by, bw, bh = c.frame("clip_export", ix, top + 550, iw, 90)
     c.chip(bx, by + 12, "clip reference", active=True)
     c.chip(bx + 116, by + 12, "top-down")
@@ -639,11 +699,13 @@ def possession_explorer(p):
 
     # action_list
     bx, by, bw, bh = c.frame("action_list", M, top + 648, W - 2 * M, 176)
-    c.rows(bx, by + 10, bw, [("clock", 2, "start"), ("shot clock", 2, "start"), ("who", 3, "start"), ("what", 6, "start"), ("value before", 3, "end"), ("after", 3, "end"), ("change", 3, "end"), ("credit", 4, "start")],
-           [["7:55", "27", "#3", "brings the ball up", "1.02", "1.02", "0.00", "  none"], ["7:53", "25", "#3 to #1", "pass, right wing", "1.02", "1.10", "+0.08", "  passer #3"],
-            ["7:49", "21", "#44 for #1", "ball screen, coverage drop 0.88", "1.10", "1.22", "+0.12", "  screener #44"], ["7:45", "17", "#1", "drive, middle", "1.22", "1.31", "+0.09", "  driver #1"],
-            ["7:42", "14", "#1", "made lay-up, 2 points (official)", "1.31", "2.00", "+0.69", "  shooter #1"]])
-    c.label(bx, by + 132, "value: class model, band and version in the inspector · change: who is credited comes from the value credits · every row opens its frames", bw)
+    c.rows(bx, by + 10, bw, [("clock", 2, "start"), ("shot clock", 2, "start"), ("who", 3, "start"), ("what", 6, "start"), ("value before", 3, "end"), ("after", 3, "end"), ("change", 3, "end"),
+                             ("band of the change", 4, "end"), ("credit", 4, "start")],
+           [["7:55", "27", "#3", "brings the ball up", "1.02", "1.02", "0.00", "-0.03 to 0.03", "  none"], ["7:53", "25", "#3 to #1", "pass, right wing", "1.02", "1.10", "+0.08", "0.02 to 0.14", "  passer #3"],
+            ["7:49", "21", "#44 for #1", "ball screen, coverage drop 0.88", "1.10", "1.22", "+0.12", "0.05 to 0.19", "  screener #44"],
+            ["7:45", "17", "#1", "drive, middle", "1.22", "1.31", "+0.09", "0.03 to 0.15", "  driver #1"],
+            ["7:42", "14", "#1", "made lay-up, 2 points (official)", "1.31", "2.00", "+0.69", "0.61 to 0.77", "  shooter #1"]])
+    c.label(bx, by + 132, "value: class model, band 95 % beside each change, model pv-0.2 · change: who is credited comes from the value credits · every row opens its frames", bw)
     c.footer(top + 648 + 176)
     return c
 
@@ -861,7 +923,7 @@ def layered_tree(p):
     px0, pw = bx + 40, bw - 50
     for i in range(69):
         lev = 0.15 + 0.5 * abs(math.sin(i * 0.37)) * (0.4 + i / 69)
-        c.rect(px0 + pw * i / 69, by + 52 - 46 * lev, pw / 69 - 1.5, 46 * lev, fill="seq:3", opacity=0.9)
+        c.rect(px0 + pw * i / 69, by + 52 - 46 * lev, pw / 69 - 1.5, 46 * lev, fill="cat:yellow", opacity=0.9)
     c.text(px0, by + 72, "leverage of each possession: how far apart a score and a stop put the win probability", pw, fill="text.on_chart_secondary")
 
     # right column: game flow, inspector
@@ -888,84 +950,96 @@ def layered_tree(p):
 # --------------------------------------------------------------------------------------------------------------------
 # VW-STU-07 review item
 def review_item(p):
+    """A screen item. Screen tags get no guess by the pre-label policy of the labelling plan, so the item is blind:
+    the guess, the row of the system and every earlier label are hidden until the answer is stored."""
     view = "review_item"
     rec = p.rec(view)
     W, M = rec["min_width_px"], 16
     c = Canvas(p, view, W, 0)
     coarse = [v for v in vwlib._yaml(vwlib.SCHEMA_DIR / "screens.yaml")["columns"]["coverage_coarse"]["type"][5:-1].split(", ") if v != "unknown"]
-    fine = p.core["display_contract"]["numbers"]["params"]["coverage_fine_min_conf"]["value"]
-    c.header(f"a screen item with the guess prefilled, drawn at {W} px")
+    gap_days, before_s, after_s = p.param(view, "reshow_min_gap_days"), p.param(view, "window_ball_screen_before_s"), p.param(view, "window_ball_screen_after_s")
+    banned = "no face image, no protective equipment"
+    HIDDEN = "hidden until answered"
+    c.header(f"a screen item, blind: the pre-label policy opens no guess for screen tags, drawn at {W} px")
     bx, by, bw, bh = c.frame("as_of_banner", M, 50, W - 2 * M, 30)
-    c.text(bx + 110, by - 6, "item 14 of 60 · label type: ball screen · Home vs Away, 2nd 7:49 · labeller: owner · guide version 0.3 · file 29.97 frames per second", bw - 110)
+    c.text(bx + 110, by - 6, f"item 14 of 60 · label type: ball screen · {p.home} vs {p.away}, 2nd 7:49 · labeller: owner · guide version 0.3 · file 29.97 frames per second", bw - 110)
     top = 88
     vw = 520
     bx, by, bw, bh = c.frame("clip", M, top, vw, 330)
     video_box(c, bx, by, bw, bh - 30)
     x = bx
-    for s, act in (("window: 4 s before, 3 s after", True), ("replay +11 s, baseline camera", False), ("extend", False)):
-        x += c.chip(x, by + bh - 8, s, on_chart=True, active=act)
+    for s_, act in ((f"window: {n(before_s)} s before, {n(after_s)} s after", True), ("replay +11 s, baseline camera", False), ("extend", False)):
+        x += c.chip(x, by + bh - 8, s_, on_chart=True, active=act)
     cx, cw = M + vw + 8, 300
     ct = Court(c, cx + 8, 0, cw - 16)
     bx, by, bw, bh = c.frame("court", cx, top, cw, 330)
     ct.y = by + 4
     ct.draw()
     draw_ten(ct, offscreen=False)
-    sx_, sy_ = ct.px(-1.83, 4.19)
-    c.circle(sx_, sy_, 20, stroke="mark.attention", sw=2)
-    c.text(bx, by + ct.h + 22, "ringed: the screen of this item", bw, fill="text.on_chart_secondary")
+    c.text(bx, by + ct.h + 22, "blind item: locked or HOLD, guess not marked", bw, fill="text.on_chart_secondary")
     # right column: guess, answer bar, re-show note
     gx = cx + cw + 8
     gw = W - M - gx
     bx, by, bw, bh = c.frame("guess_panel", gx, top, gw, 116)
     c.text(bx, by + 14, "system guess", bw, fill="text.secondary")
-    c.text(bx, by + 40, "ball screen · coverage: containment", bw, size=p.sizes["body_px"], bold=True)
-    c.text(bx, by + 60, "confidence 0.62 · model sc-0.2 · rule set 0.2", bw)
-    c.text(bx, by + 80, f"raised by: confidence under {fine} (coarse class only) · rules disagree", bw, fill="text.attention")
+    c.value(bx, by + 40, "", bw, grade="unknown", size=p.sizes["body_px"], reason="guess hidden")
+    c.text(bx, by + 60, "no guess, no confidence, no model version", bw)
+    c.text(bx, by + 80, "why: the pre-label policy opens no guess for screen tags", bw, fill="text.attention")
     bx, by, bw, bh = c.frame("answer_bar", gx, top + 124, gw, 134)
     x = bx
-    for s, act in (("enter  confirm", True), ("x  not this", False), ("u  cannot tell", False), ("not visible", False)):
-        x += c.chip(x, by + 14, s, active=act)
+    for s_, act in (("enter  store", True), ("x  no screen", False), ("u  cannot tell", False), ("not visible", False)):
+        x += c.chip(x, by + 14, s_, active=act)
     x = bx
     for i, name in enumerate(coarse, 1):      # the coarse classes of schema/tables/screens.yaml, three to a row
         if i == 4:
             x = bx
         x += c.chip(x, by + (42 if i < 4 else 68), f"{i} {name.replace('_', ' ')}")
-    c.label(bx, by + 94, "reasons: late read · blocked view · two screens · undo: z", bw)
+    c.label(bx, by + 94, "reasons: late read · blocked view · two screens · z: withdraw", bw)
     bx, by, bw, bh = c.frame("blind_reshow", gx, top + 266, gw, 64)
-    c.text(bx, by + 12, "a re-show looks like any item: guess and earlier labels hidden", bw, fill="text.secondary")
+    c.text(bx, by + 12, f"a re-show looks like any item; at the earliest {n(gap_days)} days on", bw, fill="text.secondary")
     c.text(bx, by + 30, "after the answer: the earlier answer and same or different", bw, fill="text.secondary")
 
-    # variants
+    # row A: the variant panels that are not open for this item
     vy = top + 338
-    names = ["variant_turnover", "variant_screen", "variant_identity", "variant_scoreboard"]
-    tabw = (W - 2 * M - 24) / 4
-    for i, key in enumerate(names):
-        active = key == "variant_screen"
+    closed = ["variant_turnover", "variant_identity", "variant_scoreboard", "variant_instant", "variant_interval"]
+    tabw = (W - 2 * M - 8 * (len(closed) - 1)) / len(closed)
+    for i, key in enumerate(closed):
         el = p.el(view, key)
-        bx, by, bw, bh = c.frame(key, M + (tabw + 8) * i, vy, tabw, 222 if active else 62)
-        if active:
-            c.rect(M + (tabw + 8) * i, vy, tabw, 222, stroke="text.link", sw=2, rx=6)
-            c.rows(bx, by + 12, bw, [("field", 4, "start"), ("value", 6, "start")],
-                   [["moment", "2nd 7:49, frame 131 004"], ["kind", "ball screen"], ["screener, user", "#44 for #1"], ["strict rule", "no"], ["loose rule", "yes"],
-                    ["contact distance", "0.6 m"], ["screener speed", "0.4 m/s"], ["duration", "0.9 s"], ["coverage guess", "containment, 0.62"]])
-        else:
-            words = {"variant_turnover": "official record beside the video", "variant_identity": f"locked or HOLD, candidates · from {el.get('phase')}",
-                     "variant_scoreboard": f"bug, play-by-play, camera · from {el.get('phase')}"}[key]
-            c.text(bx, by + 12, words, bw, fill="text.secondary")
-    # appearance card, label history, inspector (beside the active variant)
+        bx, by, bw, bh = c.frame(key, M + (tabw + 8) * i, vy, tabw, 62)
+        words = {"variant_turnover": "official record beside the video", "variant_identity": f"locked or HOLD, candidates · from {el.get('phase')}",
+                 "variant_scoreboard": f"bug, play-by-play, camera · from {el.get('phase')}", "variant_instant": f"crop strip, one key · from {el.get('phase')}",
+                 "variant_interval": f"two change points · from {el.get('phase')}"}[key]
+        c.text(bx, by + 12, words, bw, fill="text.secondary")
+
+    # row B: the open variant and the panels beside it
     ry = vy + 70
-    bx, by, bw, bh = c.frame("appearance_card", M, ry, tabw, 152)
-    c.rows(bx, by + 12, bw, [("candidate", 4, "start"), ("kit", 6, "start")], [["#2", "white, low shoes, sleeve"], ["#15", "white, headband, tape"]])
-    c.label(bx, by + 86, "no face image, by rule", bw)
-    c.label(bx, by + 104, "shown on identity items", bw)
-    lx = M + (tabw + 8) * 2
-    bx, by, bw, bh = c.frame("label_history", lx, ry, tabw, 152)
-    c.rows(bx, by + 12, bw, [("who", 4, "start"), ("label", 4, "start"), ("gold", 2, "end")], [["model sc-0.2", "containment", "no"], ["Claude", "containment", "no"], ["owner", "–", "–"]])
-    c.label(bx, by + 104, "gold only after the owner confirms", bw)
-    bx, by, bw, bh = c.frame("inspector", lx + tabw + 8, ry, tabw, 152)
-    for i, s in enumerate(("selected: track of #44", "identity locked, 0.99", "source: tracking, run r-0042", "tool 0.4 · model sc-0.2", "lineage: 3 inputs")):
-        c.text(bx, by + 12 + 20 * i, s, bw, fill="text.primary" if i < 2 else "text.secondary")
-    c.footer(ry + 152)
+    sw_ = 300
+    ow = (W - 2 * M - sw_ - 8 * 5) / 5
+    bx, by, bw, bh = c.frame("variant_screen", M, ry, sw_, 222)
+    c.rect(M, ry, sw_, 222, stroke="text.link", sw=2, rx=6)
+    c.rows(bx, by + 12, bw, [("field", 5, "start"), ("on a blind item", 6, "start")],
+           [["screen or not", "your answer"], ["kind", "your answer"], ["moment", "your answer, frame step"], ["screener, user", "your answer"], ["coverage", "your answer"],
+            {"cells": ["rule results", HIDDEN], "fill": "text.stale"}, {"cells": ["measurements", HIDDEN], "fill": "text.stale"}, {"cells": ["coverage guess", HIDDEN], "fill": "text.stale"}])
+
+    def panel(i, key, lines):
+        bx, by, bw, bh = c.frame(key, M + sw_ + 8 + (ow + 8) * i, ry, ow, 222)
+        yy = by + 12
+        for text, fill in lines:
+            for line in wrap(text, c.cap, bw):
+                c.text(bx, yy, line, bw, fill=fill)
+                yy += 16
+            yy += 6
+
+    panel(0, "appearance_card", [(f"#{p.num('away', 2)}: white kit, low shoes", "text.primary"), (f"#{p.num('away', 15)}: white kit, headband", "text.primary"),
+                                 (banned, "text.secondary"), ("shown on identity items", "text.secondary")])
+    panel(1, "label_history", [(HIDDEN, "text.stale"), ("then: who, when, value, guide, tool and model version, confirmed by", "text.secondary"),
+                               ("gold only after the owner confirms", "text.secondary")])
+    panel(2, "adjudication", [("when a re-show differs:", "text.secondary"), ("label A   |   label B", "text.primary"), ("no name, no time, random order", "text.secondary"),
+                              ("the rule of the guide beside them", "text.secondary")])
+    panel(3, "look_again", [("only after your answer is stored:", "text.secondary"), ("yours   |   Claude", "text.primary"), ("your answer stands", "text.secondary")])
+    panel(4, "inspector", [("selected: track of #44", "text.primary"), ("source: tracking, run r-0042", "text.secondary"), ("lineage: 3 inputs", "text.secondary"),
+                           ("no model value on a blind item", "text.stale")])
+    c.footer(ry + 222)
     return c
 
 
@@ -988,7 +1062,7 @@ def player_card(p):
     bx, by, bw, bh = c.frame("identity_block", M, y, IW, 104, grade="confirmed")
     c.rect(bx, by + 4, 56, 56, fill="team.home", rx=6)
     c.text(bx + 28, by + 42, "3", 50, size=p.sizes["hero_px"], fill="text.on_team_home", anchor="middle", bold=True)
-    c.text(bx + 68, by + 16, "Player 1", bw - 68, size=p.sizes["value_px"], bold=True)
+    c.text(bx + 68, by + 16, p.fx["player_name"], bw - 68, size=p.sizes["value_px"], bold=True)
     c.text(bx + 68, by + 36, "guard · junior · right hand", bw - 68)
     c.text(bx + 68, by + 54, "1.93 m, 88 kg (listed, roster page)", bw - 68, fill="text.secondary")
     c.text(bx, by + 76, "no photo: a player is shown by name and number", bw, fill="text.stale")
@@ -1019,22 +1093,25 @@ def player_card(p):
     bx, by, bw, bh = c.frame("spot_shooting_map", M, y, IW, ct.h + 100)
     ct.y = by + 4
     ct.draw()
-    spots = [("corner_high", 1, 41, 39), ("corner_high", -1, 33, 31), ("wing_mid", 1, 44, 52), ("wing_mid", -1, 36, 47), ("elbow", 1, 47, 41),
-             ("elbow", -1, None, 4), ("mr_top", 1, 52, 33), ("low_post", 1, 61, 58), ("slot_lane_line", -1, 38, 36)]
-    for sid, side, rate, cnt in spots:     # (named-spots id, +1 right or -1 left, made-up rate in %, made-up n)
-        a = p.anchor[sid]                  # the place comes from config/named_spots.yaml
+    spots = [("corner_high", 1, 41, 16, 39, 7), ("corner_high", -1, 33, 10, 31, 8), ("wing_mid", 1, 44, 23, 52, 6), ("wing_mid", -1, 36, 17, 47, 7),
+             ("elbow", 1, 47, 19, 41, 7), ("elbow", -1, None, 2, 4, None), ("low_post", 1, 61, 35, 58, 6), ("slot_lane_line", -1, 38, 14, 36, 8)]
+    for sid, side, rate, made, cnt, half_w in spots:     # (named-spots id, +1 right or -1 left, made-up rate in %, makes, attempts, half width of the interval)
+        a = p.anchor[sid]                                # the place comes from config/named_spots.yaml
         sx_, sy_ = ct.px(side * a["x"], a["y"])
+        c.rect(sx_ - 27, sy_ + 15, 54, 43, fill="bg.chart", opacity=0.85, rx=3)
         if rate is None:
             c.circle(sx_, sy_, 13, fill="bg.chart", stroke="mark.no_data", sw=1.5)
             c.hatch(sx_ - 9, sy_ - 9, 18, 18)
-            c.text(sx_, sy_ + 28, f"n {cnt}", 40, fill="text.on_chart_stale", anchor="middle")
+            c.text(sx_, sy_ + 27, "too few", 54, fill="text.on_chart_stale", anchor="middle")
+            c.text(sx_, sy_ + 41, f"{made}/{cnt}", 54, fill="text.on_chart_stale", anchor="middle")
         else:
             stop = min(4, max(0, int((rate - 30) / 7)))
-            c.circle(sx_, sy_, 13, fill=f"seq:{stop}", stroke="text.on_chart", sw=1)
-            c.rect(sx_ - 13, sy_ + 16, 26, 15, fill="bg.chart", opacity=0.85, rx=3)
-            c.text(sx_, sy_ + 28, str(rate), 26, fill="text.on_chart", anchor="middle", bold=True)
-    c.text(bx, by + ct.h + 22, f"shrunk make rate in % at the named spots", bw, fill="text.on_chart_secondary")
-    c.text(bx, by + ct.h + 40, f"corner, right: 16 of 39 · 41 %, {lvl} % interval 34 to 48", bw, fill="text.on_chart")
+            c.circle(sx_, sy_, 13, fill=f"seq:{stop}", stroke="mark.cell_edge", sw=1.5)      # a cell filled from a scale is outlined (colour rules)
+            c.text(sx_, sy_ + 27, f"{rate} %", 54, fill="text.on_chart", anchor="middle", bold=True)
+            c.text(sx_, sy_ + 41, f"{made}/{cnt}", 54, fill="text.on_chart", anchor="middle")
+            c.text(sx_, sy_ + 55, f"{rate - half_w} to {rate + half_w}", 54, fill="text.on_chart_secondary", anchor="middle")
+    c.text(bx, by + ct.h + 22, f"at each spot: shrunk make rate, makes/attempts,", bw, fill="text.on_chart_secondary")
+    c.text(bx, by + ct.h + 40, f"and the {lvl} % interval of the rate in %", bw, fill="text.on_chart_secondary")
     c.text(bx, by + ct.h + 58, f"hatched: too few (n under {min_n}) · dark = low, bright = high", bw, fill="text.on_chart_stale")
     y += ct.h + 108
 

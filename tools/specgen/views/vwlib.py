@@ -25,8 +25,20 @@ What the lint checks (validate):
           the parts its class asks for and no other key; grade_rule; identity_rule where identity is read; a court
           names its named-spots layers; no banned column; no banned unit; interactions; requirement ids and the rows
           the inventory assigns; depends_on covers what is read; acceptance ids; wireframe and wireframe_states;
-          with covers_all_live_state: every live-state field is in an element or in not_shown, and every tile says
-          what it shows at every grade and every level.
+          on a live panel (covers_all_live_state is required there): every live-state field is in an element or in
+          not_shown, the record mirrors every limit of display_contract.degraded.live_limit_mirrors, and refresh names
+          a ticking class; every element of a live panel that reads the live state, and every as_of_known element
+          elsewhere that reads a moving live-state field, says what it shows at every grade and every level.
+  review  (0.1.1, review round 1) the words of by_grade, by_level and grade_rule against display_contract.grades.
+          text_lint (no better appearance than the grade); a number_rule part that negates itself; numbers: none on
+          an element with metrics; a probable column or an unlocked jersey vote on a live or as_of_known element or in
+          a tile or table; an element whose as-of differs from its view unless the view is mixed; a point-in-time
+          flag without pit_rule (refuse on as_of_known); an owner-only column outside an owner-only element, and an
+          export that does not exclude it; a player column or a clip export where the privacy class has none; the
+          phase of an element against the data tier of its metrics and its tracking tables (later); a column that a
+          schema/*_changes.yaml file renames or drops; a banned protective-equipment column; blind_rule on the review
+          screens; the pass values, the query grains, the label units and the switch-log kinds against the packs
+          that own them; the contrast of every scale stop; a param that mirrors a sum of values.
   whole   (require_all) every index entry has a record; every registry category is read by a view; every reported
           requirement row is cited by a record or has its reason.
 
@@ -55,6 +67,10 @@ STATE_MACHINE = REPO / "config" / "state_machine.yaml"
 SCHEMA_DIR = REPO / "schema" / "tables"
 CHANGES_GLOB = "*_changes.yaml"          # schema/views_changes.yaml and the proposals of the sister baselines
 CHANGES = REPO / "schema" / "views_changes.yaml"
+LIVE_STATE_META = REPO / "config" / "live_state" / "fields_meta.yaml"
+DATA_PLATFORM = REPO / "config" / "data_platform.yaml"
+GOLD_V1 = REPO / "config" / "gold_v1" / "core.yaml"
+IDENTITY_PACK = REPO / "config" / "identity_pack.yaml"
 
 PARAM_KEYS = ("value", "unit", "why", "evidence")
 INPUT_KEYS = ("live_state", "tables", "metrics", "spots", "events")
@@ -158,6 +174,9 @@ def palette_table(core):
             rows.append(("mark", p["mark"], p["bg"], theme, contrast(tk[p["mark"]], tk[p["bg"]])))
         for c in (vs.get("categorical") or {}).get("set") or []:
             rows.append(("categorical", c["name"], vs["categorical"]["use_on"], theme, contrast(c["hex"], tk[vs["categorical"]["use_on"]])))
+        for scale in ("sequential", "diverging"):
+            for i, hx in enumerate((vs.get(scale) or {}).get("stops") or []):
+                rows.append((scale, f"stop {i + 1} {hx}", "bg.chart", theme, contrast(hx, tk["bg.chart"])))
     return rows
 
 
@@ -231,7 +250,39 @@ class Refs:
     def levels(self):
         return [k for k in _yaml(LIVE_STATE_CORE)["degradation_levels"] if k != "rule"]
 
+    def passes(self):
+        """The pass values the live state writes: the words of the domain of its field pass (blind, anchored, pbp_only)."""
+        def build():
+            domain = str(_yaml(LIVE_STATE_META)["fields"]["pass"]["domain"]).split(".")[0]
+            return [w for w in (re.match(r"\s*([a-z_]+)", part) for part in domain.split(",")) if w for w in [w.group(1)]]
+        return self._get("passes", build)
+
+    def query_grains(self):
+        return self._get("query_grains", lambda: list(_yaml(DATA_PLATFORM)["conventions"]["grains"]))
+
+    def ls_profiles(self):
+        return self._get("ls_profiles", lambda: set(_yaml(LIVE_STATE_CORE)["profiles"]))
+
+    # the labelling plan and the identity pack -----------------------------------------------------------------------
+    def label_units(self):
+        """{label unit: tool chosen} of the gold-v1 plan (protocol.tools.by_unit)."""
+        return self._get("label_units", lambda: {u: spec.get("choice") for u, spec in _yaml(GOLD_V1)["protocol"]["tools"]["by_unit"].items()})
+
+    def switch_log_kinds(self):
+        """The kinds of the identity switch log, read from the field entry 'kind (a | b | ...)' of the identity pack."""
+        def build():
+            for f in _yaml(IDENTITY_PACK)["outputs"]["switch_log"]["fields"]:
+                m = re.match(r"kind \((.*)\)$", str(f).strip())
+                if m:
+                    return [k.strip() for k in m.group(1).split("|")]
+            raise KeyError("outputs.switch_log.fields has no entry kind (...)")
+        return self._get("switch_log_kinds", build)
+
     # metrics ----------------------------------------------------------------------------------------------------
+    def metric_tiers(self):
+        """{metric id: data_tier} of the registry."""
+        return self._get("metric_tiers", lambda: {m["id"]: m.get("data_tier") for c in _yaml(METRICS)["categories"] for m in c.get("metrics") or []})
+
     def metric_ids(self):
         return self._get("metrics", lambda: {m["id"] for c in _yaml(METRICS)["categories"] for m in c.get("metrics") or []})
 
@@ -287,8 +338,35 @@ class Refs:
                     for spec in (cols or {}).values():
                         if isinstance(spec, dict) and spec.get("action") == "rename" and spec.get("to"):
                             got.setdefault(table, set()).add(str(spec["to"]))
+                other = (d.get("team_neutral") or {}).get("other_renames") if isinstance(d.get("team_neutral"), dict) else None
+                for table, specs in (other or {}).items():
+                    for spec in specs or []:
+                        to = spec.get("to") if isinstance(spec, dict) else None
+                        for name in (to if isinstance(to, list) else [to] if to else []):
+                            got.setdefault(table, set()).add(str(name))
             return out
         return self._get("proposed_by_file", build)
+
+    def renamed(self):
+        """{table.column: (new name or names, change file)} for every column a schema/*_changes.yaml file renames, splits or drops."""
+        def build():
+            out = {}
+            for p in sorted(SCHEMA_DIR.parent.glob(CHANGES_GLOB)):
+                try:
+                    d = _read(p) or {}
+                except yaml.YAMLError:
+                    continue
+                tn = d.get("team_neutral") if isinstance(d.get("team_neutral"), dict) else {}
+                for table, cols in (tn.get("audit") or {}).items():
+                    for col, spec in (cols or {}).items():
+                        if isinstance(spec, dict) and spec.get("action") in ("rename", "drop", "remove", "split"):
+                            out[f"{table}.{col}"] = (spec.get("to"), p.name)
+                for table, specs in (tn.get("other_renames") or {}).items():
+                    for spec in specs or []:
+                        if isinstance(spec, dict) and spec.get("column"):
+                            out[f"{table}.{spec['column']}"] = (spec.get("to"), p.name)
+            return out
+        return self._get("renamed", build)
 
     def proposed(self):
         """{table: set(columns)} proposed in any schema/*_changes.yaml."""
@@ -424,8 +502,11 @@ def check_param(where, p, core, problems):
         problems.append(f"{where}: evidence must start with a tag of conventions.evidence_tags ({str(p.get('evidence'))[:40]!r})")
     if "mirrors" in p:
         try:
-            file, _, key = str(p["mirrors"]).partition(":")
-            other = dig(_yaml(REPO / file), key)
+            vals = []
+            for m in (p["mirrors"] if isinstance(p["mirrors"], list) else [p["mirrors"]]):
+                file, _, key = str(m).partition(":")
+                vals.append(dig(_yaml(REPO / file), key))
+            other = round(sum(vals), 9) if isinstance(p["mirrors"], list) else vals[0]   # a list: the value is the sum of the mirrored values
             if other != p.get("value"):
                 problems.append(f"{where}: value {p.get('value')} differs from {p['mirrors']} ({other})")
         except (OSError, KeyError, IndexError, ValueError, TypeError):
@@ -467,8 +548,12 @@ def check_inputs(where, inputs, refs, problems, banned_col=None):
         else:
             used["tables"].add(str(ref).partition(".")[0])
             used["columns"].add(str(ref))
-        if banned_col and banned_col.search(str(ref).partition(".")[2]):
-            problems.append(f"{where}: column {ref!r} is banned (no face image in any view)")
+        ren = refs.renamed().get(str(ref))
+        if ren:
+            problems.append(f"{where}: column {ref!r} is renamed or dropped by schema/{ren[1]} (new: {ren[0]}); read the new name")
+        for pattern, reason in banned_col or []:
+            if pattern.search(str(ref).partition(".")[2]):
+                problems.append(f"{where}: column {ref!r} is banned ({reason})")
     for ref in inputs.get("metrics") or []:
         if not METRIC_RE.match(str(ref)) or ref not in refs.metric_ids():
             problems.append(f"{where}: unknown metric id {ref!r}")
@@ -576,9 +661,29 @@ def _validate_palette(core, problems):
         mid = len(div) // 2
         if any(b <= a for a, b in zip(lum[:mid + 1], lum[1:mid + 1])) or any(b >= a for a, b in zip(lum[mid:], lum[mid + 1:])):
             problems.append("visual_standard.diverging: the middle stop must be the lightest and each arm must darken away from it")
+    checked_marks = {p.get("mark") for p in vs.get("graphic_pairs") or [] if p.get("bg") == "bg.chart"}
+    for scale in ("sequential", "diverging"):
+        sc = vs.get(scale) or {}
+        stops = sc.get("stops") or []
+        if not all(HEX_RE.match(str(x)) for x in stops):
+            continue
+        stored = sc.get("ratio_on_chart")
+        got = [contrast(x, tokens(core, "dark")["bg.chart"]) for x in stops]
+        if not isinstance(stored, list) or len(stored) != len(stops) or any(not _num(a) or abs(a - b) > 0.006 for a, b in zip(stored, got)):
+            problems.append(f"visual_standard.{scale}: ratio_on_chart {stored} differs from the computed {[round(x, 2) for x in got]}")
+        if any(x < mark_min for x in got) and sc.get("outline") not in checked_marks:
+            problems.append(f"visual_standard.{scale}: a stop is below {mark_min} on the chart surface, so outline must name a mark token that is a checked graphic pair on bg.chart")
     for k in ("caption_px", "body_px", "value_px", "hero_px", "large_text_px"):
         if not is_param((vs.get("text_sizes") or {}).get(k)):
             problems.append(f"visual_standard.text_sizes.{k}: missing")
+    fx = vs.get("wireframe_fixture") or {}
+    if fx.get("teams") != ["Home", "Away"]:
+        problems.append("visual_standard.wireframe_fixture.teams: the teams of a wireframe are Home and Away (conventions.team_names)")
+    for k in ("home_numbers", "away_numbers", "number_pairs", "words"):
+        if not isinstance(fx.get(k), list) or not fx[k] or not all(_text(x) for x in fx[k]):
+            problems.append(f"visual_standard.wireframe_fixture.{k}: must be a list of strings (the made-up content a wireframe may print)")
+    if not _text(fx.get("player_name")):
+        problems.append("visual_standard.wireframe_fixture.player_name: missing")
     sizes = {k: v.get("value") for k, v in (vs.get("text_sizes") or {}).items() if is_param(v)}
     order = [sizes.get(k) for k in ("caption_px", "body_px", "value_px", "hero_px")]
     if all(_num(x) for x in order) and order != sorted(order):
@@ -658,11 +763,35 @@ def _validate_core(core, refs, problems):
     for f in ident.get("live_state_fields") or []:
         if refs.ls_key(f) is None:
             problems.append(f"display_contract.identity.live_state_fields: unknown live-state key {f!r}")
-    for k in ("column_pattern", "banned_column_pattern"):
+    for k in ("column_pattern", "banned_column_pattern", "banned_cue_column_pattern", "probable_column_pattern", "vote_column_pattern"):
         try:
             re.compile(ident.get(k) or "(")
         except re.error:
             problems.append(f"display_contract.identity.{k}: missing or not a regular expression")
+    for c in ident.get("hold_columns") or []:
+        if refs.column_state(c) is None:
+            problems.append(f"display_contract.identity.hold_columns: unknown table.column {c!r}")
+    if not ident.get("hold_columns"):
+        problems.append("display_contract.identity.hold_columns: missing (a HOLD shows whether its candidate list is open or closed)")
+    try:
+        if list(ident.get("switch_log_kinds") or []) != refs.switch_log_kinds():
+            problems.append(f"display_contract.identity.switch_log_kinds: {ident.get('switch_log_kinds')} differ from the kinds of the identity pack {refs.switch_log_kinds()} (config/identity_pack.yaml outputs.switch_log)")
+    except (OSError, KeyError, TypeError, yaml.YAMLError):
+        problems.append("display_contract.identity.switch_log_kinds: the kinds of config/identity_pack.yaml outputs.switch_log cannot be read")
+    tl = grades.get("text_lint") or {}
+    for part in ("by_grade", "by_level"):
+        for name, spec in (tl.get(part) or {}).items():
+            if name not in (refs.grades() if part == "by_grade" else refs.levels()):
+                problems.append(f"display_contract.grades.text_lint.{part}: {name!r} is not known")
+            for rx in list((spec or {}).get("say_any") or []) + list((spec or {}).get("never") or []):
+                try:
+                    re.compile(rx)
+                except re.error:
+                    problems.append(f"display_contract.grades.text_lint.{part}.{name}: {rx!r} is not a regular expression")
+    for g in ("inferred", "carried", "imputed", "unknown", "quarantined"):
+        spec = (tl.get("by_grade") or {}).get(g) or {}
+        if not spec.get("say_any") or not spec.get("never"):
+            problems.append(f"display_contract.grades.text_lint.by_grade.{g}: needs say_any and never (the words a text of this grade must and must not carry)")
     if set(ident.get("rules") or {}) != {"locked_or_hold", "probable_flagged_offline"}:
         problems.append("display_contract.identity.rules: must define locked_or_hold and probable_flagged_offline")
 
@@ -676,14 +805,41 @@ def _validate_core(core, refs, problems):
             problems.append(f"display_contract.numbers.classes: class {need} is missing")
     if not is_param((numbers.get("params") or {}).get("min_n_default")):
         problems.append("display_contract.numbers.params.min_n_default: missing (K12)")
+    neg = numbers.get("part_negations") or {}
+    if not neg.get("must_show") or not neg.get("needs"):
+        problems.append("display_contract.numbers.part_negations: must list the words that negate a must_show part and a needs part")
+    for rx in list(neg.get("must_show") or []) + list(neg.get("needs") or []):
+        try:
+            re.compile(rx)
+        except re.error:
+            problems.append(f"display_contract.numbers.part_negations: {rx!r} is not a regular expression")
 
     # rule 4 and 5: as-of and degraded states
     if set(AS_OF + ("mixed",)) - set((dc.get("as_of") or {}).get("rules") or {}):
         problems.append("display_contract.as_of.rules: must define as_of_known, as_of_event and mixed")
+    if list((dc.get("as_of") or {}).get("passes") or []) != refs.passes():
+        problems.append(f"display_contract.as_of.passes: {(dc.get('as_of') or {}).get('passes')} differ from the pass values the live state writes {refs.passes()} (config/live_state/fields_meta.yaml field pass)")
+    try:
+        re.compile((dc.get("as_of") or {}).get("pit_flag_pattern") or "(")
+    except re.error:
+        problems.append("display_contract.as_of.pit_flag_pattern: missing or not a regular expression")
+    if set((dc.get("as_of") or {}).get("pit_rules") or {}) != {"refuse", "mark"}:
+        problems.append("display_contract.as_of.pit_rules: must define refuse and mark")
     deg = dc.get("degraded") or {}
     want_levels = [x for x in refs.levels() if x != "D0_full"]
     if list(deg.get("levels") or []) != want_levels:
         problems.append(f"display_contract.degraded.levels: {deg.get('levels')} differ from the live-state pack {want_levels}")
+    for m in deg.get("live_limit_mirrors") or []:
+        try:
+            file, _, k = str(m).partition(":")
+            dig(_yaml(REPO / file), k)
+        except (OSError, KeyError, IndexError, ValueError, TypeError):
+            problems.append(f"display_contract.degraded.live_limit_mirrors: {m!r} cannot be resolved")
+    if not deg.get("live_limit_mirrors"):
+        problems.append("display_contract.degraded.live_limit_mirrors: missing (the limits of the live state a live panel mirrors)")
+    static = (deg.get("live_like") or {}).get("static_profiles")
+    if not isinstance(static, list) or any(p not in refs.ls_profiles() for p in static):
+        problems.append(f"display_contract.degraded.live_like.static_profiles: must be a list of live-state profiles {sorted(refs.ls_profiles())}")
     for s in core["surfaces"]:
         d = (deg.get("defaults") or {}).get(s)
         if not isinstance(d, dict) or list(d) != want_levels or not all(_text(v) for v in d.values()):
@@ -717,9 +873,76 @@ def _validate_core(core, refs, problems):
     for g in priv.get("player_grains") or []:
         if g not in (conv.get("grains") or []):
             problems.append(f"display_contract.privacy.player_grains: {g!r} is not a grain")
+    oc = priv.get("owner_only_columns") or {}
+    try:
+        re.compile(oc.get("pattern") or "(")
+    except re.error:
+        problems.append("display_contract.privacy.owner_only_columns.pattern: missing or not a regular expression")
+    if not oc.get("audience") or any(a not in core["audiences"] for a in oc.get("audience") or []):
+        problems.append("display_contract.privacy.owner_only_columns.audience: must be a list of audiences")
+
+    # blind items (label honesty)
+    blind = dc.get("blind") or {}
+    try:
+        re.compile(blind.get("column_pattern") or "(")
+    except re.error:
+        problems.append("display_contract.blind.column_pattern: missing or not a regular expression")
+    for v in blind.get("views") or []:
+        if v not in core["view_index"]:
+            problems.append(f"display_contract.blind.views: {v!r} is not in the index")
+    for c in blind.get("components") or []:
+        if c not in core["components"]:
+            problems.append(f"display_contract.blind.components: {c!r} is not a component")
+    if not blind.get("views"):
+        problems.append("display_contract.blind.views: missing")
+    try:
+        file, _, k = str(blind.get("policy")).partition(":")
+        if not isinstance(dig(_yaml(REPO / file), k), dict):
+            raise KeyError(k)
+    except (OSError, KeyError, IndexError, ValueError, TypeError):
+        problems.append(f"display_contract.blind.policy: {blind.get('policy')!r} does not resolve to the pre-label policy of the labelling plan")
+    lu = blind.get("label_units") or {}
+    screens, outside = lu.get("screens") or {}, lu.get("outside") or {}
+    try:
+        plan = refs.label_units()
+    except (OSError, KeyError, TypeError):
+        plan = None
+        problems.append("display_contract.blind.label_units: the label units of config/gold_v1/core.yaml protocol.tools.by_unit cannot be read")
+    if plan is not None:
+        if set(screens) & set(outside) or set(screens) | set(outside) != set(plan):
+            problems.append(f"display_contract.blind.label_units: units {sorted(set(screens) | set(outside))} differ from the label units of the labelling plan {sorted(plan)}")
+        for unit, choice in plan.items():
+            if (choice == "review_tool") != (unit in screens) and unit in set(screens) | set(outside):
+                problems.append(f"display_contract.blind.label_units: the plan labels the unit {unit} in {choice}; it stands under {'screens' if choice == 'review_tool' else 'outside'}")
+    for unit, target in screens.items():
+        if str(target).partition(".")[0] not in core["view_index"]:
+            problems.append(f"display_contract.blind.label_units.screens.{unit}: {target!r} is not a view or a view.element")
+    for unit, target in outside.items():
+        if target not in core["out_of_scope"]:
+            problems.append(f"display_contract.blind.label_units.outside.{unit}: {target!r} is not an out_of_scope entry")
+
+    # grains and phases
+    grains = conv.get("grains") or []
+    if list(conv.get("query_grains") or []) != refs.query_grains():
+        problems.append(f"conventions.query_grains: {conv.get('query_grains')} differ from the query-layer grains of the data platform {refs.query_grains()}")
+    for g in conv.get("query_grains") or []:
+        if g not in grains:
+            problems.append(f"conventions.grains: the query-layer grain {g!r} is missing")
+    rank = conv.get("phase_rank") or {}
+    if set(rank) != set(conv.get("phases") or []) or not all(_num(v) for v in rank.values()):
+        problems.append("conventions.phase_rank: must give a rank to every phase")
+    for kind in ("tier_phases", "table_phases"):
+        for name, ph in (conv.get(kind) or {}).items():
+            if ph not in (conv.get("phases") or []):
+                problems.append(f"conventions.{kind}.{name}: {ph!r} is not a phase")
+    for tier in sorted({t for t in refs.metric_tiers().values() if t} - set(conv.get("tier_phases") or {})):
+        problems.append(f"conventions.tier_phases: the registry tier {tier!r} has no phase")
+    for t in conv.get("table_phases") or {}:
+        if not refs.table_known(t):
+            problems.append(f"conventions.table_phases: unknown table {t!r}")
 
     # components
-    banned_col = re.compile(ident.get("banned_column_pattern") or "$^")
+    banned_col = banned_patterns(ident)
     for name, c in core["components"].items():
         w = f"component {name}"
         if c.get("kind") not in (conv.get("element_kinds") or []):
@@ -749,6 +972,9 @@ def _validate_core(core, refs, problems):
             problems.append(f"refresh_classes.{name}: needs a trigger and a positive budget_s param")
     if "K23" not in str(core["refresh_classes"].get("policy")):
         problems.append("refresh_classes.policy: must state decision K23 (reported, not gated)")
+    tick = conv.get("ticking_refresh_classes") or []
+    if not tick or any(not isinstance(core["refresh_classes"].get(t), dict) for t in tick):
+        problems.append("conventions.ticking_refresh_classes: must list refresh classes (the classes that redraw a running clock and the ages)")
 
     # index
     index = core["view_index"]
@@ -877,9 +1103,41 @@ def element_inputs(el, core):
 
 
 def shows_number(el):
+    """An element with metrics always shows a number: numbers: none cannot hide a metric."""
+    if (el.get("inputs") or {}).get("metrics"):
+        return True
     if el.get("numbers") == "none":
         return False
-    return bool((el.get("inputs") or {}).get("metrics")) or el.get("kind") in NUMBER_KINDS or el.get("numbers") is True
+    return el.get("kind") in NUMBER_KINDS or el.get("numbers") is True
+
+
+def banned_patterns(ident):
+    """[(compiled pattern, reason)] of the columns no view may read."""
+    return [(re.compile(ident.get("banned_column_pattern") or "$^"), "no face image in any view"),
+            (re.compile(ident.get("banned_cue_column_pattern") or "$^"), "protective equipment is not an identity cue and is not shown; owner decision of 11 Nov 2026")]
+
+
+def phase_ok(have, need, rank):
+    """True when phase `have` is not earlier than phase `need`. P0m and P0p run in parallel: neither gives the other."""
+    if have == need or rank.get(need, 0) == 0:
+        return True
+    return rank.get(have, 0) >= 2 and rank.get(have, 0) >= rank.get(need, 0)
+
+
+def grade_text_problems(text, spec, tl, need_say):
+    """Why a text written for one grade (or level) breaks the word rules of that grade; [] when it does not."""
+    t = " ".join(str(text).lower().split())
+    out = []
+    stripped = t
+    for ok in tl.get("negated_ok") or []:
+        stripped = stripped.replace(str(ok).lower(), " ")
+    for rx in spec.get("never") or []:
+        if re.search(rx, stripped):
+            out.append(f"names an appearance the grade may not have ({rx!r})")
+    if need_say and spec.get("say_any") and not any(t.startswith(str(p).lower()) for p in tl.get("absent_prefixes") or []) \
+            and not any(re.search(rx, t) for rx in spec["say_any"]):
+        out.append(f"carries none of the marks of the grade {spec['say_any']}")
+    return out
 
 
 def _check_number_rule(where, el, core, problems):
@@ -897,9 +1155,12 @@ def _check_number_rule(where, el, core, problems):
         for k in b:   # a comma inside an unquoted flow value splits it into a second key; that key is caught here
             if k not in ("class", "min_n", "notes") and k not in spec["must_show"] and k not in spec["needs"]:
                 problems.append(f"{where}: number_rule of class {b['class']} has the unknown key {k!r}")
+        neg = dc.get("part_negations") or {}
         for part in list(spec["must_show"]) + list(spec["needs"]):
             if b.get(part) in (None, ""):
                 problems.append(f"{where}: number_rule of class {b['class']} lacks {part}")
+            elif any(re.search(rx, str(b[part]).strip(), re.I) for rx in neg.get("must_show" if part in spec["must_show"] else "needs") or []):
+                problems.append(f"{where}: number_rule of class {b['class']} negates {part} ({str(b[part])[:50]!r}); the part must stand beside the number")
         if b.get("link") is not None and b.get("link") not in dc["link_kinds"]:
             problems.append(f"{where}: number_rule link {b.get('link')!r} is not one of {list(dc['link_kinds'])}")
         if "min_n" in b and not (_num(b["min_n"]) or b["min_n"] in ("default", "registry")):
@@ -976,6 +1237,19 @@ def _validate_view(key, rec, core, refs, problems):
             problems.append(f"{w}: refresh.budget_s needs an evidence string with a tag")
     elif not is_param(cls.get("budget_s")):
         problems.append(f"{w}: refresh has no budget (neither its own nor one of the class)")
+    also = (rf.get("also") or []) if isinstance(rf, dict) else []
+    if not isinstance(also, list) or any(not isinstance(core["refresh_classes"].get(a), dict) or a == rf.get("class") for a in also):
+        problems.append(f"{w}: refresh.also must be a list of other refresh classes")
+        also = []
+    if isinstance(rf, dict):
+        for k in rf:
+            if k not in ("class", "also", "budget_s", "evidence"):
+                problems.append(f"{w}: refresh has the unknown key {k!r}")
+    if rec.get("surface") == "live_panel" and not ({rf.get("class") if isinstance(rf, dict) else None} | set(also)) & set(conv.get("ticking_refresh_classes") or []):
+        problems.append(f"{w}: a live panel shows a running clock and ages, so refresh names a ticking class {conv.get('ticking_refresh_classes')} in class or also")
+    wmin = (dc["visual_standard"]["params"].get("workspace_min_width_px") or {}).get("value")
+    if surface.get("width_rule") == "workspace" and _num(rec.get("min_width_px")) and _num(wmin) and rec["min_width_px"] < wmin:
+        problems.append(f"{w}: min_width_px {rec['min_width_px']} is below the {wmin} px of a workspace view (surface {rec.get('surface')})")
 
     # degraded states
     levels = dc["degraded"]["levels"]
@@ -991,7 +1265,19 @@ def _validate_view(key, rec, core, refs, problems):
     ident = dc["identity"]
     id_fields = {refs.ls_key(f) for f in ident["live_state_fields"]}
     id_col = re.compile(ident["column_pattern"])
-    banned_col = re.compile(ident["banned_column_pattern"])
+    banned_col = banned_patterns(ident)
+    prob_col = re.compile(ident.get("probable_column_pattern") or "$^")
+    vote_col = re.compile(ident.get("vote_column_pattern") or "$^")
+    hold_cols = set(ident.get("hold_columns") or [])
+    tl = dc["grades"].get("text_lint") or {}
+    pit_col = re.compile(dc["as_of"].get("pit_flag_pattern") or "$^")
+    owner_cols = dc["privacy"].get("owner_only_columns") or {}
+    owner_col = re.compile(owner_cols.get("pattern") or "$^")
+    blind = dc.get("blind") or {}
+    blind_col = re.compile(blind.get("column_pattern") or "$^")
+    rank = conv.get("phase_rank") or {}
+    live_panel = rec.get("surface") == "live_panel"
+    narrowed = []
     grades = refs.grades()
     all_levels = refs.levels()
     review_views = dc["grades"].get("review_views") or []
@@ -1019,6 +1305,10 @@ def _validate_view(key, rec, core, refs, problems):
             problems.append(f"{we}: lacks inputs (write inputs: {{}} for a control with none)")
         if "phase" in el and el["phase"] not in conv["phases"]:
             problems.append(f"{we}: phase {el['phase']!r} is not a phase")
+        later = el.get("later") or {}
+        if not isinstance(later, dict) or any(k not in (conv.get("tier_phases") or {}) and k not in (conv.get("table_phases") or {}) or v not in conv["phases"] for k, v in later.items()):
+            problems.append(f"{we}: later must map a registry tier or a phased table to the phase that brings it")
+            later = {}
         if "layers" in el and not (isinstance(el["layers"], list) and all(_text(x) for x in el["layers"])):
             problems.append(f"{we}: layers must be a list of layer names")
         comp = el.get("component")
@@ -1048,11 +1338,41 @@ def _validate_view(key, rec, core, refs, problems):
             problems.append(f"{we}: an element of a live_panel view cannot read as_of_event")
         if view_as_of == "mixed" and el_as_of is None and has_data and el.get("kind") != "control":
             problems.append(f"{we}: the view is mixed, so the element states its as_of")
+        if el_as_of in AS_OF and view_as_of in AS_OF and el_as_of != view_as_of:
+            problems.append(f"{we}: reads {el_as_of} in a view that is {view_as_of}; mark the view mixed, so that the banner prints both lines and every element carries its as-of")
         if emb in index and index[emb].get("surface") == "live_panel" and (el_as_of or view_as_of) != "as_of_known":
             problems.append(f"{we}: an embedded live panel reads as_of_known")
         effective = el_as_of or view_as_of
+        cols = {c: c.partition(".")[2] for c in merged["columns"]}
+
+        # phase: an element is not earlier than the data tier of its metrics and the phase of its tables
+        eff_phase = el.get("phase") or rec.get("phase")
+        for m in sorted(merged["metrics"]):
+            tier = refs.metric_tiers().get(m)
+            need = (conv.get("tier_phases") or {}).get(tier)
+            if need and not phase_ok(later.get(tier, eff_phase), need, rank):
+                problems.append(f"{we}: phase {later.get(tier, eff_phase)} is earlier than {need}, the phase of the {tier} metric {m}; give the element a phase, or name the tier under later")
+        for t in sorted(merged["tables"]):
+            need = (conv.get("table_phases") or {}).get(t)
+            if need and not phase_ok(later.get(t, eff_phase), need, rank):
+                problems.append(f"{we}: phase {later.get(t, eff_phase)} is earlier than {need}, the phase of the table {t}; give the element a phase, or name the table under later")
+        for k, v in later.items():
+            if phase_ok(eff_phase, v, rank):
+                problems.append(f"{we}: later.{k} is {v}, which is not later than the phase {eff_phase} of the element")
+
+        # as-of honesty: a column that flags a row as not point-in-time
+        if any(pit_col.search(c) for c in cols.values()):
+            want = "refuse" if effective == "as_of_known" else None
+            if el.get("pit_rule") not in dc["as_of"]["pit_rules"]:
+                problems.append(f"{we}: reads a point-in-time flag, so pit_rule must be one of {list(dc['as_of']['pit_rules'])}")
+            elif want and el["pit_rule"] != want:
+                problems.append(f"{we}: an as_of_known element shows no row that is not point-in-time: pit_rule must be refuse")
+        elif "pit_rule" in el:
+            problems.append(f"{we}: pit_rule without a point-in-time flag among the inputs")
 
         # numbers and grades
+        if el.get("numbers") == "none" and (el.get("inputs") or {}).get("metrics"):
+            problems.append(f"{we}: says numbers: none but reads metrics; an element with metrics shows a number")
         if shows_number(el):
             _check_number_rule(we, el, core, problems)
         elif "number_rule" in el and el.get("numbers") == "none":
@@ -1066,6 +1386,9 @@ def _validate_view(key, rec, core, refs, problems):
                     problems.append(f"{we}: grade_rule names {g!r}, which is not a grade")
             if "quarantined" in gr and key not in review_views:
                 problems.append(f"{we}: only the review screens may show a quarantined value")
+            for g, text in gr.items():   # an override may only show less: it never names a better appearance
+                for why in grade_text_problems(text, (tl.get("by_grade") or {}).get(g) or {}, tl, need_say=False):
+                    problems.append(f"{we}: grade_rule.{g} {why}")
         elif gr is not None and gr != "contract":
             problems.append(f"{we}: grade_rule must be the word contract or a mapping of grades")
         for g in (el.get("by_grade") or {}):
@@ -1073,16 +1396,39 @@ def _validate_view(key, rec, core, refs, problems):
                 problems.append(f"{we}: by_grade names {g!r}, which is not a grade")
         if "quarantined" in (el.get("by_grade") or {}) and key not in review_views and "unknown" not in str(el["by_grade"]["quarantined"]).lower() and "dash" not in str(el["by_grade"]["quarantined"]).lower():
             problems.append(f"{we}: by_grade.quarantined must say the value is hidden (shown as unknown)")
-        for lv in (el.get("by_level") or {}):
+        for g, text in (el.get("by_grade") or {}).items():
+            if key in review_views and g == "quarantined":
+                continue
+            for why in grade_text_problems(text, (tl.get("by_grade") or {}).get(g) or {}, tl, need_say=True):
+                problems.append(f"{we}: by_grade.{g} {why}")
+        for lv, text in (el.get("by_level") or {}).items():
             if lv not in all_levels:
                 problems.append(f"{we}: by_level names {lv!r}, which is not a degradation level")
-        if rec.get("covers_all_live_state") and own["live_state"] and list(el.get("by_level") or {}) != all_levels:
+            for why in grade_text_problems(text, (tl.get("by_level") or {}).get(lv) or {}, tl, need_say=False):
+                problems.append(f"{we}: by_level.{lv} {why}")
+        # display_contract.degraded.live_like: every element of a live panel that reads the live state, and every
+        # as_of_known element of another view that reads a live-state field that can move during a game, says what it
+        # shows at each grade and each level. The rule does not hang on an optional flag of the record.
+        static = set((dc["degraded"].get("live_like") or {}).get("static_profiles") or [])
+        moving = {f for f in own["live_state"] if (refs.ls_index().get(f) or {}).get("profile") not in static}
+        live_like = bool(own["live_state"]) if live_panel else bool(moving) and effective == "as_of_known"
+        if live_like and list(el.get("by_level") or {}) != all_levels:
             problems.append(f"{we}: by_level must say what the tile shows at each of {all_levels}, in that order")
-        if rec.get("covers_all_live_state") and own["live_state"] and el.get("kind") != "control" and list(el.get("by_grade") or {}) != grades:
+        if live_like and el.get("kind") != "control" and list(el.get("by_grade") or {}) != grades:
             problems.append(f"{we}: by_grade must say what the tile shows at each of {grades}, in that order")
 
         # identity
-        reads_identity = bool(merged["live_state"] & id_fields) or any(id_col.search(c.partition(".")[2]) for c in merged["columns"])
+        reads_probable = sorted(c for c, name in cols.items() if prob_col.search(name))
+        reads_vote = sorted(c for c, name in cols.items() if vote_col.search(name))
+        reads_identity = bool(merged["live_state"] & id_fields) or any(id_col.search(name) for name in cols.values()) or bool(reads_probable or reads_vote)
+        if reads_probable and (live_panel or effective == "as_of_known"):
+            problems.append(f"{we}: reads the probable tier ({reads_probable[0]}); a live or as_of_known element shows locked or HOLD only (OD-10)")
+        if reads_probable and el.get("kind") not in ("video", "court", "overlay"):
+            problems.append(f"{we}: reads the probable tier ({reads_probable[0]}) in a {el.get('kind')}; a probable label appears on video, court and overlay layers only (OD-8)")
+        if reads_vote and (live_panel or effective == "as_of_known"):
+            problems.append(f"{we}: reads an unlocked jersey vote ({reads_vote[0]}); a live or as_of_known element shows locked or HOLD only (OD-10)")
+        if "player_identity" in own["live_state"] and el.get("kind") != "control" and not hold_cols <= set(cols):
+            problems.append(f"{we}: shows HOLD candidates, so it reads {sorted(hold_cols)}: an open list is drawn as a hint, a closed one as the set (identity pack)")
         rule = el.get("identity_rule")
         if reads_identity or rule is not None:
             needs_identity = True
@@ -1097,15 +1443,54 @@ def _validate_view(key, rec, core, refs, problems):
         # privacy of the element
         if pclass and not pclass.get("video") and (el.get("kind") == "video" or comp == "video_player"):
             problems.append(f"{we}: a view of privacy class {rec.get('privacy')} cannot show video")
+        if pclass and comp == "clip_export" and "clip_reference" not in pclass.get("exports", []):
+            problems.append(f"{we}: a view of privacy class {rec.get('privacy')} cannot export a clip reference")
+        if pclass and not pclass.get("player_level"):
+            for c, name in sorted(cols.items()):
+                if id_col.search(name):
+                    problems.append(f"{we}: reads the player column {c} in a view of privacy class {rec.get('privacy')}, which holds no player-level output")
+        el_aud = el.get("audience")
+        if el_aud is not None:
+            if not isinstance(el_aud, list) or not el_aud or any(a not in aud for a in el_aud):
+                problems.append(f"{we}: audience must be a non-empty part of the audience of the view {aud}")
+            elif set(el_aud) != set(aud):
+                narrowed.append(el.get("key"))
+        if any(owner_col.search(name) for name in cols.values()) and not set(el_aud if isinstance(el_aud, list) else aud) <= set(owner_cols.get("audience") or []):
+            problems.append(f"{we}: reads an owner-only column, so the element states audience {owner_cols.get('audience')} (R-RG-06)")
+
+        # blind items: an element that could show the guess or an earlier answer says what it does on a blind item
+        if key in (blind.get("views") or []):
+            needs_blind = any(blind_col.search(name) for name in cols.values()) or comp in (blind.get("components") or []) or rule == "probable_flagged_offline"
+            if needs_blind and not _text(el.get("blind_rule")):
+                problems.append(f"{we}: can show a guess or an earlier answer, so it states blind_rule (what it shows on an audit item, a blind re-show and where the pre-label policy gives no guess)")
+        elif "blind_rule" in el:
+            problems.append(f"{we}: blind_rule belongs to the views of display_contract.blind.views")
         for rid in el.get("requirements") or []:
             if not REQ_RE.match(str(rid)):
                 problems.append(f"{we}: {rid!r} is not a requirement id")
             cited.add(rid)
     if len(set(keys)) != len(keys):
         problems.append(f"{w}: an element key is written twice")
+    for unit, target in (((blind.get("label_units") or {}).get("screens")) or {}).items():
+        tv, _, tel = str(target).partition(".")
+        if tv == key and tel and tel not in keys:
+            problems.append(f"{w}: display_contract.blind.label_units sends the label unit {unit} to the element {tel!r}, which the record does not have")
+
+    # the limits of the live state a live panel must follow
+    if live_panel:
+        mirrored = set()
+        for _, p in iter_params(rec):
+            m = p.get("mirrors")
+            mirrored.update(m if isinstance(m, list) else [m] if m else [])
+        mirrored.update(m for _, p in iter_params(dc["grades"].get("params") or {}) for m in [p.get("mirrors")] if m)
+        for m in dc["degraded"].get("live_limit_mirrors") or []:
+            if m not in mirrored:
+                problems.append(f"{w}: a live panel mirrors the live-state limit {m}; no param of the record does")
 
     # all live-state fields (the live panel)
-    if rec.get("covers_all_live_state"):
+    if live_panel and rec.get("covers_all_live_state") is not True:
+        problems.append(f"{w}: a live_panel record states covers_all_live_state: true (every live-state field is in an element or in not_shown)")
+    if live_panel or rec.get("covers_all_live_state"):
         own_ls = set()
         for el in elements:
             for ref in ((el.get("inputs") or {}).get("live_state") or []) if isinstance(el, dict) else []:
@@ -1138,7 +1523,15 @@ def _validate_view(key, rec, core, refs, problems):
             problems.append(f"{wi}: target is missing")
         if "to" in it and it["to"] not in index:
             problems.append(f"{wi}: to {it['to']!r} is not a view of the index")
+        ex = it.get("excludes") or []
+        if not isinstance(ex, list) or any(k not in keys for k in ex):
+            problems.append(f"{wi}: excludes must be a list of element keys")
+            ex = []
         if it["action"] == "export":
+            if it.get("at") in narrowed:
+                problems.append(f"{wi}: the element {it.get('at')} has a narrower audience than its view and is not exported")
+            elif it.get("at") == "view" and set(narrowed) - set(ex):
+                problems.append(f"{wi}: an export of the view leaves out the elements with a narrower audience: excludes must name {sorted(set(narrowed) - set(ex))}")
             if it.get("produces") not in dc["privacy"]["exports"]:
                 problems.append(f"{wi}: export produces {it.get('produces')!r}, not one of {list(dc['privacy']['exports'])}")
             elif pclass and it["produces"] not in pclass.get("exports", []):

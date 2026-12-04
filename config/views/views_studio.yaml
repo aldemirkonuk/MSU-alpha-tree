@@ -3,8 +3,8 @@
 # Contract and index: config/views/core.yaml. Lint: python tools/specgen/views/vwlib.py --check config/views/views_studio.yaml
 # The first record is the worked example of this file. The other records of the index are written by the view author.
 file: views_studio
-version: 0.1.0
-date: '2026-11-20'
+version: 0.1.1
+date: '2026-12-03'
 
 views:
   studio_game_canvas:
@@ -81,8 +81,8 @@ views:
         requirements: [R-AS-12, R-VZ-04]
         identity_rule: probable_flagged_offline
         number_rule:
-          - {class: measurement, unit: 'metres, square metres', error: 'from the position error of the players involved, printed in the inspector', link: frames}
-          - {class: model, band: in the inspector, model_version: in the inspector, link: frames}
+          - {class: measurement, unit: 'metres, square metres', error: 'from the position error of the players involved, printed beside the value on the label of the layer', link: frames}
+          - {class: model, band: 'printed beside the value on the label of the mark, and as the read-out of a heat-map cell', model_version: 'printed once in the legend of the layer', link: frames}
         grade_rule:
           imputed: 'A box or id of an off-screen player is not drawn on video. On the court it is the hollow marker with its region.'
           unknown: 'Nothing is drawn. The layer list says how many objects the layer could not draw.'
@@ -487,6 +487,7 @@ views:
         shows: 'The games, the team and the period the sweep runs on. The count of possessions in scope is printed.'
         inputs: {}
       - key: sweep_chart
+        later: {tracking_broadcast: P1}
         kind: chart
         shows: 'One small chart per dependent metric: the metric against the parameter value, with its band, the default marked, the value in use marked, and the value being tried marked.'
         inputs:
@@ -495,7 +496,7 @@ views:
         requirements: [R-AS-08]
         number_rule: {class: estimate, n: cases at each step, interval: a fading band round the line, level: 0.95, link: rows, min_n: registry}
         grade_rule: contract
-        notes: 'The four metric ids are examples of metrics that declare a parameter. The chart draws every metric that declares the chosen one (the test of R-AS-08).'
+        notes: 'The four metric ids are examples of metrics that declare a parameter. The chart draws every metric that declares the chosen one (the test of R-AS-08). A tracking metric is swept from the phase that brings it (P1 at the earliest); before that its chart shows a dash and that phase.'
       - key: win_probability_shift
         kind: chart
         shows: 'How the win probability of the games in scope moves across the range: the largest and the mean change, with the band of the model.'
@@ -515,6 +516,7 @@ views:
         number_rule: {class: descriptive, n: rows that flip, descriptive_mark: 'a count of rows, not an estimate', link: rows}
         grade_rule: contract
       - key: rule_variants
+        later: {tracking_broadcast: P3}
         kind: table
         shows: 'Named definitions side by side for the same games: strict and loose screen rule, each run rule, each garbage-time flag, the possession count under each source definition, with the difference between them.'
         inputs:
@@ -692,6 +694,8 @@ views:
       - 'one queue (R-HR-03): every kind of item waits in the same list. Order: failed gold cases first; then disagreement (between models, between sources, invariant breaks) times downstream impact; a random audit share; identity weakness per player as an input to the score.'
       - 'triggers (R-HR-01): low confidence on an identity or a jersey number; ball lost or a scramble; player count not 10 for longer than the set time; scoreboard against play-by-play; set match below threshold or no template; coverage or matchup unclear after a switch. Further sources: unmatched CV events, crossings with a swap risk (R-DT-24), track gaps over 1 s (R-DT-11), probable identity runs, quarantined values, market-mapping doubts (R-MK-17), unwhistled-contact candidates (R-RF-21), disputes of the outside approver (R-HR-19), manual items.'
       - 'one moment, one item: flags on the same target within the same clip window are folded into one item that lists all its triggers.'
+      - 'blind items (display_contract.blind): an audit item, a blind re-show, an adjudication, and every item of a label type for which the pre-label policy of gold-v1 opens no guess. The list, its inspector and the drill-down of the label counts show no guess, no confidence, no posterior and no earlier label of a blind item. An audit item and a re-show are not marked as such in the list.'
+      - 'items the labelling plan adds (config/gold_v1/core.yaml quality_control): a blind re-show of a past item, at the earliest reshow_min_gap_days after its first label (param of the review item screen); an adjudication, when a re-show differs from the first label; a look-again item, when the blind label of the session differs from the stored answer of the owner. Each is a queue row with its own trigger.'
       - 'reproducible order (R-HR-03): the score of an item and its parts are stored. The list can be rebuilt from them.'
       - 'editable: the status of an item (defer, skip with a reason, reopen); a manual item added by hand; the weekly budget.'
       - 'an edit creates: a new status row for the item, logged with who and when; a new queue row for a manual item; a draft parameter change for the budget (the owner can raise it at any time, R-HR-04).'
@@ -717,13 +721,14 @@ views:
         grade_rule: contract
       - key: queue_list
         kind: table
-        shows: 'The items in order: rank, label type, game and game clock, every trigger of the item in words, the score and its parts, the model guess with its confidence (hidden on audit items), the planned time, the status.'
+        shows: 'The items in order: rank, label type, game and game clock, every trigger of the item in words, the score and its parts, on an open item the model guess with its confidence, the planned time, the status.'
+        blind_rule: 'On a blind item the row shows no guess, no confidence and no posterior: the cell reads "hidden until answered". A re-show, an audit item and an adjudication look like any other row.'
         inputs:
           tables: [review_queue.item_id, review_queue.priority, review_queue.trigger, review_queue.target_table, review_queue.target_key, review_queue.game_id, review_queue.video_id, review_queue.center_ts_ms, review_queue.clip_window_s, review_queue.model_guess, review_queue.status, error_catalogue.error_id, error_catalogue.requirement_id, error_catalogue.worst_case_rank, scoreboard_flags.flag_id, scoreboard_flags.flag_type, scoreboard_flags.priority, scoreboard_flags.status, cv_events_unmatched.cv_event_id, cv_events_unmatched.unmatched_reason, cv_events_unmatched.review_status, quarantine_rows.rule_id, quarantine_rows.table_name, quarantine_rows.first_seen_utc, quarantine_rows.resolution, identity_switch_log.kind, identity_switch_log.review_status, identity_probable_runs.mean_posterior, identity_probable_runs.review_status, identity_confusions.n_confusions]
           events: ['bigs:id_swap_risk', 'ball_actions:loose_ball', 'ball_actions:contested_ball', 'composition:set_match', 'defense:switch', 'defense:matchup', T18]
         requirements: [R-HR-01, R-HR-03, R-MM-05, R-RR-05, R-DT-11, R-DT-24, R-MK-17, R-RF-21]
         number_rule:
-          - {class: label, confidence: the confidence of the model guess, version: the model version of the guess, link: frames}
+          - {class: label, confidence: 'the confidence of the model guess, printed beside the guess on an open item', version: the model version of the guess, link: frames}
           - {class: descriptive, n: flags folded into the item, descriptive_mark: 'the priority score is a ranking score, not a probability', link: frames}
         grade_rule:
           quarantined: 'Shown hatched, with the two values that contradict each other and the source of each. The queue and the item screen are the only places that show it.'
@@ -738,6 +743,7 @@ views:
       - key: label_counts
         kind: table
         shows: 'Stored labels per label type and class, split by who made them (owner, Claude, model pre-label) and by gold status. A thin class is highlighted with the word "thin" and its count.'
+        blind_rule: 'Counts only: no row names an item, so the table shows no guess and no earlier answer of any item. The drill-down to the labels of a cell leaves out every item that is due as a blind re-show or waits for an adjudication, and says how many it left out.'
         inputs:
           tables: [review_labels.label_type, review_labels.value, review_labels.labeller, review_labels.prelabel_by, review_labels.gold_set, review_labels.action, review_labels.labelled_at_utc]
         requirements: [R-HR-08, R-HR-05, R-HR-16]
@@ -759,7 +765,8 @@ views:
       - key: inspector
         kind: control
         component: inspector
-        shows: 'The selected item: every flag behind it, the score parts as stored, the model and rule versions, and the earlier labels of the same target.'
+        shows: 'The selected item: every flag behind it, the score parts as stored, the model and rule versions, and on an open item the earlier labels of the same target.'
+        blind_rule: 'For a blind item the inspector shows the flags behind it and the stored score parts. It shows no guess, no confidence, no posterior and no earlier label of the target.'
         inputs: {}
     interactions:
       - {action: drill_down, at: queue_list, target: the item on the review item screen, to: review_item}
@@ -768,7 +775,7 @@ views:
       - {action: filter, at: filter_bar, target: 'label type, trigger, game, player, status, labeller'}
       - {action: edit, at: queue_list, target: 'defer, skip with a reason or reopen an item: a new status row; or add a manual item'}
       - {action: edit, at: budget_bar, target: 'the weekly budget: a draft parameter change', to: draft_diff_promote}
-      - {action: drill_down, at: label_counts, target: 'the labels of a cell as rows; each row opens its item', to: review_item}
+      - {action: drill_down, at: label_counts, target: 'the labels of a cell as rows, without the items due as a blind re-show or waiting for an adjudication; each row opens its item', to: review_item}
       - {action: drill_down, at: gold_set_status, target: the agreement report of the label type, to: labeller_agreement_report}
       - {action: inspect_query, at: queue_list, target: the rows and the stored scores that give the order}
       - {action: export, at: label_counts, target: 'label counts per type and class, aggregates only', produces: aggregate_table}
@@ -806,26 +813,38 @@ views:
     refresh: {class: on_select}
     min_width_px: 1280
     definitions:
-      - 'one screen, four variants. Clip, court, guess, answer keys and label history are the same for every label type. One variant panel is shown, chosen by the label type of the item: turnover, screen, identity, scoreboard. The turnover and the screen variant catalogue the two private tools in use (R-PR-18); their code and data stay private.'
+      - 'one screen, one variant panel. Clip, court, guess, answer keys and label history are the same for every item. One variant panel is shown. Four are chosen by the label type of the item: turnover, screen, identity, scoreboard. Two are chosen by its label unit (config/gold_v1/core.yaml protocol.tools.by_unit): instant (a clock instant or a frame class) and interval (a state interval). An item, possession, event, chance or clip label of another type uses clip, court and answer keys alone. The turnover and the screen variant catalogue the two private tools in use (R-PR-18); their code and data stay private.'
+      - 'not on this screen: box, player-frame, track and point labels. The gold-v1 plan draws them in an outside tool (out_of_scope external_labelling_tool of config/views/core.yaml; display_contract.blind.label_units maps every label unit to its screen or to that tool).'
       - 'two stored objects: the model guess and the label of a person are separate rows. Confirm copies the guess into a label with who, when, model version and tool version (R-HR-05). Correct writes the label of the reviewer beside the guess. Abstain stores "not visible" or "cannot tell" as an answer.'
       - 'who labels (R-HR-16): the banner names the labeller. A label made by a Claude session is stored apart, is shown with the name Claude wherever it appears, and counts as gold only after the owner confirms it.'
-      - 'guess shown or hidden: prefilled on a normal item (R-HR-02). Hidden on an audit item and on a blind re-show, together with every earlier label, until the answer is stored.'
+      - 'guess shown or hidden (display_contract.blind): the guess is shown only on an open item. An item is open when the pre-label policy of gold-v1 opens a guess for its label type (config/gold_v1/core.yaml protocol.pre_label_policy: a type measured blind against the labels of the owner at or above prelabel_min_accuracy, and above the confidence floor the policy states for that type) and it is not an audit item, a blind re-show or an adjudication. Every other item is blind: the guess, its confidence, the result of the rule that makes it, a probable name and every earlier label are hidden on every element of the screen until the answer is stored. On 3 Dec 2026 the policy opens turnover kind and clock readings only; screen tags and every type without a blind pilot get no guess. The policy is read from that file and is not copied here. R-HR-02 says "model guess prefilled"; the plan is the later and stricter rule (FU-VW-15).'
+      - 'blind re-show (R-HR-06, gold-v1 quality_control.reshow): reshow_share of past items of a label type, and at least reshow_min_items of them (the whole set when it is smaller), are shown again blind, at the earliest reshow_min_gap_days after the first label.'
+      - 'adjudication (gold-v1 quality_control.adjudication): when a re-show differs from the first label the owner sees both labels, unmarked and in random order, with the rule of the guide beside them, and decides. The decision is a new label and is the gold label; both earlier labels stay in the history. Where the guide has no rule for the case, the guide gets the edge case and a new version.'
+      - 'look again (gold-v1 quality_control.adjudication): when the blind label of the session differs from the stored answer of the owner, the item is shown to him once more, after his answer is stored, with both labels side by side. His answer stands; the label of the session never wins.'
+      - 'answer undo is append-only (action withdraw_label): the last answer of the session is withdrawn by a new row of review_labels. No stored row is changed or removed, so this is not the byte-for-byte undo of a state version (R-AS-09).'
       - 'editable: the answer of the reviewer; the clip window of this item (the reviewer can extend it, R-HR-02); a quick reason.'
       - 'an edit creates: a new row of review_labels. A changed mind is another row; the earlier one stays. A label that contradicts a stored state value also writes a correction and opens a draft state version; it never overwrites the value (R-AS-03).'
       - 'never editable: the model guess, an earlier label, the official play-by-play, the scorebug reading as read, the clip window in config, gold membership (only the confirmation of the owner makes an item gold), the labelling guide.'
       - 'no face: an identity item shows jersey, kit and appearance card. No face crop is cut, shown or stored (R-PR-19).'
       - 'coverage (K04): a fine ball-screen coverage is offered as the guess only at confidence 0.8 or more; below that the guess is the coarse class.'
     params:
-      window_shot_before_s: {value: 3.0, unit: s, why: 'clip start before a shot', evidence: 'requirement: R-HR-02'}
-      window_shot_after_s: {value: 2.0, unit: s, why: 'clip end after a shot', evidence: 'requirement: R-HR-02'}
-      window_ball_screen_before_s: {value: 4.0, unit: s, why: 'clip start before a ball screen', evidence: 'requirement: R-HR-02'}
-      window_ball_screen_after_s: {value: 3.0, unit: s, why: 'clip end after a ball screen', evidence: 'requirement: R-HR-02'}
-      window_foul_before_s: {value: 3.0, unit: s, why: 'clip start before a foul', evidence: 'requirement: R-HR-02'}
-      window_foul_after_s: {value: 3.0, unit: s, why: 'clip end after a foul', evidence: 'requirement: R-HR-02'}
-      window_default_before_s: {value: 3.0, unit: s, why: 'clip start for any other label type', evidence: 'requirement: R-HR-02'}
-      window_default_after_s: {value: 3.0, unit: s, why: 'clip end for any other label type', evidence: 'requirement: R-HR-02'}
-      median_item_time_target_s: {value: 20.0, unit: s, why: 'median time per item the screen is designed for; measured and reported per session', evidence: 'requirement: R-HR-02 (initial value, to calibrate)'}
-      reshow_share: {value: 0.05, unit: share, why: 'share of past items shown again blind', evidence: 'requirement: R-HR-06'}
+      window_shot_before_s: {value: 3.0, unit: s, why: 'clip start before a shot', evidence: 'requirement: R-HR-02', mirrors: 'config/gold_v1/core.yaml:protocol.review_windows.shot.before_s'}
+      window_shot_after_s: {value: 2.0, unit: s, why: 'clip end after a shot', evidence: 'requirement: R-HR-02', mirrors: 'config/gold_v1/core.yaml:protocol.review_windows.shot.after_s'}
+      window_ball_screen_before_s: {value: 4.0, unit: s, why: 'clip start before a ball screen', evidence: 'requirement: R-HR-02', mirrors: 'config/gold_v1/core.yaml:protocol.review_windows.ball_screen.before_s'}
+      window_ball_screen_after_s: {value: 3.0, unit: s, why: 'clip end after a ball screen', evidence: 'requirement: R-HR-02', mirrors: 'config/gold_v1/core.yaml:protocol.review_windows.ball_screen.after_s'}
+      window_foul_before_s: {value: 3.0, unit: s, why: 'clip start before a foul', evidence: 'requirement: R-HR-02', mirrors: 'config/gold_v1/core.yaml:protocol.review_windows.foul.before_s'}
+      window_foul_after_s: {value: 3.0, unit: s, why: 'clip end after a foul', evidence: 'requirement: R-HR-02', mirrors: 'config/gold_v1/core.yaml:protocol.review_windows.foul.after_s'}
+      window_turnover_before_s: {value: 3.0, unit: s, why: 'clip start before a turnover', evidence: 'config: config/gold_v1/core.yaml protocol.review_windows.turnover (the review notes of the owner of 24 Oct 2026; R-HR-02 names no turnover window, so the default would apply)', mirrors: 'config/gold_v1/core.yaml:protocol.review_windows.turnover.before_s'}
+      window_turnover_after_s: {value: 2.0, unit: s, why: 'clip end after a turnover: long enough to see who ends with the ball', evidence: 'config: config/gold_v1/core.yaml protocol.review_windows.turnover (the review notes of the owner of 24 Oct 2026)', mirrors: 'config/gold_v1/core.yaml:protocol.review_windows.turnover.after_s'}
+      window_transition_from: {value: secure catch, unit: event, why: 'a transition clip starts at the secure catch that begins the break; the window is bounded by events, not by seconds', evidence: 'requirement: R-HR-02', mirrors: 'config/gold_v1/core.yaml:protocol.review_windows.transition.from'}
+      window_transition_to: {value: first shot, unit: event, why: 'a transition clip ends at the first shot of the possession', evidence: 'requirement: R-HR-02', mirrors: 'config/gold_v1/core.yaml:protocol.review_windows.transition.to'}
+      window_default_before_s: {value: 3.0, unit: s, why: 'clip start for any other label type', evidence: 'requirement: R-HR-02', mirrors: 'config/gold_v1/core.yaml:protocol.review_windows.default.before_s'}
+      window_default_after_s: {value: 3.0, unit: s, why: 'clip end for any other label type', evidence: 'requirement: R-HR-02', mirrors: 'config/gold_v1/core.yaml:protocol.review_windows.default.after_s'}
+      median_item_time_target_s: {value: 20.0, unit: s, why: 'median time per item the screen is designed for; measured and reported per session', evidence: 'requirement: R-HR-02 (initial value, to calibrate)', mirrors: 'config/gold_v1/core.yaml:protocol.review_windows.median_item_time_target_s.value'}
+      reshow_share: {value: 0.05, unit: share, why: 'share of past items of a label type shown again blind', evidence: 'requirement: R-HR-06', mirrors: 'config/gold_v1/core.yaml:quality_control.reshow.share.value'}
+      reshow_min_items: {value: 60, unit: items, why: 'the re-show of a label type is at least this large, or the whole set when the set is smaller; 5 % of a set of 200 is only 10 items', evidence: 'config: config/gold_v1/core.yaml quality_control.reshow.min_items (calc there: 59 re-shows with no disagreement bound self-agreement at 95 %)', mirrors: 'config/gold_v1/core.yaml:quality_control.reshow.min_items.value'}
+      reshow_min_gap_days: {value: 7, unit: days, why: 'an item is shown again at the earliest this long after its first label, so that the answer is not remembered', evidence: 'config: config/gold_v1/core.yaml quality_control.reshow.min_gap_days (assumed there)', mirrors: 'config/gold_v1/core.yaml:quality_control.reshow.min_gap_days.value'}
+      prelabel_min_accuracy: {value: 0.9, unit: share, why: 'a guess is shown only for a label type on which the session was measured, blind, at or above this accuracy against the labels of the owner', evidence: 'config: config/gold_v1/core.yaml protocol.pre_label_policy.params.prelabel_min_accuracy (assumed there)', mirrors: 'config/gold_v1/core.yaml:protocol.pre_label_policy.params.prelabel_min_accuracy.value'}
       coverage_fine_min_conf: {value: 0.8, unit: probability, why: 'a fine coverage is offered as the guess only at this confidence', evidence: 'decision: K04', mirrors: 'config/views/core.yaml:display_contract.numbers.params.coverage_fine_min_conf.value'}
     elements:
       - key: as_of_banner
@@ -837,7 +856,7 @@ views:
       - key: clip
         kind: video
         component: video_player
-        shows: 'The clip with the window of its event type, looping. Replay segments linked to the event are offered as extra evidence, with their time offset and camera view.'
+        shows: 'The clip with the window of its event type (shot, ball screen, foul, turnover, or from the secure catch to the first shot for a transition; else the default), looping. Replay segments linked to the event are offered as extra evidence, with their time offset and camera view.'
         inputs:
           tables: [review_queue.center_ts_ms, review_queue.clip_window_s, review_queue.video_id, frames.replay_segment_id, frames.replay_of_event_id, frames.replay_offset_s, frames.camera_view]
         requirements: [R-HR-02, R-VI-20]
@@ -846,23 +865,27 @@ views:
         kind: court
         component: top_down_court
         shows: 'The same instant from above, beside the clip: ten players and the ball, with the track or the event of the item marked.'
+        phase: P1
+        blind_rule: 'On a blind item the court draws locked labels and HOLD markers only. It shows no probable name and no candidate list, and it does not mark which player the system holds for the item.'
         inputs:
           spots: ['layer:zone_scheme:court_region', 'layer:spot', 'layer:landmark']
         requirements: [R-HR-02]
         identity_rule: probable_flagged_offline
         grade_rule: contract
+        notes: 'Positions come from tracking, so the court arrives at P1. Before that a turnover or scoreboard item shows the clip alone.'
       - key: guess_panel
         kind: tile
-        shows: 'The guess of the system with its confidence and model version, and the triggers that raised the item. On an audit item or a blind re-show the tile reads "guess hidden" until the answer is stored.'
+        shows: 'On an open item: the guess of the system with its confidence and model version, and the triggers that raised the item. On a blind item the tile reads "guess hidden" and names no trigger that gives the guess away.'
+        blind_rule: 'On a blind item (an audit item, a blind re-show, an adjudication, or a label type for which the pre-label policy opens no guess) the tile reads "guess hidden" until the answer is stored. It prints no guess, no confidence and no model version, and of the triggers only the kind of the item.'
         inputs:
           tables: [review_queue.model_guess, review_queue.trigger, review_queue.priority, review_labels.prelabel_by, review_labels.model_version]
         requirements: [R-HR-02]
-        number_rule: {class: label, confidence: printed beside the guess, version: the model version of the guess, link: frames}
+        number_rule: {class: label, confidence: 'printed beside the guess on an open item', version: the model version of the guess, link: frames}
         grade_rule:
           quarantined: 'The contradicted value is shown hatched beside the value that contradicts it, each with its source and time. The reviewer decides which stands.'
       - key: answer_bar
         kind: control
-        shows: 'Confirm (enter), not this (x), cannot tell (u), not visible, answers 1 to 9 for the label type, three or four quick reasons, extend the clip, undo the last answer.'
+        shows: 'Confirm (enter), not this (x), cannot tell (u), not visible, answers 1 to 9 for the label type, three or four quick reasons, extend the clip, withdraw the last answer (a new row; nothing stored is changed).'
         inputs: {}
         requirements: [R-HR-02, R-HR-05]
       - key: variant_turnover
@@ -878,7 +901,8 @@ views:
         grade_rule: contract
       - key: variant_screen
         kind: table
-        shows: 'The screen: its moment, its kind, screener and user, whether the strict rule and the loose rule fired, the measured contact distance, screener speed and duration, and the coverage guess. Answers: screen or not, the kind, the moment (one frame step), the coverage.'
+        shows: 'On an open item, and on any item after the answer is stored: the screen as the system holds it - its moment, its kind, screener and user, whether the strict rule and the loose rule fired, the measured contact distance, screener speed and duration, and the coverage guess. Answers: screen or not, the kind, the moment (one frame step), the coverage.'
+        blind_rule: 'On a blind item every field of the row of the system is hidden: moment, kind, screener and user, both rule results, the three measurements, the coverage and its confidence. The panel shows the empty answer fields only. Screen tags are blind by the pre-label policy today, so this is the normal state of the panel; the row of the system appears after the answer is stored, as the look-again list.'
         inputs:
           tables: [screens.screen_id, screens.screen_kind, screens.screen_moment_frame, screens.screen_moment_ts_ms, screens.screener_id, screens.user_id, screens.strict_rule_fired, screens.loose_rule_fired, screens.contact_distance_m, screens.screener_speed_mps, screens.duration_s, screens.coverage_coarse, screens.coverage_fine_code, screens.confidence, screens.model_version]
           events: ['screens:screen', 'screens:screen_moment', 'screens:screen_stationarity', 'screens:ball_screen', 'screens:ball_screen_coverage', 'screens:moving_screen_hint']
@@ -890,9 +914,10 @@ views:
         grade_rule: contract
       - key: variant_identity
         kind: table
-        shows: 'The chain in question: locked label or HOLD, the candidates in order of posterior, the evidence per cue, the crossing or alarm that raised the item, the switch-log rows around it, and how often this pair was confused before. A probable run is listed by chain, frames and mean posterior; its name is read on the clip and the court, flagged "probable".'
+        shows: 'On an open item, and on any item after the answer is stored: the chain in question, locked label or HOLD, the candidates in order of posterior with the word "one of" (closed list) or "these or another" (open list), the evidence per cue, the crossing or alarm that raised the item, the switch-log rows around it, and how often this pair was confused before. A probable run is listed by chain, frames and mean posterior; its name is read on the clip and the court, flagged "probable".'
+        blind_rule: 'On a blind item the candidates are listed by roster number, with no posterior, no evidence score and no label of the system; an open list still says "these or another". The switch-log rows, the confusion count and the probable run are hidden until the answer is stored.'
         inputs:
-          tables: [identity_frames.chain_id, identity_frames.label_player_id, identity_frames.lock_state, identity_frames.hold_reason, identity_frames.candidates, identity_frames.candidate_posteriors, identity_frames.candidates_open, identity_frames.evidence_by_cue, identity_frames.posterior, identity_frames.mode, identity_switch_log.kind, identity_switch_log.frame, identity_switch_log.frame_last, identity_switch_log.from_label, identity_switch_log.to_label, identity_switch_log.evidence_before, identity_switch_log.evidence_after, identity_switch_log.review_status, identity_probable_runs.chain_id, identity_probable_runs.frame_start, identity_probable_runs.frame_end, identity_probable_runs.mean_posterior, identity_probable_runs.review_status, identity_confusions.n_confusions, confusable_pairs.separation_rate_nats_per_s, tracks.jersey_number_voted, tracks.jersey_vote_conf, detections.jersey_read_front, detections.jersey_read_back, detections.jersey_read_conf]
+          tables: [identity_frames.chain_id, identity_frames.label_player_id, identity_frames.lock_state, identity_frames.hold_reason, identity_frames.candidates, identity_frames.candidate_posteriors, identity_frames.candidates_open, identity_frames.candidate_kind, identity_frames.evidence_by_cue, identity_frames.posterior, identity_frames.mode, identity_switch_log.kind, identity_switch_log.frame, identity_switch_log.frame_last, identity_switch_log.from_label, identity_switch_log.to_label, identity_switch_log.evidence_before, identity_switch_log.evidence_after, identity_switch_log.review_status, identity_probable_runs.chain_id, identity_probable_runs.frame_start, identity_probable_runs.frame_end, identity_probable_runs.mean_posterior, identity_probable_runs.review_status, identity_confusions.n_confusions, confusable_pairs.separation_rate_nats_per_s, tracks.jersey_number_voted, tracks.jersey_vote_conf, detections.jersey_read_front, detections.jersey_read_back, detections.jersey_read_conf]
           events: ['bigs:id_swap_risk', T22]
         requirements: [R-ID-19, R-ID-17, R-ID-20, R-DT-24]
         phase: P1
@@ -902,16 +927,18 @@ views:
         notes: 'Answers: one of the candidates, "none of these" (the candidate list is open), cannot tell. A locked label is never changed in place: the answer adds a row to the switch log and opens a draft.'
       - key: appearance_card
         kind: table
-        shows: 'For each candidate: jersey number, kit colours, shoes, sleeves, leg sleeves, headband, tape, undershirt, as filled at tip. No face image.'
+        shows: 'For each candidate: jersey number, kit colours, shoes, headband and undershirt, as filled at tip. No face image, and no protective equipment: tape, sleeves, braces and wraps are not identity cues and are not shown (owner decision of 11 Nov 2026).'
         inputs:
-          tables: [appearance_cards.player_id, appearance_cards.team_id, appearance_cards.shoes, appearance_cards.sleeves, appearance_cards.leg_sleeves, appearance_cards.headband, appearance_cards.tape, appearance_cards.undershirt, kit_cards.kit_colour_primary, kit_cards.kit_colour_secondary, kit_cards.number_colour, kit_cards.uniform_variant, jersey_history.jersey_number]
+          tables: [appearance_cards.player_id, appearance_cards.team_id, appearance_cards.shoes, appearance_cards.headband, appearance_cards.undershirt, kit_cards.kit_colour_primary, kit_cards.kit_colour_secondary, kit_cards.number_colour, kit_cards.uniform_variant, jersey_history.jersey_number]
         requirements: [R-ID-12]
         identity_rule: locked_or_hold
         numbers: none
         grade_rule: contract
+        notes: 'The columns sleeves, leg_sleeves and tape still exist in schema/tables/appearance_cards.yaml until the change IDR-1 of schema/identity_changes.yaml is applied. No view reads them; the lint refuses them as inputs.'
       - key: variant_scoreboard
         kind: table
         shows: 'The discrepancy and its type: the scorebug reading, the play-by-play, and the make the camera saw, side by side with their times, the lag, and the authority order (scorebook, then arena board, then scorebug). Answers: which value stands, or cannot tell.'
+        blind_rule: 'On a blind item the three readings are shown with their times and nothing else: not the value the system corrected to, and not which source the authority order makes win.'
         inputs:
           tables: [scoreboard_flags.flag_id, scoreboard_flags.flag_type, scoreboard_flags.field, scoreboard_flags.observed_value, scoreboard_flags.expected_value, scoreboard_flags.corrected_value, scoreboard_flags.lag_s, scoreboard_flags.window_s, scoreboard_flags.not_seen, scoreboard_flags.invariant_id, scoreboard_flags.status, scoreboard_ocr.score_home_parsed, scoreboard_ocr.score_away_parsed, scoreboard_ocr.game_clock_parsed_s, scoreboard_ocr.field_conf_json, score_events.seen_cv, score_events.seen_ocr, score_events.seen_pbp, score_events.delta_points, score_events.board_lag_s, score_events.score_home_after, score_events.score_away_after]
           events: [T05, T12, T17, T18]
@@ -924,22 +951,70 @@ views:
           quarantined: 'Both contradicting values are shown hatched with their sources. This is the item that resolves the quarantine.'
       - key: blind_reshow
         kind: control
-        shows: 'A re-show looks like any item, with the guess and every earlier label hidden. Nothing says it is a re-show until the answer is stored; then the earlier answer and "same" or "different" are shown.'
+        shows: 'A re-show looks like any item, with the guess and every earlier label hidden. It comes at the earliest reshow_min_gap_days after the first label. Nothing says it is a re-show until the answer is stored; then the earlier answer and "same" or "different" are shown. A "different" opens an adjudication.'
+        blind_rule: 'Until the answer is stored the control shows nothing: no mark that the item is a re-show, no earlier answer, no "same" or "different".'
         inputs:
           tables: [review_labels.is_repeat_blind, review_labels.agrees_with_previous]
         requirements: [R-HR-06]
+      - key: adjudication
+        kind: table
+        shows: 'Shown in place of the guess when a re-show differs from the first label: the two labels side by side, unmarked and in random order, with the rule of the labelling guide for the case beside them. The owner picks one, or writes a third. The pick is stored as a new label and is the gold label.'
+        blind_rule: 'An adjudication is blind by construction: neither label carries a name, a time or an order, and the guess and the label history stay hidden until the decision is stored.'
+        inputs:
+          tables: [review_labels.item_id, review_labels.label_type, review_labels.value, review_labels.is_repeat_blind, review_labels.agrees_with_previous, review_labels.guide_version]
+        requirements: [R-HR-06, R-HR-12, R-HR-15]
+        numbers: none
+        grade_rule: contract
+        notes: 'gold-v1 quality_control.adjudication, rules 1 and 2. The order of the two labels is drawn at random and stored with the decision, so the audit can check that it was not always first-label-first.'
+      - key: look_again
+        kind: table
+        shows: 'Shown once, after the answer of the owner is stored, when the blind label of the session differs from it: both labels side by side, the one of the session under the name Claude. He keeps his answer or changes it; a change is a new row. His answer stands either way.'
+        blind_rule: 'Never shown before the answer of the reviewer is stored, so the label of the session cannot lead the first answer.'
+        inputs:
+          tables: [review_labels.item_id, review_labels.label_type, review_labels.value, review_labels.labeller, review_labels.prelabel_by, review_labels.labelled_at_utc]
+        requirements: [R-HR-12, R-HR-16]
+        numbers: none
+        grade_rule: contract
+        notes: 'gold-v1 quality_control.adjudication, rule 3, and the verdict of the pre-label policy for screen tags ("used after he has tagged a possession, as a look-again list").'
+      - key: variant_instant
+        kind: table
+        shows: 'A clock instant or a frame class: a strip of zoomed crops of the scorebug (or the still of the frame) over the frames round the instant, one frame step apart, with one confirm key. On an open item the reading of the system stands beside each crop.'
+        blind_rule: 'On a blind item the crops are shown without the reading of the system and without its confidence. Clock readings are open by the pre-label policy today, so the reading is shown, except on an audit item, a re-show or an adjudication.'
+        inputs:
+          tables: [scoreboard_ocr.reading_id, scoreboard_ocr.frame_index, scoreboard_ocr.video_ts_ms, scoreboard_ocr.game_clock_raw, scoreboard_ocr.game_clock_parsed_s, scoreboard_ocr.shot_clock_parsed_s, scoreboard_ocr.period_parsed, scoreboard_ocr.field_conf_json, scoreboard_ocr.ocr_model_version, scoreboard_ocr.bbox_x_px, scoreboard_ocr.bbox_y_px, scoreboard_ocr.bbox_w_px, scoreboard_ocr.bbox_h_px, frames.camera_shot_type, frames.is_replay]
+          events: ['dim:scorebug_visible', 'dim:camera_shot_type']
+        requirements: [R-HR-02, R-HR-12]
+        phase: P1
+        number_rule: {class: label, confidence: 'the confidence of the reading, printed beside it on an open item', version: 'the reader version of the row, printed once above the strip', link: frames}
+        grade_rule: contract
+        notes: 'The page the gold-v1 plan names for the label units instant and frame (protocol.tools.by_unit: "a zoomed crop strip with one confirm key"). A crop shows the scorebug only; no crop of a person is cut.'
+      - key: variant_interval
+        kind: timeline
+        shows: 'A state interval as two change points on the clip: the dimension, and a start and an end marker the reviewer moves one frame at a time. On an open item the interval of the system is drawn with its value; the answer is the pair of frames and the value.'
+        blind_rule: 'On a blind item the clip carries no marker and no value: the reviewer sets both change points himself. The interval of the system appears after the answer is stored. No interval label type is open by the pre-label policy today.'
+        inputs:
+          tables: [state_segments.dimension, state_segments.value, state_segments.from_frame, state_segments.to_frame, state_segments.src, state_segments.conf, state_segments.pass, state_segments.state_version]
+          events: ['dim:flow_state', 'dim:ball_status', 'dim:game_clock_running']
+        requirements: [R-HR-02, R-HR-12]
+        phase: P1
+        numbers: true
+        number_rule: {class: label, confidence: 'the confidence of the segment, printed beside its value on an open item', version: 'the state version of the segment, printed in the head of the panel', link: frames}
+        grade_rule: contract
+        notes: 'The page the gold-v1 plan names for the label unit interval (protocol.tools.by_unit: "state intervals are confirmed as change points on a clip").'
       - key: label_history
         kind: table
-        shows: 'Every stored label of this target, newest first: who (owner, Claude, model pre-label), when, the action, the value, the tool and model version, gold or not. Hidden on audit items and re-shows until the answer is stored.'
+        shows: 'Every stored label of this target, newest first: who (owner, Claude, model pre-label), when, the action, the value, the guide, tool and model version, who confirmed it and when, gold or not. Shown on an open item, and on any item after the answer is stored.'
+        blind_rule: 'Hidden on a blind item until the answer is stored: the table reads "hidden until answered" and shows no row.'
         inputs:
-          tables: [review_labels.label_id, review_labels.item_id, review_labels.labeller, review_labels.labelled_at_utc, review_labels.action, review_labels.value, review_labels.reason, review_labels.tool, review_labels.model_version, review_labels.prelabel_by, review_labels.gold_set, state_corrections.correction_id, state_corrections.reviewer]
-        requirements: [R-HR-05, R-HR-16]
+          tables: [review_labels.label_id, review_labels.item_id, review_labels.labeller, review_labels.labelled_at_utc, review_labels.action, review_labels.value, review_labels.reason, review_labels.tool, review_labels.guide_version, review_labels.model_version, review_labels.prelabel_by, review_labels.confirmed_by, review_labels.confirmed_at, review_labels.gold_set, state_corrections.correction_id, state_corrections.reviewer]
+        requirements: [R-HR-05, R-HR-15, R-HR-16]
         numbers: none
         grade_rule: contract
       - key: inspector
         kind: control
         component: inspector
         shows: 'The selected track, event or reading: value, source, confidence, version and lineage.'
+        blind_rule: 'On a blind item the inspector shows source, time and lineage of the selected object. It shows no value of a model, no confidence, no posterior and no earlier label.'
         inputs: {}
     interactions:
       - {action: scrub, at: clip, target: 'clip and court move together inside the window'}
@@ -947,7 +1022,11 @@ views:
       - {action: confirm, at: answer_bar, target: 'the guess is copied into a label of the reviewer'}
       - {action: correct, at: answer_bar, target: 'another answer is stored beside the guess'}
       - {action: abstain, at: answer_bar, target: '"not visible" or "cannot tell" is stored as the answer'}
-      - {action: undo, at: answer_bar, target: 'the last answer of this session is withdrawn by a new row; the earlier row stays readable'}
+      - {action: withdraw_label, at: answer_bar, target: 'the last answer of this session is withdrawn by a new row; the earlier row stays readable'}
+      - {action: correct, at: adjudication, target: 'one of the two unmarked labels, or a third, is stored as the decision'}
+      - {action: correct, at: look_again, target: 'the owner keeps his answer or stores another; the label of the session is never copied by a key'}
+      - {action: step, at: variant_instant, target: 'one frame back or forward along the crop strip'}
+      - {action: step, at: variant_interval, target: 'a change point one frame back or forward'}
       - {action: edit, at: clip, target: 'extend the clip window for this item; the config window is unchanged'}
       - {action: select, at: court, target: 'a player or the ball; the inspector shows identity state and evidence'}
       - {action: select, at: variant_identity, target: 'a candidate; clip and court mark the chain and the appearance card moves to him'}
@@ -968,16 +1047,17 @@ views:
     decisions: [K04, K15, OD-8, OD-10]
     depends_on:
       baselines: [live_state, state_machine, named_spots, movement_grammar, identity_pack, metrics]
-      tables: [review_queue, review_labels, video_files, frames, clock_map, player_positions, ball_states, turnovers, pbp_versions, screens, identity_frames, identity_switch_log, identity_probable_runs, identity_confusions, confusable_pairs, tracks, detections, appearance_cards, kit_cards, jersey_history, scoreboard_flags, scoreboard_ocr, score_events, state_corrections, clip_index, run_records]
+      tables: [review_queue, review_labels, video_files, frames, clock_map, player_positions, ball_states, turnovers, pbp_versions, screens, identity_frames, identity_switch_log, identity_probable_runs, identity_confusions, confusable_pairs, tracks, detections, appearance_cards, kit_cards, jersey_history, scoreboard_flags, scoreboard_ocr, score_events, state_segments, state_corrections, clip_index, run_records]
     phase: P0
     acceptance: [ACC-VW-1, ACC-VW-R1, ACC-VW-R2, ACC-VW-N1, ACC-VW-G1, ACC-VW-G2, ACC-VW-I1, ACC-VW-P1, ACC-VW-E1, ACC-VW-L1, ACC-VW-B1]
     wireframe: docs/data/views/review_item.svg
     notes: >-
-      Phase P0 for the turnover and scoreboard variants from play-by-play and video alone (the two private tools run
-      today under freeze exceptions). The screen variant needs tracking (P1 and P2); the identity variant needs the
-      identity run (P1). Decision taken here: a probable name is never printed in a row of this screen; it is read on
-      the clip and court layers, flagged (rule 2 of the contract). See the report for the exception the review of
-      probable runs may need.
+      Phase P0 for the turnover variant from play-by-play and video alone (the two private tools run today under
+      freeze exceptions); the scoreboard variant at P2. The screen variant needs tracking (P1 and P2); the identity
+      variant needs the identity run (P1); the instant and interval variants need the scorebug reader and the state
+      segments (P1). Decisions taken here: a probable name is never printed in a row of this screen; it is read on
+      the clip and court layers, flagged (rule 2 of the contract), and not at all on a blind item. Whether a guess is
+      shown is decided by the pre-label policy of the labelling plan, not by this screen.
 
   # -------------------------------------------------------------------------------------------------------------------
   coach_quiz:
@@ -1037,6 +1117,22 @@ views:
         number_rule: {class: label, confidence: printed beside each answer of the system, version: the model version of the belief state, link: frames}
         grade_rule:
           unknown: 'Where the system holds no belief (HOLD on the player asked about, no set matched) its answer reads "no answer" with the reason, and the question is scored as not answered, not as wrong.'
+        by_grade:
+          confirmed: 'Not used: an answer of the system is a belief, not a value two sources agree on.'
+          observed: 'The ball handler and a matchup seen on the main camera at the pause are solid.'
+          inferred: 'The answer with "prov" and its confidence. This is the normal state of a set, a scheme and a next action: the belief of the system at the pause.'
+          carried: 'Greyed with its age: a belief held from before a cut away. The row says "held".'
+          imputed: 'Not used: a moment with an off-screen estimate inside the question is not drawn.'
+          unknown: 'A dash and "no answer" with the reason (HOLD on the player asked about, no set matched). The question is scored as not answered.'
+          quarantined: 'Shown as unknown: a dash and "under review". The question is not scored.'
+        by_level:
+          D0_full: The answers as held at the pause.
+          D1_bug_away: 'No change. No question asks about the clock.'
+          D2_off_main: 'Not reached: a moment off the main camera is not drawn.'
+          D3_replay: 'Not reached: a replay frame is never a quiz moment.'
+          D4_break: 'Not reached: a break is never a quiz moment.'
+          D5_no_video: 'No quiz for the stretch: a card "no video".'
+          feed_stale: 'No change. The quiz reads the blind pass.'
       - key: score_table
         kind: table
         shows: 'Per question type, game and model version: questions asked, answered by the system, the share correct with its interval, and the pass mark once it is set.'
@@ -1112,11 +1208,13 @@ views:
       - key: registry_table
         kind: table
         shows: 'One row per metric: id, name, category, unit, level, data tier, computable now, minimum sample, value range, and the count of views that show it.'
+        later: {market: P0m, tracking_broadcast: P1}
         inputs:
           metrics: [M-TEFF-001, M-TRAT-001, M-SHOOT-001, M-SQ-001, M-PASS-001, M-TOV-001, M-REB-001, M-FOUL-001, M-DEF-001, M-TRN-001, M-PLAY-001, M-SPACE-001, M-PHYS-001, M-IMP-001, M-PROF-001, M-SIT-001, M-COACH-001, M-MKT-001, M-TREE-001]
         requirements: [R-MR-01, R-PR-14]
         number_rule: {class: descriptive, n: metrics in the registry as counted at render time, descriptive_mark: 'registry facts, not game numbers', link: none_fixed}
         grade_rule: contract
+        notes: 'A row is registry text and is shown from the first day for every tier. What arrives later is the value: "computable now" reads "no" with the phase of the data tier until that phase (market at P0m, tracking at P1 or later).'
       - key: metric_page
         kind: table
         shows: 'The registry row of the selected metric as text: definition, formula, estimator, unit, value range, parameters with defaults, variants, edge cases, as-of rule, minimum sample, sources, related requirements, and the link to its catalogue page.'
@@ -1380,11 +1478,13 @@ views:
     privacy: owner_only
     question: Is the data of this game complete and sound enough to use, and where is it weak?
     grain: game
-    as_of: {view: as_of_event, pass: [blind, anchored, pbp_only]}
+    as_of: {view: mixed, pass: [blind, anchored, pbp_only]}
     refresh: {class: on_run}
     min_width_px: 375
     definitions:
-      - 'one page per game and run, read top to bottom: verdict, intake, usable share, completeness, distributions, possession counts, official-record checks, invariant breaks, time at each level, latency, cost, revisions.'
+      - 'one page per game and run, read top to bottom: verdict, intake, usable share, completeness, distributions, possession counts, pass diff, official-record checks, invariant breaks, time at each level, latency, cost, revisions.'
+      - 'mixed as-of: every section reads what was true (as of event) except latency, which reads what was known and when (as known). The banner prints both lines and every section carries its as-of.'
+      - 'pass diff (R-SR-13): the blind pass against the anchored pass of the same game and the same mode, field by field. It is the error estimate of the video pipeline where no label exists. It is a report of this page, not a gate.'
       - 'latency (decision K23): measured and reported beside its budget, per field and per view. It is never a pass or fail line on this page.'
       - 'invariant breaks: each break is named by its invariant id, with the row and the frame. A value held in quarantine is named here by rule and row; the contradicted value itself is shown only on the review screens.'
       - 'drift (K17): games 1 to 10 of a source tier show quantiles only. A drift verdict appears from game 11.'
@@ -1404,6 +1504,7 @@ views:
         inputs: {}
       - key: verdict
         kind: tile
+        as_of: as_of_event
         shows: 'The gate results of the game in words: play-by-play status, lineup status, final score equal to the official one or not, largest possession difference between passes, counts of segment breaks and untyped transitions, and whether the official record is reconciled.'
         inputs:
           tables: [game_gate_results.pbp_status, game_gate_results.lineup_status, game_gate_results.final_score_equal, game_gate_results.possession_diff_max, game_gate_results.segment_breaks, game_gate_results.untyped_transitions, game_gate_results.unknown_floor_labels, game_gate_results.view_cells_differ, v_game.pbp_status, v_game.lineup_status, games.official_record_reconciled, games.footage_quality_score]
@@ -1413,6 +1514,7 @@ views:
         grade_rule: contract
       - key: intake
         kind: table
+        as_of: as_of_event
         shows: 'Per video file: length against expected, dropped and frozen frames, letterboxing, overlays, frame rate and its spread, resolution, bitrate, edit type, and the cut map of video stretches against game-clock ranges.'
         inputs:
           tables: [video_files.video_id, video_files.duration_s, video_files.intake_expected_s, video_files.intake_dropped_frames, video_files.intake_frozen_frames, video_files.intake_letterbox_px, video_files.intake_overlays, video_files.fps_nominal, video_files.fps_constant, video_files.frame_interval_spread_ms, video_files.height_px, video_files.width_px, video_files.bitrate_kbps, video_files.quality_tier, video_files.is_full_game, video_files.source_kind, clock_map.from_video_ms, clock_map.to_video_ms, clock_map.from_gc_ds, clock_map.to_gc_ds]
@@ -1422,6 +1524,7 @@ views:
         grade_rule: contract
       - key: usable_share
         kind: tile
+        as_of: as_of_event
         shows: 'The share of possessions that are usable (coverage score at or above the threshold), with its count, and the same share per half.'
         inputs:
           tables: [possessions.possession_id, possessions.usable_flag, possessions.coverage_mean, possessions.n_camera_cuts]
@@ -1432,6 +1535,7 @@ views:
         grade_rule: contract
       - key: completeness
         kind: table
+        as_of: as_of_event
         shows: 'Per table: rows, and the share of filled values per field. Fields under the flag line are listed first.'
         inputs:
           tables: [dq_reports.table_name, dq_reports.field, dq_reports.check, dq_reports.value, dq_reports.flag, dq_reports.note, stage_outputs.n_rows]
@@ -1440,6 +1544,7 @@ views:
         grade_rule: contract
       - key: distributions
         kind: chart
+        as_of: as_of_event
         shows: 'For each key field: the quantiles of this game against the running baseline of its source tier, and from game 11 the stability index with its flag.'
         inputs:
           tables: [dq_reports.table_name, dq_reports.field, dq_reports.check, dq_reports.value, dq_reports.flag]
@@ -1448,26 +1553,46 @@ views:
         grade_rule: contract
       - key: possession_counts
         kind: table
+        as_of: as_of_event
         shows: 'Possessions per team under every definition in use: ours, the box-score formula, each outside source, each with its definition text and its difference from ours.'
         inputs:
           tables: [possessions.possession_id, possessions.team_id, possessions.poss_num_ncaa, team_box.possessions_source, source_definitions.source, source_definitions.concept, source_definitions.definition_text, source_definitions.difference_from_ours]
           metrics: [M-TEFF-001, M-TEFF-002, M-TRN-066]
         requirements: [R-SY-17]
+        phase: P0p
         number_rule: {class: official, source: the source named in each column, as_of: the pull time of each source, link: rows}
         grade_rule: contract
+      - key: pass_diff
+        kind: table
+        as_of: as_of_event
+        shows: 'The blind pass against the anchored pass of this game, field by field: for each field of the game state the seconds both passes hold a value, the seconds they agree, the share of agreement with its interval, the largest difference, and the first instant they differ. The two runs are named with their pass, mode and state version. With one pass only the table says which pass is missing.'
+        inputs:
+          tables: [pass_diffs.game_id, pass_diffs.field, pass_diffs.run_id_blind, pass_diffs.run_id_anchored, pass_diffs.mode, pass_diffs.n_compared, pass_diffs.n_equal, pass_diffs.agreement, pass_diffs.max_abs_diff, pass_diffs.first_diff_video_ms, state_second.pass, state_second.state_version, game_gate_results.pass, game_gate_results.possession_diff_max, game_gate_results.view_cells_differ, run_records.mode, run_records.pbp_source]
+        requirements: [R-SR-13]
+        phase: P1
+        number_rule:
+          - {class: estimate, n: 'the game seconds both passes hold a value, printed in the row', interval: printed after each share, level: 0.95, link: frames, min_n: default}
+          - {class: descriptive, n: the fields compared, descriptive_mark: 'the words "one game: descriptive" under the table; the share of one game is not an accuracy of the pipeline', link: frames}
+        grade_rule:
+          unknown: 'A field one pass does not hold (a scorebook-only field in the blind pass) shows a dash and "not in the blind pass". It is left out of the agreement and counted under the table.'
+        notes: 'R-SR-13 asks for a per-game diff report field by field. The blind pass needs video, so the section arrives at P1; a game with play-by-play only has no blind pass and says so. The diff compares two runs of the same mode (live with live, post with post; config/live_state/fields_meta.yaml field pass). The table pass_diffs is proposed in schema/views_changes.yaml.'
       - key: official_record_checks
         kind: table
+        as_of: as_of_event
         shows: 'Our state against the official record: score and clock against play-by-play, shot locations against the outside source, possessions against the box score, lineups against substitutions. Each check with its count of differences.'
         inputs:
           tables: [run_requirement_results.requirement_id, run_requirement_results.metric, run_requirement_results.value, run_requirement_results.n, run_requirement_results.result, shots.video_vs_espn_diff_m, identity_possession_checks.lineup_conflicts, identity_possession_checks.unexplained_holds_s, game_gate_results.breaks_lineup]
           metrics: [M-SQ-008]
         requirements: [R-VA-03]
+        phase: P0p
+        later: {tracking_broadcast: P2}
         number_rule:
           - {class: official, source: the official record named in each row, as_of: the play-by-play and box version of the banner, link: rows}
           - {class: measurement, unit: metres, error: 'the position error of the release point, printed beside the difference', link: frames}
         grade_rule: contract
       - key: invariant_breaks
         kind: table
+        as_of: as_of_event
         shows: 'Every invariant break of the game: the invariant id, the table and row, the game clock, the cause class (source gap, spec fault, label fault, lineup), the action taken (flag, quarantine), and whether a review answer resolved it.'
         inputs:
           tables: [state_second.invariant_breaks, state_frame.invariant_breaks, quarantine_rows.rule_id, quarantine_rows.table_name, quarantine_rows.first_seen_utc, quarantine_rows.resolution, quarantine_rows.resolved_by, quarantine_rows.resolved_utc, scoreboard_flags.invariant_id, scoreboard_flags.flag_type, scoreboard_flags.status, game_gate_results.segment_breaks, game_gate_results.breaks_source_gap, game_gate_results.breaks_spec_fault, game_gate_results.breaks_label_fault, game_gate_results.breaks_lineup]
@@ -1476,6 +1601,7 @@ views:
         grade_rule: contract
       - key: level_time
         kind: chart
+        as_of: as_of_event
         shows: 'The game as one bar: the seconds and the share of game time at each degradation level, and the stretches with a stale feed.'
         inputs:
           live_state: [degradation_level, feed_heartbeat]
@@ -1493,8 +1619,25 @@ views:
         requirements: [R-SY-21, R-PR-15]
         number_rule: {class: measurement, unit: seconds, error: 'median and 95th percentile are both printed; the error of the wall-clock estimate is printed beside each delay', link: state}
         grade_rule: contract
+        by_grade:
+          confirmed: 'Not used: a delay is measured, not confirmed by a second source.'
+          observed: 'The delay as measured from the stored known-at stamps of the run.'
+          inferred: 'The delay with "prov" where the wall-clock time of the event is an estimate; its error is printed beside it.'
+          carried: 'Not used: a delay is not held forward from another game or run.'
+          imputed: 'Not used.'
+          unknown: 'A dash and "not measured": the field never changed in the game, or the run stored no known-at time.'
+          quarantined: 'Shown as unknown: a dash and "under review".'
+        by_level:
+          D0_full: Every row.
+          D1_bug_away: 'Rows of fields read from the scorebug print the share of the game they cover.'
+          D2_off_main: 'Rows of fields that need the main camera print the share of the game they cover.'
+          D3_replay: 'Replays never enter a delay. Their seconds are named under the table.'
+          D4_break: 'Breaks never enter a delay. Their seconds are named under the table.'
+          D5_no_video: 'Feed rows only. Rows that need video read "no video".'
+          feed_stale: 'Rows of scorebook fields print the seconds the feed was stale; those seconds are left out of the percentiles.'
       - key: cost
         kind: table
+        as_of: as_of_event
         shows: 'Per stage: duration, GPU-seconds, CPU-seconds, API calls, storage and money; and the totals of the run.'
         inputs:
           tables: [stage_runs.stage, stage_runs.duration_s, stage_runs.gpu_s, stage_runs.cpu_s, stage_runs.api_calls, stage_runs.cost_usd, run_records.gpu_hours, run_records.compute_units, run_records.storage_raw_gb, run_records.storage_processed_mb]
@@ -1503,6 +1646,7 @@ views:
         grade_rule: contract
       - key: revisions
         kind: tile
+        as_of: as_of_event
         shows: 'How many versions of the play-by-play and of the box score exist for the game, when the last one arrived, and how many of our numbers a revision moved.'
         inputs:
           tables: [pbp_versions.pbp_version_id, pbp_versions.known_at_utc, pbp_versions.n_plays, stat_corrections.stat_correction_id, v_stat_correction.was_published]
@@ -1522,6 +1666,7 @@ views:
       - {action: drill_down, at: cost, target: the run record of the run, to: run_record_report}
       - {action: drill_down, at: official_record_checks, target: the rows that differ; each row links to its frames}
       - {action: inspect_query, at: possession_counts, target: the query with the metric ids of each definition}
+      - {action: drill_down, at: pass_diff, target: 'the first instant a field differs between the passes, on the game canvas', to: studio_game_canvas}
       - {action: export, at: view, target: the report as a page, produces: page}
     degraded:
       D1_bug_away: 'The page prints the seconds with no scorebug and the count of hidden stretches. Clock checks state the share of the game they could cover.'
@@ -1531,18 +1676,20 @@ views:
       D5_no_video: 'Intake, usable share, level time and tracking completeness read "no video". The feed sections, possession counts and revisions are shown.'
       feed_stale: 'The page prints the play-by-play version and its pull time, and the seconds of the live run during which the feed was stale.'
     empty_state: 'Game not processed: "not processed", with the stages that are missing. A section whose stage did not run says "stage not run" instead of showing zeros.'
-    requirements: [R-VI-02, R-VI-06, R-VI-10, R-DQ-07, R-DQ-08, R-SY-17, R-SY-20, R-SY-21, R-VA-03, R-CS-13, R-IV-40, R-SB-01, R-RR-08, R-PR-15, R-VZ-02, R-VZ-03]
+    requirements: [R-VI-02, R-VI-06, R-VI-10, R-DQ-07, R-DQ-08, R-SY-17, R-SY-20, R-SY-21, R-SR-13, R-VA-03, R-CS-13, R-IV-40, R-SB-01, R-RR-08, R-PR-15, R-VZ-02, R-VZ-03]
     decisions: [K12, K17, K23]
     depends_on:
       baselines: [live_state, state_machine, metrics]
-      tables: [game_gate_results, games, video_files, clock_map, possessions, dq_reports, stage_outputs, team_box, source_definitions, run_requirement_results, shots, identity_possession_checks, state_second, state_frame, quarantine_rows, scoreboard_flags, frames, state_transitions, pbp_version_pulls, stage_runs, run_records, pbp_versions, stat_corrections, v_game, v_stat_correction]
+      tables: [pass_diffs, game_gate_results, games, video_files, clock_map, possessions, dq_reports, stage_outputs, team_box, source_definitions, run_requirement_results, shots, identity_possession_checks, state_second, state_frame, quarantine_rows, scoreboard_flags, frames, state_transitions, pbp_version_pulls, stage_runs, run_records, pbp_versions, stat_corrections, v_game, v_stat_correction]
     phase: P0
     acceptance: [ACC-VW-1, ACC-VW-R1, ACC-VW-N1, ACC-VW-N2, ACC-VW-N3, ACC-VW-S1, ACC-VW-L1, ACC-VW-P1]
     wireframe: null
     notes: >-
       Two screens the task names are sections of this page: the latency report (K23) and the invariant-break list.
-      At P0 the page shows the feed sections; intake at P1; tracking completeness, level time and latency as their
-      stages arrive. The latency section reads as_of_known; every other section reads as_of_event.
+      A third is the pass diff of R-SR-13. At P0 the page shows the feed sections; possession counts and the
+      official-record checks at P0p; intake and the pass diff at P1; tracking completeness, level time and latency as
+      their stages arrive. The view is mixed: the latency section reads as_of_known, every other section reads
+      as_of_event, and the banner prints both lines.
 
   # -------------------------------------------------------------------------------------------------------------------
   run_record_report:
@@ -1740,6 +1887,22 @@ views:
         requirements: [R-SY-21]
         number_rule: {class: measurement, unit: seconds, error: 'median and 95th percentile per game are both drawn', link: rows}
         grade_rule: contract
+        by_grade:
+          confirmed: 'Not used: a latency is measured, not confirmed by a second source.'
+          observed: 'A point per game, measured from the known-at stamps of its run.'
+          inferred: 'A point with "prov": the stream delay of the game was estimated, so the real-time part of the latency is an estimate.'
+          carried: 'Not drawn: the latency of an earlier game is never held forward to a game that was not measured.'
+          imputed: 'Not used.'
+          unknown: 'A gap in the line and "not measured" for the game.'
+          quarantined: 'Shown as unknown: a gap and "under review".'
+        by_level:
+          D0_full: Points and budget lines.
+          D1_bug_away: 'No change. The seconds of a game at each level are on its processing report.'
+          D2_off_main: 'No change.'
+          D3_replay: 'No change. Replays never enter a latency.'
+          D4_break: 'No change. Breaks never enter a latency.'
+          D5_no_video: 'A game with no video has feed latencies only; its video points are a gap.'
+          feed_stale: 'The seconds a feed was stale are left out of the latency of that game and printed beside its point.'
       - key: budget_use
         kind: table
         shows: 'Compute units, GPU hours, storage, API calls and money against their caps, per week and per game; the cost of the outside approver under its monthly cap; the credit counters of each data source.'
@@ -1814,16 +1977,23 @@ views:
     definitions:
       - 'item: one label type (turnover, screen, identity, set, coverage, event).'
       - 'self-agreement (R-HR-06): the share of blind re-shows on which the owner gave the same answer again. Below the line the label type is paused.'
-      - 'second labeller (R-HR-10, R-HR-14): agreement beyond chance on a shared sample. Claude is a named labeller; its labels are stored apart (R-HR-16).'
+      - 'second labeller (R-HR-10, R-HR-14): agreement on a shared sample. Claude is a named labeller; its labels are stored apart (R-HR-16). There is no second human labeller today, so the pair is the owner against the blind label of the session.'
+      - 'statistic by label kind (config/gold_v1/core.yaml quality_control.agreement.by_kind; read from that file, not copied): a class label is scored by agreement beyond chance (kappa); a time label by the share of pairs within the frame tolerance; a point label by the median distance; a box label by the share of pairs that overlap enough; an identity, a reading and a count label by the share of equal pairs. Each kind has a gate line (label types a gate reads) and a class line (the others).'
+      - 'too few: an agreement figure is printed as a number only from shared_items_min shared items. Below that the cell reads "too few" with n.'
       - 'gate for AI labels (R-HR-16): labels made by Claude are scored against the labels of the owner per type before any of them is used, and one counts as gold only after the owner confirmed it.'
       - 'editable: nothing.'
-      - 'an edit creates: nothing. A disagreement is resolved by the owner on the review item screen, as a new label.'
+      - 'an edit creates: nothing. A re-show that differs from the first label is resolved by the owner as an adjudication on the review item screen: both labels unmarked, in random order, with the rule of the guide; the decision is a new label. A difference from the blind label of the session is shown to him once as "look again".'
       - 'never editable: a label, an agreement number, the paused state of a label type (it lifts when agreement is back above the line).'
     params:
-      reshow_share: {value: 0.05, unit: share, why: 'share of past items shown again blind', evidence: 'requirement: R-HR-06'}
-      self_agreement_min: {value: 0.95, unit: share, why: 'self-agreement below this pauses the label type', evidence: 'requirement: R-HR-06 (proposal)'}
-      kappa_min: {value: 0.75, unit: kappa, why: 'agreement beyond chance with a second labeller on sets and coverages', evidence: 'requirement: R-HR-10 (proposal)'}
-      shared_sample_min: {value: 50, unit: possessions, why: 'shared possessions needed before a kappa is printed', evidence: 'requirement: R-HR-14'}
+      reshow_share: {value: 0.05, unit: share, why: 'share of past items of a label type shown again blind', evidence: 'requirement: R-HR-06', mirrors: 'config/gold_v1/core.yaml:quality_control.reshow.share.value'}
+      reshow_min_items: {value: 60, unit: items, why: 'fewest re-shows of a label type (the whole set when it is smaller); the self-agreement of a type with fewer is printed with the words "too few re-shows"', evidence: 'config: config/gold_v1/core.yaml quality_control.reshow.min_items (calc there)', mirrors: 'config/gold_v1/core.yaml:quality_control.reshow.min_items.value'}
+      reshow_min_gap_days: {value: 7, unit: days, why: 'a re-show counts only when it came at least this long after the first label', evidence: 'config: config/gold_v1/core.yaml quality_control.reshow.min_gap_days (assumed there)', mirrors: 'config/gold_v1/core.yaml:quality_control.reshow.min_gap_days.value'}
+      self_agreement_min: {value: 0.95, unit: share, why: 'self-agreement below this pauses the label type', evidence: 'requirement: R-HR-06 (proposal)', mirrors: 'config/gold_v1/core.yaml:quality_control.reshow.self_agreement_min.value'}
+      kappa_min_gate: {value: 0.8, unit: kappa, why: 'agreement beyond chance asked of a class label that a gate reads', evidence: 'config: config/gold_v1/core.yaml quality_control.agreement.params.kappa_min_gate (published there: McHugh 2012, Krippendorff)', mirrors: 'config/gold_v1/core.yaml:quality_control.agreement.params.kappa_min_gate.value'}
+      kappa_min_class: {value: 0.75, unit: kappa, why: 'agreement beyond chance asked of a class label outside the gates (sets, coverages)', evidence: 'requirement: R-HR-10 (proposal)', mirrors: 'config/gold_v1/core.yaml:quality_control.agreement.params.kappa_min_class.value'}
+      shared_items_min: {value: 100, unit: items, why: 'fewest shared items for an agreement figure that is printed as a number', evidence: 'config: config/gold_v1/core.yaml quality_control.agreement.params.shared_items_min (calc there: the half width of a kappa is 0.14 at 100 items and 0.20 at the 50 of R-HR-14)', mirrors: 'config/gold_v1/core.yaml:quality_control.agreement.params.shared_items_min.value'}
+      time_tolerance_frames: {value: 2, unit: frames, why: 'two marks of one event agree when they lie this close', evidence: 'decision: K07', mirrors: 'config/gold_v1/core.yaml:quality_control.agreement.params.time_tolerance_frames.value'}
+      point_agreement_max_m: {value: 0.1, unit: m, why: 'largest median distance between two clicks of one floor landmark', evidence: 'config: config/gold_v1/core.yaml quality_control.agreement.params.point_agreement_max_m (assumed there)', mirrors: 'config/gold_v1/core.yaml:quality_control.agreement.params.point_agreement_max_m.value'}
     elements:
       - key: as_of_banner
         kind: control
@@ -1832,7 +2002,7 @@ views:
         inputs: {}
       - key: self_agreement
         kind: table
-        shows: 'Per label type: items shown again blind, same answers, the share with its interval, the line, and "paused" where the share is below it.'
+        shows: 'Per label type: items shown again blind at least reshow_min_gap_days after the first label, same answers, the share with its interval, the line, and "paused" where the share is below it. A type with fewer than reshow_min_items re-shows (and a set larger than that) reads "too few re-shows" beside its share.'
         inputs:
           tables: [review_labels.label_type, review_labels.labeller, review_labels.is_repeat_blind, review_labels.agrees_with_previous, review_labels.labelled_at_utc, review_labels.item_id]
         requirements: [R-HR-06]
@@ -1840,11 +2010,13 @@ views:
         grade_rule: contract
       - key: agreement_matrix
         kind: chart
-        shows: 'Per label type: a matrix of labellers against labellers with the agreement beyond chance in each cell, its n and interval. Cells with fewer shared possessions than the minimum read "too few".'
+        shows: 'Per label type: a matrix of labellers against labellers. Each cell holds the statistic of the label kind of the type (agreement beyond chance for a class label, the share within the frame tolerance for a time label, the median distance for a point label, the share of equal pairs for an identity, a reading or a count), its n and interval, and beside it the line it is read against: the gate line when a gate reads the type, else the class line. Cells with fewer shared items than shared_items_min read "too few" with n.'
         inputs:
           tables: [review_labels.label_type, review_labels.labeller, review_labels.target_table, review_labels.target_key, review_labels.value, review_labels.tool]
         requirements: [R-HR-10, R-HR-14]
-        number_rule: {class: estimate, n: shared possessions in the cell, interval: printed in the cell, level: 0.95, link: rows, min_n: 50}
+        number_rule:
+          - {class: estimate, n: shared items in the cell, interval: printed in the cell, level: 0.95, link: rows, min_n: 100}
+          - {class: measurement, unit: 'metres for a point label, frames for a time label', error: 'the spread of the pair differences, printed beside the median', link: rows}
         grade_rule: contract
       - key: ai_label_gate
         kind: table
@@ -1856,7 +2028,7 @@ views:
         grade_rule: contract
       - key: disagreement_list
         kind: table
-        shows: 'The items on which two labellers, or the owner and his own earlier answer, differ: label type, both values, who and when.'
+        shows: 'The items on which two labellers, or the owner and his own earlier answer, differ. An item that still waits for its adjudication is listed by label type and item only, so that the list cannot unblind it. After the decision the row shows both values, who and when, and the decision.'
         inputs:
           tables: [review_labels.item_id, review_labels.label_type, review_labels.target_table, review_labels.target_key, review_labels.value, review_labels.labeller, review_labels.labelled_at_utc, review_queue.item_id, review_queue.status]
         numbers: none
@@ -1868,7 +2040,7 @@ views:
         inputs: {}
     interactions:
       - {action: select, at: agreement_matrix, target: 'a cell; the inspector lists the shared items and both labels'}
-      - {action: drill_down, at: disagreement_list, target: the item on the review item screen, to: review_item}
+      - {action: drill_down, at: disagreement_list, target: 'the item on the review item screen: as an adjudication while it waits, else with its history', to: review_item}
       - {action: drill_down, at: self_agreement, target: the re-shown items of a label type as rows}
       - {action: inspect_query, at: ai_label_gate, target: the rows and the query behind the agreement}
       - {action: export, at: view, target: 'the agreement numbers per label type as a page', produces: page}
@@ -1879,7 +2051,7 @@ views:
       D4_break: 'Not applicable.'
       D5_no_video: 'Label types that need video have no items for the game; the row says "no video".'
       feed_stale: 'Not applicable. The banner prints the play-by-play version the turnover items were built on.'
-    empty_state: 'No re-show answered yet: "no blind re-show answered", with the count of items due. One labeller only: the matrix reads "no second labeller yet" and the self-agreement table stands alone.'
+    empty_state: 'No re-show answered yet: "no blind re-show answered", with the count of items due and the day the first one may be shown. One labeller only: the matrix reads "no second labeller yet" and the self-agreement table stands alone.'
     requirements: [R-HR-06, R-HR-10, R-HR-12, R-HR-14, R-HR-16, R-HR-05, R-VZ-02, R-VZ-03]
     decisions: [K12]
     depends_on:
@@ -1900,17 +2072,18 @@ views:
     audience: [owner, analyst]
     privacy: owner_only
     question: Which players does the system identify reliably, which pairs does it mix up, and may this game feed player-level numbers?
-    grain: player-game
+    grain: player_game
     as_of: {view: as_of_event, pass: [blind, anchored]}
     refresh: {class: post_game}
     min_width_px: 375
     definitions:
       - 'label: every number here reads locked labels only. HOLD is a state, counted as HOLD. The probable tier is counted in its own column as a share of frames; a probable name is never printed in a row and never feeds a number (OD-8).'
       - 'recording standard (R-ID-18, OD-9): a game feeds player-level numbers only if recorded at 1080 lines or more and 59.94 frames per second or more. Below that the page says "team-level only".'
-      - 'locked labels never swap (R-ID-17): the switch log lists every label change, alarm and offline correction as a row. Nothing in it is overwritten.'
+      - 'locked labels never swap (R-ID-17): the switch log lists every label change, alarm and offline split as a row. Nothing in it is overwritten.'
+      - 'switch-log kinds: the nine kinds of the identity pack (config/identity_pack.yaml outputs.switch_log; listed in display_contract.identity.switch_log_kinds and checked against that file): alarm, window_alarm, class_alarm, lineup_conflict, release_substitution, offline_split, live_vs_offline, review_hold, invariant_break. The pack has no kind for a relabel the owner makes in the Studio, and none of the nine fits: review_hold is the row that asks for a review, not its answer. Until the pack adds a kind (FU-VW-16) the answer of the owner is written to the review status of the row that raised the item, and the label change itself is a draft state version (R-AS-03, OQ-VW-29).'
       - 'no face: identity rests on jersey, kit, build and movement cues. The page shows no face image and uses none.'
       - 'editable: nothing.'
-      - 'an edit creates: nothing. A wrong identity is corrected on the review item screen; that adds a row to the switch log and opens a draft.'
+      - 'an edit creates: nothing. A wrong identity is corrected on the review item screen; that writes the answer to the review status of the switch-log row that raised the item and opens a draft. A switch-log row of its own waits for the kind the identity pack lacks (FU-VW-16).'
       - 'never editable: a locked label in place, the switch log, an accuracy number.'
     params:
       recording_min_height_px: {value: 1080, unit: px, why: 'least picture height for player-level numbers', evidence: 'requirement: R-ID-18 (decision OD-9)'}
@@ -1952,7 +2125,7 @@ views:
         grade_rule: contract
       - key: switch_log
         kind: table
-        shows: 'Every row of the switch log: frame, chain, from and to label, the kind (alarm, lineup conflict, release at a substitution, offline correction), the evidence before and after, and its review status. Above it: swap events with their exposure and the upper bound of the swap rate.'
+        shows: 'Every row of the switch log: frame, chain, from and to label, the kind (one of the nine of the identity pack: alarm, window alarm, class alarm, lineup conflict, release at a substitution, offline split, live against offline, review hold, invariant break), the evidence before and after, and its review status. The rows can be filtered by kind, and a count per kind stands above them. Above it: swap events with their exposure and the upper bound of the swap rate.'
         inputs:
           tables: [identity_switch_log.row_seq, identity_switch_log.frame, identity_switch_log.frame_last, identity_switch_log.chain_id, identity_switch_log.from_label, identity_switch_log.to_label, identity_switch_log.kind, identity_switch_log.evidence_before, identity_switch_log.evidence_after, identity_switch_log.review_status, run_requirement_results.metric, run_requirement_results.value, run_requirement_results.n, run_requirement_results.ci95_hi]
           events: ['bigs:id_swap_risk', T22]

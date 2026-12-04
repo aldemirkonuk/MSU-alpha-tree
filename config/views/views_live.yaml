@@ -6,8 +6,8 @@
 # Every element says what it shows at each grade (by_grade), at each degradation level (by_level), how it prints its
 # age (number_rule.age) and what a viewer saw at that instant (notes, "As known").
 file: views_live
-version: 0.1.0
-date: '2026-11-20'
+version: 0.1.1
+date: '2026-12-03'
 
 views:
   live_game_state_panel:
@@ -18,8 +18,8 @@ views:
     privacy: msu_staff
     question: What is the state of this game right now, and how sure are we of each part of it?
     grain: frame
-    as_of: {view: as_of_known, pass: [live, blind, anchored]}
-    refresh: {class: on_event}
+    as_of: {view: as_of_known, pass: [blind, anchored]}
+    refresh: {class: on_event, also: [per_second, per_tenth]}
     covers_all_live_state: true
     not_shown: {}
     min_width_px: 375
@@ -28,14 +28,24 @@ views:
       - 'no back-dating: a late feed row, a correction (T18), a replay found afterwards, an identity lock gained later or a stat correction changes the panel only from its own known-at time on (live-state rule LATE_CORRECTION).'
       - 'age: stamp_age_s of the value, the seconds since its last observation. It is printed as "<n> s ago" whenever the grade is carried or imputed; a solid value prints no age. The banner prints the oldest age on screen.'
       - 'viewer time: known_at_utc is the event time plus the stream delay plus processing. The banner prints the stream delay, so a reader in the arena knows how far behind the panel runs.'
-      - 'recorded game: the panel reads the as_of_known view of the stored state, also for the anchored pass. It never reads as_of_event.'
+      - 'recorded game: the panel reads the as_of_known view of the stored state of a run made in live mode (run_records.mode = live, a proposed column). A live run with the feed is expected to write pass anchored and one without it blind (OQ-LS-16 of the live-state pack, open). The panel never reads a post run, which is built from the final play-by-play, and never reads as_of_event.'
+      - 'redraw: on every event and grade change (on_event), once a second for the running clocks and every "<n> s ago" (per_second), and every tenth of a second while the game clock is under clock_tenths_below_s (per_tenth). Each trigger keeps the budget of its class.'
     params:
       bug_away_share: {value: 0.21, unit: share, why: 'share of in-period seconds without a readable game clock; level D1 is a normal state of the panel, not an alarm', evidence: 'measured: results/live_state_test/measured_sensors.json clock.availability_in_period (33 broadcasts, pooled 79 % readable)', measured_file: results/live_state_test/measured_sensors.json, measured_key: summary.clock.availability_in_period.pooled, measured_one_minus: true, measured_round: 2}
       hidden_stretch_median_s: {value: 6, unit: s, why: 'a typical hidden stretch ends while the clock is still provisional or just greyed', evidence: 'measured: results/live_state_test/measured_sensors.json clock.hidden_runs (3,189 stretches)', measured_file: results/live_state_test/measured_sensors.json, measured_key: summary.clock.hidden_runs.p50}
       hidden_stretch_p90_s: {value: 19, unit: s, why: 'nine in ten hidden stretches end before the clock would turn to a dash', evidence: 'measured: results/live_state_test/measured_sensors.json clock.hidden_runs', measured_file: results/live_state_test/measured_sensors.json, measured_key: summary.clock.hidden_runs.p90}
       hidden_stretches_per_game: {value: 73, unit: count, why: 'the dropout appearance is seen about once a minute of video, so it must be quiet and must not move the layout', evidence: 'measured: results/live_state_test/measured_sensors.json clock.hidden_runs (median game)', measured_file: results/live_state_test/measured_sensors.json, measured_key: summary.clock.hidden_runs.per_game_median}
-      clock_prov_max_s: {value: 3.0, unit: s, why: 'a dead-reckoned clock carries the badge "prov" this long after the last reading', evidence: 'config: config/live_state/core.yaml profile clock, clock_inferred_max_s (measured there)', mirrors: 'config/live_state/core.yaml:profiles.clock.params.clock_inferred_max_s.value'}
+      clock_prov_max_s: {value: 3.0, unit: s, why: 'a dead-reckoned game clock carries the badge "prov" this long after the last reading, while that reading is at or above clock_tenths_below_s', evidence: 'config: config/live_state/core.yaml profile clock, clock_inferred_max_s (measured there)', mirrors: 'config/live_state/core.yaml:profiles.clock.params.clock_inferred_max_s.value'}
       clock_greyed_max_s: {value: 30.0, unit: s, why: 'after this long without a reading the clock is a dash; only its guaranteed interval is printed', evidence: 'config: config/live_state/core.yaml profile clock, clock_carried_max_s (measured there)', mirrors: 'config/live_state/core.yaml:profiles.clock.params.clock_carried_max_s.value'}
+      clock_prov_last_minute_max_s: {value: 1.0, unit: s, why: 'once the last reading is under clock_tenths_below_s the dead-reckoned game clock is "prov" only this long, then greyed', evidence: 'config: config/live_state/core.yaml profile clock, clock_inferred_max_last_minute_s (measured there)', mirrors: 'config/live_state/core.yaml:profiles.clock.params.clock_inferred_max_last_minute_s.value'}
+      clock_tenths_below_s: {value: 60.0, unit: s, why: 'under this game clock the bug shows tenths, the tile shows tenths and the shorter "prov" limit applies', evidence: 'config: config/live_state/fields_scoreboard.yaml field game_clock_s, clock_tenths_below_s', mirrors: 'config/live_state/fields_scoreboard.yaml:fields.game_clock_s.params.clock_tenths_below_s.value'}
+      running_flag_prov_max_s: {value: 2.0, unit: s, why: 'the running or stopped flag is "prov" this long after the readings or the cue that last set it; then it is greyed with its age', evidence: 'config: config/live_state/fields_scoreboard.yaml field game_clock_running, running_flag_inferred_max_s', mirrors: 'config/live_state/fields_scoreboard.yaml:fields.game_clock_running.params.running_flag_inferred_max_s.value'}
+      shot_clock_prov_max_s: {value: 1.0, unit: s, why: 'a shot clock that is dead-reckoned or follows the game clock is "prov" this long after its last reading; then it is greyed with its age', evidence: 'config: config/live_state/fields_scoreboard.yaml field shot_clock_s, shot_clock_inferred_max_s (measured there)', mirrors: 'config/live_state/fields_scoreboard.yaml:fields.shot_clock_s.params.shot_clock_inferred_max_s.value'}
+      shot_clock_greyed_max_s: {value: 10.0, unit: s, why: 'this long after its last reading or cue the shot clock is a dash; the state drops it to unknown', evidence: 'config: config/live_state/fields_scoreboard.yaml field shot_clock_s, shot_clock_carried_max_s (measured there)', mirrors: 'config/live_state/fields_scoreboard.yaml:fields.shot_clock_s.params.shot_clock_carried_max_s.value'}
+      clock_correction_max_s: {value: 10.0, unit: s, why: 'the largest fall of the game clock faster than time that the state takes at once; it is held "prov" and unconfirmed', evidence: 'config: config/live_state/fields_scoreboard.yaml field game_clock_s, clock_correction_max_s', mirrors: 'config/live_state/fields_scoreboard.yaml:fields.game_clock_s.params.clock_correction_max_s.value'}
+      clock_relock_after_s: {value: 10.0, unit: s, why: 'another clock on the bug is taken by the state only after it stood this long; until then the tile keeps the held clock by its grade', evidence: 'config: config/live_state/fields_scoreboard.yaml field game_clock_s, clock_relock_after_s', mirrors: 'config/live_state/fields_scoreboard.yaml:fields.game_clock_s.params.clock_relock_after_s.value'}
+      clock_relock_confirm_after_s: {value: 240.0, unit: s, why: 'a clock taken against the held track stays unconfirmed up to this long: greyed or "prov", with the word "unconfirmed", no interval and no "ago"', evidence: 'config: config/live_state/fields_scoreboard.yaml field game_clock_s, clock_relock_confirm_after_s (assumed there)', mirrors: 'config/live_state/fields_scoreboard.yaml:fields.game_clock_s.params.clock_relock_confirm_after_s.value'}
+      no_whistle_prov_max_s: {value: 30.0, unit: s, why: 'a team-foul or timeout count that nothing watches is "prov" (no whistle, no change) only this long after its last reading; then it is greyed with its age', evidence: 'config: config/live_state/core.yaml profile counter, no_whistle_inferred_max_s', mirrors: 'config/live_state/core.yaml:profiles.counter.params.no_whistle_inferred_max_s.value'}
       make_confirm_window_s: {value: 4.0, unit: s, why: 'a make seen by CV stays "prov" at most this long; if the bug or the feed has not shown it by then, a row appears in the flag feed and the score stays "prov"', evidence: 'config: config/live_state/core.yaml profile counter, make_confirm_window_s', mirrors: 'config/live_state/core.yaml:profiles.counter.params.make_confirm_window_s.value'}
       status_greyed_max_s: {value: 5.0, unit: s, why: 'a status value (ball status, restart pending, stoppage) is greyed this long off the main camera, unless the rules give its state a longer bound; then it is a dash', evidence: 'config: config/live_state/core.yaml profile status, status_carried_max_s', mirrors: 'config/live_state/core.yaml:profiles.status.params.status_carried_max_s.value'}
       lineup_unverified_after_s: {value: 3.0, unit: s, why: 'a dead ball out of view for this long turns the lineups to "unverified"', evidence: 'config: config/live_state/core.yaml profile roster, lineup_unverified_after_s', mirrors: 'config/live_state/core.yaml:profiles.roster.params.lineup_unverified_after_s.value'}
@@ -52,7 +62,7 @@ views:
         shows: 'LIVE or RECORDED, the known-at time, the age of the oldest value on screen, the worst grade on screen, the degradation level in words, feed and stream delay.'
         inputs:
           live_state: [pass, state_version, video_frame, video_ts_ms, est_utc, stamp_src, stamp_conf, stamp_grade, stamp_age_s, stamp_known_at_utc, degradation_level, feed_heartbeat, stream_delay_s]
-          tables: [state_transitions.known_at_utc, state_transitions.state_version]
+          tables: [state_transitions.known_at_utc, state_transitions.state_version, run_records.mode, run_records.pbp_source]
           events: [T25]
         numbers: true
         number_rule: {class: live_state, grade: the worst grade of the tiles below, age: 'the oldest age of the tiles below, in whole seconds; "all fresh" when no value is carried or imputed', link: state}
@@ -60,8 +70,8 @@ views:
         by_grade:
           confirmed: 'The line reads "all solid".'
           observed: 'The line reads "all solid".'
-          inferred: 'The line names the tiles that hold a "prov" value.'
-          carried: 'The line names the oldest carried value and its age ("clock 12 s ago").'
+          inferred: 'The line names the tiles that hold a "prov" value. A fall of the clock that is not confirmed yet is named "clock unconfirmed".'
+          carried: 'The line names the oldest carried value and its age ("clock 12 s ago"). A clock taken as an unconfirmed step is named without an age or an interval: the line reads "clock unconfirmed <n> s", with the seconds since the step. It never prints "0 s ago" for it.'
           imputed: 'The line counts the off-screen players drawn as estimates.'
           unknown: 'The line counts the tiles that show a dash and gives the commonest reason.'
           quarantined: 'Counted with unknown, as "under review". The value is in the review queue only.'
@@ -112,19 +122,19 @@ views:
           live_state: [period, period_phase, game_clock_s, game_clock_running, shot_clock_s, shot_clock_status, shot_clock_off, media_segment, five_min_window]
           tables: [clock_map.from_gc_ds, clock_map.to_gc_ds, clock_map.running, clock_map.err_ds]
           events: [T01, T19, T20, T21]
-        number_rule: {class: live_state, grade: by rule 1, age: 'printed when the clock is carried; the guaranteed interval is printed with it', link: state}
+        number_rule: {class: live_state, grade: by rule 1, age: 'printed when the clock is carried, with the guaranteed interval. An unconfirmed step prints the seconds since the step in its place, and no interval', link: state}
         grade_rule: contract
         by_grade:
           confirmed: Solid digits. Tenths under 1:00.
           observed: Solid digits.
-          inferred: 'Solid digits with "prov". The clock is dead-reckoned from the last reading.'
-          carried: 'Greyed digits, "<n> s ago" and the interval "between 7:31 and 7:42".'
+          inferred: 'Solid digits with "prov". Dead-reckoned from the last reading: for clock_prov_max_s, or for clock_prov_last_minute_max_s once that reading is under clock_tenths_below_s. Also an unconfirmed fall (the bug showed the clock drop faster than time, by at most clock_correction_max_s): "prov" with the word "unconfirmed" and the seconds since the fall, no interval, for up to clock_relock_confirm_after_s. The running flag is "prov" for running_flag_prov_max_s only, the shot clock for shot_clock_prov_max_s only.'
+          carried: 'Greyed digits, "<n> s ago" and the interval "between 7:31 and 7:42". The running flag and the shot clock are greyed with their own age; the shot clock up to shot_clock_greyed_max_s after its last reading or cue. An unconfirmed step is drawn differently: the bug shows another clock that has stood for clock_relock_after_s. The tile shows those digits greyed with the word "unconfirmed" and the seconds since the step. It prints neither "ago" nor an interval, because the state holds neither, for up to clock_relock_confirm_after_s.'
           imputed: Not used for a clock.
-          unknown: 'A dash and "bug away <n> s". The interval stays printed.'
+          unknown: 'A dash and "bug away <n> s". The interval stays printed. The shot clock is a dash from shot_clock_greyed_max_s after its last reading or cue.'
           quarantined: 'Shown as unknown: a dash and "under review".'
         by_level:
-          D0_full: Solid.
-          D1_bug_away: '"prov" for clock_prov_max_s, then greyed with age and interval up to clock_greyed_max_s, then a dash. A median stretch (6 s) ends greyed; nine in ten end before the dash. The shot clock follows the game clock.'
+          D0_full: 'Solid while the readings confirm the held clock. After a step the held clock cannot explain (a fall faster than time, or another clock) the tile is "prov" or greyed with the word "unconfirmed" and the seconds since the step, with no interval, until the step is confirmed (at most clock_relock_confirm_after_s). The period label and the running flag read with such a clock are drawn no better than it. The bug is on screen the whole time, so the level stays D0.'
+          D1_bug_away: 'Game clock: "prov" for clock_prov_max_s (clock_prov_last_minute_max_s once the last reading is under clock_tenths_below_s), then greyed with age and interval up to clock_greyed_max_s, then a dash. A median stretch (6 s) ends greyed; nine in ten end before the dash. Running flag: "prov" for running_flag_prov_max_s, then greyed with its age. The shot clock has its own, shorter limits: "prov" for shot_clock_prov_max_s, greyed with its age up to shot_clock_greyed_max_s after its last reading or cue, then a dash.'
           D2_off_main: As read while the bug is on screen; else as D1.
           D3_replay: 'Frozen at the last live value, greyed. A clock seen inside the replay is never shown.'
           D4_break: Frozen, greyed, with the age of the freeze.
@@ -134,7 +144,11 @@ views:
           As known: in a hidden stretch the panel shows the dead-reckoned value that was on screen then. When the bug
           returns and the estimate was off, the past instants keep the estimate; the miss is logged and only the
           as_of_event view is re-graded (live-state rule SNAP_AND_LOG). A stop or start cue re-anchors the estimate from
-          the frame the cue was heard, not before.
+          the frame the cue was heard, not before. Unconfirmed step: a reading the held clock cannot have reached is
+          refused until it has stood for clock_relock_after_s. Then the state takes it, graded carried (another clock)
+          or inferred (a fall), with no guaranteed interval, until it is confirmed (clock_relock_confirm_after_s of
+          read time, a scorebook row, or a review answer). Nothing but its own persistence backs such a clock, so the
+          tile never draws it solid and never gives it an age or an interval the state does not hold.
       - key: score
         kind: tile
         component: state_tile
@@ -185,15 +199,15 @@ views:
         by_grade:
           confirmed: 'Solid. Feed row and bug count agree (the bug shows team fouls up to its cap).'
           observed: 'Solid. One source: the feed, or the bug.'
-          inferred: 'Team fouls solid with "prov": the feed is quiet and no whistle was heard, so the count is held by rule. Bonus and fouls to give take "prov" with it.'
-          carried: 'Greyed with age: a whistle of unknown cause was heard and no feed row says what it was. Bonus is a dash when the carried count is one below a threshold.'
+          inferred: 'Team fouls solid with "prov" for at most no_whistle_prov_max_s after the last reading: audio is present, no whistle was heard, and neither the bug count nor a healthy feed watches, so the count is held by rule. Bonus and fouls to give take "prov" with it. After that the count is greyed.'
+          carried: 'Greyed with age. Three causes: a whistle of unknown cause was heard and no feed row or bug reading says what it was (greyed at once); no whistle was heard but nothing has watched the count for longer than no_whistle_prov_max_s; or the audio is away. Bonus is a dash when the carried count is one below a threshold.'
           imputed: Not used for a count.
           unknown: 'A dash and the reason. A foul-trouble flag is a dash while the clock interval lies across a cut-off instant.'
           quarantined: 'Shown as unknown: a dash and "under review" (the bug label and the count disagree).'
         by_level:
           D0_full: Solid. The bug count is checked against the fold up to its cap of 10.
           D1_bug_away: 'Team fouls from the feed, solid. Without bug and feed, greyed with age.'
-          D2_off_main: As read; a whistle heard off camera marks team fouls "prov" until the feed row arrives.
+          D2_off_main: 'As read. A whistle heard off camera greys team fouls with their age until the feed row or a bug reading arrives; it is never "prov".'
           D3_replay: Frozen, greyed.
           D4_break: Frozen, greyed.
           D5_no_video: From the feed while it is healthy.
@@ -251,8 +265,8 @@ views:
         by_grade:
           confirmed: 'Solid. Feed row and bug agree.'
           observed: 'Solid. One source.'
-          inferred: 'Solid with "prov": a break has started and the charge is set by rule before the feed row; or a review is in progress and the charge waits for its outcome.'
-          carried: 'Greyed with age: a break whose owner is not known while the feed is quiet.'
+          inferred: 'Solid with "prov": a break has started and the charge is set by rule before the feed row; or a review is in progress and the charge waits for its outcome; or, for at most no_whistle_prov_max_s after the last reading, audio is present, no whistle was heard and nothing watches the count.'
+          carried: 'Greyed with age: a break whose owner is not known while the feed is quiet; or nothing has watched the count for longer than no_whistle_prov_max_s; or the audio is away.'
           imputed: Not used for a count.
           unknown: 'A dash and the reason ("no feed and the bug shows no timeouts").'
           quarantined: 'Shown as unknown: a dash and "under review".'
@@ -302,10 +316,11 @@ views:
       - key: lineup_identity
         kind: tile
         component: state_tile
-        shows: 'The five on the floor per team by name and number, each locked or HOLD with candidates, and the length of the current stint.'
+        shows: 'The five on the floor per team by name and roster number, each locked or HOLD, and the length of the current stint. A HOLD shows "?" and its candidate list: "one of" for a closed list, "these or another" for an open one, "?" alone when the class is unknown.'
+        later: {tracks: P1, identity_frames: P1}
         inputs:
           live_state: [lineup_home, lineup_away, player_identity, stint_length_s]
-          tables: [lineup_stints.player_ids, lineup_stints.duration_s, tracks.identity_conf, tracks.jersey_number_voted]
+          tables: [lineup_stints.player_ids, lineup_stints.duration_s, tracks.identity_conf, identity_frames.lock_state, identity_frames.candidates, identity_frames.candidate_posteriors, identity_frames.candidates_open, identity_frames.candidate_kind]
           events: [T22]
         requirements: [R-ID-19]
         identity_rule: locked_or_hold
@@ -319,10 +334,10 @@ views:
           inferred: 'Not used. No provisional label (OD-10).'
           carried: 'Greyed with "unverified" after a dead ball out of view for lineup_unverified_after_s.'
           imputed: 'Not used in this tile. An off-screen player keeps his locked name; only his court marker is hollow.'
-          unknown: 'HOLD: "?" with the candidates in order of posterior and the seconds on HOLD. A slot that is not known is a dash.'
+          unknown: 'HOLD: "?" and the seconds on HOLD. A closed candidate list is shown as "one of", with the candidates in order of posterior. An open list is shown as "these or another": the player may be outside it, so it is a hint. A HOLD of kind class_unknown has no list and shows "?" alone. A slot that is not known is a dash.'
           quarantined: 'Shown as unknown: a dash and "under review" (a lineup conflict between the feed and the cues).'
         by_level:
-          D0_full: 'Ten names solid; a player on HOLD shows "?" and his candidates.'
+          D0_full: 'Ten names solid; a player on HOLD shows "?" and his candidate list, marked open or closed.'
           D1_bug_away: No change.
           D2_off_main: Solid in live play. "unverified" after a dead ball that was not seen.
           D3_replay: Frozen, greyed.
@@ -331,13 +346,19 @@ views:
           feed_stale: Lineups stay solid where identity locks confirm five players; else greyed with age.
         notes: >-
           As known: a lock gained later is never back-dated; for the earlier instants the player stays on HOLD. An
-          identity split found offline, or a probable label, never appears here (OD-8, OD-10).
+          identity split found offline, or a probable label, never appears here (OD-8, OD-10). The number shown is the
+          roster number; the jersey number CV voted is never printed on the panel. The live-state field
+          player_identity carries no open flag yet, so the tile reads candidates_open and candidate_kind from the
+          per-frame identity output (identity_frames, proposed) until it does (FU-VW-14). Lineups come from the feed
+          at P0p; locks and HOLD lists arrive with the identity run at P1.
       - key: mini_court
+        phase: P1
         kind: court
         component: top_down_court
         shows: 'Ten players, the ball and the officials from above in the named-spots frame, with the area the camera sees. A line under it says how many of the ten are drawn and what share of the court is in view.'
         inputs:
-          live_state: [player_positions, ball_position, officials_positions, court_visible_frac, basket_attacked_home]
+          live_state: [player_positions, player_identity, ball_position, officials_positions, court_visible_frac, basket_attacked_home]
+          tables: [identity_frames.candidates_open, identity_frames.candidate_kind]
           spots: ['layer:zone_scheme:court_region', 'layer:landmark', rim, three_point_arc, division_line]
         layers: [camera_area, court_regions, officials]
         identity_rule: locked_or_hold
@@ -347,7 +368,7 @@ views:
         by_grade:
           confirmed: Filled marker with the jersey number.
           observed: 'Filled marker with the jersey number. A filled ball.'
-          inferred: 'Filled marker with a ring and "?": the position is seen, the identity is on HOLD. Ball: a ring on the holder while the ball is hidden in his hands.'
+          inferred: 'Filled marker with a ring and "?": the position is seen, the identity is on HOLD. The inspector lists the candidates and says "one of" (closed list) or "these or another" (open list). Ball: a ring on the holder while the ball is hidden in his hands.'
           carried: 'Players and ball are not drawn at this grade (a position is never carried). An official is drawn greyed at the place last seen.'
           imputed: 'Hollow outline with its 95 % region and the seconds since last seen, for at most offscreen_marker_max_s; then removed. No slow fade.'
           unknown: 'No marker. The line "<n> of 10 drawn" says how many are missing.'
@@ -409,7 +430,7 @@ views:
         shows: 'Win probability of the game so far as a line with its band, one point per published value, on the game-clock axis. Under it, leverage per possession as bars. Runs are shaded and the largest swings so far are marked. Not drawn before phase P6.'
         inputs:
           live_state: [win_probability, leverage, current_run, clutch, garbage_time]
-          tables: [predictions.wp_home_live, predictions.wp_band_lo, predictions.wp_band_hi, predictions.known_at_utc, predictions.model_version, possessions.leverage, possessions.pre_win_prob, score_events.delta_points, score_events.game_clock_s]
+          tables: [predictions.wp_home_live, predictions.wp_band_lo, predictions.wp_band_hi, predictions.known_at_utc, predictions.model_version, possessions.leverage, possessions.pre_win_prob_off, possessions.team_id, score_events.delta_points, score_events.game_clock_s]
           metrics: [M-SIT-055, M-SIT-058, M-SIT-059, M-SIT-060, M-SIT-025]
           events: [T03, T05, T09, T12, T13, T16, T17]
         phase: P6
@@ -419,6 +440,7 @@ views:
           - 'swing: the change between two consecutive published values (M-SIT-058). The strip marks the swing_marks_max largest so far (R-PR-12).'
           - 'clutch and garbage-time stretches are bands on the axis; each names its rule (K06, K28)'
           - 'high leverage: the mark of the live-state field leverage, relative to the game so far'
+          - 'sides: the line is the home win probability (predictions.wp_home_live). possessions.pre_win_prob_off is relative to the team on offence (possessions.team_id); for a bar it is turned to the home side: the value itself on a home possession, 1 minus the value on an away possession.'
         number_rule:
           - {class: model, band: 'a static band around the line; no needle, no animation, no smoothing', model_version: printed in the legend, link: state}
           - {class: live_state, grade: the grade of each stretch of the line, age: 'a held stretch prints how long it has been held', link: state}
@@ -462,7 +484,7 @@ views:
         definitions: ['coverage: the 4 coarse classes always; a fine coverage only at confidence 0.8 or more (K04)']
         number_rule:
           - {class: live_state, grade: by rule 1, age: printed when carried, link: state}
-          - {class: label, confidence: printed beside every label, version: in the inspector, link: state}
+          - {class: label, confidence: printed beside every label, version: 'the rule-set or model version of each label, printed once in the footer of the tile', link: state}
         grade_rule: contract
         by_grade:
           confirmed: 'Not used: a label is a model output.'
@@ -485,11 +507,12 @@ views:
           the possession, known only at its end, is not shown early and does not replace what was shown. Up to three set
           candidates are in the inspector.
       - key: flag_feed
+        later: {tracks: P1, identity_frames: P1}
         kind: table
         shows: 'The open flags of this instant, newest first: what the system is unsure about, which tile it touches, since when, and whether it is queued for review. One row per cause, not per frame. A count of open flags by trigger sits above the rows.'
         inputs:
           live_state: [stamp_grade, stamp_conf, stamp_age_s, player_identity, ball_visible, ball_control_state, tracking_quality, offense_set, ball_screen_coverage, matchups]
-          tables: [state_frame.flag_ids, state_frame.invariant_breaks, state_frame.players_on_floor, scoreboard_flags.flag_type, scoreboard_flags.field, scoreboard_flags.status, scoreboard_flags.created_utc, review_queue.trigger, review_queue.status, review_queue.target_table, tracks.identity_conf, tracks.jersey_vote_conf, set_instances.match_confidence, set_instances.unmatched_cluster_id, lineup_stints.player_count_error]
+          tables: [state_frame.flag_ids, state_frame.invariant_breaks, state_frame.lineup_home, state_frame.lineup_away, identity_frames.candidates_open, identity_frames.candidate_kind, scoreboard_flags.flag_type, scoreboard_flags.field, scoreboard_flags.status, scoreboard_flags.created_utc, review_queue.trigger, review_queue.status, review_queue.target_table, tracks.identity_conf, tracks.jersey_vote_conf, set_instances.match_confidence, set_instances.unmatched_cluster_id, lineup_stints.player_count_error]
           events: [T18, T25, 'ball_actions:loose_ball', 'composition:scramble', 'composition:set_match', 'defense:matchup_change_log', 'defense:multi_switch']
         requirements: [R-HR-01, R-HR-03, R-SB-01]
         identity_rule: locked_or_hold
@@ -499,7 +522,7 @@ views:
           - 'one row per cause: ten frames of the same crossing are one row with its age.'
         number_rule:
           - {class: live_state, grade: the grade of the flagged value, age: 'every row prints how long its flag has been open; a cleared row prints when it closed', link: state}
-          - {class: label, confidence: 'the confidence that fell under its threshold, printed with the threshold', version: 'the flag config version, in the inspector', link: state}
+          - {class: label, confidence: 'the confidence that fell under its threshold, printed with the threshold', version: 'the flag config version, printed once above the rows', link: state}
         grade_rule: contract
         by_grade:
           confirmed: 'No row for the value. A model label under its threshold may still have one.'
@@ -507,7 +530,7 @@ views:
           inferred: 'A row only when a confirm window closed without the second sensor ("score prov - not confirmed").'
           carried: 'No row inside the carry limit. A row "stale" after counter_stale_mark_s.'
           imputed: 'No row. An off-screen estimate is normal operation.'
-          unknown: 'A row when the cause is one of the six triggers; an identity on HOLD gets its row after hold_flag_after_s. A value that is unknown only because of a replay or a break has no row.'
+          unknown: 'The tile of the value shows the dash. Here: a row when the cause is one of the six triggers; an identity on HOLD gets its row after hold_flag_after_s. A value that is unknown only because of a replay or a break has no row.'
           quarantined: 'A row that names the field and says "under review". The contradicted reading is hidden here and the tile shows a dash (unknown). Only the review queue shows the reading.'
         by_level:
           D0_full: 'Rows of open flags; "nothing open" when there is none.'
@@ -522,7 +545,9 @@ views:
           cause cleared, as known then. A flag found only later - by the anchored pass, by an offline identity split, by
           a gold check - never appears in the feed of a past instant; it exists in the review queue only. The feed asks
           nothing of the reader during a game: labelling happens afterward in the review queue. At 375 px it shows
-          flag_feed_rows_max rows. An identity row shows "?" and the candidates, never a face crop.
+          flag_feed_rows_max rows. An identity row shows "?" and the candidates, marked "one of" (closed list) or
+          "these or another" (open list), never a face crop. Feed and state flags are listed from P0p; identity, ball
+          and count flags arrive with tracking at P1.
       - key: observability
         kind: tile
         component: state_tile
@@ -532,13 +557,13 @@ views:
           tables: [frames.camera_shot_type, frames.coverage_score, frames.mapping_conf]
           events: ['dim:camera_shot_type', 'dim:scorebug_visible']
         requirements: [R-SR-10, R-VI-05]
-        number_rule: {class: live_state, grade: by rule 1, age: 'not printed: these values are re-read every frame; the banner carries the age of the level', link: state}
+        number_rule: {class: live_state, grade: by rule 1, age: 'printed beside a carried mark (the audio mark through a replay or a break). The other marks are re-read every frame and are never carried', link: state}
         grade_rule: contract
         by_grade:
           confirmed: Not used.
           observed: A quiet mark per value.
           inferred: 'The mark with "prov": the shot-type or replay detector is unsure, and the stricter level applies.'
-          carried: The audio mark greyed through a replay or a break.
+          carried: 'The audio mark greyed, with its age, through a replay or a break.'
           imputed: 'Tracking quality counts the off-screen players under "est".'
           unknown: 'A dash on the mark: stream lost, or court mapping below its gate.'
           quarantined: 'Shown as unknown: a dash and "under review".'
@@ -576,14 +601,15 @@ views:
     decisions: [K03, K04, K05, K06, K10, K15, K23, K28, OD-8, OD-10]
     depends_on:
       baselines: [live_state, state_machine, identity_pack, named_spots, metrics, movement_grammar]
-      tables: [state_transitions, state_segments, state_frame, clock_map, score_events, foul_state, timeouts, lineup_stints, substitutions, rosters, players, jersey_history, tracks, player_positions, ball_states, frames, predictions, possessions, set_instances, scheme_states, screens, defensive_matchups, scoreboard_flags, review_queue]
+      tables: [state_transitions, state_segments, state_frame, clock_map, score_events, foul_state, timeouts, lineup_stints, substitutions, rosters, players, jersey_history, tracks, identity_frames, player_positions, ball_states, frames, predictions, possessions, set_instances, scheme_states, screens, defensive_matchups, scoreboard_flags, review_queue, run_records]
     phase: P0p
     acceptance: [ACC-VW-1, ACC-VW-R1, ACC-VW-R3, ACC-VW-G1, ACC-VW-G2, ACC-VW-I1, ACC-VW-N2, ACC-VW-N3, ACC-VW-S1, ACC-VW-L1, ACC-VW-P1]
     wireframe: docs/data/views/live_panel_d0.svg
     wireframe_states: {D1_bug_away: docs/data/views/live_panel_d1.svg, D3_replay: docs/data/views/live_panel_d3.svg}
     notes: >-
       One panel per game (R-PR-15); the foul tracker, the bench board and timeouts left are elements of it and keep
-      their own render tests (R-VZ-06g, R-VZ-06h). The panel is drawn once a second and on every event; it reads the
+      their own render tests (R-VZ-06g, R-VZ-06h). The panel is drawn on every event, once a second for clocks and
+      ages, and every tenth of a second under 1:00 (refresh: on_event, also per_second and per_tenth); it reads the
       per-frame state. First renderable at P0p as a feed-only panel (header, score, fouls, bench board, timeouts,
       coarse possession); the court, identity and the camera-based flags arrive at P1, the scoreboard flags at P2,
       tactics at P3 and P4, live model values and the strip at P6 (R-PR-09). Order at 375 px: banner, clock and score,
@@ -598,14 +624,15 @@ views:
     privacy: msu_staff
     question: What happened in the first half that this team should know before the second half starts?
     grain: team-half
-    as_of: {view: as_of_known, pass: [live, blind]}
+    as_of: {view: as_of_known, pass: [blind, anchored]}
     refresh: {class: half_time}
     min_width_px: 375
     definitions:
       - 'snapshot: the packet is frozen at one instant inside the intermission. It reads only values whose known_at_utc is at most the snapshot. It prints the snapshot time and the play-by-play pull time.'
       - 'no second look: a stat correction, a late feed row or a replay found after the snapshot never changes a packet. A rebuild is a new packet with a new snapshot time; both are kept.'
       - 'one page per team: the same nine elements, written for the team of the page. The score block and the data basis are the same on both pages.'
-      - 'recorded game: the packet is built by replaying the first half in live mode. Second-half rows and the anchored pass are never read. That is what makes the latency number of R-VZ-08 honest.'
+      - 'recorded game: the packet is built by replaying the first half in live mode (run_records.mode = live, a proposed column). Second-half rows and a post run are never read: a post run is built from the final play-by-play. That is what makes the latency number of R-VZ-08 honest. A live run with the feed is expected to write pass anchored and one without it blind (OQ-LS-16, open); the pass alone does not tell a live run from a post run.'
+      - 'horn: the first half ends with transition T20 (period end). The latency of R-VZ-08 is counted from its known-at time. T21 only starts the intermission.'
       - 'half numbers are descriptions: a rate of one half is printed with its counts and the word "descriptive". It is not drawn against a scale and carries no interval (see notes).'
     params:
       halftime_intermission_s: {value: 900.0, unit: s, why: 'the packet is useful only inside the intermission', evidence: 'rule: 5-6.1 (config/live_state/core.yaml max_dwell.halftime)', mirrors: 'config/live_state/core.yaml:max_dwell.halftime.value'}
@@ -618,7 +645,7 @@ views:
         shows: 'FROZEN, the snapshot time, "first half only", the pass, the state version, the play-by-play pull time, and the seconds from the first-half horn to the page.'
         inputs:
           live_state: [pass, state_version, stamp_known_at_utc, period, period_phase, degradation_level, feed_heartbeat]
-          tables: [state_transitions.known_at_utc, state_transitions.state_version, team_box.pulled_at_utc]
+          tables: [state_transitions.known_at_utc, state_transitions.state_version, team_box.pulled_at_utc, run_records.mode, run_records.pbp_source]
           events: [T20, T21]
         numbers: true
         number_rule: {class: live_state, grade: the worst grade among the values of the page, age: 'the seconds from the first-half horn to the snapshot, and from the snapshot to now', link: state}
@@ -832,7 +859,7 @@ views:
           inferred: 'Counted under its label in a column of its own, "prov" (a set named from its first actions only, a pair with a player on HOLD).'
           carried: Not counted. A label held through a replay is one label, counted once.
           imputed: 'Not counted in the mix: a coverage needs its four players seen.'
-          unknown: 'Counted in the row "unsure or no template". The row is always printed, also when it is the largest.'
+          unknown: 'No number of its own: counted in the row "unsure or no template". The row is always printed, also when it is the largest.'
           quarantined: 'Shown as unknown: counted in the row "unsure or no template".'
         by_level:
           D0_full: Shown in full.
@@ -863,7 +890,7 @@ views:
           inferred: 'A row marked "prov": a credited player was on HOLD, or the possession rests on a provisional score.'
           carried: Not ranked.
           imputed: 'Not ranked: a possession with an off-screen estimate inside its key action is left out and counted in the footer.'
-          unknown: 'Fewer than top_possessions_n rows, and the footer says why.'
+          unknown: 'No row for it: fewer than top_possessions_n rows are listed, and the footer says why.'
           quarantined: 'Shown as unknown: the possession is left out and counted in the footer as "under review".'
         by_level:
           D0_full: Three rows.
@@ -901,14 +928,14 @@ views:
     decisions: [K04, K05, K10, K12, K23]
     depends_on:
       baselines: [live_state, state_machine, identity_pack, metrics, movement_grammar]
-      tables: [state_transitions, state_second, team_box, games, score_events, possessions, scoreboard_flags, review_queue, timeouts, coaches_challenges, foul_state, fouls, players, lineup_stints, set_instances, screens, scheme_states, possession_value, value_credits, clip_index]
+      tables: [run_records, state_transitions, state_second, team_box, games, score_events, possessions, scoreboard_flags, review_queue, timeouts, coaches_challenges, foul_state, fouls, players, lineup_stints, set_instances, screens, scheme_states, possession_value, value_credits, clip_index]
     phase: P0p
     acceptance: [ACC-VW-1, ACC-VW-R1, ACC-VW-H1, ACC-VW-N1, ACC-VW-N2, ACC-VW-N3, ACC-VW-S1, ACC-VW-G2, ACC-VW-L1, ACC-VW-P1, ACC-VW-P2]
     wireframe: null
     notes: >-
       First renderable at P0p from the feed alone: banner, data basis, score, four factors, runs, fouls and timeouts.
       The set and coverage mix arrives at P3 and P4, the possession ranking at P5. Decisions made here where R-VZ-08 is
-      vague: (1) the packet is frozen and as known - it never reads the anchored pass; (2) rates of one half are class
+      vague: (1) the packet is frozen and as known - it never reads a post run; (2) rates of one half are class
       descriptive, because one half rarely gives 30 cases (K12) and "too few" on every factor would leave the page
       empty; (3) the foul-trouble flag is the one for the start of the second half; (4) "value change" is the total
       value credit of the possession, ranked by size; (5) no win probability is on the page, since R-VZ-08 lists none

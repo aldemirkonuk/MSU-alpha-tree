@@ -66,6 +66,12 @@ What a view shows at each level unless its record says otherwise:
 
 {{PRIVACY}}
 
+### Label honesty on the review screens
+
+Not a ninth rule: it follows from rule 1 for labels. It binds the review queue and the review item screen.
+
+{{BLIND}}
+
 ### Rule 8. Ids only
 
 {{IDS_ONLY}}
@@ -136,13 +142,15 @@ Where every named output lives, row by row, and the metrics the views read by re
 
 ## 10. What each project phase makes renderable
 
-A view is listed at the first phase whose hand-over gives every input of a useful minimum version. Elements that arrive later are listed at their own phase.
+A view is listed at the first phase whose hand-over gives every input of a useful minimum version. Elements that arrive later are listed at their own phase. An element that keeps an early phase but has inputs that arrive later is listed again at the phase of those inputs, with the tier or table in brackets.
+
+{{PHASE_RULE}}
 
 {{PHASES}}
 
 ## 11. Open questions for Aldemir
 
-Each question has a recommended answer. "Yes to all" accepts every recommendation. The first table holds the ones that change the most records.
+Each question has a recommended answer. "Yes to all" accepts every recommendation of the questions still open. The first table holds the ones that change the most records. A question that is closed or merged keeps its row and says in the last column what answered it.
 
 {{QUESTIONS}}
 
@@ -161,5 +169,7 @@ None of these is made by this baseline.
 {{SCHEMA_CHANGES}}
 
 ## 14. Journal
+
+The first entry of each step. Every entry, one per review finding with what was wrong, what changed and the evidence: {{JOURNAL_LINK}}.
 
 {{JOURNAL}}

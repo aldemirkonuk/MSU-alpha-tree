@@ -2,8 +2,8 @@
 # Contract and index: config/views/core.yaml. Lint: python tools/specgen/views/vwlib.py --check config/views/views_review.yaml
 # The first record is the worked example of this file. The other records of the index are written by the view author.
 file: views_review
-version: 0.1.0
-date: '2026-11-20'
+version: 0.1.1
+date: '2026-12-03'
 
 views:
   possession_explorer:
@@ -80,7 +80,7 @@ views:
         definitions: ['screen: the mark says whether the strict or the loose rule fired']
         requirements: [R-VZ-04]
         identity_rule: probable_flagged_offline
-        number_rule: {class: model, band: 'printed in the inspector; the arrow carries only the sign and size of the change', model_version: in the inspector, link: frames}
+        number_rule: {class: model, band: 'printed with the change on the label of the arrow, as "+0.12 (0.05 to 0.19)"', model_version: 'printed once in the legend of the layer', link: frames}
         grade_rule:
           imputed: 'A trail through an off-screen stretch is dotted and hollow. No arrow starts or ends at an imputed point.'
           unknown: The trail stops. It is not joined across the gap.
@@ -127,7 +127,7 @@ views:
         requirements: [R-MX-01]
         identity_rule: locked_or_hold
         number_rule:
-          - {class: label, confidence: the matchup probability of each pair, version: in the inspector, link: frames}
+          - {class: label, confidence: the matchup probability of each pair, version: 'the rule set and model version, printed once in the legend of the layer', link: frames}
           - {class: measurement, unit: 'centimetres for height, metres per second for speed', error: printed beside each gap, link: frames}
         grade_rule: contract
       - key: timeline
@@ -344,7 +344,7 @@ views:
     audience: [owner, analyst, msu_staff]
     privacy: msu_staff
     question: Which five-player units played, for how long, and how did each do, given how few possessions each had?
-    grain: lineup stint
+    grain: lineup_stint
     as_of: {view: as_of_event, pass: [anchored, pbp_only]}
     refresh: {class: post_game}
     min_width_px: 1280
@@ -460,14 +460,14 @@ views:
     audience: [owner, analyst, msu_staff]
     privacy: msu_staff
     question: Where on the court does this player, lineup or set spend its time, touch the ball, shoot and gain value?
-    grain: player-game
+    grain: player_game
     as_of: {view: as_of_event, pass: [anchored, pbp_only]}
     refresh: {class: post_game}
     min_width_px: 1280
     definitions:
       - 'subject and scope: one player, one lineup, one set or one team; one game or the season to date. Both are printed in the title of every map.'
       - 'cell: one cell of the fine grid, in the named-spots frame, both ends of the floor folded onto the attacked rim.'
-      - 'scales: the sequential scale for seconds and counts; the diverging scale for value, with zero at the mid stop. A cell that was never observed takes the no-data style. No data is not zero.'
+      - 'scales: the sequential scale for seconds and counts; the diverging scale for value, with zero at the mid stop. A cell that was never observed takes the no-data style. No data is not zero. An uncertain value is not zero either: a cell whose band crosses zero keeps the colour of its stored value and is hatched; the mid stop is the colour of a stored value at the reference and of nothing else (rule 3: a view never rounds away what a model said).'
       - 'what is binned: only positions whose error is at most position_sigma_max_m of the display contract (R-CG-08). The legend prints the share of floor seconds binned.'
       - 'court partition: the legend names it (fine grid, court region or named spot).'
     params:
@@ -493,6 +493,8 @@ views:
         layers: [shot density, time on the floor, touches, value]
         requirements: [R-AS-12]
       - key: shot_density
+        later: {tracking_broadcast: P2}
+        notes: 'Drawn from play-by-play coordinates at P0p. The check of those coordinates against the video (the one tracking metric of the element) arrives with shot events at P2.'
         kind: court
         shows: 'Shot attempts of the subject on the half court as a density, from play-by-play coordinates. Makes and misses can be drawn as points with two shapes.'
         inputs:
@@ -548,10 +550,11 @@ views:
         requirements: [R-AS-12, R-VL-02]
         identity_rule: locked_or_hold
         number_rule:
-          - {class: model, band: 'a cell whose band crosses zero is drawn in the mid stop', model_version: in the legend, link: rows}
+          - {class: model, band: 'the cell is filled with the stored value on the diverging scale. A cell whose band crosses zero keeps that fill and carries a hatch and a ring in mark.cell_edge, outside the scale. The read-out prints value and band', model_version: in the legend, link: rows}
           - {class: estimate, n: touches in the cell, interval: printed in the cell read-out, level: 0.95, link: rows, min_n: default}
         grade_rule: contract
       - key: zone_table
+        later: {player_positions: P1}
         kind: table
         shows: 'The same numbers as text, by court region and by named spot: seconds, touches, attempts and makes, value, each with its count. So no number has to be read from a colour.'
         inputs:
@@ -627,6 +630,7 @@ views:
         definitions: ['garbage time (K28)', 'transition class (the repo rule)']
         requirements: [R-VZ-06e]
       - key: network
+        later: {tracking_broadcast: P5}
         kind: chart
         shows: 'The team as a graph: one node per player, one edge per passer and receiver pair. Layers: official assists; tracked passes; pass value.'
         inputs:
@@ -645,6 +649,7 @@ views:
           imputed: 'A pass with either end off the main camera is not an edge of the tracking layer.'
         notes: 'The official-assist layer is drawn from P0p. The tracked-pass layer needs P3 and the value layer P5.'
       - key: pair_table
+        later: {tracking_broadcast: P5}
         kind: table
         shows: 'One row per passer and receiver pair: passes, completed, led to a shot, official assists, potential assists, the gap between video and official assists, and value added per pass with its band. Below the minimum n a rate shows "too few" and n.'
         inputs:
@@ -657,7 +662,9 @@ views:
           - {class: estimate, n: passes of the pair, interval: printed after each rate, level: 0.95, link: rows, min_n: default}
           - {class: model, band: printed beside the value per pass, model_version: in the table foot, link: frames}
         grade_rule: contract
+        notes: 'Official assists per pair from P0p. Tracked passes, potential assists and the gap to the official count need P3; value added per pass needs P5. Until then those columns show a dash and the phase.'
       - key: player_table
+        later: {tracking_broadcast: P3}
         kind: table
         shows: 'One row per player: assists and assist percentage, passes made and received, potential and secondary assists, touches, turnovers, and his centrality in the graph.'
         inputs:
@@ -740,13 +747,13 @@ views:
         component: tree_navigator
         shows: 'The walk down: game, half, five-minute window, possession, player. Each level prints its count of possessions.'
         inputs: {}
-        requirements: [R-AS-07]
+        requirements: [R-VZ-06d]
       - key: wp_curve
         kind: chart
         as_of: as_of_event
-        shows: 'Home win probability across game time with its band, for one named model version. Runs are shaded, timeouts, lead changes and period ends are marked, and the pre-game probability is the first point.'
+        shows: 'Home win probability across game time with its band, for one named model version. Runs are shaded, timeouts, lead changes and period ends are marked, and the pre-game home win probability is the first point. possessions.pre_win_prob_off is relative to the team on offence (possessions.team_id); it is turned to the home side before it is drawn: the value on a home possession, 1 minus the value on an away possession.'
         inputs:
-          tables: [predictions.wp_home_live, predictions.wp_band_lo, predictions.wp_band_hi, predictions.model_family, predictions.level, possessions.pre_win_prob, score_events.game_clock_s, score_events.period, score_events.delta_points, score_events.team, runs.definition_code, runs.start_game_clock_s, runs.end_game_clock_s, runs.pts_for, runs.pts_against, runs.team_id, timeouts.game_clock_s, timeouts.team, state_second.margin, state_second.lead_changes]
+          tables: [predictions.wp_home_live, predictions.wp_band_lo, predictions.wp_band_hi, predictions.model_family, predictions.level, possessions.pre_win_prob_off, possessions.team_id, score_events.game_clock_s, score_events.period, score_events.delta_points, score_events.team, runs.definition_code, runs.start_game_clock_s, runs.end_game_clock_s, runs.pts_for, runs.pts_against, runs.team_id, timeouts.game_clock_s, timeouts.team, state_second.margin_home, state_second.lead_changes]
           metrics: [M-SIT-055, M-SIT-023, M-SIT-024, M-SIT-025, M-SIT-017, M-SIT-052, M-SIT-072, M-SIT-073, M-TRAT-059]
           events: [T05, T12, T16, T20, T24]
         layers: [curve, band, run shading, timeouts, garbage-time shading]
@@ -771,15 +778,31 @@ views:
           - {class: official, source: the realised margin from the final play-by-play, as_of: the anchored pass or pbp_only, link: rows}
         grade_rule:
           unknown: 'A span with no forecast frozen before it began shows a dash and "no forecast before this span". A forecast made later is never drawn in its place.'
+        by_grade:
+          confirmed: 'Not used: a forecast is a model output.'
+          observed: 'The realised margin of a finished span, solid, from the final play-by-play.'
+          inferred: 'The bar of the forecast with its band and "prov" in the legend: every forecast is a model output, frozen before its span.'
+          carried: 'Not drawn: a forecast of an earlier span is never held forward to a span that has none.'
+          imputed: 'Not used.'
+          unknown: 'A dash and "no forecast before this span".'
+          quarantined: 'Shown as unknown: a dash and "under review".'
+        by_level:
+          D0_full: Every span with a frozen forecast.
+          D1_bug_away: 'No change. The window of a span is read from the play-by-play clock of a recorded game.'
+          D2_off_main: 'No change.'
+          D3_replay: 'No change. Replays never enter a number.'
+          D4_break: 'No change. Breaks never enter a number.'
+          D5_no_video: 'The forecasts of the play-by-play model are drawn and the model is named.'
+          feed_stale: 'A span whose forecast was frozen while the feed was stale is drawn with the note "feed stale at the freeze".'
       - key: leverage_strip
         kind: chart
         as_of: as_of_event
         shows: 'The leverage of each possession as a strip under the curve: how far apart a score and a stop would put the win probability.'
         inputs:
-          tables: [possessions.leverage, possessions.leverage_expected, possessions.pre_win_prob, state_second.leverage]
+          tables: [possessions.leverage, possessions.leverage_expected, possessions.pre_win_prob_off, possessions.team_id, state_second.leverage]
           metrics: [M-SIT-060, M-SIT-063]
         requirements: [R-PR-12]
-        number_rule: {class: model, band: printed in the inspector for the selected possession, model_version: in the chart corner, link: frames}
+        number_rule: {class: model, band: 'a fading cap on each bar; the selected bar prints its value and band beside it', model_version: in the chart corner, link: frames}
         grade_rule: contract
       - key: swing_plays
         kind: table
@@ -827,7 +850,7 @@ views:
       D5_no_video: 'The play-by-play model version is drawn and named. Swing plays keep their rows and have no clip.'
       feed_stale: default
     empty_state: 'No model for this game (before P6, or the game is not scored yet): "no win-probability model for this game yet". The margin line with runs, timeouts and the game-flow tile is still drawn; it needs no model.'
-    requirements: [R-VZ-06d, R-VZ-02, R-VZ-03, R-PR-01, R-PR-02, R-PR-06, R-PR-09, R-PR-11, R-PR-12, R-MD-17, R-MK-24, R-AS-07, R-PR-19]
+    requirements: [R-VZ-06d, R-VZ-02, R-VZ-03, R-PR-01, R-PR-02, R-PR-06, R-PR-09, R-PR-11, R-PR-12, R-MD-17, R-MK-24, R-PR-19]
     decisions: [K05, K06, K12, K28]
     depends_on:
       baselines: [state_machine, identity_pack, metrics, live_state]
@@ -848,7 +871,7 @@ views:
     audience: [owner, analyst, msu_staff]
     privacy: msu_staff
     question: From which sectors and rings does this player or team shoot, how well, and what were those shots worth?
-    grain: player-game
+    grain: player_game
     as_of: {view: as_of_event, pass: [anchored, pbp_only]}
     refresh: {class: post_game}
     min_width_px: 1280
@@ -885,6 +908,7 @@ views:
         grade_rule:
           unknown: 'A shot with no location is in no cell. It is counted in the line "location unknown" under the chart.'
       - key: quality_layer
+        later: {tracking_broadcast: P5}
         kind: court
         shows: 'A second colouring of the same cells: expected points per shot for an average D-I shooter, and the shot-making residual (points minus expected points).'
         inputs:
@@ -963,7 +987,7 @@ views:
     audience: [owner, analyst, msu_staff]
     privacy: msu_staff
     question: How far and how fast did each player move in this game, and how much of his floor time did we actually see?
-    grain: player-game
+    grain: player_game
     as_of: {view: as_of_event, pass: [anchored, blind]}
     refresh: {class: post_game}
     min_width_px: 1280
@@ -1085,8 +1109,8 @@ views:
     question: What did the floor look like at this one moment, and where was everyone about to go?
     grain: frame
     as_of: {view: as_of_event, pass: [anchored, blind]}
-    refresh: {class: post_game, budget_s: 2.0, evidence: 'assumed: a still drawn on request should appear as fast as an edit of possession scope (on_edit budget, R-AS-04 proposal); replaced by the render time measured on the pilot games. Reported, not a gate (decision K23)'}
-    min_width_px: 375
+    refresh: {class: on_select, budget_s: 2.0, evidence: 'assumed: a still is drawn on request (the trigger of on_select: an instant chosen) and should appear as fast as an edit of possession scope (on_edit budget, R-AS-04 proposal); replaced by the render time measured on the pilot games. Reported, not a gate (decision K23)'}
+    min_width_px: 1280
     definitions:
       - 'a drawing, never a frame: the output is a top-down diagram on our own court. It holds no broadcast pixel, so it may pass the rights gate (R-RG-02).'
       - 'arrows show what happened next, not a forecast: the movement of each player and of the ball over the next arrow_horizon_s, read from the stored tracks.'
@@ -1297,6 +1321,7 @@ views:
         shows: 'RECORDED, as of event, the pass, the state version, the play-by-play version and its pull time.'
         inputs: {}
       - key: data_basis
+        later: {tracking_broadcast: P1}
         kind: tile
         shows: 'What the sheet is built from: the share of possessions seen in full on the main camera, the share of game seconds at each level, and the count of open flags on this game.'
         inputs:
@@ -1305,6 +1330,7 @@ views:
         number_rule: {class: descriptive, n: the possessions and game seconds of the game, descriptive_mark: 'the word "descriptive" under the tile', link: rows}
         grade_rule: contract
       - key: notes_list
+        later: {tracking_broadcast: P5}
         kind: table
         shows: 'Ten rows in rank order: the sentence, its number with n and interval (or the parts of its class), the metric id with its definition in words, the value-change score, the novelty score, the gate result and the clip reference.'
         inputs:
@@ -1339,7 +1365,7 @@ views:
         inputs:
           tables: [run_records.run_id, run_records.start_utc, run_records.end_utc, run_requirement_results.requirement_id, run_requirement_results.result]
         requirements: [R-DQ-15]
-        number_rule: {class: measurement, unit: seconds, error: 'none: the difference of two logged times', link: rows}
+        number_rule: {class: measurement, unit: seconds, error: 'the step of the two logged times, printed with the value ("to the second")', link: rows}
         grade_rule: contract
       - key: inspector
         kind: control
@@ -1397,6 +1423,7 @@ views:
         shows: 'RECORDED, as of event, the pass, the state version, the play-by-play version and its pull time, and which sections are "no video".'
         inputs: {}
       - key: data_basis
+        later: {tracking_broadcast: P1}
         kind: tile
         shows: 'The share of possessions seen in full, the share of game seconds at each level, the official-record checks that passed, and the count of open flags.'
         inputs:
@@ -1430,12 +1457,13 @@ views:
           - {class: descriptive, n: 'the count under each rate (attempts, possessions on the floor)', descriptive_mark: 'the word "descriptive" in the head of the rate columns', link: rows}
         grade_rule: contract
       - key: tree
+        later: {tracking_broadcast: P5}
         kind: control
         component: tree_navigator
         shows: 'The walk down the game: game, half, five-minute window, possession, chance, action, player. Each level prints its count and one headline number: points and points per possession for a span, points and value at the start for a possession, the value change for an action.'
         inputs:
           metrics: [M-SIT-004, M-TEFF-018, M-TEFF-024, M-IMP-065]
-        requirements: [R-AS-07]
+        requirements: [R-VZ-06d]
         number_rule:
           - {class: official, source: points of the final play-by-play, as_of: the anchored pass or pbp_only, link: rows}
           - {class: descriptive, n: the possessions of the span, descriptive_mark: 'the word "descriptive" beside a rate of one span', link: rows}
@@ -1493,6 +1521,7 @@ views:
         grade_rule:
           unknown: 'A chance with no matched set is counted in the row "no set matched". It is not forced into a set.'
       - key: transition_breakdown
+        later: {tracking_broadcast: P3}
         kind: table
         shows: 'Per team: how possessions started, the share and points per possession in transition under our state rule and under each play-by-play definition side by side, numbers advantages and what was done with them, breaks passed up with the value at stake, and the seconds the defense took to get set.'
         inputs:
@@ -1574,7 +1603,7 @@ views:
       D5_no_video: 'The box, the factors, the player lines, the lineups, the shot charts from play-by-play coordinates, the play-by-play columns of the transition table and the stat corrections stay. Matchups, offense, defense and the clip list are marked "no video".'
       feed_stale: default
     empty_state: 'No final play-by-play yet: "report not built: waiting for the final play-by-play". Game not processed on video: the play-by-play sections only, each video section marked "no video".'
-    requirements: [R-PR-14, R-VZ-02, R-VZ-03, R-VZ-06a, R-VZ-06d, R-VZ-06i, R-VZ-06j, R-VZ-09, R-VZ-10, R-SY-20, R-VA-03, R-AS-07, R-ST-25, R-TR-09, R-TR-10, R-TR-16, R-TR-17, R-TR-18, R-TR-24, R-TR-26, R-DF-14, R-DF-16, R-DQ-15, R-PR-19]
+    requirements: [R-PR-14, R-VZ-02, R-VZ-03, R-VZ-06a, R-VZ-06d, R-VZ-06i, R-VZ-06j, R-VZ-09, R-VZ-10, R-SY-20, R-VA-03, R-ST-25, R-TR-09, R-TR-10, R-TR-16, R-TR-17, R-TR-18, R-TR-24, R-TR-26, R-DF-14, R-DF-16, R-DQ-15, R-PR-19]
     decisions: [K04, K05, K12, K23, K28]
     depends_on:
       baselines: [movement_grammar, identity_pack, metrics, live_state]
@@ -1598,7 +1627,7 @@ views:
     question: What does this opponent normally do, who does it, and where can it be hurt, as known before tip?
     grain: opponent
     as_of: {view: as_of_known, pass: [pbp_only, anchored]}
-    refresh: {class: pre_game, budget_s: 86400, evidence: 'requirement: R-OS-07 and the pre_game class of config/views/core.yaml (the packet is ready 24 h before tip; its snapshot is taken at that time)'}
+    refresh: {class: pre_game}
     min_width_px: 375
     definitions:
       - 'frozen: the packet reads only games played before the target game, and ratings dated on or before the day before tip. It prints its snapshot time and shows nothing dated after it (R-FD-07, R-CX-09).'
@@ -1619,6 +1648,7 @@ views:
         number_rule: {class: descriptive, n: the games of the opponent before the snapshot, descriptive_mark: 'the word "descriptive" under the tile', link: rows}
         grade_rule: contract
       - key: opponent_normal
+        pit_rule: refuse
         kind: table
         shows: 'The normal game of the opponent on offense and defense: efficiency, tempo, four factors, shot mix, foul rate, free-throw percentage, transition share, bench share, each with n games, interval and D-I rank, and the adjusted ratings of the named system.'
         inputs:
@@ -1627,10 +1657,11 @@ views:
         requirements: [R-OS-01, R-OS-06, R-FD-06, R-FD-07]
         number_rule:
           - {class: estimate, n: games and possessions before the snapshot, interval: printed after each value, level: 0.95, link: rows, min_n: default}
-          - {class: official, source: 'the rating system named in the row, from its snapshot dated on or before the day before tip', as_of: the date of the rating snapshot, link: none_fixed}
+          - {class: official, source: 'the rating system named in the row, from its snapshot dated on or before the day before tip. A snapshot that is not point-in-time is not shown: a dash and "not point-in-time"', as_of: the date of the rating snapshot, link: none_fixed}
         grade_rule:
           carried: 'A value that falls back on last season is greyed and says "prior season".'
       - key: style
+        later: {tracking_broadcast: P3}
         kind: table
         shows: 'The style of the opponent: its style class and what dictates tempo, the start-type mix of its possessions, seconds to the first shot, efficiency by shot-clock band, and from games with footage the play-type mix and the sets it runs most.'
         inputs:
@@ -1669,6 +1700,7 @@ views:
         number_rule: {class: estimate, n: games and attempts on the card, interval: printed after each value, level: 0.95, link: rows, min_n: registry}
         grade_rule: contract
       - key: spot_game_plan
+        later: {tracking_broadcast: P5}
         kind: court
         shows: 'For each opponent player: his best and worst spots against the D-I average, with his share of shots there. For each of our defenders: the make rate opponents had at each spot against him.'
         inputs:
@@ -2121,7 +2153,7 @@ views:
     audience: [owner, analyst, msu_staff]
     privacy: msu_staff
     question: Who is this player, what does he tend to do, and how sure are we of each tendency, as of this date?
-    grain: player-season
+    grain: player_season
     as_of: {view: as_of_known, pass: [pbp_only, anchored]}
     refresh: {class: pre_game}
     min_width_px: 375
@@ -2139,6 +2171,7 @@ views:
         shows: 'FROZEN, the snapshot date, "as known", the last game included, and the as-of date of every source block.'
         inputs: {}
       - key: identity_block
+        later: {tracking_broadcast: P1}
         kind: tile
         shows: 'Name as the broadcast says it, jersey numbers with their dates, listed position, class and eligibility year, age at tip, listed height and weight with their source, shooting hand, transfer origin and seasons in the program.'
         inputs:
@@ -2150,6 +2183,7 @@ views:
           unknown: 'A field that is not public shows "not public". It is never estimated.'
         notes: 'Only the age at tip is shown; no birth date is stored (decision 7 of 11 Nov 2026). No headshot link is stored (decision 4 of 11 Nov 2026).'
       - key: role_and_usage
+        later: {pbp: P0p}
         kind: table
         shows: 'Games and starts, minutes share, usage, his rank in the rotation, the share of minutes at each position, and his role cluster where the cluster is stable.'
         inputs:
@@ -2160,6 +2194,7 @@ views:
         grade_rule:
           unknown: 'A role cluster that is not stable is not shown. The row says "role not stable yet" and n.'
       - key: production
+        later: {pbp: P0p}
         kind: table
         shows: 'Per 100 possessions: scoring, effective field-goal and true-shooting percentage, projected free-throw percentage, assist and turnover rates, rebound rates, fouls; and his on-court and on-off numbers with n.'
         inputs:
@@ -2170,6 +2205,8 @@ views:
         grade_rule:
           carried: 'A value that falls back on last season is greyed and says "prior season".'
       - key: tendencies
+        phase: P0p
+        later: {tracking_broadcast: P5}
         kind: table
         shows: 'Drive direction, finishing hand, shot-clock use, pass or shoot by zone, first action after the catch and its latency: each with n, as-of date, the shrunk estimate and its reliability. A tendency below its reliability n is hidden.'
         inputs:
@@ -2182,6 +2219,7 @@ views:
           unknown: 'A tendency below its reliability n shows "too few" and n, never a value (R-PC-11).'
         notes: 'Shot-clock use and finishing from play-by-play at P0p. The tendencies that need tracking arrive at P3 to P5 and are hidden until they reach their n.'
       - key: spot_shooting_map
+        phase: P0p
         kind: court
         shows: 'The half court with the named spots: at each spot attempts, makes and the shrunk make rate with its 80 % interval. A spot below its minimum n is hatched with "too few" and n.'
         inputs:
@@ -2209,13 +2247,22 @@ views:
         kind: tile
         shows: 'His status for the game (available, out, questionable, minutes limit, suspended) with the as-of time and the public source.'
         inputs:
-          tables: [availability.status, availability.known_at_utc, availability.reason_public, availability.source_link, availability.minutes_limit_note, availability.is_private_note]
+          tables: [availability.status, availability.known_at_utc, availability.reason_public, availability.source_link, availability.minutes_limit_note]
           metrics: [M-PROF-003]
         requirements: [R-FD-05, R-RG-06]
         number_rule: {class: official, source: the public report named on the line, as_of: the as-of time of the status, link: none_fixed}
         grade_rule:
           unknown: 'No public report: the line says "no public report". Health is never inferred.'
-        notes: 'A private note of the owner (availability.is_private_note) is shown to the owner alone and is marked private.'
+        notes: 'Public reports only: the line reads the rows whose private flag is false. A private note of the owner has its own element, owner_note. The line does not read the flag, so the query layer has to leave private rows out for a staff reader (FU-VW-22); ACC-VW-P1 counts them. The minutes limit is the public restriction as reported (schema: "Public minutes restriction"); nothing about health is inferred.'
+      - key: owner_note
+        kind: tile
+        audience: [owner]
+        shows: 'The private availability note of the owner on this player, marked "private - owner only". Shown to the owner alone. It is left off every export of the card.'
+        inputs:
+          tables: [availability.is_private_note, availability.note, availability.known_at_utc]
+        requirements: [R-RG-06, R-PR-19]
+        numbers: none
+        grade_rule: contract
       - key: background
         kind: tile
         shows: 'Recruiting rank, and a name, image and likeness value where one is published, with its source, publication date and kind (estimate or reported).'
@@ -2237,7 +2284,7 @@ views:
       - {action: drill_down, at: tendencies, target: the plays behind a tendency as a list with clip links, to: possession_explorer}
       - {action: drill_down, at: spot_shooting_map, target: the shots at a spot, to: shot_chart}
       - {action: inspect_query, at: production, target: the rows and the query with metric ids}
-      - {action: export, at: view, target: the card as a page, produces: page}
+      - {action: export, at: view, target: 'the card as a page, without the private note of the owner', produces: page, excludes: [owner_note]}
     degraded:
       D1_bug_away: default
       D2_off_main: default
@@ -2292,6 +2339,7 @@ views:
         number_rule: {class: official, source: the public record named on the tile, as_of: the snapshot date, link: none_fixed}
         grade_rule: contract
       - key: timeouts_and_runs
+        phase: P0p
         kind: table
         shows: 'Timeouts by type; how large the opponent run was when he called one; the lag from the run reaching its threshold to the timeout, in game-clock seconds and in possessions; the share of his timeouts called during a run; and what the next possessions gave.'
         inputs:
@@ -2319,6 +2367,7 @@ views:
         grade_rule:
           unknown: 'A timeout with no matched set is counted in the row "no set matched".'
       - key: substitutions_and_fouls
+        phase: P0p
         kind: table
         shows: 'Substitutions per game and when; the size of the rotation; how often a player is pulled at the first dead ball after a mistake; and for each player in foul trouble whether he sat, for how long, and when he came back.'
         inputs:
@@ -2344,6 +2393,7 @@ views:
         grade_rule: contract
         notes: 'The half-time row is drawn from play-by-play at P0p; the scheme rows need P4.'
       - key: end_game
+        phase: P0p
         kind: table
         shows: 'Late-game choices: two-for-one attempts, fouling when up three, use of fouls to give, and coach challenges with their success rate.'
         inputs:
@@ -2423,6 +2473,7 @@ views:
           live_state: [pregame_card]
           tables: [pregame_cards.frozen_at_utc, pregame_cards.horizon, pregame_cards.card_sha256]
       - key: context
+        later: {market: P0m}
         kind: tile
         as_of: as_of_known
         shows: 'Game type, conference or not, tournament and round, seeds, site (home, away or neutral), venue, days of rest and games in the last week for each team, travel distance, time zones crossed and altitude difference.'
@@ -2433,9 +2484,10 @@ views:
         requirements: [R-MD-14]
         number_rule:
           - {class: official, source: the schedule and venue registry, as_of: the snapshot time, link: none_fixed}
-          - {class: measurement, unit: 'kilometres, metres and days', error: 'none stated: computed from registry coordinates and the schedule', link: none_fixed}
+          - {class: measurement, unit: 'kilometres, metres and days', error: 'the rounding of each value, printed with it ("to 10 km", "to 10 m", "whole days")', link: none_fixed}
         grade_rule: contract
       - key: ratings
+        pit_rule: refuse
         kind: table
         as_of: as_of_known
         shows: 'Both teams in each rating system as of the day before: adjusted efficiency on offense and defense, tempo, rank, and the gap between the teams.'
@@ -2443,24 +2495,36 @@ views:
           tables: [ratings_snapshots.system, ratings_snapshots.entity_id, ratings_snapshots.metric_code, ratings_snapshots.value, ratings_snapshots.rank, ratings_snapshots.as_of_date, ratings_snapshots.is_point_in_time, ratings_snapshots.snapshot_kind, pregame_cards.rating_snapshot_ids]
           metrics: [M-TRAT-001, M-TRAT-002, M-TRAT-004, M-TRAT-056, M-TEFF-011, M-TEFF-015, M-TEFF-035, M-TEFF-036]
         requirements: [R-FD-06]
-        number_rule: {class: official, source: 'the rating system named in the row; a snapshot that is not point-in-time is marked', as_of: the date of the rating snapshot, link: none_fixed}
+        number_rule: {class: official, source: 'the rating system named in the row. A snapshot that is not point-in-time was built with later games and is not shown: the row is a dash with "not point-in-time", and no gap between the teams is computed from it', as_of: the date of the rating snapshot, link: none_fixed}
         grade_rule:
           carried: 'When the snapshot of the day before is missing, the nearest earlier one is shown, greyed, with its date.'
       - key: availability
+        later: {pbp: P0p}
         kind: table
         as_of: as_of_known
         shows: 'Each rotation player of both teams: status at the snapshot, the as-of time and source of the status, and whether he is an announced starter.'
         inputs:
           live_state: [rosters_cards]
-          tables: [availability.player_id, availability.team_id, availability.status, availability.known_at_utc, availability.reason_public, availability.source_link, availability.minutes_limit_note, availability.is_private_note, player_game_context.is_starter, pregame_cards.availability_refs, pregame_cards.player_card_snapshot_ids]
+          tables: [availability.player_id, availability.team_id, availability.status, availability.known_at_utc, availability.reason_public, availability.source_link, availability.minutes_limit_note, player_game_context.is_starter, pregame_cards.availability_refs, pregame_cards.player_card_snapshot_ids]
           metrics: [M-PROF-003, M-TRAT-013]
         requirements: [R-FD-05, R-CX-18, R-RG-06]
         identity_rule: locked_or_hold
         number_rule: {class: official, source: the public report named in the row, as_of: the as-of time of the status, link: none_fixed}
         grade_rule:
           unknown: 'No public report: "no public report". A status is never inferred.'
-        notes: 'A private note of the owner is shown to the owner alone and is marked private.'
+        notes: 'Public reports only: the table reads the rows whose private flag is false. A private note of the owner has its own element, owner_notes. The table does not read the flag, so the query layer has to leave private rows out for a staff reader (FU-VW-22); ACC-VW-P1 counts them. The minutes limit is the public restriction as reported.'
+      - key: owner_notes
+        kind: tile
+        as_of: as_of_known
+        audience: [owner]
+        shows: 'The private availability notes of the owner on players of this game, as known at the snapshot, marked "private - owner only". Shown to the owner alone. Left off every export of the card.'
+        inputs:
+          tables: [availability.is_private_note, availability.note, availability.known_at_utc]
+        requirements: [R-RG-06, R-PR-19]
+        numbers: none
+        grade_rule: contract
       - key: officials_crew_sheet
+        later: {market: P0m}
         kind: table
         as_of: as_of_known
         shows: 'The crew when announced: each official with games worked, and the tendencies of the crew and of each official as of the date: fouls per 100 possessions, free-throw attempts per field-goal attempt, the away-minus-home foul split and reviews per game, each shrunk, with n games and interval.'
@@ -2549,7 +2613,7 @@ views:
       - {action: drill_down, at: mismatch_map, target: the matchup board of earlier games of the pair, to: matchup_board}
       - {action: drill_down, at: ratings, target: the opponent packet, to: opponent_scouting_packet}
       - {action: inspect_query, at: predictions, target: the rows and the query with metric ids}
-      - {action: export, at: view, target: the card as a page, produces: page}
+      - {action: export, at: view, target: 'the card as a page, without the private notes of the owner', produces: page, excludes: [owner_notes]}
     degraded:
       D1_bug_away: default
       D2_off_main: default
