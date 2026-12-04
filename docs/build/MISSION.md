@@ -29,6 +29,64 @@ Made testable, that means:
 - **Honest remainder:** a parameter that cannot reach its target is shown as "unknown" or with its real interval,
   never dropped silently. The product is finished when every parameter is either accepted or shown that way.
 
+## Two accuracy tiers (Aldemir, 4 Dec 2026)
+
+"95% is just a baseline benchmark for harder parameters. However, for easier ones and the ones that need to be
+perfect, it has to be 99% over training and over time. We cannot accept less."
+
+| Tier | What is in it | Accepted when |
+|---|---|---|
+| Must be right (99 %) | Everything countable or rule-defined: score, game clock, period, fouls, timeouts, possession, who is on the court, a locked identity, made or missed, shot value | The lower end of the 95 % interval is at or above 99 % on held-out games, and it stays there: the same check runs on every new game, and a drop below the bar reopens the parameter |
+| Hard (95 % baseline) | Positions in metres, pose and body measures, action and shot-type labels, defensive coverage, anything read from pixels with judgement | The lower end of the 95 % interval meets the parameter's target on held-out games; 95 % is the floor, not the aim |
+
+"Over training and over time" means two things here: the number is reported on development games and on held-out
+games side by side, so a gap between them (overfitting) is visible; and it is tracked game by game after acceptance.
+
+## The quality ladder (Aldemir, 4 Dec 2026)
+
+"Benchmark as public broadcast with high quality (1080p or better) and then find its way to work in 720p."
+
+1. **Prove each layer on the best footage first.** Today that is footage with a true 59.94 frames a second; true
+   1080p of a Michigan State game is not available online yet (the "1080p" uploads tested are enlarged 720p).
+2. **Make broadcast-quality copies of the same games** by lowering resolution, frame rate and bitrate to what the
+   usual recordings have (720p, 30 fps), so every play exists twice.
+3. **Measure the loss per layer** with the high-quality result as the reference: what 30 fps costs tracking through
+   contact, what 720p costs jersey reads and pose.
+4. **Close the gap** by training and tuning on the degraded copies with the high-quality outputs as targets. The
+   reference is a model output, not truth: the final number still comes from the truth sources of the scoreboard.
+
+## The game reasoning engine (Aldemir, 4 Dec 2026)
+
+"A great reasoning engine and harness that understands the basketball game, its components, and its parameters to
+perfection (things that are countable) ... if the game is still going on in real time, we have certain truths that
+only certain players can be in that court exactly in that moment."
+
+One engine holds everything that is certain or countable at each instant and hands it to the vision layers as
+constraints, so pixels never have to decide what the rules already decide:
+
+- who is on the court for each team (from the line-up and the substitutions, with the late-row cases the identity
+  pack found), therefore who an unseen player can and cannot be, and who must come back into frame;
+- that nobody enters or leaves except at a dead ball, so between two whistles the ten players are the same ten;
+- score, clock, period, fouls, timeouts, possession and bonus, and what each allows next;
+- which player the play-by-play names for a shot, a rebound, a foul or a turnover at a given clock time: a free
+  identity anchor for the track at that place and moment;
+- physical limits: speed, acceleration, where a player can reappear after being out of frame.
+
+It is stream F. It is built on the state fold and the identity pack, and its own acceptance is the 99 % tier.
+
+## Player profiles (Aldemir, 4 Dec 2026)
+
+"Gather every data you can find about those players ... we're going to use them to help train our models ... just
+like in 2K. Automatically understand which shot type is that."
+
+Per player, from public sources and from our own data, with the source of every field: number, listed height and
+weight, position, class, shooting hand; wingspan and standing reach where published; shoe model and colour per game
+(from video); shoe size only where publicly stated; and a shooting profile counted from play-by-play (where he
+shoots from, which shot types, how often) and later measured from video (release point, shooting pocket, base).
+Profiles are priors for the models and the reference for the movement fingerprint. They are stored privately;
+the repo holds the schema and counts. It is stream G, together with a shot-type list in the spirit of a basketball
+video game: every shot gets one type from a fixed list with a definition a camera can check.
+
 ## What "done" means (the scoreboard)
 
 Every layer has one number measured on real Michigan State video, never on simulation alone. A layer is done when its
@@ -111,7 +169,9 @@ one commit at a time. State lives in `coord/BOARD.md` (one dated row per finishe
 | B Vision pipeline on real video: environment, L0 to L3 first run, bake-offs | msu-colab | `src/msu_alpha/vision/`, `tests/vision/`, `tools/vision/`, `results/vision/` | taken 4 Dec (msu-colab); M0 in progress |
 | C Identity on real video (L4), built on the identity pack | lead until B has tracks | `src/msu_alpha/identity/` | after B |
 | D Body, measurement lab and movement fingerprint (L6) | open | `src/msu_alpha/body/`, `src/msu_alpha/fingerprint/` | pose bake-off can start with B; the rest after B |
-| E Play-by-play product: state fold, metrics, win probability, market comparison | lead | `src/msu_alpha/state/`, `src/msu_alpha/metrics/` | next |
+| E Play-by-play product: state fold, metrics, win probability, market comparison | lead | `src/msu_alpha/state/`, `src/msu_alpha/metrics/` | running |
+| F Game reasoning engine: the countable truths as constraints for vision | lead | `src/msu_alpha/reason/`, `tests/reason/` | started 4 Dec |
+| G Player profiles and the shot-type list | lead | `config/player_profiles.yaml`, `config/movement_grammar/shot_types.yaml`, `src/msu_alpha/profiles/` | started 4 Dec |
 
 ## Milestones
 
