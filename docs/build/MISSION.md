@@ -10,6 +10,25 @@ From one broadcast feed of a college basketball game: where all ten players and 
 their bodies are doing, and what happens, with a stated error on every number, good enough to test any hypothesis
 about what wins games, down to physical details nobody measures today.
 
+## The owner's finish line (4 Dec 2026)
+
+"Have a full end product with every parameter working 95% conf without overfitting."
+
+Made testable, that means:
+
+- **Full end product:** a game goes in (video, play-by-play, market prices) and the product pages come out (live
+  panel, post-game report, player card, movement fingerprint, market comparison), with run records, no manual step.
+- **Every parameter:** each number the product shows is in the metric registry or a pack, with its definition.
+- **Working at 95 % confidence:** each parameter has a target and is accepted only when the lower end of its 95 %
+  interval meets the target (for a "never wrong" parameter: the upper end of the 95 % bound on the error rate is under
+  the limit). The interval is computed with games as the sampling unit, not frames.
+- **Without overfitting:** the interval is measured on games that were never used to choose a model, a threshold or a
+  feature. Games are split once, by game, into development and held-out sets; the held-out list is frozen and private;
+  a parameter tuned after looking at held-out games loses its acceptance. Tests of whether something matters are
+  written down before the data is looked at.
+- **Honest remainder:** a parameter that cannot reach its target is shown as "unknown" or with its real interval,
+  never dropped silently. The product is finished when every parameter is either accepted or shown that way.
+
 ## What "done" means (the scoreboard)
 
 Every layer has one number measured on real Michigan State video, never on simulation alone. A layer is done when its
