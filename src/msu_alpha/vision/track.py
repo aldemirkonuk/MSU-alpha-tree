@@ -1,0 +1,164 @@
+"""Multi-object tracker for broadcast video: ByteTrack-style two-stage association with a constant-velocity
+Kalman filter and camera-motion compensation (our own code, numpy and scipy only).
+
+Boxes are (x1, y1, x2, y2). A track keeps its id for as long as it is matched; ids are never reused.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass, field
+
+import numpy as np
+from scipy.optimize import linear_sum_assignment
+
+
+def xyxy_to_z(b):  # centre x, centre y, aspect (w/h), height
+    w, h = b[2] - b[0], b[3] - b[1]
+    return np.array([b[0] + w / 2, b[1] + h / 2, w / max(h, 1e-6), h])
+
+
+def z_to_xyxy(z):
+    cx, cy, a, h = z[:4]
+    w = a * h
+    return np.array([cx - w / 2, cy - h / 2, cx + w / 2, cy + h / 2])
+
+
+def iou_matrix(a: np.ndarray, b: np.ndarray) -> np.ndarray:
+    if len(a) == 0 or len(b) == 0:
+        return np.zeros((len(a), len(b)))
+    x1 = np.maximum(a[:, None, 0], b[None, :, 0]); y1 = np.maximum(a[:, None, 1], b[None, :, 1])
+    x2 = np.minimum(a[:, None, 2], b[None, :, 2]); y2 = np.minimum(a[:, None, 3], b[None, :, 3])
+    inter = np.clip(x2 - x1, 0, None) * np.clip(y2 - y1, 0, None)
+    aa = (a[:, 2] - a[:, 0]) * (a[:, 3] - a[:, 1]); ab = (b[:, 2] - b[:, 0]) * (b[:, 3] - b[:, 1])
+    return inter / (aa[:, None] + ab[None, :] - inter + 1e-9)
+
+
+class Kalman:
+    """Constant-velocity filter on (cx, cy, aspect, h) with velocities for all four."""
+
+    def __init__(self, z):
+        self.x = np.concatenate([z, np.zeros(4)])
+        self.P = np.diag([10, 10, 1e-2, 10, 1e4, 1e4, 1e-1, 1e4]).astype(float)
+        self.F = np.eye(8); self.F[:4, 4:] = np.eye(4)
+        self.H = np.eye(4, 8)
+
+    def _q(self, h):
+        sp, sv = 1 / 20 * h, 1 / 160 * h
+        return np.diag([sp, sp, 1e-2, sp, sv, sv, 1e-5, sv]) ** 2
+
+    def predict(self):
+        self.x = self.F @ self.x
+        self.P = self.F @ self.P @ self.F.T + self._q(max(self.x[3], 10))
+        return self.x[:4]
+
+    def update(self, z):
+        h = max(self.x[3], 10)
+        R = np.diag([h / 20, h / 20, 1e-1, h / 20]) ** 2
+        S = self.H @ self.P @ self.H.T + R
+        K = self.P @ self.H.T @ np.linalg.inv(S)
+        self.x = self.x + K @ (z - self.H @ self.x)
+        self.P = (np.eye(8) - K @ self.H) @ self.P
+
+
+@dataclass
+class Track:
+    tid: int
+    kf: Kalman
+    score: float
+    start: int
+    last: int
+    hits: int = 1
+    lost: int = 0
+    confirmed: bool = False
+    history: list = field(default_factory=list)
+
+    @property
+    def box(self):
+        return z_to_xyxy(self.kf.x[:4])
+
+
+class Tracker:
+    def __init__(self, hi: float = 0.4, lo: float = 0.2, new: float = 0.5, iou_hi: float = 0.25, iou_lo: float = 0.35,
+                 max_lost: int = 60, min_hits: int = 2):
+        self.hi, self.lo, self.new, self.iou_hi, self.iou_lo = hi, lo, new, iou_hi, iou_lo
+        self.max_lost, self.min_hits = max_lost, min_hits
+        self.tracks: list[Track] = []
+        self.spawns: list[tuple[int, int, bool]] = []  # (frame, id, near_a_lost_track)
+        self.next_id = 1
+        self.frame = -1
+
+    @staticmethod
+    def _warp_box(b, A):
+        pts = np.array([[b[0], b[1]], [b[2], b[1]], [b[0], b[3]], [b[2], b[3]]])
+        w = pts @ A[:, :2].T + A[:, 2]
+        return np.array([w[:, 0].min(), w[:, 1].min(), w[:, 0].max(), w[:, 1].max()])
+
+    def update(self, dets: np.ndarray, scores: np.ndarray, frame: int, cam: np.ndarray | None = None):
+        """dets: (n,4) xyxy; scores: (n,); cam: 2x3 affine mapping the previous frame to this one (or None)."""
+        self.frame = frame
+        for t in self.tracks:
+            if cam is not None:  # move the state with the camera, then predict the player's own motion
+                b = self._warp_box(z_to_xyxy(t.kf.x[:4]), cam)
+                t.kf.x[:4] = xyxy_to_z(b)
+                t.kf.x[4:6] *= 1.0
+            t.kf.predict()
+        hi = scores >= self.hi
+        lo = (scores >= self.lo) & ~hi
+        tracks = [t for t in self.tracks]
+        matched: set[int] = set()
+        used_det: set[int] = set()
+
+        def associate(det_idx, trk_idx, thr):
+            if len(det_idx) == 0 or len(trk_idx) == 0:
+                return
+            tb = np.array([tracks[i].box for i in trk_idx])
+            iou = iou_matrix(tb, dets[det_idx])
+            r, c = linear_sum_assignment(1 - iou)
+            for ri, ci in zip(r, c):
+                if iou[ri, ci] >= thr:
+                    t = tracks[trk_idx[ri]]
+                    t.kf.update(xyxy_to_z(dets[det_idx[ci]]))
+                    t.score, t.last, t.hits, t.lost = float(scores[det_idx[ci]]), frame, t.hits + 1, 0
+                    t.confirmed = t.confirmed or t.hits >= self.min_hits
+                    matched.add(trk_idx[ri]); used_det.add(det_idx[ci])
+
+        all_idx = list(range(len(tracks)))
+        associate(list(np.where(hi)[0]), all_idx, self.iou_hi)
+        rest = [i for i in all_idx if i not in matched]
+        associate(list(np.where(lo)[0]), rest, self.iou_lo)
+        for i, t in enumerate(tracks):
+            if i not in matched:
+                t.lost += 1
+        for j in np.where(hi)[0]:
+            if j not in used_det and scores[j] >= self.new:
+                # a new id that appears where a track was just lost is most likely a break of that track, not a new player
+                bj = dets[j]; hj = bj[3] - bj[1]; cj = np.array([(bj[0] + bj[2]) / 2, (bj[1] + bj[3]) / 2])
+                near = any(
+                    0 < t.lost <= 60 and 0.6 < (t.box[3] - t.box[1]) / max(hj, 1) < 1.7
+                    and np.linalg.norm(np.array([(t.box[0] + t.box[2]) / 2, (t.box[1] + t.box[3]) / 2]) - cj) < 0.8 * max(hj, 1)
+                    for t in self.tracks)
+                self.tracks.append(Track(self.next_id, Kalman(xyxy_to_z(dets[j])), float(scores[j]), frame, frame))
+                self.spawns.append((frame, self.next_id, bool(near)))
+                self.next_id += 1
+        self.tracks = [t for t in self.tracks if t.lost <= self.max_lost]
+        out = []
+        for t in self.tracks:
+            if t.lost == 0 and t.confirmed:
+                out.append((t.tid, t.box.copy(), t.score))
+        return out
+
+
+def camera_motion(prev_gray: np.ndarray, gray: np.ndarray, mask: np.ndarray | None = None):
+    """2x3 similarity transform mapping points of prev_gray to gray from sparse optical flow on the background.
+    Returns (A, n_inliers); A is None when the frames share too little (a cut)."""
+    import cv2
+    pts = cv2.goodFeaturesToTrack(prev_gray, 400, 0.01, 8, mask=mask)
+    if pts is None or len(pts) < 20:
+        return None, 0
+    nxt, st, _ = cv2.calcOpticalFlowPyrLK(prev_gray, gray, pts, None, winSize=(21, 21), maxLevel=3)
+    ok = st.ravel() == 1
+    if ok.sum() < 20:
+        return None, int(ok.sum())
+    A, inl = cv2.estimateAffinePartial2D(pts[ok], nxt[ok], method=cv2.RANSAC, ransacReprojThreshold=2.5)
+    if A is None:
+        return None, 0
+    return A, int(inl.sum())
