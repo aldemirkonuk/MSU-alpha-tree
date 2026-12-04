@@ -71,5 +71,5 @@ Four that still need something from you, because a yes cannot do them:
 | ESPN public odds feed | On | No account needed; read-only; every Division I game |
 | CBBD betting lines | On when the new key exists | Aldemir rotates the key later |
 | Paid odds history | Off | Aldemir, 4 Dec: "no budget" |
-| Kalshi | Looked over once by hand, on Aldemir's instruction; **no automated collection** | Kalshi lists men's college basketball games. Its Developer Agreement (v1.1, section 3) limits the API to a member's own trading, forbids storing API data for any other purpose (3.1) and forbids benchmarking use (3.5); breaking it can suspend the account. Collection needs Kalshi's written permission first. |
-| Polymarket | Off until its terms are read | Same check as Kalshi before anything is stored |
+| Kalshi | **On, public market data only** (4 Dec) | Aldemir received written permission from Kalshi for academic, educational and non-commercial research on publicly displayed data, and pasted it into the lead session; a record is kept in the private folder and he holds the original. Limits: no account login or key, no trading, raw data stays private, low request rate. Without that letter Kalshi's Developer Agreement (v1.1, sections 3, 3.1, 3.5) would forbid this use. |
+| Polymarket | **On, public market data only** (4 Dec) | Aldemir states he holds the same written permission from Polymarket; he is to save that message in the private folder. Same limits; wallet addresses are never stored. |
