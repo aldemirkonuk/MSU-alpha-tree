@@ -1,8 +1,8 @@
 pack: gold_v1
 file: guide
-version: 0.1.0
-guide_version: draft-1
-date: '2026-12-02'
+version: 0.1.1
+guide_version: draft-2
+date: '2026-12-04'
 status: draft for the owner's review (phase gate P0.9, labelling guide). No chapter counts until he has read it and it has a version without "draft" (R-HR-15).
 scope: >-
   The rules a labeller follows, one chapter per label set. What one label is, its fields, its sample and its
@@ -18,7 +18,7 @@ source_notes: >-
 general_rules:   # his rules of 24 Oct 2026 (R1 to R11 of his review notes), generalised to every label type
   GP-01:
     name: Control first
-    rule: Decide who controls the ball before anything else. A ball nobody has controlled yet (a rebound in the air, a fumble, a tipped pass) cannot be lost and cannot be passed. Every event label hangs on this.
+    rule: 'Decide who controls the ball before anything else. A ball no team has controlled yet (a jump ball, a rebound in the air, a rebound that is tapped) cannot be lost and cannot be passed. A fumble, a tipped pass and a muffed catch are different: the team that had the ball still has team control until an opponent secures it or the ball is dead (NCAA rule 4-9), so that ball can be lost. Every event label hangs on this.'
     from: his rule 1
     applies_to: every event, state and possession label
   GP-02:
@@ -83,7 +83,7 @@ general_rules:   # his rules of 24 Oct 2026 (R1 to R11 of his review notes), gen
     applies_to: every field
   GP-14:
     name: Nothing shown that could pull the label
-    rule: The tool shows a proposal only for label types on which the session was measured against him and passed. For every other field he labels first, and the session's guess is used afterwards as a list of items to look at again.
+    rule: 'The tool shows a proposal only for label types on which the session was measured against him, blind, on at least 30 items and passed. For every other field he labels first, and the session''s guess is used afterwards as a list of items to look at again. This holds for old items too: the session-resolved items of gold v0 are shown without the session''s resolution.'
     from: owner decision OD-GL-1; the blind pilots of 11 Nov 2026
     applies_to: every label
 
@@ -111,7 +111,7 @@ procedures:
 
 anchors:   # the frame that stands for an event; every time label of every chapter uses these
   make: {frame: 'the first frame on which the centre of the ball is below the ring plane', source: 'decision K07; set GS-STA-03'}
-  release: {frame: 'the last frame on which a hand is on the ball (shot, pass, free throw, throw-in)', source: 'set GS-VIS-08'}
+  release: {frame: 'the first frame on which the ball is separated from the hands (shot, pass, free throw, throw-in): t_rel of config/named_spots.yaml, one anchor for every pack. Draft 1 said the last frame a hand is on the ball, one frame earlier', source: 'set GS-VIS-08'}
   catch: {frame: 'the first frame on which the receiver controls the ball', source: 'set GS-VIS-08'}
   rebound: {frame: 'the first frame of control by the rebounder', source: 'set GS-STA-02'}
   whistle: {frame: 'the onset of the sound on the sound picture, to 0.01 s', source: 'set GS-STA-05'}
@@ -125,7 +125,7 @@ anchors:   # the frame that stands for an event; every time label of every chapt
   movement_onset: {frame: 'the frame on which the player starts to go (the first frame of the push-off)', source: 'sets GS-TAC-03 and GS-TAC-07'}
   drive_start: {frame: 'the frame of the first dribble of the drive', source: 'set GS-TAC-04'}
   line_crossing: {frame: 'the first frame on which a foot is on or past the line', source: 'set GS-TAC-13'}
-  screen_moment: {frame: 'the frame on which the screener is set and the defender of the user reaches him or goes round him', source: 'set GS-TAC-02, attribute pass (to confirm)'}
+  screen_moment: {frame: 'the frame on which the user passes closest to the screener while the user''s defender is at the screen (the grammar''s t_s). An unused screen: the first frame on which the user''s defender makes contact with the standing screener. A hand-off: the frame on which the giver is nearest the receiver''s defender. A slip or a ghost: the frame on which the screener is nearest the user''s defender before he leaves', source: 'set GS-TAC-02, attribute pass; config/movement_grammar/screens.yaml screen_window (to confirm)'}
 
 # ---------------------------------------------------------------------------------------------------------------------
 chapters:
@@ -140,12 +140,14 @@ chapters:
       - Set the team with the ball first (GP-02). Then ask whether that team had control, or was entitled to the ball, before it lost it (GP-01).
       - A turnover is charged when a team that had control does not get a try off before the other team gains control, becomes entitled to the ball or scores. No control before the loss means not_a_turnover.
       - Where control was possible but not certain, the statistics rule assumes control. Key the kind by that rule and write "control in doubt" in the note.
-      - live_steal means the other team takes the ball and play goes on, through a defender's own action on the ball. live_no_steal means play goes on but no defender's action took the ball (a pass thrown straight to an opponent). dead_ball means a whistle ends the possession (violation, out of bounds, offensive foul).
-      - The steal credit follows the official rule. When one defender tips the ball and a teammate only collects it, the tipper gets the steal. The collector gets it only when his own effort won the ball (an interception, a fought-for loose ball). Deflector and recoverer are stored in every case (GP-03).
+      - 'live_steal means the other team takes the ball and play goes on, and a steal is credited. live_no_steal means play goes on and no steal is credited. dead_ball means a whistle ends the possession (violation, out of bounds, offensive foul). A steal is credited by default (owner decision of 25 Oct 2026, OD-3): live_no_steal is keyed only when it is clearly an errant pass straight to a defender who did not move to it, or a clearly unforced fumble, with no player of the gaining team near the loss (within about 2.5 m).'
+      - 'The steal credit follows the official rule (TO-S1 of the grammar). A strip: the taker. An interception: the interceptor, when he moved to the ball. A clean deflection that a teammate collects: the deflector. A slight tip, after which the ball keeps its flight and a second defender intercepts it: the second defender (the recoverer). In doubt between the two: the deflector. A ball knocked loose: the defender who knocked it. Deflector and recoverer are stored in every case (GP-03).'
+      - 'A muffed pass that could have been caught is charged to the receiver, not the passer (owner decision of 25 Oct 2026, OD-4). The passer is noted beside it.'
       - A turnover by offensive foul is charged to the player who fouled, on or off the ball. He is stored again in offensive_foul_by (GP-04).
       - Live and dead ball are our words. The statistics manual has one turnover statistic and one steal statistic.
     edge_cases:
-      - Time runs out before a try can be released. No turnover is charged.
+      - 'The period or game clock runs out before a try can be released. No turnover is charged (TO-E1).'
+      - 'The shot clock runs out. That is a violation: a dead-ball turnover charged to the team, no steal.'
       - A throw-in pass is intercepted. Turnover on the thrower, steal to the interceptor, kind live_steal.
       - A held ball after the offense had player control. With the arrow to the defense, turnover on the player tied up and steal to the defender who got a hand on the ball. With the arrow to the offense, not_a_turnover.
       - A held ball on a rebound nobody controlled. Not a turnover.
@@ -153,7 +155,9 @@ chapters:
       - The clip shows a review and the call is reversed. Label the final ruling (GP-06). If the final ruling leaves no loss of the ball, not_a_turnover.
       - Two items show the same loss of the ball. One is kept and the other is merged_duplicate (GP-07).
     examples:
-      - A pass to the wing is tipped by one defender and caught by a second defender who did nothing but catch it. Kind live_steal, steal credit to the tipper, deflector the tipper, recoverer the second defender.
+      - 'A pass to the wing is knocked off its line by one defender (a clean deflection) and picked up by a second defender who did nothing but collect it. Kind live_steal, steal credit to the deflector, deflector the first defender, recoverer the second.'
+      - 'A pass to the wing is barely touched by one defender, keeps its flight, and a second defender steps in and intercepts it. Kind live_steal, steal credit to the second defender (the slight-tip case), deflector the first defender, recoverer the second.'
+      - 'A lob thrown to nobody lands with a defender who takes one step to it. A steal is credited by default (OD-3): live_steal, credit to him. Only a ball that hits a defender who stood still, with no teammate of his near, is live_no_steal.'
       - A rebounder lands with the ball in both hands and it is ripped out. He had control, so live_steal. A rebounder gets only his fingertips on the ball and an opponent takes it. No control, so not_a_turnover.
       - A screener moves into a defender while his teammate dribbles. Dead_ball, charged to the screener, offensive_foul_by the screener, no steal.
       - The clip opens on the scorer's table and a slow-motion angle. Returned as misaligned (kind replay_not_event). The live event before it is its own item.
@@ -354,7 +358,7 @@ chapters:
       - Every mark uses the anchor table. The release is the last frame a hand is on the ball; the catch is the first frame of control.
     edge_cases:
       - A bobbled catch. The catch frame is the frame control begins, not the first touch.
-      - A touch that starts with a rebound or a steal has no pass start. Leave it empty and key the start kind.
+      - 'A touch that starts with a rebound, a steal or a hand-off has no pass start. Leave it empty and key the start kind (hand_off for a ball given hand to hand).'
       - A catch-and-shoot in one motion. Catch and release are still two frames.
       - A tip that nobody controls is not a touch. It belongs to the loose-ball part of the hustle chapter.
       - Hands hidden by a body at the release. Mark the first frame the ball is clearly free and key hidden.
@@ -399,7 +403,7 @@ chapters:
     examples:
       - A defensive rebound. The ball comes off the ring, two players tip it, a third pulls it in. The frame is the one on which the third has it in his hands.
     to_confirm:
-      - The anchor of a live turnover is the frame the ball is lost (the last frame of control). Confirm, or name the frame you would rather mark.
+      - 'The anchor of a live turnover is not settled. The guide proposes the frame the ball is lost (the last frame of control by the losing team); the grammar times the event at the first control frame of the gaining team, which on an intercepted pass is about 15 frames later. Until you confirm one, both frames are marked. Confirm one, or keep both.'
 
   control_state:
     refs:
@@ -409,8 +413,9 @@ chapters:
       - 'requirements R-MD-02, R-CG-06 and R-MD-26'
     rules:
       - Watch the possession once. Then set a mark on the first frame of every new state and pick the state (one team's ball, the other team's ball, contested, in flight, inbound pending, dead).
-      - Team control lasts through a pass. It ends with a try, a loose ball or a dead ball. In flight means a try in the air, never a pass.
-      - Contested means nobody controls a live ball, as on a rebound in the air, a loose ball or a tipped pass (GP-01).
+      - 'Team control follows NCAA rule 4-9. It lasts through a pass, an interrupted dribble and any loose ball after control (a fumble, a deflected or muffed pass). It ends when the ball is in flight on a try, when an opponent secures control or when the ball is dead. In flight means a try in the air, never a pass.'
+      - 'Contested means no team has control (rule 4-9 Art. 4): a jump ball, a rebound that is tapped or batted, and the batting that follows a try, until a player secures the ball. A ball that is loose after control is not contested: the state stays that team''s ball and the stretch gets the key loose after control (GP-01).'
+      - 'Example. A dribbler fumbles, the ball rolls for ten frames and an opponent picks it up. The state is the dribbler''s team with loose after control until the pick-up, then the other team. The event is a turnover.'
       - For a crossing mark the first frame of team control in the backcourt and the first frame with frontcourt status, and pick the clause that gave it.
       - Key the basket a team attacks once per half from the main camera.
     edge_cases:
@@ -453,7 +458,7 @@ chapters:
       - 'config/identity_pack.yaml (gold_sample)'
     rules:
       - The tracks are those of the identity chapter. Here each audited key-frame box is looked at once and redrawn if it is loose.
-      - A box is loose when a visible part of the player is outside it or when the gap to the body is wider than about a hand anywhere.
+      - 'A box is loose when a visible part of the player is outside it, or when one of its four edges lies more than about a hand outside the outermost visible point of the player on that side. Empty corners are normal: a box drawn from the four outermost points of a shooter with his arm up has them.'
       - On the five game-state clips click the six landmarks once a second, as in the floor-point chapter.
     edge_cases:
       - A clip is cut by a camera change before 10 s. It is dropped.
@@ -490,14 +495,14 @@ chapters:
       - 'the owner''s tagging tool (tag schema msu_screen_tags_v1)'
     rules:
       - Tag every screen of the possession as its own tag. A screen is a player who sets his body in the path of a teammate's defender. It counts whether or not it makes contact.
-      - A combination (Spain, Ram, screen the screener as a set, stagger as a pair) is never one tag. Tag each screen in it; the tool derives the combination.
+      - 'A combination (Spain, Ram, screen the screener as a set, a stagger, an elevator, a double or double drag) is never one tag. Tag each screen in it with its own single-screen type and set the field combination; the tool derives the rest. Seven values of the tool''s type lists are never the type of a gold tag: stagger, elevator, stsb, stsa, double, ddrag and horns. Horns is an alignment, not a screen.'
       - Pick the family first (on-ball, hand-off, off-ball), then the type, the screener, the user and the time.
       - Then the user's read, the screener's action and, for an off-ball screen, the exit.
-      - The coverage field says what the screener's defender did. How the on-ball defender went past the screen (over, under) is his route.
+      - 'The coverage field says what the screener''s defender did: drop, hedge, switch, blitz or none. How the on-ball defender went past the screen (over, under) is his route. Where he stood before the screen is its own field: ice when he stood between the ball and the screen to send the ball away from it. On an iced screen the coverage is still read from the big: ice with the big up at the level is a hedge.'
       - A possession with no screen is marked none after the whole possession has been watched.
     edge_cases:
-      - A slip. The screener leaves before the screen is set. It is a tag with the action slip.
-      - A ghost screen. He runs at the ball as if to screen and goes straight on. A tag with the action ghost.
+      - 'A slip. The screener leaves before the screen is set. It is a tag with the action slip. Its time is the frame on which the screener is nearest the user''s defender before he leaves.'
+      - 'A ghost screen. He runs at the ball as if to screen and goes straight on. A tag with the action ghost. Its time is the frame on which he is nearest the user''s defender.'
       - A rejected screen. The user goes away from it. A tag with the read reject.
       - A re-screen. Two tags if the screener sets it twice.
       - A screen set while the ball is out of bounds. Tagged and reported apart.
@@ -505,7 +510,7 @@ chapters:
       - A hand-off in which the giver also blocks the defender is one tag of the hand-off family, not a pass and a screen.
     examples:
       - Spain pick and roll. A high ball screen for the handler, then a back screen on the screener's defender by a third player. Two tags, one on-ball of type high and one off-ball of type back. Nothing is typed for the combination.
-      - A stagger for a shooter. Two off-ball tags a moment apart with the same user and two screeners.
+      - 'A stagger for a shooter. Two off-ball tags a moment apart with the same user and two screeners. Each tag gets the type of its own screen (down, flare, back or cross, as seen) and both get the combination stagger.'
     to_confirm:
       - Split the coverage field into coverage and route (open question OQ-GL-6).
       - Eleven of the tool's 35 types have no item of that name in the grammar. Keep the tool's list as it is.
@@ -657,7 +662,7 @@ chapters:
       - The label says what the defender did, never whether it was his assignment.
     edge_cases:
       - A zone. The guarded attacker is nobody; the role and the rest are still keyed.
-      - A double team. Both defenders are on the ball; each has the handler.
+      - 'A double team. Both defenders have the handler; each gets the role double.'
       - A defender is lost (no man, not in help). Key nobody and the role lost.
       - Hard against soft, for switches and hedges, is not labelled. It has no agreed meaning yet.
     examples:
@@ -734,12 +739,12 @@ chapters:
     edge_cases:
       - The feet are hidden. Key not visible.
       - A hop into a two-foot stop. Either foot may be the pivot until one lifts; the pivot is the foot that stays.
-      - A pass followed by two dribbles and a contested finish. By the video rule it is not an assist unless the pass itself created the shot.
+      - 'A pass followed by two dribbles and a contested finish. Not an assist: the shooter made the shot himself. A pass that puts him behind the defense for a two-dribble layup nobody contests is an assist: the pass created the shot.'
       - A tip-out to a teammate is a deflection and a recovery, not a rebound for the tipper.
     examples:
       - A shooter rises with a defender one step away and no hand up. Hand up no, contest class open or late by the list.
     to_confirm:
-      - The video assist rule must be written here before the first basket is keyed (question OQ-T12 of the tactics sets). Proposed - the pass leads directly to the made basket with no more than one dribble and no move that beats a set defender.
+      - 'The video assist rule must be confirmed before the first basket is keyed (question OQ-T12 of the tactics sets, to-do TD-10). Proposed, as one rule - the pass created the shot: the shooter scores without having to beat a set defender after the catch. The number of dribbles is a help, not the rule. Draft 1 gave a dribble count here and another rule in the edge case above.'
 
   named_spot_calibration:
     refs:
@@ -747,7 +752,8 @@ chapters:
       - 'docs/data/named_spots.md (section 12)'
       - 'requirement R-PC-23'
     rules:
-      - On a shot item key the court region the shooter's feet are in at the release and the side, as the offense sees it facing its basket. The play-by-play coordinate is hidden.
+      - 'On a shot item key the court region of the shooter''s last floor contact before the release and the side, as the offense sees it facing its basket. That is the rule of the three-point try (NCAA rule 5-1 Art. 5) and what the play-by-play records. The play-by-play coordinate is hidden.'
+      - 'A fading jumper that takes off with a toe on the arc and is behind the line in the air at the release. The region is the two-point region he took off from.'
       - Key near boundary when his feet are within about 0.5 m of a region edge.
       - On a drive tag every lift, drift, shake and fill by another attacker, and the low man's rotation, each with the frame it starts and the frame he arrives.
     edge_cases:

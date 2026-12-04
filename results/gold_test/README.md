@@ -1,4 +1,4 @@
-# Gold-v1 labelling plan: evidence (baseline 7, pack 0.1.0, 2 Dec 2026)
+# Gold-v1 labelling plan: evidence (baseline 7, pack 0.1.1, 4 Dec 2026)
 
 Aggregates only. No game key, no game date, no video time and no label is in this folder.
 Manifests with real game keys and video times are private (`~/MSU-Alpha-3-private/work/gold_2026-11-11/evidence/manifests/`).
@@ -8,7 +8,7 @@ Manifests with real game keys and video times are private (`~/MSU-Alpha-3-privat
 | `sampler.json` | The game draw, targets against filled per stratum and per game code, counts found in the pool, hashes | `tools/specgen/gold/sampler.py --build` |
 | `budget.json` | Labels and hours per set and per pass, both schedules, the order, the cut list | `tools/specgen/gold/gllib.py --budget results/gold_test/budget.json` |
 
-Tests: `python -m pytest tests/gold -q -p no:cacheprovider` (166 pass with the private pool and research files; 156 pass and 10 skip without them).
+Tests: `python -m pytest tests/gold -q -p no:cacheprovider` (207 pass with the private pool and research files). `tests/gold/test_review1.py` holds one test or more per finding of review loop 1; each fails on pack 0.1.0. It also holds the tests of the two findings of the independent check of 4 Dec (gold v0 games in the development pool; two records changed against the owner's answers before he was asked).
 
 Pages made from the pack and from these two files (`tools/specgen/gold/gen_doc.py`; `--check` holds them to the pack):
 
@@ -22,22 +22,25 @@ Pages made from the pack and from these two files (`tools/specgen/gold/gen_doc.p
 
 - **Pool:** 36 recordings; 33 have a clock map and a possession cut.
 - **Games drawn (seed 20261202):** 3 core, 1 hold, 3 extra, 9 light, 1 source tier (codes G01 to G17).
+- **Gold v0 is gold too:** its 202 frozen turnover items lie on 11 recordings. Four have a code above (G05, G11, G13, G15). The other 7 are interim games (G18 to G24): held out, in the register, and nothing new is labelled on them.
+- **Development pool:** the 12 recordings left (G25 to G36): 5 holdout games (3 home, 1 away, 1 neutral; three venues) and 7 training games (3 home, 4 away). No development game holds a gold item of gold-v1 or of gold v0; the sampler refuses to build otherwise.
+- **The first split of 4 Dec is replaced:** it had 19 development games, 7 of them with gold v0 items. Codes from G18 on changed; `versioning.holdout_log` HL-02 in the pack holds the recode table.
 - **Rule met in full:** 39 core triples meet every condition that can be checked; none had to be dropped.
 - **Core games:** one home, one away, one neutral; three venues; three scorebug layouts; three thirds of the season.
 - **Clock games:** all six layout families of the pool are among the twelve.
 - **Tactics games:** three of the five are home games (R-DQ-17 asks three).
-- **D19 register:** 7 of 33 games of 2025-26 (21 %) and 1 of 3 of 2026-27.
+- **D19 register:** all 24 held-out recordings (17 coded, 7 interim): 22 of 33 games of 2025-26 (66.7 %) and 2 of 3 of 2026-27. Pack 0.1.0 registered 7 and left the nine clock games out.
 - **Not checked yet:** jersey pairings. They are recorded nowhere; the kit labels of GS-VIS-03 settle them before the list is registered.
 
-58 parts are reported for 33 sets: 44 are drawn or are a census (8 of them short), 1 is drawn over a whole recording, 4 strata wait for P1 detections and 9 entries ride on other sets (one of them, the appearance cards, waits for the box score).
+64 parts are reported: 49 are drawn or are a census (8 of them short), 1 is drawn over a whole recording, 4 strata wait for detections and 10 entries ride on other sets.
 
 ## 2. What the pool showed against what the records assumed
 
 | Quantity | Found | Assumed | What follows |
 | --- | --- | --- | --- |
-| Clock runs per game | median 96 (66 to 216) | 200 | 2,416 clock instants still fit on twelve games, with 141 second instants of a run |
+| Clock runs per game | median 96 (66 to 216) | 200 | 2,416 clock instants still fit on twelve games (1,354 runs), with 228 further instants in the longest runs |
 | Clock runs under one minute, twelve games | 89 | 360 instants wanted | The tenths stratum holds 156; the rest goes to the other strata |
-| Weighting design effect of the clock draw | 1.183 | 1.184 | 2,042 effective instants; 2,040 are asked |
+| Design effect of the clock draw | 2.254 (weights 1.779, several instants in a run 1.266) | 1.184 | 1,072 effective instants, not 2,042: an instant stands for the seconds of its run. The row is read at 98.75 %, not 99 % (2,040 would be needed) |
 | Share of visible seconds in the last minute | 2.2 % | 7 % | Planned shares alone would have cost a design effect of 1.30 |
 | Dead-ball windows on the bug per game | median 52 (28 to 54) | 100 | About 210 windows on four games, not 400: about 0.6 h less |
 | Call candidates, three core games | 122 (57 with free throws, 39 without, 22 violations, 4 offensive fouls) | 125 in fixed shares | 105 of 125 found; offensive fouls 4 of 12 |
@@ -50,6 +53,11 @@ Pages made from the pack and from these two files (`tools/specgen/gold/gen_doc.p
 | Possessions per game | median 138 (118 to 147) | 135 | The census holds 671 on five games (675 planned) |
 | Discontinuity candidates, core games | 1 with live play removed, 160 with dead time removed | 59 wanted | The replays cut dead time, almost never play |
 | Running clock inside the still frame | 96 % | not stated | 4 % of live play lies in hidden stretches the bug does not pin |
+| Turnover rows with a steal, fifteen coded games with a play-by-play | 164 (32 on the core games) | not counted | Live-ball recall is gated on these rows (132 needed), not on gold v0 |
+| Play-by-play shot rows with a coordinate, five tactics games | 477 of 594 (204 three-point tries) | not counted | The 86 shot spots of the M1 check are drawn from them |
+| Crossings in fully labelled possessions | 98 of 198 | about 80 of 188 | A plain random sample now; 98 need one mark less |
+| MSU shooters with 10, 20, 30 jump shots on the six identity games | 6, 5, 3 | not counted | The first games on which repeatability of a jump-shot measure can be read |
+| Coded gold games that can give a single item | 16 kit labels, 16 opening tips, 30 halves | 36, 35 and 60 on the whole pool | Recordings without a gold-v1 code (interim and development games) give no label of gold-v1 |
 
 ## 3. What waits
 
@@ -63,14 +71,20 @@ Active hours are the owner's time. Clock hours add 15 % overhead and the blind r
 
 | Schedule | Sets | Active h | Re-show h | Clock h | Weeks at 2 h | at 5 h | at 10 h |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Minimum (G1 to G8 on three games) | 15 | 56.65 | 4.38 | 69.5 | 34.8 | 13.9 | 7.0 |
-| Minimum, gate parts only | 15 | 50.17 | 3.9 | 61.6 | 30.8 | 12.3 | 6.2 |
-| Full plan | 33 | 124.44 | 12.69 | 155.8 | 77.9 | 31.2 | 15.6 |
+| Minimum (G1 to G8 on three games, and the first truth of the build) | 16 | 54.24 | 4.24 | 66.6 | 33.3 | 13.3 | 6.7 |
+| Minimum, gate parts only | 16 | 46.22 | - | 56.7 | 28.4 | 11.3 | 5.7 |
+| Full plan | 32 | 119.84 | 12.28 | 150.1 | 75.0 | 30.0 | 15.0 |
+| The hold game, after the freeze (in neither schedule) | 14 | 9.95 | - | 11.4 | 5.7 | 2.3 | 1.1 |
+| Stage 2, on its trigger (in neither schedule) | 2 | 5.13 | - | - | - | - | - |
 
-- **Per area (before the credit):** vision 43.94 h, state 27.26 h, tactics 54.05 h (screens alone 16.39 h).
-- **Shared passes:** ten; they hold 59.1 h of the work. No work item lies in two passes (the lint refuses it).
-- **Overlap credit:** 0.78 h. The identity set and the pose set would both key the slice of the same player-frames.
-- **Cut list:** 12 cuts save 15.2 h and cost 31 rows, none of them a gate row. 3 reductions save up to 11.1 h and each loosens a bound.
+- **Before review loop 1 (pack 0.1.0):** minimum 15 sets, 56.65 h active, 69.5 h on the clock; full 33 sets, 124.44 h, 155.8 h. The hold game and stage 2 had no line.
+- **The shot-type set (GS-VIS-11, 5.73 h) is outside the minimum,** at order 17, as the owner accepted on 3 Dec (OQ-GL-12). With it inside, which is the open question OQ-GL-23, the minimum would be 17 sets, 59.97 h active, 4.53 h of re-show and 73.5 h on the clock: 36.7, 14.7 and 7.3 weeks.
+- **Replay recall** is read as the owner accepted on 3 Dec (OQ-V5): none missed on the six-game census (299 needed, about 300 held). Reading it as a share with looser bounds (96.5 % and 95 %) is the open question OQ-V7.
+- **Per area (before the credits):** vision 41.58 h, state 27.17 h, tactics 52.39 h.
+- **Shared passes:** 9; they hold 55.93 h of the work. No work item lies in two passes (the lint refuses it).
+- **Overlap credits:** 0.78 h (OC-1), 0.53 h (OC-2).
+- **Cut list:** 12 cuts (14.8 h, one of them already taken by the owner: GS-VIS-06) and 3 reductions, each of which loosens a bound.
+- **Build rule:** `build_rule` in `budget.json` gives, per set, the accuracy tier it serves and the games that tier needs. No set has the games for its tier at the policy.
 
 ## 5. Reproduce
 
@@ -80,7 +94,7 @@ Active hours are the owner's time. Clock hours add 15 % overhead and the blind r
 
 ## 6. What is not done
 
-- **Records are not re-sized to the counts found.** Section 2 lists them; the re-size is follow-up FU-26 of the plan page (pack 0.1.1, before the manifests are registered).
+- **Eight parts are still short of their count** (sampler.json, `short`): free-throw makes 62 of 65, dead-ball windows 139 of 400, calls 105 of 125, the block-or-charge scan 244 of 250, the possession census 671 of 675, other changes 78 of 86, after-timeout possessions 82 of 98, the turnover census 58 of 66. Review loop 1 re-sized the parts its findings named; these eight are follow-up FU-26 and are re-sized before the manifests are registered.
 - **No label exists beyond gold v0.** This folder proves that the plan can be drawn and what it costs, not that a gate passes.
 - **Every seconds-per-item figure except turnovers and screen tags is assumed.** Each record says when it is timed; `seconds_spent` is stored with every label from the first one.
 - **The guide is a draft.** No label counts until its chapter has the owner's sign-off (R-HR-15).

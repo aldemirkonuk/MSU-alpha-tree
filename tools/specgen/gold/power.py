@@ -317,6 +317,57 @@ def max_effective_n(clusters, icc):
     return math.inf if icc == 0 else clusters / icc
 
 
+def games_needed(n_eff, icc):
+    """Fewest games whose ceiling of effective labels (games / icc) reaches n_eff, however many labels each game gets."""
+    _check_share("icc", icc)
+    if n_eff <= 0:
+        raise ValueError("n_eff must be positive")
+    return 1 if icc == 0 else max(1, math.ceil(n_eff * icc - 1e-9))
+
+
+def kish_design_effect(weights):
+    """Design effect of unequal weights: n x sum(w ** 2) / sum(w) ** 2. Equal weights give 1."""
+    w = [float(x) for x in weights]
+    if not w or any(x <= 0 for x in w):
+        raise ValueError("weights must be positive")
+    return len(w) * sum(x * x for x in w) / sum(w) ** 2
+
+
+def effective_n_weighted(weights, clusters, icc):
+    """Effective n of a weighted share whose labels sit in clusters that share errors.
+
+    sum(w) ** 2 / (sum(w ** 2) + icc x sum over clusters of (sum(w) ** 2 - sum(w ** 2))). With equal weights and one
+    label per cluster it is n; with equal weights and m labels per cluster it is n / (1 + (m - 1) x icc).
+    """
+    w = [float(x) for x in weights]
+    if not w or any(x <= 0 for x in w) or len(w) != len(clusters):
+        raise ValueError("need one positive weight and one cluster per label")
+    _check_share("icc", icc)
+    tot, sq = {}, {}
+    for x, c in zip(w, clusters):
+        tot[c] = tot.get(c, 0.0) + x
+        sq[c] = sq.get(c, 0.0) + x * x
+    within = sum(tot[c] ** 2 - sq[c] for c in tot)
+    return sum(w) ** 2 / (sum(x * x for x in w) + icc * within)
+
+
+def acceptance_rows(target, icc_game, tolerance, power=0.8, conf=0.95, games_in_gold=3):
+    """The two readings of one share target, with the games each needs when the game is the sampling unit.
+
+    strict  = the build rule: the one-sided lower bound itself is at or above the target. No finite sample lets a
+              system exactly at its target pass, so the size given is the least that lets a PERFECT system pass
+              (zero failures): n_zero_failures(target).
+    policy  = the within-gold rule of this pack: lower bound at or above target - tolerance, passed with `power`.
+    ceiling = the effective labels `games_in_gold` games can give at most.
+    """
+    strict = n_zero_failures(target, conf)
+    policy = n_for_lower_bound(target, tolerance, power, conf)
+    return {"target": target, "tolerance": tolerance, "icc_game": icc_game,
+            "strict_n_eff": strict, "strict_games": games_needed(strict, icc_game),
+            "policy_n_eff": policy, "policy_games": games_needed(policy, icc_game),
+            "ceiling_n_eff": round(max_effective_n(games_in_gold, icc_game), 1), "games_in_gold": games_in_gold}
+
+
 def clusters_needed(n_eff, cluster_size, icc):
     """(clusters, labels) that give an effective n of n_eff with `cluster_size` labels per cluster."""
     labels = math.ceil(n_eff * design_effect(cluster_size, icc) - 1e-9)
@@ -375,21 +426,29 @@ def paired_plan(delta, discordant, icc=0.0, cluster_size=1, power=0.8, conf=0.95
     return out
 
 
-def zero_event_plan(max_rate, units_per_exposure=1.0, round_exposure_to=None, conf=0.95):
+def zero_event_plan(max_rate, units_per_exposure=1.0, round_exposure_to=None, conf=0.95, exposure_share=1.0):
     """Exposure in which 0 events must be seen so that the rate is below max_rate, and the labels that exposure holds.
 
     max_rate is per unit of exposure (events per live minute). round_exposure_to = exposure per cluster (live minutes
     labelled per game): the exposure is rounded up to whole clusters. units_per_exposure = labels per unit of exposure.
+    exposure_share = the share of the sampled exposure that counts (main-camera frames that are not excluded): only
+    that part carries truth, so the sampled exposure is the needed exposure divided by it, and the bound and the
+    labels are those of the part that counts.
     """
+    if not 0 < exposure_share <= 1:
+        raise ValueError("exposure_share must be above 0 and at most 1")
     need = zero_event_exposure(max_rate, conf)
+    sampled_need = need / exposure_share
     if round_exposure_to:
-        clusters = math.ceil(need / round_exposure_to - 1e-9)
+        clusters = math.ceil(sampled_need / round_exposure_to - 1e-9)
         exposure = clusters * round_exposure_to
     else:
-        clusters, exposure = 1, need
-    return {"exposure_needed": round(need, 3), "exposure": round(exposure, 3), "clusters": clusters,
-            "labels": math.ceil(exposure * units_per_exposure - 1e-9),
-            "upper_bound_at_exposure": round(zero_event_upper(exposure, conf), 6), "conf": conf,
+        clusters, exposure = 1, sampled_need
+    counted = exposure * exposure_share
+    return {"exposure_needed": round(need, 3), "exposure": round(exposure, 3), "exposure_share": exposure_share,
+            "exposure_counted": round(counted, 3), "clusters": clusters,
+            "labels": math.ceil(counted * units_per_exposure - 1e-9),
+            "upper_bound_at_exposure": round(zero_event_upper(counted, conf), 6), "conf": conf,
             "method": "exact Poisson, zero events"}
 
 

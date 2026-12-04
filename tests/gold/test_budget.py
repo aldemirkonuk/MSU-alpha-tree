@@ -28,35 +28,47 @@ def test_every_set_has_its_hours_from_its_work_items():
     for r in B["sets"]:
         rec = SETS[r["set"]]
         total = sum(w["items"] * w["seconds"]["value"] for w in rec["work"]) / 3600
-        assert abs(r["hours"] - total) < 0.006 and abs(rec["hours"] - total) <= 0.05
+        later = sum(w["items"] * w["seconds"]["value"] for w in rec["work"] if w.get("stage", 1) > 1) / 3600
+        # the record states all its work; a schedule row counts stage 1 only and shows stage 2 beside it
+        assert abs(rec["hours"] - total) <= 0.05
+        assert abs(r["hours"] - (total - later)) < 0.006 and abs(r["stage2_hours"] - later) < 0.006
         assert r["gate_part_hours"] <= r["hours"] + 0.006
         assert (r["gate_part_hours"] > 0) == (r["gate"] in gllib.GATES)
+    assert {r["id"] for r in B["sets"] if r["stage2_hours"]} == {"GS-VIS-01", "GS-VIS-02"}
+    assert [r["id"] for r in B["sets"] if r["dropped"]] == ["GS-VIS-06"]
 
 
 def test_every_work_item_lies_in_exactly_one_pass():
     p = B["passes"]
     assert p["work_rows_in_two_passes"] == []
-    total = sum(r["hours"] for r in B["sets"])
-    assert abs(p["hours_shared"] + p["hours_own"] - total) < 0.3      # rounding of 33 + 43 two-decimal figures
+    total = sum(r["hours"] + r["stage2_hours"] for r in B["sets"])   # a pass holds every work item, stage 2 too
+    assert abs(p["hours_shared"] + p["hours_own"] - total) < 0.3      # rounding of the two-decimal figures
     rows = sum(len(SETS[r["set"]]["work"]) for r in B["sets"])
     named = sum(len(n) for ps in CORE["budget"]["passes"]["shared"].values() for n in ps["fills"].values())
     assert named + sum(o["work_rows"] for o in p["own"]) == rows
-    assert all(len(x["sets"]) >= 2 for x in p["shared"]) and len(p["shared"]) == 10
+    # nine shared passes since 0.1.1: the pass of the breaks went when the timed runs moved to the track clips
+    assert all(len(x["sets"]) >= 2 for x in p["shared"]) and len(p["shared"]) == 9
+    assert "PASS-09" not in CORE["budget"]["passes"]["shared"]
 
 
 def test_schedules_are_the_sum_of_their_sets_less_the_credit():
     over = CORE["budget"]["params"]["overhead_share"]["value"]
     for name, pick in (("minimum", lambda r: r["in_minimum"]), ("full", lambda r: True)):
         s = B["schedules"][name]
-        rows = [r for r in B["sets"] if pick(r)]
-        raw = sum(gllib.work_hours(SETS[r["set"]]) for r in rows)
+        rows = [r for r in B["sets"] if pick(r) and not r["dropped"]]
+        raw = sum(gllib.work_hours(SETS[r["set"]], scheduled=True, minimum=(name == "minimum")) for r in rows)
         assert s["sets"] == len(rows) and s["labels"] == sum(r["labels"] for r in rows)
         assert abs(s["hours"] - (raw - s["overlap_credit_hours"])) < 0.006
         assert abs(s["clock_hours"] - (s["hours"] * (1 + over) + s["reshow_hours"])) < 0.06
         for rate, h in (("2h", 2.0), ("5h", 5.0), ("10h", 10.0)):
             assert abs(s["weeks"][rate] - s["clock_hours"] / h) < 0.06
         assert s["gate_parts_hours"] <= s["hours"]
-    assert B["schedules"]["minimum"]["sets"] == 15
+    assert B["schedules"]["minimum"]["sets"] == 16 and B["schedules"]["full"]["sets"] == 32
+    # work that waits for a trigger and the dropped set are in neither schedule
+    full_all = sum(gllib.work_hours(SETS[r["set"]]) for r in B["sets"])
+    dropped = sum(gllib.work_hours(SETS[r["set"]]) for r in B["sets"] if r["dropped"])
+    credit = B["schedules"]["full"]["overlap_credit_hours"]
+    assert abs(B["schedules"]["full"]["hours"] + credit + B["schedules"]["stage_2"]["hours"] + dropped - full_all) < 0.02
     assert B["schedules"]["minimum"]["gate_parts_hours"] == B["schedules"]["full"]["gate_parts_hours"]
 
 
@@ -71,12 +83,18 @@ def test_core_states_the_computed_schedules():
 
 def test_minimum_schedule_serves_every_gate_row_and_only_gate_sets():
     idx = CORE["set_index"]["sets"]
-    assert all(e["gate"] in gllib.GATES for e in idx.values() if e["in_minimum"])
     gate_sets = {s for g in CORE["gates"].values() for s in g["sets"]}
     minimum = {e["id"] for e in idx.values() if e["in_minimum"]}
     assert gate_sets <= minimum
-    # the one set beyond the gate lists measures an identity input that G3 waits for (substitution time against video)
-    assert minimum - gate_sets == {"GS-STA-08"}
+    early = {s for m in ("M0", "M1") for s in CORE["build"]["milestones"][m]["sets"]}
+    # a set of the minimum is read by a gate, or it is truth of the first two milestones of the build
+    assert all(e["gate"] in gllib.GATES or e["id"] in early for e in idx.values() if e["in_minimum"])
+    # beyond the gate lists: the substitution set (an identity input G3 waits for) and the M1 shot check. The L0
+    # truth (GS-VIS-11) is outside the minimum, where the owner put it on 3 Dec (OQ-GL-12), until he answers OQ-GL-23
+    assert minimum - gate_sets == {"GS-STA-08", "GS-TAC-12"}
+    assert "GS-TAC-12" in early and "GS-VIS-11" not in early and "GS-VIS-11" not in minimum
+    assert [p["set"] for p in CORE["build"]["milestones"]["M0"]["pending"]] == ["GS-VIS-11"]
+    assert not any(e.get("dropped") and e["in_minimum"] for e in idx.values())
 
 
 def test_reshow_is_five_percent_with_a_floor_of_sixty_items():
@@ -88,7 +106,8 @@ def test_reshow_is_five_percent_with_a_floor_of_sixty_items():
 
 def test_order_table_runs_from_one_and_accumulates():
     assert [r["order"] for r in B["sets"]] == list(range(1, 34))
-    clock = [r["clock_hours_to_here"] for r in B["sets"]]
+    assert [r["id"] for r in B["sets"] if r["clock_hours_to_here"] is None] == ["GS-VIS-06"], "only the dropped set has no place"
+    clock = [r["clock_hours_to_here"] for r in B["sets"] if not r["dropped"]]
     assert clock == sorted(clock) and abs(clock[-1] - (B["schedules"]["full"]["clock_hours"]
                                                        + B["schedules"]["full"]["overlap_credit_hours"] * 1.15)) < 0.5
     assert all(r["unlocks"] for r in B["sets"])
@@ -98,10 +117,17 @@ def test_sets_that_ride_on_another_set_come_after_it():
     order = {r["id"]: r["order"] for r in B["sets"]}
     opens = {"PASS-02": "GS-STA-03", "PASS-03": "GS-STA-05", "PASS-04": "GS-VIS-08", "PASS-05": "GS-TAC-04",
              "PASS-06": "GS-TAC-04", "PASS-07": "GS-TAC-04", "PASS-08": "GS-TAC-02", "PASS-09": "GS-TAC-09",
-             "PASS-10": "GS-VIS-04"}
+             "PASS-10": "GS-VIS-10"}      # since 0.1.1 the track clips make the tracks and the dense set reuses them
+    fills = {pid: ps["fills"] for pid, ps in CORE["budget"]["passes"]["shared"].items()}
     for p in B["passes"]["shared"]:
         if p["id"] in opens:
-            assert all(order[opens[p["id"]]] <= order[s] for s in p["sets"]), p["id"]
+            for s in p["sets"]:
+                if order[opens[p["id"]]] <= order[s]:
+                    continue
+                # a set that comes earlier may ride only with work of a later step, which the minimum schedule leaves out
+                work = {w["name"]: w for w in SETS[next(k for k, e in CORE["set_index"]["sets"].items() if e["id"] == s)]["work"]}
+                assert all(work[n].get("in_minimum") is False for n in fills[p["id"]][s]), (p["id"], s)
+                assert (p["id"], s) == ("PASS-07", "GS-TAC-12")
     assert order["GS-TAC-08"] == order["GS-TAC-02"] + 1, "the possession census comes right after the screens"
     for later in ("GS-TAC-06", "GS-TAC-09", "GS-TAC-10", "GS-TAC-04"):
         assert order["GS-TAC-08"] < order[later]

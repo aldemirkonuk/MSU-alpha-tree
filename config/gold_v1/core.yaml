@@ -1,8 +1,8 @@
 pack: gold_v1
-version: 0.1.0
-date: '2026-12-02'
+version: 0.1.1
+date: '2026-12-04'
 owner: Mac session for Aldemir
-status: proposal under the build freeze (baseline 7 of 8). A plan, not labels. Every number is an engineering proposal; each one says whether it is measured (and where), computed (and how) or assumed (and why).
+status: plan for the build that started on 3 Dec 2026, when the owner lifted the build freeze (baseline 7 of 8; docs/build/MISSION.md). A plan, not labels. Every number is an engineering proposal; each one says whether it is measured (and where), computed (and how) or assumed (and why). Review loop 1 of 4 Dec 2026 is applied (journal 0.1.1).
 baseline: 7
 scope: >-
   The gold-v1 labelling plan: the hand-labelled test sets that every acceptance test of the project reads. For each
@@ -23,6 +23,8 @@ requirement:
     - {id: OD-GL-3, date: '2026-11-11', text: 'The identity metric is zero wrong locked labels plus a coverage figure whose target is set after gold-v1.'}
     - {id: OD-GL-4, date: '2026-11-11', text: 'MSU staff did not respond: no gold sample may depend on staff data (ShotTracker ids, staff vocabulary).'}
     - {id: OD-GL-5, date: '2026-11-11', text: 'No face data and no headshots anywhere.'}
+    - {id: OD-GL-6, date: '2026-12-03', text: 'The build freeze is lifted. Every pipeline layer is measured on real video; a parameter is accepted only when the lower end of its 95 % interval meets its target, with games as the sampling unit, on games never used to choose a model, a threshold or a feature (docs/build/MISSION.md).'}
+    - {id: OD-GL-7, date: '2026-12-03', text: 'Yes to all recommended: the recommended answer of every open question of every pack is accepted. Questions that a yes cannot close (a number, a measurement, an action, a source) became dated to-dos (section to_dos).'}
 files:
   core: config/gold_v1/core.yaml (this file - principles, statistics, game pool, protocol, quality control, freeze, budget, set index, traceability, acceptance)
   sets: [config/gold_v1/sets_vision.yaml, config/gold_v1/sets_state.yaml, config/gold_v1/sets_tactics.yaml]
@@ -47,6 +49,10 @@ conventions:
     hold game: The unseen game. It is labelled last and the system reads it once per release candidate.
     light game: A game that gives labels to one set only, because cheap pre-labels exist for it (clock maps, gold v0).
     development set: Labels used to tune a threshold or fit a parameter. Split from gold by game; never called gold.
+    interim game: A recording that holds items of the frozen gold v0 (R-VA-17) and has no role in gold-v1. It is held out like a coded game; no part of gold-v1 draws from it.
+    development pool: Every recording that holds no gold item of any version, so no gold-v1 code and no item of gold v0 (12 on 4 Dec 2026). Split once, by game, into 7 training games and 5 holdout games (docs/build/ARCHITECTURE.md section 4.1). Models are trained and tuned on the training games; bake-off pass marks are judged on the holdout games; the scoreboard is read on gold.
+    held-out game: One of the 24 recordings that carry a gold item. They are the 17 coded games of gold-v1 (core, hold, extra, light, source tier) and the 7 interim games of gold v0. It is in the private register, and no clip of it may be used to train, tune or choose a model, a threshold or a feature. No other recording carries a gold item.
+    build rule: The acceptance rule of docs/build/MISSION.md (games as the sampling unit, the bound at the target itself). Gold-v1 cannot meet it for any layer; statistics.build_rule says what each target would need.
   evidence_tags:
     rule: 'Every evidence string starts with one of these tags and a colon. The lint rejects any other start.'
     tags:
@@ -64,7 +70,7 @@ principles:
   P1:
     name: Every test has its labels
     rule: 'Every requirement or acceptance row whose test needs hand labels is served by one label set, which names the statistic it computes for that row. A set that no row reads is cut. A row that film labels cannot serve is listed under out_of_scope with the reason.'
-    exact: 'traceability: 237 label-needing rows of the research inventory -> 33 sets, 9 merged rows carried by their parent, 7 rows out of scope. 0 rows without a place, 0 sets without a row. budget.passes: every work item of every set lies in exactly one pass.'
+    exact: 'traceability: 237 label-needing rows of the research inventory -> 33 sets (one of them, GS-VIS-06, dropped by the owner on 3 Dec 2026 and kept as a record until its row is removed), 9 merged rows carried by their parent, 4 rows out of scope, 3 rows served in part (traceability.partly_served). 0 rows without a place, 0 sets without a row. Truth that the build asks and no requirement row names yet (the rim in the image, the key moments of a jump shot) is listed under build.layers with the follow-up that asks for the row. budget.passes: every work item of every set lies in exactly one pass.'
     acceptance: [ACC-GL-2, ACC-GL-7]
   P2:
     name: Sample sizes come from statistics
@@ -88,8 +94,8 @@ principles:
     acceptance: [ACC-GL-6, ACC-GL-8]
   P6:
     name: Frozen means versioned
-    rule: 'Gold-v1 is frozen once labelled and checked. A fix makes gold-v1.1 with a changelog. Nothing in gold is ever trained on or tuned on. The hold game stays unseen by the system. Gold v0 enters v1 only after the owner has confirmed every item.'
-    exact: 'versioning: states, manifest hash, changelog fields, the never-trained-on test, the gold v0 path.'
+    rule: 'Gold-v1 is frozen once labelled and checked. A fix makes gold-v1.1 with a changelog. Nothing in gold is ever trained on or tuned on, and no clip of a held-out game is used to choose a model. The hold game stays unseen by the system and by every session that builds or tunes it. Gold v0 enters v1 only after the owner has labelled every session-resolved item blind.'
+    exact: 'versioning: states, manifest hash, changelog fields, the never-trained-on test at item and at game level (sampler.py --leak-check), the error audit, the hold-out log, the gold v0 path.'
     acceptance: [ACC-GL-9]
   P7:
     name: Better truth replaces hand labels where it exists
@@ -101,15 +107,24 @@ principles:
 statistics:
   inference_levels:
     within_gold:
-      what: 'The gate decision. The gold games are a fixed benchmark ("G1 to G8 each pass on gold-v1"). Games are strata, not clusters. Clusters are the units inside a game that share errors: clip, possession, clock run, track. The bound is a statement about the main-camera live play of the gold games.'
+      what: 'The gate decision of gold-v1. The gold games are a fixed benchmark ("G1 to G8 each pass on gold-v1"). Games are strata, not clusters. Clusters are the units inside a game that share errors: clip, possession, clock run, track. The bound is a statement about the main-camera live play of the gold games, at the target minus a tolerance. It is not the acceptance rule of the build (build_rule below).'
       used_for: every pass or fail in this pack
     across_games:
       what: 'The statement about games nobody labelled. Games are the clusters; the interval comes from resampling whole games (R-VA-06). With k games the effective n cannot exceed k / icc_game however many labels each game gets.'
-      used_for: 'reported beside every gate number, never a gate in gold-v1: three core games give at most 60 effective labels at icc_game 0.05. The unseen hold game is the check that a pass carries over.'
+      used_for: 'reported beside every gate number, never a gate in gold-v1: three core games give at most 50 effective labels at icc_game 0.06 (14 at the 0.21 measured for a judgement label). The unseen hold game is the check that a pass carries over.'
+  build_rule:
+    what: 'docs/build/MISSION.md, the finish line of 4 Dec 2026: a parameter is accepted only when the lower end of its 95 % interval meets the target (for a "never wrong" parameter: the upper end of the bound on the error rate is under the limit), computed with games as the sampling unit, on games that were never used to choose a model, a threshold or a feature.'
+    how_it_differs: 'Three differences from the within-gold rule. (1) The unit: games, so k games cannot give more than k / icc_game effective labels. (2) The threshold: the target itself, with no tolerance, so a system exactly at its target passes in 5 % of runs and only a system above it can be accepted. (3) The games: held out by game, where gold-v1 reads three fixed core games.'
+    reading: 'strict = the fewest effective labels with which a system that makes no error at all meets the target as a lower bound (power.n_zero_failures), and the games that many effective labels need (power.games_needed). policy = the effective labels of the within-gold plan (target minus tolerance, power 0.8) and the games they would need as a statement across games. Both are computed by power.acceptance_rows from the target and tolerance of every gate part (gllib.build_rule_table) and printed on the plan page.'
+    verdict: 'No gate set of gold-v1 as sized can accept a layer under the build rule. Three core games give at most 50 effective labels across games at icc_game 0.06; a 0.95 target needs 4 games for a perfect system and 12 at the policy, a 0.99 target 18 and 62, a 0.995 target 36 and 123. Every G1 to G8 pass of this plan is a statement about the gold games at the target minus the tolerance, and is printed with the words "within gold". The build-rule verdict is printed beside it as "not shown", with the games it needs. What a games-as-unit gold would cost is open question OQ-GL-20.'
+    anchors:   # three rows the lint recomputes (power.acceptance_rows at icc_game)
+      - {target: 0.95, tolerance: 0.05, expect: {strict_n_eff: 59, strict_games: 4, policy_n_eff: 188, policy_games: 12}}
+      - {target: 0.99, tolerance: 0.01, expect: {strict_n_eff: 299, strict_games: 18, policy_n_eff: 1018, policy_games: 62}}
+      - {target: 0.995, tolerance: 0.005, expect: {strict_n_eff: 598, strict_games: 36, policy_n_eff: 2040, policy_games: 123}}
   decision_rules:
     share_gate: 'A share target p0 (recall, precision, accuracy, share within a tolerance) passes when the one-sided 95 % Wilson lower bound of the effective counts is at or above p0 - tolerance. The point estimate is reported beside it.'
-    zero_gate: 'A "100 %" or "0 of them" row passes only with 0 failures. It is reported as 0 of n with the exact bound 1 - 0.05^(1/n_eff); n is chosen so that the bound is the share the row can live with.'
-    zero_event_rate: 'A "0 events" row (identity swaps) passes only with 0 events. It is reported with its exposure and the upper bound 3.0 / exposure (exact Poisson, one-sided 95 %).'
+    zero_gate: 'Only for a row that literally says 0, never or 100 % (the test names the words: row_is_literal_zero). It passes only with 0 failures and is reported as 0 of n with the exact bound 1 - 0.05^(1/n_eff); n is chosen so that the bound is the share the row can live with. A row that names a share below 1 (99 % recall) is a share_gate: read as a zero rule, a system exactly at 99 % would pass 0 of 299 in 5 % of runs. One exception: a zero rule on such a row that the owner accepted by a question stays until he changes it. The test then names that answered question (owner_decision) in place of the words, and the open question that offers the share reading is named in its result_reads. On 4 Dec 2026 that is the replay recall of GS-VIS-11 (OQ-V5; the share reading is OQ-V7).'
+    zero_event_rate: 'A "0 events" row (identity swaps) passes only with 0 events. It is reported with its exposure and the upper bound 3.0 / exposure (exact Poisson, one-sided 95 %). The exposure is counted, not planned: only the minutes that carry truth (main-camera frames that are not excluded) count, and the measured figure is printed beside the bound.'
     percentile_gate: 'A median or p90 limit L is tested as a share: share(error <= L) >= 0.50 or >= 0.90, by share_gate. The percentile itself is reported with a cluster bootstrap interval.'
     paired_gain: 'An ablation row (A beats B by d points) is a paired test on the same labels (McNemar). The row is only called shown when the pairs reach power.n_paired_difference for d.'
     mean_score: 'A score that is a mean over clips (HOTA, IDF1) is reported with a bootstrap interval over clips inside the gold games, and over games beside it. It passes when the lower end of the clip interval is at or above the target minus the tolerance of its tier.'
@@ -129,10 +144,12 @@ statistics:
     icc_same_frame: {value: 0.2, unit: correlation, why: 'two player labels of one frame (shared image quality and camera distance, different bodies)', evidence: 'assumed: below icc_same_clip because the players differ; replaced on the first batch (OQ-GL-9)'}
     icc_same_possession: {value: 0.2, unit: correlation, why: 'two event or tag labels of one possession (shared tracking quality, shared defence)', evidence: 'assumed: replaced on the first batch (OQ-GL-9)'}
     icc_same_clock_run: {value: 0.5, unit: correlation, why: 'two clock instants of one run between a start and a stop: an offset error lasts for the whole run', evidence: 'assumed: one instant per run is sampled, so the value only matters if a run is sampled twice'}
-    icc_game: {value: 0.05, unit: correlation, why: 'two labels of one game but different clips. Used only for the across-games statement', evidence: 'measured: results/live_state_test/measured_sensors.json - clock visible per second between 33 games 0.059; private gold v0 - live share among turnovers between 11 games 0.03, "not a clean turnover" 0.21. These are sensor and item properties, not model errors (none exist yet)'}
+    icc_game: {value: 0.06, unit: correlation, why: 'two labels of one game but different clips, for labels that read a sensor (clock, scorebug, detection). Used for the across-games statement and for the build rule', evidence: 'measured: results/live_state_test/measured_sensors.json - clock visible per second between 33 games 0.059, rounded up. These are sensor properties, not model errors (none exist yet); replaced by the first model run'}
+    icc_game_judgement: {value: 0.21, unit: correlation, why: 'the same for labels that are a judgement (turnover kinds, tactics classes): the across-games statement of such a set uses this value', evidence: 'measured: private gold v0 - "not a clean turnover" between 11 games 0.21. One label type on 202 items; replaced per label type when its agreement sample exists'}
+    icc_game_low: {value: 0.03, unit: correlation, why: 'the low end of the measured values; every across-games figure is printed at this value and at icc_game_judgement beside the one it uses', evidence: 'measured: private gold v0 - live share among turnovers between 11 games 0.03'}
     min_gap_same_track_s: {value: 5.0, unit: s, why: 'two sampled frames of one player are at least this far apart, so that the frame sample is not a set of near copies', evidence: 'assumed: a possession lasts about 18 s and a player changes pose and place within 5 s; checked when icc_same_clip is measured'}
     label_error_share_of_allowed: {value: 0.333, unit: share, why: 'the label error of a set must stay below this share of the error its strictest gate allows (0.17 % for a 99.5 % gate), or the gate certifies the labels and not the system', evidence: 'published: Northcutt et al. 2021 - at least 3.3 % label errors on average in ten public test sets, enough to flip model rankings (research C.7). One third is assumed'}
-    min_games_across: {value: 7, unit: games, why: 'below this many games the across-games interval is reported as "not informative" instead of as a number', evidence: 'calc: power.max_effective_n(7, 0.05) = 140, the first ceiling above the 135 effective labels the largest class-tier plan needs (plan(0.75, 0.10)); 3 games give 60, 5 give 100'}
+    min_games_across: {value: 9, unit: games, why: 'below this many games the across-games interval is reported as "not informative" instead of as a number. It follows from icc_game: the lint recomputes it', evidence: 'calc: power.games_needed(135, icc_game 0.06) = 9: the fewest games whose ceiling reaches the 135 effective labels the largest class-tier plan needs (plan(0.75, 0.10)); 3 games give 50, 7 give 117. At icc_game_low 0.03 it would be 5 games, at icc_game_judgement 0.21 it is 29'}
     bootstrap_resamples: {value: 2000, unit: count, why: 'resamples of every cluster bootstrap', evidence: 'assumed: enough for a stable 95 % percentile interval; raised if two seeds disagree in the second decimal'}
   round_numbers_examined:
     note: 'What the round numbers of the requirements can show, each by a power.shows call. The sets repeat the ones they own under n.named_n and the lint re-runs them.'
@@ -140,8 +157,8 @@ statistics:
       - where: 'gold-v1 definition, identity'
         named: '2,000 player-frames on 3 games'
         checks:
-          - {check: {fn: shows, args: {n: 2000, cluster_size: 667, icc: 0.05, target: 0.95}}, expect: {n_eff: 58.3, half_width_at_target: 0.0609, bound_if_zero_failures: 0.0501}}
-        shows: 'across games: effective n 58, half-width 6 points; a zero would bound the wrong share at 5 %. It cannot see a swap at all: a swap of 2 frames is hit by a sparse sample with probability 0.2 %'
+          - {check: {fn: shows, args: {n: 2000, cluster_size: 667, icc: 0.06, target: 0.95}}, expect: {n_eff: 48.8, half_width_at_target: 0.0674, bound_if_zero_failures: 0.0595}}
+        shows: 'across games: effective n 49, half-width 7 points; a zero would bound the wrong share at 6 %. It cannot see a swap at all: a swap of 2 frames is hit by a sparse sample with probability 0.2 %'
         verdict: 'kept as the balanced slice sample (266 per slice gives coverage to 6 points); the zero-swap claim needs the dense sample (GS-VIS-04)'
       - where: 'gold-v1 definition, floor points'
         named: '200 frames'
@@ -153,10 +170,10 @@ statistics:
         named: '300 screens from 5 games'
         checks:
           - {check: {fn: shows, args: {n: 300, cluster_size: 2, icc: 0.2, target: 0.75}}, expect: {n_eff: 250.0, tolerance_supported: 0.071}}
-          - {check: {fn: shows, args: {n: 300, cluster_size: 60, icc: 0.05, target: 0.75}}, expect: {n_eff: 75.9, tolerance_supported: 0.136}}
+          - {check: {fn: shows, args: {n: 300, cluster_size: 60, icc: 0.06, target: 0.75}}, expect: {n_eff: 66.1, tolerance_supported: 0.137}}
           - {check: {fn: point_rule_pass_probability, args: {n: 300, target: 0.75, true_rate: 0.75}}, expect: 0.531}
           - {check: {fn: point_rule_pass_probability, args: {n: 300, target: 0.75, true_rate: 0.72}}, expect: 0.1367}
-        shows: 'inside the five games: effective n 250, tolerance 0.071. Across games: effective n 76, tolerance 0.136. "At least 75 % on 300" as a point rule passes a classifier whose true accuracy is exactly 75 % in 53 % of runs, and one at 72 % in 14 %'
+        shows: 'inside the five games: effective n 250, tolerance 0.071. Across games: effective n 66, tolerance 0.137 (at the 0.21 of a judgement label: effective n 22). "At least 75 % on 300" as a point rule passes a classifier whose true accuracy is exactly 75 % in 53 % of runs, and one at 72 % in 14 %'
         verdict: 'kept (owner decision), read as lower bound >= 0.65; per fine class it shows nothing (23 screens per class on average)'
       - where: 'R-ST-10 and five grammar files'
         named: '50 instances per class'
@@ -188,9 +205,9 @@ statistics:
 
 # ---------------------------------------------------------------------------------------------------------------------
 enums:   # enums this pack defines because no config file of the repo holds them; a set cites them as {pack_enum: <name>}
-  label_source: {values: [owner, session_prelabel_owner_confirmed, session_prelabel_owner_corrected], evidence: 'decision: OD-GL-1; R-HR-16'}
+  label_source: {values: [owner, session_prelabel_owner_confirmed, session_prelabel_owner_corrected, session_unconfirmed], evidence: 'decision: OD-GL-1; R-HR-16. session_unconfirmed is the stored state of a pre-label or a blind session label before the owner has looked: it is never gold and no test reads it'}
   label_status: {values: [draft, confirmed, quarantined, unsure, excluded, frozen], evidence: 'definition: quality_control.failed_label and versioning.states'}
-  game_role: {values: [core, hold, extra, light, source_tier, development], evidence: 'definition: game_pool.roles'}
+  game_role: {values: [core, hold, extra, light, source_tier, interim, development], evidence: 'definition: game_pool.roles'}
   orientation_slice: {values: [facing_camera, back_turned, side_left, side_right, bent_over, airborne, on_the_floor], evidence: 'requirement: R-ID-02 names the seven slices'}
   truth_kind: {values: [key_frame, interpolated_on_verified_track], evidence: 'requirement: identity_pack:gold_sample - between labels truth is interpolated only along a hand-verified track'}
   identity_context: {values: [open_floor, encounter, crossing, camera_cut_window, chain_boundary, substitution_window, frame_entry], evidence: 'requirement: identity_pack:gold_sample (cuts, chain boundaries, encounters, substitution windows) and R-DT-06 (frame entry)'}
@@ -203,7 +220,10 @@ enums:   # enums this pack defines because no config file of the repo holds them
   screen_exit: {values: [curl, fade, straight, reject], evidence: 'measured: the tool, off-ball screens only'}
   screen_read: {values: [use, reject, refuse, split, snake], evidence: 'measured: the tool'}
   screener_action: {values: [roll, short, pop, slip, ghost, rescreen], evidence: 'measured: the tool'}
-  coverage_tool: {values: [drop, hedge, switch, blitz, ice, under, over, nocov], evidence: 'measured: the tool, 8 values. Two of them (under, over) are routes of the on-ball defender, not coverages of the screener''s defender (OQ-GL-6)'}
+  coverage_tool: {values: [drop, hedge, switch, blitz, ice, under, over, nocov], evidence: 'measured: the tool, 8 values. Three of them describe the on-ball defender, not the screener''s defender: under and over are his route past the screen, ice is where he stands before it (config/movement_grammar/defense.yaml item ice; OQ-GL-6)'}
+  on_ball_route: {values: [over, under, none], evidence: 'definition: the split of OQ-GL-6 - how the on-ball defender went past the screen'}
+  on_ball_pre_position: {values: [ice, none], evidence: 'definition: the split of OQ-GL-6 - where the on-ball defender stood before the screen; config/movement_grammar/defense.yaml chains it as [pre: ice | ...] before the coverage'}
+  screen_type_combination: {values: [stagger, elevator, stsb, stsa, double, ddrag, horns], evidence: 'config: config/movement_grammar/screens.yaml holds stagger_screen, elevator_screen, screen_the_screener, double_ball_screen and double_drag as actions of two screens. In gold none of these seven tool values is the type of a tag: each screen of a combination is tagged with its own single-screen type, and the combination goes into the field combination (maps.screen_combination_tags)'}
   coverage_coarse: {values: [contain_drop, show_hedge, two_on_ball, switch], evidence: 'decision: K04 - four coarse classes always; R-DF-16'}
   possession_start: {values: [live, trans, blob, slob], evidence: 'measured: the tool, per possession'}
   # ---- class lists of the set files (integration step): one name, one list, for all three files
@@ -213,8 +233,8 @@ enums:   # enums this pack defines because no config file of the repo holds them
   stance: {values: [upright, defensive_crouch, post_seal, box_out, running, shooting, on_the_floor], evidence: 'definition: class list of sets_vision.yaml; no config file of the repo holds it. A field cites it as proposed_enum and the lint holds the two lists equal'}
   ball_visibility: {values: [visible, hidden_by_player, out_of_frame], evidence: 'definition: class list of sets_vision.yaml; no config file of the repo holds it. A field cites it as proposed_enum and the lint holds the two lists equal'}
   ball_state: {values: [held, dribbled, passed, shot, loose, out_of_bounds, dead], evidence: 'definition: class list of sets_vision.yaml; no config file of the repo holds it. A field cites it as proposed_enum and the lint holds the two lists equal'}
-  touch_start: {values: [pass, rebound, steal, throw_in], evidence: 'definition: class list of sets_vision.yaml; no config file of the repo holds it. A field cites it as proposed_enum and the lint holds the two lists equal'}
-  release_kind: {values: [pass, shot, turnover, whistle], evidence: 'definition: class list of sets_vision.yaml; no config file of the repo holds it. A field cites it as proposed_enum and the lint holds the two lists equal'}
+  touch_start: {values: [pass, hand_off, rebound, steal, throw_in], evidence: 'definition: class list of sets_vision.yaml; no config file of the repo holds it. A field cites it as proposed_enum and the lint holds the two lists equal'}
+  release_kind: {values: [pass, hand_off, shot, turnover, whistle], evidence: 'definition: class list of sets_vision.yaml; no config file of the repo holds it. A field cites it as proposed_enum and the lint holds the two lists equal'}
   hand: {values: [left, right, both, unknown], evidence: 'definition: class list of sets_vision.yaml; no config file of the repo holds it. A field cites it as proposed_enum and the lint holds the two lists equal'}
   rim_contact: {values: [front_rim, back_rim, side_rim, backboard_only, airball, blocked], evidence: 'definition: class list of sets_vision.yaml; no config file of the repo holds it. A field cites it as proposed_enum and the lint holds the two lists equal'}
   number_side: {values: [front, back, both, none], evidence: 'definition: class list of sets_vision.yaml; no config file of the repo holds it. A field cites it as proposed_enum and the lint holds the two lists equal'}
@@ -242,7 +262,10 @@ enums:   # enums this pack defines because no config file of the repo holds them
   lane_spot: {values: [shooter, low_left, low_right, mid_left, mid_right, high_left, high_right, behind_the_arc], evidence: 'definition: class list of sets_state.yaml; no config file of the repo holds it. A field cites it as proposed_enum and the lint holds the two lists equal'}
   sub_visibility: {values: [seen_on_main_camera, seen_on_other_shot, not_shown], evidence: 'definition: class list of sets_state.yaml; no config file of the repo holds it. A field cites it as proposed_enum and the lint holds the two lists equal'}
   sub_row_check: {values: [row_right, wrong_player, missing_row, extra_row, wrong_dead_ball], evidence: 'definition: class list of sets_state.yaml; no config file of the repo holds it. A field cites it as proposed_enum and the lint holds the two lists equal'}
-  turnover_kind: {values: [live_steal, live_no_steal, dead_ball, not_a_turnover, merged_duplicate, replay_not_event, unsure], evidence: 'measured: the seven kinds of the private gold v0 file (24 Oct 2026)'}
+  turnover_kind: {values: [live_steal, live_no_steal, dead_ball, not_a_turnover, merged_duplicate, replay_not_event, unsure], evidence: 'measured: the seven kinds of the private gold v0 file (24 Oct 2026). The file writes two of them otherwise (dead, not_turnover); maps.gold_v0_turnover_kind renames them on import'}
+  defender_role: {values: [on_ball, deny, gap_one_pass, help_two_passes, double, lost, none], evidence: 'definition: class list of sets_tactics.yaml GS-TAC-07 (the words of config/named_spots.yaml), with lost added for a defender who has no man and is not in help, which the guide names'}
+  jump_shot_moment: {values: [dip, set_point, take_off, release, landing], evidence: 'definition: the named moments of the jump shot that docs/build/MISSION.md asks pose features at (set, dip, release, landing), with the take-off that the flight time of R-PL-19 needs'}
+  body_point: {values: [left_shoulder, right_shoulder, left_elbow, right_elbow, left_wrist, right_wrist, left_hip, right_hip, left_knee, right_knee, left_ankle, right_ankle], evidence: 'definition: the twelve joints of torso, arms and legs. No point of the head or the face (OD-GL-5)'}
   maps:
     screen_type_to_grammar:
       file: config/movement_grammar/screens.yaml
@@ -250,8 +273,14 @@ enums:   # enums this pack defines because no config file of the repo holds them
       note: 'Tool type -> item id of the screens family. null = the grammar has no item of that name (11 types): a finding for the grammar, not a defect of the tags.'
       map: {high: high_ball_screen, side: side_ball_screen, stepup: step_up_screen, drag: drag_screen, ddrag: double_drag, double: double_ball_screen, flip: flip_screen, slot: null, horns: null, pistol: null, empty: null, logo: null, gortat: null, dho: dho, keep: dho_keep, zoom: null, down: down_screen, flare: flare_screen, back: back_screen, stagger: stagger_screen, cross: cross_screen, ucla: ucla_screen, zipper: zipper_screen, elevator: elevator_screen, iverson: iverson_screen, flex: flex_screen, shuffle: shuffle_screen, wedge: wedge_screen, hammer: hammer_screen, stsb: screen_the_screener, stsa: screen_the_screener, chin: null, floppy: null, gut: null, runner: null}
     coverage_tool_to_coarse:
-      note: 'Proposal (OQ-GL-6). under and over do not map: they say how the on-ball defender went past the screen. The grammar already keeps that apart (ball_screen_coverage outputs route and coverage_coarse).'
-      map: {drop: contain_drop, ice: contain_drop, hedge: show_hedge, blitz: two_on_ball, switch: switch, under: null, over: null, nocov: null}
+      note: 'OQ-GL-6, accepted on 3 Dec 2026. The coarse class is read from what the screener''s defender does (the grammar: "from the X-big slot"). under, over and ice do not map: under and over say how the on-ball defender went past the screen, ice where he stood before it. A screen keyed ice gets its coverage from the big''s action (drop, hedge, blitz or switch) in the field cov, and ice in the field on_ball_pre.'
+      map: {drop: contain_drop, ice: null, hedge: show_hedge, blitz: two_on_ball, switch: switch, under: null, over: null, nocov: null}
+    gold_v0_turnover_kind:
+      note: 'Import map of the private gold v0 file (202 items): its value -> the value of enums.turnover_kind. Counts of the file: live_steal 96, dead 87, not_turnover 15, live_no_steal 1, merged_duplicate 1, replay_not_event 1, unsure 1.'
+      map: {live_steal: live_steal, live_no_steal: live_no_steal, dead: dead_ball, not_turnover: not_a_turnover, merged_duplicate: merged_duplicate, replay_not_event: replay_not_event, unsure: unsure}
+    screen_combination_tags:
+      note: 'How each combination is tagged in gold: the single-screen types its screens take (as seen; these are the usual ones) and the value of the field combination. horns is an alignment, not a screen: the ball screen that comes out of it is tagged by where it is set, and the alignment belongs to the set vocabulary of GS-TAC-10.'
+      map: {stagger: 'two tags, each down, flare, back or cross as seen', elevator: 'two tags, each down', stsb: 'two tags, each with its own type; the first is the screen for the screener', stsa: 'two tags, each with its own type; the second is the screen for the screener', double: 'two tags, each high or side as seen', ddrag: 'two tags, each drag', horns: 'one tag per ball screen, high or side as seen'}
 
 # ---------------------------------------------------------------------------------------------------------------------
 game_pool:
@@ -277,10 +306,10 @@ game_pool:
     core: {games: 3, codes: [G01, G02, G03], what: 'every possession labelled for events, control state and whistles; every vision set draws from them'}
     hold: {games: 1, codes: [G04], what: 'the unseen game: another arena and another source (R-GT-01). Labelled last; its labels are sealed; the system reads it once per release candidate'}
     extra: {games: 3, codes: [G05, G06, G07], what: 'games that take part in the sets that need more than three games. Six games (G01-G03, G05-G07): identity, shot type, substitutions, bench. Five games (G01-G03, G05, G06): twelve of the fourteen tactics sets. G05 is the game that carries the owner''s 50 screen tags; G06 is a 2026-27 home game, so that three of the five tactics games are home games (R-DQ-17)'}
-    light: {games: 9, codes: [G08, G09, G10, G11, G12, G13, G14, G15, G16], what: 'games that serve the clock set only: their 1 fps clock maps are the pre-labels. The clock set takes one instant per clock run, about 200 per game, so it needs twelve games (GS-STA-01)'}
+    light: {games: 9, codes: [G08, G09, G10, G11, G12, G13, G14, G15, G16], what: 'games that serve the clock set only: their 1 fps clock maps are the pre-labels. The clock set takes one instant per clock run, about 200 per game, so it needs twelve games (GS-STA-01). They are held-out games like every other coded game and are in the register'}
     source_tier: {games: 1, codes: [G17], what: 'the tournament replay that is not the hold game: the 1080p source of R-GT-03. It carries the frame-exact timing labels beside the core games (make frames, score lag, whistles), the substitution windows and the 1080p jersey windows (OQ-GL-4). Its code is the last one so that the earlier codes keep their meaning'}
-    development: {games: 0, codes: [], what: 'games for tuning thresholds. Drawn from outside every code above when a tuning task is opened; never called gold (split_rules.tuning)'}
-    interim: 'Gold v0 turnovers sit on 11 games of their own (10 of 2025-26 and the exhibition). They keep their registration (R-VA-17) and are not core games unless the draw picks them.'
+    interim: {games: 7, codes: [G18, G19, G20, G21, G22, G23, G24], gold_v0_games: 11, gold_v0_games_with_a_gold_v1_role: [G05, G11, G13, G15], what: 'the recordings that hold items of the frozen gold v0 (R-VA-17; 202 turnover items on 11 games, 10 of 2025-26 and the exhibition) and got no role above. Four of the 11 games have a role of gold-v1 (G05 extra; G11, G13 and G15 light); the other seven are these. They are held-out games like every coded game and are in the register: no clip of them trains, tunes or chooses anything. No part of gold-v1 draws from them; their only gold is the turnover items they already hold (GS-TAC-01 part gold_v0). The first split of 4 Dec had filed these seven as development games (two as holdout, five as training); the independent check of pack 0.1.1 found it'}
+    development: {games: 12, codes: [G25, G26, G27, G28, G29, G30, G31, G32, G33, G34, G35, G36], holdout: 5, holdout_codes: [G25, G26, G27, G28, G29], training: 7, what: 'the development pool of docs/build/ARCHITECTURE.md section 4.1: every recording that got no role above. Split once, by game, by the seeded draw: 5 holdout games (G25 to G29: three home, one away and one neutral game, three venues) on which bake-off pass marks are judged, and 7 training games (G30 to G36: three home and four away games) for training and tuning. Five, because the largest bake-off of the architecture page asks clips from 5 holdout games, and seven are left, because its largest training need is 6 games. The pool holds one neutral game and it is a holdout game. They carry no gold item of any set or version, not even a single one (split_rules.development). A recording captured after 4 Dec 2026 joins the training games until the owner gives it a role (OQ-GL-21)'}
   selection_rule:
     what: 'The rule the sampler applies. Same pool file and same seed give the same games.'
     seed: {value: 20261202, unit: n/a, why: 'seed of every draw of this pack', evidence: 'definition: the pack date'}
@@ -291,6 +320,10 @@ game_pool:
       - 'Extra (3), in this order: G05 is the game that already carries the owner''s screen tags (its 50 tags are kept); G06 is a 2026-27 game by the seeded draw among those with a possession cut (both are home games, which gives the three home games R-DQ-17 asks among the five tactics games); G07 is drawn from the rest of the 2025-26 group, preferring a venue and a layout not yet used.'
       - 'Light (9): from the games with clock maps: two of the four low-availability games, then seven by the seeded draw, each time from the layout family with the fewest games so far, so that every layout of the pool is among the twelve clock games.'
       - 'Source tier (1): the tournament replay that the hold draw did not pick (G17).'
+      - 'Interim (7): every recording that holds an item of the frozen gold v0 and got no role above, in the seeded order (G18 to G24). The sampler reads the game list of the private gold v0 file; a game of that file that is missing from the pool file stops the build.'
+      - 'Development (12): every recording that got no role above. In the seeded order of those recordings the holdout games are the first home, the first away and the first neutral game, then games of a venue not yet among them until three venues are in, then the order as it comes, until there are 5 (G25 to G29). The other 7 are the training games (G30 to G36). No part of any set draws from a development game.'
+      - 'Held out: the 24 games with a role of gold: the 17 coded games of gold-v1 and the 7 interim games of gold v0. Pack 0.1.0 also took single gold items (kit colours, the basket attacked, the opening tip) from the 19 recordings without a code, which made every possible development game a gold game too. Since 0.1.1 those three parts draw from the coded games only.'
+      - 'A game that a build stream has already used to choose a model, a threshold or a feature cannot be a gold game for that layer. If such a game is found among the coded ones it is logged (versioning.holdout_log) and the owner decides: the choice is made again on a development game, or the game is replaced by the next of its draw.'
       - 'The list (codes, private keys, strata, seed, hash) is registered before labelling starts (R-VA-16). A game that fails intake later is replaced by the next game of the same draw, and the replacement is logged.'
     strata_recorded: [site, venue, network, season, season_third, jersey_pairing, resolution, fps, clock_availability_band]
     result:
@@ -298,14 +331,19 @@ game_pool:
       core_triples_meeting_the_rule: {value: 39, unit: triples, why: 'triples of the frame that meet every condition that can be checked; no condition had to be dropped', evidence: 'measured: results/gold_test/sampler.json games.checks'}
       layouts_in_clock_games: {value: 6, unit: layout families, why: 'all six layout families of the pool are among the twelve clock games', evidence: 'measured: results/gold_test/sampler.json games.checks'}
       home_games_among_five: {value: 3, unit: games, why: 'home games among G01-G03, G05, G06 (R-DQ-17 asks three)', evidence: 'measured: results/gold_test/sampler.json games.checks'}
-      d19_share_2025_26: {value: 0.212, unit: share, why: 'seven of the 33 games with footage of 2025-26 are registered (three core, hold, source tier, G05, G07); D19 asks at least 0.20', evidence: 'measured: results/gold_test/sampler.json games.checks.d19_register'}
+      d19_share_2025_26: {value: 0.667, unit: share, why: 'held-out games among the 33 games with footage of 2025-26: the 16 coded games of that season and 6 interim games; D19 asks at least 0.20. For 2026-27 it is 2 of 3 (one coded game and the exhibition, an interim game)', evidence: 'measured: results/gold_test/sampler.json games.checks.d19_register'}
+      recordings_held_out: {value: 24, unit: recordings, why: 'recordings that carry a gold item: the 17 coded games of gold-v1 and the 7 interim games of gold v0, and no other', evidence: 'measured: results/gold_test/sampler.json games.held_out'}
+      gold_v0_games: {value: 11, unit: games, why: 'recordings that hold an item of the frozen gold v0: 4 with a role of gold-v1 and the 7 interim games. All 11 are in the register', evidence: 'measured: results/gold_test/sampler.json games.checks (the game column of the private gold v0 file)'}
+      development_holdout_venues: {value: 3, unit: venues, why: 'the 5 holdout games of the development pool cover three venues and all three sites (3 home, 1 away, 1 neutral), as docs/build/ARCHITECTURE.md section 4.1 asks', evidence: 'measured: results/gold_test/sampler.json games.checks'}
+      development_games_with_a_gold_item: {value: 0, unit: games, why: 'the split by game: no manifest item of any set of gold-v1 and no item of gold v0 lies on a development game. The sampler refuses to build otherwise, and tests/gold/test_sampler.py checks both', evidence: 'measured: results/gold_test/sampler.json measured_counts, split by game'}
   split_rules:
-    never_trained_on: 'No gold item is in any training or tuning manifest (R-HR-07). The test is an empty intersection of ids (ACC-GL-9).'
-    d19: 'Decision D19 asks for a held-out game register of at least 20 % of the games with footage, by game, before any fit (R-VA-11; file registry/holdout_games.csv, which does not exist yet). Rule of this pack: every core, hold, source-tier and extra game is entered in that register before labelling starts. The register is per season: seven of these games are from 2025-26, which is 21 % of its 33 games with footage, and one is from 2026-27 (one of three). If the draw leaves a season under 20 %, one more game of that season is registered as held out and left unlabelled (the sampler adds it). The home / away and opponent-tier balance of the register is checked when the draw is made. Light games are not registered: only their clock instants are gold, and those are protected item by item.'
+    never_trained_on: 'No gold item is in any training, tuning or bake-off manifest (R-HR-07), and no clip of a held-out game is in one. Two tests (ACC-GL-9): an empty intersection of item ids, and at game level tools/specgen/gold/sampler.py --leak-check <manifest>, which names by code every game a manifest touches in three classes: held-out gold games, coded or interim (a leak for any use), holdout games of the development pool (allowed for judging a pass mark, a leak for training or tuning) and training games (free). A bake-off is a model choice: its clip list is a manifest like any other.'
+    d19: 'Decision D19 asks for a held-out game register of at least 20 % of the games with footage, by game, before any fit (R-VA-11; file registry/holdout_games.csv, which does not exist yet). Rule of this pack since 0.1.1: every recording that carries any gold item of any version is entered in that register before labelling starts. Those are the 17 coded games of gold-v1 (core, hold, source tier, extra and light; 0.1.0 left the nine light games out) and the 7 interim games that hold gold v0: 24 recordings. The register is private (OQ-GL-17); the repo holds its counts (results/gold_test/sampler.json games).'
+    development: 'Development games carry no gold item of any version: no item of gold-v1 and no item of gold v0. They are the 12 recordings without a role, split once by the seeded draw into 7 training games and 5 holdout games (roles.development; docs/build/ARCHITECTURE.md section 4.1 still names 19, 12 and 7: follow-up FU-37), so the build has games to train on and games to judge pass marks on from its first day. The first split of 4 Dec counted 19, because it looked at the manifests of gold-v1 only; 7 of the 19 hold frozen gold v0 items and are interim games now (roles.interim). Labels made on them follow the same guide and are never called gold. Kit colours, the basket attacked and the opening tip of a development game may be written down as pool metadata; no test of this pack reads them.'
     seasons: 'Games of 2025-26 may enter gold-v1. D19 does not bar them; "2025-26 held out until the end" is a rule for prediction models (R-PR-04). Without 2025-26 only three recordings remain, all home, and the three arenas of the gold-v1 definition could not be met.'
-    tuning: 'Several rows and pack journals plan to fit a value "on gold" (gate targets calibrated on the first three labelled games; screens, composition, transition and defense journals). That is tuning, and gold may not be tuned on. Those labels come from development games, drawn outside the register, labelled by the same guide, and are reported apart.'
-    hold_game: 'The hold game is never used to choose a threshold, a model or a label rule. Every run on it is logged (run_records.holdout_touched).'
-    single_items: 'Three parts take one label per game from pool games outside the coded ones: the basket attacked per half on 30 games (GS-STA-04), the opening tip of 35 games (GS-STA-07) and the kit colours of all 36 recordings (GS-VIS-03). Such a game gets no role and no code. Each item is protected like the clock instants of the light games: its id is in the gold manifest and no training or tuning manifest may hold it.'
+    tuning: 'Several rows and pack journals plan to fit a value "on gold" (gate targets calibrated on the first three labelled games; screens, composition, transition and defense journals). That is tuning, and gold may not be tuned on. Those labels come from the development games, labelled by the same guide, and are reported apart.'
+    hold_game: 'The hold game is never used to choose a threshold, a model or a label rule. Every run on it is logged (run_records.holdout_touched). No session that builds, tunes or chooses a model sees its frames: its clips are cut by the sampler script, the owner labels them alone, and the session labels nothing on it (quality_control.double_labelling.session_blind_share_hold_game).'
+    single_items: 'Three parts take one label per game: the basket attacked per half (GS-STA-04), the opening tip (GS-STA-07) and the kit colours (GS-VIS-03). Pack 0.1.0 took them from 30, 35 and 36 recordings, most of them without a role, so every recording that could become a development game already carried gold. Since 0.1.1 they come from the coded gold games only, the hold game left out: 15 games with a clock map (30 halves), 16 opening tips, 16 kit labels. The seven interim games give none: they are held out for the gold v0 items they hold, and nothing new is labelled on them. The bounds the three parts support are looser and each record says so.'
     queue: 'The disagreement-ranked queue (R-HR-03, R-MM-05) feeds development and training labels. An item it picks enters gold only in a set marked hard_cases, which is reported apart and never as a gate number. The 10 % random share of the queue is drawn by the sampler with a stored probability and may enter gold.'
 
 # ---------------------------------------------------------------------------------------------------------------------
@@ -316,7 +354,7 @@ protocol:
     second_human: 'None. MSU staff are excluded for now (OD-GL-4). Rows that ask for a coach, an analyst or a referee expert are labelled by the owner alone and say so.'
   flow:   # R-HR-12, step by step
     - {step: 1, who: session, what: 'The sampler writes the manifest of the set (items, strata, inclusion probabilities, seed) and its hash. The manifest is frozen before any label is made.'}
-    - {step: 2, who: session, what: 'Pre-labels, only for label types the pre_label_policy allows. A pre-label is stored with source session and never overwrites an owner label.'}
+    - {step: 2, who: session, what: 'Pre-labels, only for label types the pre_label_policy allows. A pre-label is stored with source session_unconfirmed and never overwrites an owner label. On the hold game the session makes none.'}
     - {step: 3, who: owner, what: 'Confirms or corrects every item in the review tool. An item he skips stays out of gold and is counted per stratum.'}
     - {step: 4, who: session, what: 'Runs the consistency checks. A failed item goes back to the head of his queue with the failed check named.'}
     - {step: 5, who: owner, what: 'Blind re-show of past items, at least 7 days after the first label; adjudication of every disagreement.'}
@@ -324,15 +362,15 @@ protocol:
   label_row_fields: [set_id, set_version, item_id, game_code, labeller, labelled_at, tool_version, guide_version, model_version, source, confirmed_by, confirmed_at, status, inclusion_probability, stratum, seconds_spent]
   label_row_note: 'R-HR-05 asks who, when, model version and tool version; R-HR-15 the guide version; R-HR-16 and views:ACC-VW-B1 the labeller and the confirmation. seconds_spent is new: it is what makes the next budget a measurement.'
   pre_label_policy:
-    rule: 'A pre-label is shown to the owner only for a label type on which the session was measured, blind, against his own labels at or above prelabel_min_accuracy. Below that the item is shown without a guess, and the session''s guess is used afterwards as a completeness check only. Every pre-labelled item still needs his confirmation.'
+    rule: 'A pre-label is shown to the owner only for a label type on which the session was measured, blind, against his own labels on at least prelabel_min_pilot_items items and at or above prelabel_min_accuracy. Below either the item is shown without a guess, and the session''s guess is used afterwards as a completeness check only. Every pre-labelled item still needs his confirmation. Each row of measured carries the pilot as numbers (pilot_items, right, opens) and the lint holds opens to the two params.'
     params:
-      prelabel_min_accuracy: {value: 0.9, unit: share, why: 'below this a prefilled guess costs more corrections than it saves and pulls the label toward the guess', evidence: 'assumed: at 21 of 22 (0.95) his turnover passes went faster with proposals; at 6 of 9 they did not. Replaced when seconds_spent is logged with and without pre-labels'}
+      prelabel_min_accuracy: {value: 0.9, unit: share, why: 'below this a prefilled guess costs more corrections than it saves and pulls the label toward the guess. It is the observed share on the pilot; the one-sided lower bound is printed beside it', evidence: 'assumed: at 21 of 22 (0.95) his turnover passes went faster with proposals; at 6 of 9 they did not. Replaced when seconds_spent is logged with and without pre-labels'}
       prelabel_min_pilot_items: {value: 30, unit: items, why: 'a blind pilot smaller than this cannot open pre-labelling for a label type', evidence: 'published: McHugh 2012 asks at least 30 comparisons for an agreement figure (research C.4)'}
     measured:
-      - {label_type: turnover kind, pilot: '36 items, 11 Nov 2026', result: 'right on 21 of 22 at confidence 85 or more, 6 of 9 at 70-84, 0 of 5 below 70; all 4 "not a turnover" cases missed', verdict: 'pre-label shown at confidence 85 or more only; every flagged item is still shown, because the misses are exactly the items a pre-label would hide'}
-      - {label_type: screen tags, pilot: '24 possessions with 50 owner tags, 11 Nov 2026; first pilot 7 Nov (recall 0.24-0.47)', result: '82 % of his screens found, 67 % of the session''s tags matched one of his; family 37 of 41, screener and user about 90 %, exact type 17 of 41, screener action 14 of 32, coverage 20 of 41; confidence did not predict type correctness', verdict: 'no pre-fill of any tag field. The session''s tags are used after he has tagged a possession, as a "look again" list'}
-      - {label_type: 'clock readings (1 fps OCR)', pilot: '33 games, live-state pack', result: 'reject share 1.7 % pooled; ticks consistent on 99.83 % of read seconds', verdict: 'pre-label allowed; it is a machine reading, not a session judgement'}
-      - {label_type: everything else, pilot: none, result: not measured, verdict: 'a blind pilot of at least 30 items against his labels comes first; until then no pre-fill'}
+      - {label_type: turnover kind, pilot: '36 items, 11 Nov 2026', pilot_items: 22, right: 21, opens: false, result: 'right on 21 of 22 at confidence 85 or more, 6 of 9 at 70-84, 0 of 5 below 70; all 4 "not a turnover" cases missed', verdict: 'closed. The band that would open (confidence 85 or more) holds 22 items, below the floor of 30; the one-sided 95 % lower bound of 21 of 22 is 0.82. Every turnover item is shown blind. The first 8 census items the session rates 85 or more complete the pilot: it opens at 30 items if at least 27 are right, and then only at confidence 85 or more, never for "not a turnover"'}
+      - {label_type: screen tags, pilot: '24 possessions with 50 owner tags, 11 Nov 2026; first pilot 7 Nov (recall 0.24-0.47)', pilot_items: 41, right: 17, opens: false, result: '82 % of his screens found, 67 % of the session''s tags matched one of his; family 37 of 41, screener and user about 90 %, exact type 17 of 41, screener action 14 of 32, coverage 20 of 41; confidence did not predict type correctness', verdict: 'no pre-fill of any tag field. The session''s tags are used after he has tagged a possession, as a "look again" list'}
+      - {label_type: 'clock readings (1 fps OCR)', pilot: '33 games, live-state pack', pilot_items: 160560, right: 157830, opens: true, result: 'reject share 1.7 % pooled over 44.6 h of readings at 1 per second; ticks consistent on 99.83 % of read seconds', verdict: 'pre-label allowed; it is a machine reading, not a session judgement'}
+      - {label_type: everything else, pilot: none, pilot_items: 0, right: 0, opens: false, result: not measured, verdict: 'a blind pilot of at least 30 items against his labels comes first; until then no pre-fill'}
     cost: {value: 72, unit: s per item, why: 'session time per turnover item (about 15 thousand tokens); the budget counts it, because it sets how many items can be prepared per week', evidence: 'measured: pilot log of 11 Nov 2026 (1.2 min per item)'}
   review_windows:   # R-HR-02, plus the rule of his turnover notes
     shot: {before_s: 3.0, after_s: 2.0}
@@ -369,7 +407,18 @@ protocol:
       player-frame: {review_tool: 'no', cvat: 'yes', label_studio: 'no', fiftyone: 'no', choice: cvat, why: 'identity truth is a hand-verified track: key frames, interpolation, an id per track'}
       track: {review_tool: 'no', cvat: 'yes', label_studio: 'no', fiftyone: 'no', choice: cvat, why: as player-frame}
       point: {review_tool: 'no', cvat: 'yes', label_studio: partly, fiftyone: 'no', choice: cvat, why: 'floor points are clicked landmarks with a name each'}
-    recommendation: 'Two tools. The local review tool stays for everything he reviews by clip (items, possessions, events, instants, intervals, frame classes), with frame stepping added. CVAT, self-hosted, is added for boxes, tracks and points only. FiftyOne is optional for the session''s own checks. Label Studio and Roboflow are not used. Both licences are entered in the licence register before the first label (R-HR-14).'
+    by_set:   # a set whose labels need more than the tool of its unit gives; the lint asks cvat for every set with a pixel field
+      GS-VIS-07: {choice: cvat, why: 'unit frame, but the ball centre and the holder are pixel clicks on the full still: the frame page of the review tool is a crop strip with one confirm key and takes no click (config/views/views_studio.yaml variant_instant)'}
+      GS-VIS-08: {choice: cvat, why: 'unit event, but every item is three or more stepped frame marks and a pixel click on the player; the event page of the review tool loops a clip and has answer keys only. Moves back when the page has a frame mark and a point click (FU-34)'}
+      GS-VIS-10: {choice: cvat, why: 'unit clip, but its items are tracks and key-frame boxes'}
+      GS-STA-06: {choice: cvat, why: 'unit event, but the official''s feet, the contact point and the defender''s feet are pixel clicks'}
+      GS-STA-07: {choice: cvat, why: 'unit event, but the exit point of an out-of-bounds ball is a pixel click'}
+    interactions:   # what a page must be able to do, per kind of mark; FU-34 asks the views catalogue for the two it lacks
+      key: 'one key on a clip or a still: review tool'
+      frame_mark: 'step one frame at a time and store the frame index per named moment: the review tool, once the page has it (FU-30, FU-34); until then cvat'
+      point_click: 'a pixel point on the full frame (players allowed, no face crop): cvat'
+      box_or_track: 'drawing and correcting: cvat'
+    recommendation: 'Two tools. The local review tool stays for everything he reviews by clip with keys alone (items, possessions, instants, intervals, frame classes). CVAT, self-hosted, is needed from the first step of the order: boxes, tracks, points, and for now every set with pixel clicks or stepped frame marks on players (by_set). Frame stepping and a point click are asked of the review tool (FU-30, FU-34); a set moves back to it when they exist. FiftyOne is optional for the session''s own checks. Label Studio and Roboflow are not used. Both licences are entered in the licence register before the first label (R-HR-14).'
   guide:
     rule: 'One versioned chapter of docs/data/gold_v1_guide.md per label type, with definitions, edge cases and examples, before a label of that type counts (R-HR-15). Every label row cites the guide version.'
     seed: 'His turnover review notes of 24 Oct (12 rules: control first, offense and defense per sequence, deflector and recoverer, replays never labelled, final ruling, merged duplicates, 1-2 s after the event, the official steal rule) are the turnover chapter. No notes exist for any other label type.'
@@ -381,7 +430,8 @@ quality_control:
     owner_vs_session: 'The owner against the session''s blind label of the same item, made before the session sees his. Reported per label type; it is the figure that opens or closes pre-labelling.'
     honest_name: 'Neither is the inter-rater reliability of two experts. R-HR-10 and R-HR-14 are met in this form only (OQ-GL-7).'
   double_labelling:
-    session_blind_share: {value: 1.0, unit: share, why: 'the session labels every item of a set blind where a guide chapter exists; it costs none of the owner''s time and gives the largest agreement sample', evidence: 'definition: bounded by the session cost per item (protocol.pre_label_policy.cost)'}
+    session_blind_share: {value: 1.0, unit: share, why: 'the session labels every item of a set blind where a guide chapter exists, on every game except the hold game; it costs none of the owner''s time and gives the largest agreement sample', evidence: 'definition: bounded by the session cost per item (protocol.pre_label_policy.cost)'}
+    session_blind_share_hold_game: {value: 0.0, unit: share, why: 'the sessions that build and tune the pipeline are the same model family as the labelling session. "Unseen" means unseen by whoever tunes, so no session labels, reviews or cuts by eye a frame of G04', evidence: 'decision: OD-GL-6 (games never used to choose a model); core versioning.hold_game'}
   reshow:
     share: {value: 0.05, unit: share, why: 'R-HR-06: 5 % of past items are shown again blind', evidence: 'requirement: R-HR-06'}
     floor_scope: 'A label type is one chapter of the guide, not one set: two sets that share a chapter (shot items, touch items, call items) share one re-show floor. The budget counts the floor per set, which is the upper value; the per-chapter count is made when the guide chapters exist (OQ-GL-13).'
@@ -439,9 +489,13 @@ versioning:
     - 'Gold-v1.0 is frozen when every set of the minimum schedule is labelled and checked: the manifest lists every item and its hash is recorded (R-VA-01). Sets of the full plan join as gold-v1.N minor versions, each with its own manifest hash.'
     - 'A frozen label is never edited. A fix makes gold-v1.1: changelog rows (item, old value, new value, why, who, when), a new manifest hash, and both versions kept.'
     - 'Every gate report names the gold version. After a fix, the gate is re-run on both versions and the changed items are listed.'
-    - 'After each model run, items on which the model disagrees with gold at high confidence go back to the owner as an error audit. Published experience: about half of such items are label errors.'
-  never_trained_on: 'Training and tuning manifests contain no gold item id and no frame of a gold clip (R-HR-07). The test is run before every fit and logged in the run record.'
-  hold_game: 'G04 is labelled last, by the same guide. "Unseen" means unseen by the system and by whoever tunes it, not by the labeller. Each gate reads it once per release candidate; a second read needs a new release candidate.'
+    - 'Error audit after a model run (versioning.error_audit): items on which the model disagrees with gold at high confidence are label-error candidates; published experience is that about half of them are. Auditing only those would move gold toward the system it scores, because items on which gold and the model are wrong together never come back. So every model-picked item is paired with one gold item of the same set drawn at random, both groups are shown blind and mixed, with no value of the system, and the gate is reported on the version before the audit and on the version after it. The hold game is never audited this way.'
+  error_audit: {model_value_shown: false, random_items_per_model_picked_item: 1, shown: blind_and_mixed, gate_reported_on: [version_before_the_audit, version_after_the_audit], hold_game: excluded, why: 'a fix that only ever moves gold toward the model raises its score whether or not the model is right; the random half measures the label error of the items nobody suspected'}
+  never_trained_on: 'Training, tuning and bake-off manifests contain no gold item id, no frame of a gold clip and no clip of a held-out game (R-HR-07). Both tests (item ids; games by sampler.py --leak-check) are run before every fit and every bake-off and logged in the run record.'
+  hold_game: 'G04 is labelled last, by the same guide, by the owner alone. "Unseen" means unseen by the system and by whoever tunes it; the tuning streams are sessions, so no session labels or reviews G04 (split_rules.hold_game). Each gate reads it once per release candidate; a second read needs a new release candidate. Its labels are a schedule of their own after the freeze of gold-v1.0 (budget.schedules.hold_game).'
+  holdout_log:   # every touch of a held-out game outside its labelling, by code; the private log holds the clip
+    - {id: HL-01, date: '2026-12-04', found_by: 'sampler.py --leak-check on the frozen M0 clip list of the vision stream (4 Dec 2026)', what: 'the one frozen clip, 120 s, lies on G05, an extra game: identity, shot type, substitutions and the tactics sets draw from it, and it carries the owner''s 50 screen tags. Detector and tracker bake-offs of M0 ran on it', consequence: 'under the build rule G05 is no longer unseen for the layers those choices touch (L1 to L3 and what is built on them) unless the choices are made again on a development game', status: 'open: OQ-GL-22; follow-up FU-36'}
+    - {id: HL-02, date: '2026-12-04', found_by: 'the independent check of the 0.1.1 change set (finding C1-01)', what: 'the first split of 4 Dec filed 7 recordings that hold frozen gold v0 turnover items as development games: two as holdout games and five as training games. They are the interim games G18 to G24 now, and the development games carry the codes G25 to G36. A code from G18 to G36 written down under the first split names another recording today (recode: first split -> now). Among the 12 development games, one training game of the first split is a holdout game now (G25 -> G26, the first away game of the seeded order once the interim games are out) and one holdout game is a training game (G24 -> G30)', recode: {G18: G19, G19: G23, G20: G27, G21: G25, G22: G28, G23: G29, G24: G30, G25: G26, G26: G31, G27: G32, G28: G33, G29: G20, G30: G34, G31: G18, G32: G24, G33: G35, G34: G21, G35: G22, G36: G36}, consequence: 'a model trained or tuned on one of the 7 games under the first split has seen gold; a model trained on the game that is G26 now cannot be judged on it. sampler.py --leak-check works on recording names, not on codes, and was run again on 4 Dec on the files that name recordings in the private folders of the vision stream and of streams E and F: the only game named is G05 (HL-01); no file names an interim game or a development game. Lists kept elsewhere were not read', status: 'closed in the register; a stream that made a list under the first split re-checks it (follow-up FU-38)'}
   regression: 'Each model version re-runs every gold test of its phase and of earlier phases (R-VA-09). The tolerance of that check (a drop of more than 1 point blocks) is read on the same labels as a paired test.'
   gold_v0:
     what: 'The interim turnover set of 24 Oct 2026: 202 items from 11 games, registered and frozen as it is (R-VA-17).'
@@ -452,7 +506,7 @@ versioning:
       expected_wrong_among_resolved: {value: 12, unit: items, why: 'about 12 of the 56 are wrong by the pilot rates', evidence: 'calc: 22 x 1/22 + 34 x 3/9 = 12.3 from the pilot of 11 Nov (small samples)'}
       exhibition_items: {value: 25, unit: items, why: 'items of the exhibition game, 16 of them session-resolved, 9 "not a turnover"', evidence: 'measured: private gold v0 file'}
     path_to_v1:
-      - 'The 56 session-resolved items are shown to him and confirmed or corrected (OD-GL-1). About 40 minutes at his hard-item speed of 42.7 s.'
+      - 'The 56 session-resolved items are labelled by him blind: the item is shown without the session''s resolution, because 34 of the 56 were resolved at confidence 75 to 84, the band in which the pilot was right on 6 of 9, and a shown answer would pull him toward the errors the policy exists to catch. After he has keyed an item, a difference from the session''s resolution is shown once as "look again" (OD-GL-1). About 40 minutes at his hard-item speed of 42.7 s.'
       - 'The exhibition items are redone in full: they have no play-by-play, most were session-resolved, and his notes ask a full second pass for caption-only items.'
       - 'Gold v0 is a sample of flagged items, not of turnovers. It can serve the attribution rows (who is charged, steal credit, the "not a turnover" rule). Recall of turnovers needs every turnover of the core games: GS-TAC-01 adds that census.'
       - 'Gold v0 keeps its name and hash. The confirmed items enter gold-v1 as part of GS-TAC-01 with their v0 item ids.'
@@ -463,6 +517,7 @@ truth_sources:   # principle 7
   sources:
     official_box_score: {role: replaces, for: 'final score, points per player, fouls charged, turnovers and steals as credited, minutes', limit: 'it is the record of what was credited, not of what happened: R-DQ-17 measures the gap per venue', evidence: 'definition: an official record is the truth of the quantity it records'}
     play_by_play: {role: replaces, for: 'which scoring event, foul, substitution and timeout happened and in which order; the ten gate rows of traceability.no_hand_label_rows', limit: 'checks only for times (clock to the second, and late) and for locations', evidence: 'measured: results/live_state_test/measured_sensors.json - the play-by-play wall clock steps backward on 13 % of rows'}
+    play_by_play_shot_location: {role: checks, for: 'the first external check of L1 to L5 together (milestone M1): the tracked shooter at the shot time must land on the play-by-play coordinate of the shot', limit: 'it is a truth only after its own check on film: the side and the court end of each provider (12 corner threes) and the region on 86 shots (GS-TAC-12, order 4, before M1). A wrong sign flips every shot. Checked so far: one provider on 4 makes', evidence: 'measured: results/gold_test/sampler.json measured_counts - play-by-play shot rows with a coordinate on the five tactics games'}
     play_by_play_lineups: {role: checks, for: 'identity and substitution labels (CC-03)', limit: 'a substitution is logged at the dead ball, seconds before or after the player steps on (GS-STA-08 measures the lag)', evidence: 'requirement: identity_pack:substitution_timing'}
     scorebug_ocr: {role: checks, for: 'clock and score labels, as the pre-label of GS-STA-01', limit: 'a machine reading with a 1.7 % reject share; it is what G5 tests, so it cannot be its own truth', evidence: 'measured: results/live_state_test/measured_sensors.json'}
     ncaa_statisticians_manual: {role: replaces, for: 'the rule for turnover, steal and rebound attribution', limit: 'a rule source: it decides how a seen event is credited, not what was seen', evidence: 'measured: private rule notes of the turnover review (24 Oct 2026)'}
@@ -474,15 +529,15 @@ truth_sources:   # principle 7
 budget:
   formula: 'Hours of a set = sum over its work items of items x seconds per item / 3600 (active time). Re-show of a set = max(reshow_share x its items, 60 items, or all of them if it has fewer) at its mean seconds per item. Clock hours of a schedule = active hours x (1 + overhead_share) + re-show hours. Weeks = clock hours / weekly budget. tools/specgen/gold/gllib.py --budget computes all of it from the records; the lint holds the figures below to that.'
   params:
-    weekly_budget_h: {value: 2.0, unit: h, why: 'default weekly review budget', evidence: 'requirement: R-HR-04'}
+    weekly_budget_h: {value: 2.0, unit: h, why: 'default weekly review budget, and about the rate he has labelled at since 24 Oct. The answer to OQ-GL-10 (at least 5 h a week) is his to commit to: until he names the rate (to-do TD-02) every schedule is printed at 2, 5 and 10 h and the weeks at 2 h are the ones to plan with', evidence: 'requirement: R-HR-04'}
     weekly_budget_mid_h: {value: 5.0, unit: h, why: 'a middle rate the schedules are also given for; he chooses', evidence: 'assumed: two or three sessions a week'}
     weekly_budget_high_h: {value: 10.0, unit: h, why: 'the highest rate the schedules are given for', evidence: 'assumed: about 1.5 h on every day of the week; above this the 7-day gap of the blind re-show starts to bind'}
     overhead_share: {value: 0.15, unit: share, why: 'clock time over active time inside a session (pauses, tool friction)', evidence: 'measured: his turnover first pass - 101.8 min on the clock for 195 items at 27.5 s active (89.4 min): 14 %'}
     reshow_share: {value: 0.05, unit: share, why: 'blind re-show, raised per set where min_items asks for more', evidence: 'requirement: R-HR-06'}
     owner_s_turnover_item: {value: 27.5, unit: s, why: 'his active time per turnover item, first pass', evidence: 'measured: label timestamps of 24 Oct 2026, 195 items (gaps over 300 s dropped)'}
     owner_s_turnover_hard_item: {value: 42.7, unit: s, why: 'his active time per disputed turnover item, second pass', evidence: 'measured: label timestamps, 45 items'}
-    owner_s_screen_tag: {value: 106.0, unit: s, why: 'his active time per screen tag', evidence: 'measured: tag timestamps, 50 tags on 24 possessions, first session on a new tool: an upper value'}
-    owner_min_screen_possession: {value: 3.3, unit: min, why: 'his active time per possession looked at for screens', evidence: 'measured: the same session'}
+    owner_s_screen_tag: {value: 106.0, unit: s, why: 'his active time per screen tag. This is the rate the budget uses', evidence: 'measured: tag timestamps, 50 tags on 24 possessions, first session on a new tool: an upper value'}
+    owner_min_screen_possession: {value: 3.3, unit: min, why: 'his active time per possession looked at for screens. A check of the rate above, not a second rate: 3.3 min over 2.1 tags is 94 s per tag, 11 % below the 106 s. The two were read off the same session in two ways; the budget keeps the higher', evidence: 'measured: the same session'}
     screens_per_possession: {value: 2.1, unit: tags, why: 'tags per possession looked at', evidence: 'measured: 50 tags on 24 possessions of one game; weak'}
     published_box_s: {value: 7.0, unit: s, why: 'one box by four clicks; 35-42 s when drawn and verified', evidence: 'published: Papadopoulos et al. 2017 (research C.5)'}
     published_point_s: {value: 2.4, unit: s, why: 'one point click; 0.9 s for each further point of the image', evidence: 'published: Bearman et al. 2016 (research C.5)'}
@@ -492,13 +547,14 @@ budget:
     shared:
       PASS-01:
         name: gold-frame stills
-        visits: {value: 735, unit: stills, why: 'one seeded list of main-camera stills of the three core games; floor points take the first 294, ball frames the first 392, boxes all 735', evidence: 'measured: results/gold_test/sampler.json part gold_frames list - 735 of 735 filled, 245 per core game'}
+        visits: {value: 392, unit: stills, why: 'the stills of the list that are opened in stage 1: floor points and the rim take the first 294, boxes the first 367, ball frames the first 392. Stage 2 of the box set opens the other 343', evidence: 'measured: results/gold_test/sampler.json part gold_frames list - 735 of 735 filled, 245 per core game'}
+        list_size: {value: 735, unit: stills, why: 'the seeded list the sampler writes: the first 367 are stage 1 of the box set, the rest is its stage 2 and the reserve of the order', evidence: 'calc: power.plan(0.995, 0.005, icc 0.2, cluster_size 5) gives 3,672 boxes on 735 frames, the size both stages reach together'}
         fills:
-          GS-VIS-09: [landmark frames, ground points, grounded feet]
+          GS-VIS-09: [landmark frames, ground points, grounded feet, rim marks]
           GS-VIS-07: [ball stills]
-          GS-VIS-01: [boxes of the designated team, ground points of the other team, count and phase keys, rejected draws]
+          GS-VIS-01: [boxes of the designated team, 'boxes of the designated team, stage 2', ground points of the other team, 'ground points of the other team, stage 2', count and phase keys, 'count and phase keys, stage 2', rejected draws, 'rejected draws, stage 2']
           GS-VIS-03: [referee boxes]
-          GS-VIS-02: [slice keys on gold frames, facing arrows with stance keys]
+          GS-VIS-02: [slice keys on gold frames, 'slice keys on gold frames, stage 2', facing arrows with stance keys]
           GS-STA-06: [role stills]
       PASS-02:
         name: made-basket clips
@@ -528,7 +584,6 @@ budget:
           GS-TAC-04: [shot items]
           GS-TAC-05: [contest keys]
           GS-TAC-07: [rim defender, landing flag, landing points]
-          GS-TAC-12: [shot spots]
       PASS-06:
         name: chain-pass chances
         visits: {value: 60, unit: chances, why: 'the first 60 chances of the shared possession order: every pass is tagged, and the chance-start record is read from the same viewing', evidence: 'measured: results/gold_test/sampler.json measured_counts shared order - the 60 chain-pass chances lie inside the 115 chance-start chances, which lie inside the 144 drive-scan chances'}
@@ -544,75 +599,96 @@ budget:
           GS-TAC-12: [drives watched for responses]
       PASS-08:
         name: tagged screens
-        visits: {value: 500, unit: screens, why: 'a screen he has tagged is opened again only for keys: switch timing and the matchup tag ride on it', evidence: 'measured: results/gold_test/sampler.json part possessions_to_tag - 240 possessions on five games, 48 per game'}
+        visits: {value: 500, unit: screens, why: 'a screen he has tagged is opened again only for keys: switch timing and the matchup tag ride on it. 450 are new tags, 50 exist', evidence: 'measured: results/gold_test/sampler.json part possessions_to_tag - 240 possessions on five games, 48 per game'}
         fills:
           GS-TAC-02: [tagging pass, attribute pass]
           GS-TAC-07: [switch timing, screen tags]
-      PASS-09:
-        name: breaks
-        visits: {value: 86, unit: breaks, why: 'the runs of a labelled break carry the line crossings of the timing set', evidence: 'measured: results/gold_test/sampler.json parts changes_break_like and changes_other - 86 and 78 of 86 on five games'}
-        fills:
-          GS-TAC-09: [breaks]
-          GS-TAC-13: [line crossings]
       PASS-10:
         name: hand-verified identity tracks
-        visits: {value: 24, unit: blocks of 5 live minutes, why: 'the dense blocks of the identity set; the 25 track clips are cut out of them', evidence: 'measured: results/gold_test/sampler.json part dense_blocks - 24 of 24, four per identity game'}
+        visits: {value: 30, unit: blocks of 5 live minutes, why: 'the dense blocks of the identity set, five per game on six games. The 25 track clips lie inside the blocks of the core games and carry their own tracks, which the dense set reuses', evidence: 'measured: results/gold_test/sampler.json part dense_blocks - 30 of 30, five per identity game'}
         fills:
           GS-VIS-04: [stretch starts, encounter checks, orientation slices]
-          GS-VIS-10: [box audit]
+          GS-VIS-10: [track starts, track encounter checks, box audit]
     overlap_credits:
       - id: OC-1
         sets: [GS-VIS-04, GS-VIS-02]
         hours: {value: 0.78, unit: h, why: 'the slice sample of the identity set asks 931 slice confirms on the core games; the pose set has already keyed the slice of about 1,100 player-frames inside the dense blocks of those games', evidence: 'calc: 931 x 3 s / 3600 = 0.78 h; 2,205 slice keys x one half of the game inside the dense blocks = about 1,100'}
         applies: 'when both sets are labelled. The sampler then takes the keyed player-frames of GS-VIS-02 that lie inside the dense blocks first for the slice sample of GS-VIS-04.'
+      - id: OC-2
+        sets: [GS-VIS-10, GS-VIS-04]
+        hours: {value: 0.53, unit: h, why: 'the 25 track clips lie inside the dense blocks of the core games; their 250 stretch-start picks and 150 encounter checks are made once, in the track set, and the dense set reuses them', evidence: 'calc: (250 x 4 s + 150 x 6 s) / 3600 = 0.53 h, the rates of the work items of GS-VIS-04'}
+        applies: 'when both sets are labelled. The track clips are labelled first (order 3); the dense set (order 10) takes their tracks as they are.'
   schedules:
-    status: 'filled on 2 Dec 2026 from the 33 records (gllib.py --budget; results/gold_test/budget.json). Active hours are the owner''s time with the pre-labelling the records allow and no more. Session time is not in these figures.'
+    status: 'filled on 4 Dec 2026 from the records of pack 0.1.1 (gllib.py --budget; results/gold_test/budget.json). Active hours are the owner''s time with the pre-labelling the records allow and no more. Session time is not in these figures. Work marked stage 2 waits for a trigger and is in neither schedule (stage_2); the dropped set GS-VIS-06 is in neither; the hold game has a line of its own (hold_game). Before review loop 1 (pack 0.1.0): minimum 15 sets, 56.65 h active, 69.5 h on the clock; full 33 sets, 124.44 h active, 155.8 h on the clock.'
     minimum:
-      what: 'the 15 sets that open G1-G8 on the three core games (with the extra games the identity rows ask and the twelve clock games)'
-      rule: 'every set_index entry with in_minimum true. hours counts every part of those sets; gate_parts_hours counts only the parts a gate reads (hours_split, hours_gate_parts or hours_first_step of the record)'
-      sets: 15
-      labels: 172141
-      hours: 56.65
-      overlap_credit_hours: 0.78
-      reshow_hours: 4.38
-      clock_hours: 69.5
-      weeks: {2h: 34.8, 5h: 13.9, 10h: 7.0}
-      gate_parts_hours: 50.17
-      gate_parts_clock_hours: 61.6
-      gate_parts_weeks: {2h: 30.8, 5h: 12.3, 10h: 6.2}
+      what: 'the 16 sets that open G1-G8 on the three core games (with the extra games the identity rows ask and the twelve clock games) and give the build its first truth: the first step of the named-spot checks (M1) joined in 0.1.1. The shot-type set (the L0 truth, 5.73 h) is outside it, as the owner accepted on 3 Dec (OQ-GL-12). With that set inside, which is OQ-GL-23, the schedule would be 17 sets, 59.97 h active and 73.5 h on the clock: 37 weeks at 2 h a week'
+      rule: 'every set_index entry with in_minimum true. hours counts every scheduled part of those sets (no stage-2 work; no work item marked in_minimum false); gate_parts_hours counts only the parts a gate reads (hours_split, hours_gate_parts or hours_first_step of the record)'
+      sets: 16
+      labels: 170409
+      hours: 54.24
+      overlap_credit_hours: 1.31
+      reshow_hours: 4.24
+      clock_hours: 66.6
+      weeks: {2h: 33.3, 5h: 13.3, 10h: 6.7}
+      gate_parts_hours: 46.22
+      gate_parts_clock_hours: 56.7
+      gate_parts_weeks: {2h: 28.4, 5h: 11.3, 10h: 5.7}
     full:
-      what: 'every set of the index'
-      rule: 'all 33 sets. gate_parts_hours is the figure of the minimum schedule: no set outside it is read by a gate'
-      sets: 33
-      labels: 185242
-      hours: 124.44
-      overlap_credit_hours: 0.78
-      reshow_hours: 12.69
-      clock_hours: 155.8
-      weeks: {2h: 77.9, 5h: 31.2, 10h: 15.6}
-      gate_parts_hours: 50.17
-      gate_parts_clock_hours: 61.6
-      gate_parts_weeks: {2h: 30.8, 5h: 12.3, 10h: 6.2}
-  order_rule: 'Order 1 is labelled first. A set comes earlier when it (a) finishes a set that already exists, (b) defines the sampling frame of other sets, (c) is cheap and opens a gate that later gates need, or (d) measures an input that decides whether a costly set is worth labelling. Gate sets come before class sets. A set that rides on the items of another set comes after it (budget.passes). The table with hours, weeks and what each step unlocks is results/gold_test/budget.json, sets.'
+      what: 'every set of the index that is not dropped'
+      rule: 'the 32 sets left after the owner dropped GS-VIS-06, without stage-2 work. gate_parts_hours is the figure of the minimum schedule: no set outside it is read by a gate'
+      sets: 32
+      labels: 183001
+      hours: 119.84
+      overlap_credit_hours: 1.31
+      reshow_hours: 12.28
+      clock_hours: 150.1
+      weeks: {2h: 75.0, 5h: 30.0, 10h: 15.0}
+      gate_parts_hours: 46.22
+      gate_parts_clock_hours: 56.7
+      gate_parts_weeks: {2h: 28.4, 5h: 11.3, 10h: 5.7}
+    stage_2:
+      what: 'work that waits for a trigger and is in neither schedule: the second half of the gold frames (boxes, ground points, count keys, rejected draws of GS-VIS-01; slice keys of GS-VIS-02). The trigger and the open question are in each record (stage2)'
+      hours: 5.13
+    hold_game:
+      what: 'the labels of the unseen game G04, which the owner accepted on 3 Dec 2026 (OQ-V6, OQ-S7). A line of its own, after the freeze of gold-v1.0: the gate parts only, at the per-game share of each set, without the dense identity tracks. The owner labels them alone; no session labels or reviews a frame of G04 (versioning.hold_game). They cannot start before the pipeline has run on G04 (TD-14)'
+      rule: 'per set: the scheduled gate-part hours of the record, less less_h, divided by games (the gold games those parts sit on). gllib.hold_game_schedule recomputes it'
+      sets:
+        GS-VIS-01: {games: 3}
+        GS-VIS-02: {games: 3}
+        GS-VIS-03: {games: 3, less_h: 0.27}   # the kit labels are one per game, not a third of the set
+        GS-VIS-05: {games: 6}
+        GS-VIS-07: {games: 3}
+        GS-VIS-08: {games: 3}
+        GS-VIS-09: {games: 3}
+        GS-VIS-10: {games: 3}
+        GS-STA-01: {games: 12}
+        GS-STA-02: {games: 4}
+        GS-STA-03: {games: 4}
+        GS-STA-04: {games: 3}
+        GS-STA-05: {games: 4}
+        GS-STA-08: {games: 7}
+      hours: 9.95
+      clock_hours: 11.4
+  order_rule: 'Order 1 is labelled first. Since 0.1.1 the order follows the milestones of the build (docs/build/MISSION.md; section build of this file): first the truth of the layers the pipeline is being built on now (M0: L1 floor points, L2 boxes, L3 tracks), then the check of the first external truth (M1: the play-by-play shot location), then the only gold that exists (turnovers), then identity (M2), ball (L5), state (M3) and the tactics sets. One set does not follow this rule: the shot-type set (GS-VIS-11), whose sampled instants are the hand-checked sample of L0, stays at order 17 and outside the minimum schedule, where the owner put it on 3 Dec (OQ-GL-12), until he answers OQ-GL-23. Inside a milestone a set comes earlier when it (a) defines the sampling frame of other sets, (b) is cheap and opens a number that later numbers need, or (c) measures an input that decides whether a costly set is worth labelling. A set that rides on the items of another set comes after it (budget.passes). The table with hours, weeks and what each step unlocks is results/gold_test/budget.json, sets.'
   cut_list:
-    rule: 'Dropped in this order when the hours run out. saves_h is the active time of the named work items (the whole set where scope says so). loses are the rows whose every test reads only the cut parts; a whole-set cut loses every row the set serves. The lint recomputes both. After CUT-12 whole tactics sets are dropped from the end of the order (30, 29, 28 ...); the screens go last among them, because K04 reads them. A set of the minimum schedule is never dropped whole: its n is reduced (reductions), and each reduction is an open question, because it loosens a bound.'
+    rule: 'Dropped in this order when the hours run out. saves_h is the active time of the named work items (the whole set where scope says so). loses are the rows whose every test reads only the cut parts; a whole-set cut loses every row the set serves. The lint recomputes both. After CUT-12 whole tactics sets are dropped from the end of the order (32, 31, 30 ...); the screens go last among them, because K04 reads them. A cut marked applied is no longer a choice: the owner has taken it. A set of the minimum schedule is never dropped whole: its n is reduced (reductions), and each reduction is an open question, because it loosens a bound.'
     cuts:
       - {id: CUT-01, set: GS-TAC-14, scope: whole_set, saves_h: 0.98, loses: [R-CC-04, R-CC-10, R-CC-11], why: 'P5 rows only; no other set rides on its items'}
-      - {id: CUT-02, set: GS-VIS-06, scope: whole_set, saves_h: 0.21, loses: [R-ID-16], why: 'the row asks protective equipment, which the owner ruled out on 11 Nov (OQ-V4 of sets_vision)'}
+      - {id: CUT-02, set: GS-VIS-06, scope: whole_set, saves_h: 0.21, loses: [R-ID-16], applied: '2026-12-03', why: 'applied: the owner accepted OQ-V4 on 3 Dec 2026. The row asks protective equipment, which he ruled out on 11 Nov. The set is dropped from both schedules (set_index dropped); its record stays until the keeper removes the row (FU-17)'}
       - {id: CUT-03, set: GS-STA-05, scope: parts, parts: [commentary_words], work: [commentary utterances], saves_h: 0.97, loses: [R-AU-01], why: 'a Should row; no model uses commentary yet (OQ-S6 of sets_state)'}
-      - {id: CUT-04, set: GS-TAC-13, scope: whole_set, saves_h: 2.72, loses: [R-CO-01, R-CO-02, R-CO-03, R-PL-23, R-VL-05], why: 'second blind marks for timing rows of 80 to 100 ms (P5); the first marks stay in GS-VIS-08 and GS-TAC-07'}
+      - {id: CUT-04, set: GS-TAC-13, scope: whole_set, saves_h: 2.38, loses: [R-CO-01, R-CO-02, R-CO-03, R-VL-05], why: 'second blind marks for timing rows of 80 to 100 ms (P5); the first marks stay in GS-VIS-08 and GS-TAC-07. The timed runs between court lines left this set in 0.1.1: they are the speed truth of M0 and sit in GS-VIS-10, which no cut touches'}
       - {id: CUT-05, set: GS-STA-07, scope: parts, parts: [after_timeout_possessions], work: [after-timeout possessions], saves_h: 1.23, loses: [R-EV-15b], why: 'the row is still to calibrate and waits for the set vocabulary of GS-TAC-10'}
       - {id: CUT-06, set: GS-VIS-09, scope: parts, parts: [coach_points, coach_box_clips, secondary_cameras], work: [coach points, coach clips, secondary cameras], saves_h: 0.87, loses: [R-CC-09, R-VI-22], why: 'two Should rows of later phases; G8 reads none of these parts'}
-      - {id: CUT-07, set: GS-TAC-03, scope: parts, parts: [class_hit_audit], work: [hit audit], saves_h: 2.50, loses: [R-ST-28, 'movement_grammar:cuts'], why: 'stage 2 audits detector hits, which cannot exist under the build freeze'}
-      - {id: CUT-08, set: GS-STA-06, scope: whole_set, saves_h: 3.64, loses: [R-DT-12, R-RF-04, R-RF-05, R-RF-08, R-RF-11, R-RF-12, R-RF-14, R-RF-16, R-RF-17], why: 'needs the officials'' manual chapter in the guide first (OQ-S5 of sets_state); no gate reads it'}
-      - {id: CUT-09, set: GS-STA-05, scope: parts, parts: [horns, music_flags, crowd_seconds], work: [horn marks, music flag, crowd seconds], saves_h: 0.70, loses: [R-AU-04, R-AU-05, R-AU-06], why: 'Should rows of P2 inside a minimum set; G7 reads whistles and calls only'}
-      - {id: CUT-10, set: GS-STA-04, scope: parts, parts: [closely_guarded_holds], work: [closely-guarded holds], saves_h: 0.48, loses: [R-SR-19], why: 'a Should row of P2 inside a minimum set; G6 does not read it'}
-      - {id: CUT-11, set: GS-STA-02, scope: parts, parts: [shot_clock_at_shot, clock_discontinuities], work: [shot clock at the shot, clock discontinuities], saves_h: 0.39, loses: [R-PS-11, R-VI-02], why: 'G5 does not read these two parts'}
-      - {id: CUT-12, set: GS-VIS-11, scope: parts, parts: [stat_graphics], work: [stat graphics], saves_h: 0.47, loses: [R-VI-21], why: 'typed graphics text; the replay and shot-type parts stay'}
+      - {id: CUT-07, set: GS-STA-06, scope: whole_set, saves_h: 3.64, loses: [R-DT-12, R-RF-04, R-RF-05, R-RF-08, R-RF-11, R-RF-12, R-RF-14, R-RF-16, R-RF-17], why: 'needs the officials'' manual chapter in the guide first (OQ-S5 of sets_state); no gate reads it'}
+      - {id: CUT-08, set: GS-STA-05, scope: parts, parts: [horns, music_flags, crowd_seconds], work: [horn marks, music flag, crowd seconds], saves_h: 0.70, loses: [R-AU-04, R-AU-05, R-AU-06], why: 'Should rows of P2 inside a minimum set; G7 reads whistles and calls only'}
+      - {id: CUT-09, set: GS-STA-04, scope: parts, parts: [closely_guarded_holds], work: [closely-guarded holds], saves_h: 0.48, loses: [R-SR-19], why: 'a Should row of P2 inside a minimum set; G6 does not read it'}
+      - {id: CUT-10, set: GS-STA-02, scope: parts, parts: [shot_clock_at_shot, clock_discontinuities], work: [shot clock at the shot, clock discontinuities], saves_h: 0.39, loses: [R-PS-11, R-VI-02], why: 'G5 does not read these two parts'}
+      - {id: CUT-11, set: GS-VIS-11, scope: parts, parts: [stat_graphics], work: [stat graphics], saves_h: 0.47, loses: [R-VI-21], why: 'typed graphics text; the replay and shot-type parts stay'}
+      - {id: CUT-12, set: GS-TAC-03, scope: parts, parts: [class_hit_audit], work: [hit audit], saves_h: 2.50, loses: [R-ST-28, 'movement_grammar:cuts'], why: 'stage 2 audits the hits of a cut detector. The freeze that forbade such a detector is lifted, so this is no longer an early cut: it is the last one, taken only if no cut detector has run on the five tactics games when the set opens'}
     reductions:
-      - {id: RED-01, set: GS-STA-01, what: '808 visible clock instants instead of 2,416', saves_h: {value: 3.57, unit: h, why: 'fewer instants at the same 8 s each', evidence: 'calc: (2,416 - 808) x 8 s / 3600; power.plan(0.995, 0.01, weight_deff 1.184) = 808'}, costs: 'the 99.5 % clock row is shown with the bound at 98.5 % instead of 99 %', question: OQ-GL-11}
-      - {id: RED-02, set: GS-VIS-01, what: 'boxes on the first 367 gold frames instead of 735', saves_h: {value: 4.5, unit: h, why: '1,833 boxes instead of 3,672, with their keys', evidence: 'calc: sets_vision OQ-V1 - 5.0 h against 9.5 h'}, costs: 'the row "at most 0.5 % lost" of G1 is shown with the bound at 98.5 % instead of 99 %', question: OQ-V1 of sets_vision}
-      - {id: RED-03, set: GS-VIS-04, what: 'the dense identity set is put off', saves_h: {value: 3.03, unit: h, why: 'his 6.62 h of track checks fall away; the jersey top-up (3.07 h) and the own tracks of the 25 clips (0.52 h) come back', evidence: 'calc: 6.62 - (6.29 - 3.22) - (1.43 - 0.91)'}, costs: 'G3 cannot open: the zero-swap row R-ID-01 and the crossing and re-entry rows have no exposure. The session work of the dense set (unmeasured, large) also falls away', question: OQ-GL-1}
+      - {id: RED-01, set: GS-STA-01, what: '808 visible clock instants instead of 2,416', saves_h: {value: 3.57, unit: h, why: 'fewer instants at the same 8 s each', evidence: 'calc: (2,416 - 808) x 8 s / 3600'}, costs: 'the 99.5 % clock row is read with a still looser bound. What 808 instants are worth has not been drawn: by the design effect of the 2,416 (2.254) they would be about 360 effective instants, which bound the row near 98 %, not at the 98.5 % pack 0.1.0 stated', question: OQ-GL-11}
+      - {id: RED-02, set: GS-VIS-01, what: 'boxes on the first 367 gold frames instead of 735', applied: '2026-12-03', saves_h: {value: 4.52, unit: h, why: 'applied as stage 1 of the set (OQ-V1, accepted 3 Dec 2026): 1,833 boxes with their keys; the other 368 frames are stage 2 and are outside both schedules until its trigger', evidence: 'calc: 9.52 - 5.0 h, the stage-2 work items of GS-VIS-01'}, costs: 'the row "at most 0.5 % lost" of G1 is shown with the bound at 98.7 % instead of 99 %; G2 is shown with the bound at 97.6 % instead of 98 % and each pairing at 93 % instead of 94 %; the common orientation slices of the pose set hold about 250 player-frames instead of 405 until stage 2 or more top-up boxes exist (OQ-V8)', question: OQ-V1 of sets_vision}
+      - {id: RED-03, set: GS-VIS-04, what: 'the dense identity set is put off', saves_h: {value: 4.29, unit: h, why: 'his 7.89 h of track checks fall away; the jersey top-up (3.07 h) comes back and the credit for the clip tracks (0.53 h) is lost', evidence: 'calc: 7.89 - (6.29 - 3.22) - 0.53'}, costs: 'G3 cannot open: the zero-swap row R-ID-01 and the crossing and re-entry rows have no exposure. The session work of the dense set (unmeasured, large) also falls away. The track scores of L3 are not touched: the track clips carry their own tracks since 0.1.1', question: OQ-GL-1}
 
 # ---------------------------------------------------------------------------------------------------------------------
 gates:   # the rows of each gate list that need hand labels, and the sets that hold them. Rows whose truth is play-by-play or a self-check are in traceability.no_hand_label_rows.
@@ -627,99 +703,104 @@ gates:   # the rows of each gate list that need hand labels, and the sets that h
 
 # ---------------------------------------------------------------------------------------------------------------------
 set_index:
+  tiers:   # docs/build/MISSION.md, "Two accuracy tiers" (4 Dec 2026). Every entry below names the tier its numbers belong to
+    must_be_right: 'countable or rule-defined: score, game clock, period, fouls, timeouts, possession, who is on the court, a locked identity, made or missed, shot value. Accepted when the lower end of the 95 % interval is at or above 99 % on held-out games, games as the sampling unit. That needs 299 effective labels with no error at all, which at icc_game 0.06 is at least 18 games; at this pack''s policy (bound at 98 %, power 0.8) 1,018 effective labels, 62 games.'
+    hard: 'read from pixels with judgement: positions, pose, action and shot-type labels, coverage. 95 % is the floor: 59 effective labels with no error, at least 4 games at icc_game 0.06; at the policy (bound at 90 %) 188 effective labels, 12 games. For a judgement label (icc 0.21) it is 13 games and 40.'
+    no_share: 'no share is read (a dropped set).'
+    reading: 'games = the gold games the set draws from; judgement: true = the set uses icc_game_judgement. gllib.build_rule_table computes, per set, what its tier needs and whether its games can show it; the table is in results/gold_test/budget.json (build_rule) and on the plan page. No set of gold-v1 has the games its tier needs at the policy; four have the games for a perfect system only.'
   records_complete: true   # all 33 records are written (2 Dec 2026); the lint asks for every one
   units: [player-frame, frame, box, track, point, instant, interval, event, possession, chance, clip, item]
   sets:
     # ---- vision: gates G1-G4, G8 and the identity pack's gold sample ----
-    person_boxes:            {id: GS-VIS-01, area: VIS, file: sets_vision, gate: G1, unit: box, order: 6, in_minimum: true,
+    person_boxes:            {id: GS-VIS-01, area: VIS, tier: hard, games: 3, file: sets_vision, gate: G1, unit: box, order: 2, in_minimum: true,
                               serves: [R-DT-01, R-DT-02, R-DT-17, R-VI-06, R-VI-07]}
-    pose_orientation:        {id: GS-VIS-02, area: VIS, file: sets_vision, gate: G1, unit: player-frame, order: 7, in_minimum: true,
+    pose_orientation:        {id: GS-VIS-02, area: VIS, tier: hard, games: 3, file: sets_vision, gate: G1, unit: player-frame, order: 8, in_minimum: true,
                               serves: [R-ID-02, R-DT-10]}
-    team_labels:             {id: GS-VIS-03, area: VIS, file: sets_vision, gate: G2, unit: box, order: 8, in_minimum: true,
+    team_labels:             {id: GS-VIS-03, area: VIS, tier: hard, games: 3, file: sets_vision, gate: G2, unit: box, order: 9, in_minimum: true,
                               serves: [R-DT-03, R-ID-08, R-ID-15]}
-    identity_player_frames:  {id: GS-VIS-04, area: VIS, file: sets_vision, gate: G3, unit: player-frame, order: 9, in_minimum: true,
+    identity_player_frames:  {id: GS-VIS-04, area: VIS, tier: must_be_right, games: 6, file: sets_vision, gate: G3, unit: player-frame, order: 10, in_minimum: true,
                               serves: [R-ID-01, R-ID-06, R-ID-07, R-ID-13, R-ID-17, R-DT-05, R-DT-06, R-DT-24, R-MM-02, 'identity_pack:gold_sample', 'identity_pack:ACC-1', 'identity_pack:ACC-2', 'identity_pack:ACC-3', 'identity_pack:ACC-4', 'identity_pack:ACC-5', 'identity_pack:ACC-6', 'identity_pack:ACC-8', 'identity_pack:ACC-9', 'identity_pack:ACC-10', 'identity_pack:ACC-C1', 'identity_pack:ACC-P1', 'identity_pack:OQ-7']}
-    jersey_numbers:          {id: GS-VIS-05, area: VIS, file: sets_vision, gate: G3, unit: track, order: 4, in_minimum: true,
+    jersey_numbers:          {id: GS-VIS-05, area: VIS, tier: must_be_right, games: 6, file: sets_vision, gate: G3, unit: track, order: 6, in_minimum: true,
                               serves: [R-ID-04, R-ID-05, R-DT-18, 'identity_pack:OQ-3']}
-    appearance_cards:        {id: GS-VIS-06, area: VIS, file: sets_vision, gate: P1, unit: item, order: 31, in_minimum: false,
+    appearance_cards:        {id: GS-VIS-06, area: VIS, tier: no_share, games: 3, file: sets_vision, gate: P1, unit: item, order: 33, in_minimum: false, dropped: '2026-12-03',
                               serves: [R-ID-16]}
-    ball_frames:             {id: GS-VIS-07, area: VIS, file: sets_vision, gate: G4, unit: frame, order: 10, in_minimum: true,
+    ball_frames:             {id: GS-VIS-07, area: VIS, tier: hard, games: 3, file: sets_vision, gate: G4, unit: frame, order: 11, in_minimum: true,
                               serves: [R-BL-01, R-BL-02, R-BL-03]}
-    ball_event_times:        {id: GS-VIS-08, area: VIS, file: sets_vision, gate: G4, unit: event, order: 11, in_minimum: true,
-                              serves: [R-BL-04, R-BL-06, R-BL-08, R-EV-04]}
-    floor_points:            {id: GS-VIS-09, area: VIS, file: sets_vision, gate: G8, unit: point, order: 2, in_minimum: true,
+    ball_event_times:        {id: GS-VIS-08, area: VIS, tier: hard, games: 3, file: sets_vision, gate: G4, unit: event, order: 12, in_minimum: true,
+                              serves: [R-BL-04, R-BL-06, R-BL-08, R-EV-04, R-PL-07, R-PL-19]}
+    floor_points:            {id: GS-VIS-09, area: VIS, tier: hard, games: 3, file: sets_vision, gate: G8, unit: point, order: 1, in_minimum: true,
                               serves: [R-CG-03, R-CG-04, R-CG-08, R-DT-20, R-DT-23, R-PS-02, R-CC-09, R-VI-22, 'identity_pack:ACC-R2', 'named_spots:floor_error']}
-    full_tracks:             {id: GS-VIS-10, area: VIS, file: sets_vision, gate: G8, unit: clip, order: 16, in_minimum: true,
-                              serves: [R-DT-04, R-VA-04]}
-    shot_type_segments:      {id: GS-VIS-11, area: VIS, file: sets_vision, gate: P1, unit: interval, order: 17, in_minimum: false,
+    full_tracks:             {id: GS-VIS-10, area: VIS, tier: hard, games: 3, file: sets_vision, gate: G8, unit: clip, order: 3, in_minimum: true,
+                              serves: [R-DT-04, R-VA-04, R-DT-08, R-PL-23]}
+    shot_type_segments:      {id: GS-VIS-11, area: VIS, tier: hard, games: 6, file: sets_vision, gate: P1, unit: interval, order: 17, in_minimum: false,
                               serves: [R-VI-03, R-VI-04, R-VI-19, R-VI-21, R-SR-10, 'live_state:shot_type_decision_time']}
     # ---- state: gates G5-G7 and the live-state acceptance ----
-    game_clock_scorebug:     {id: GS-STA-01, area: STA, file: sets_state, gate: G5, unit: instant, order: 3, in_minimum: true,
+    game_clock_scorebug:     {id: GS-STA-01, area: STA, tier: must_be_right, games: 12, file: sets_state, gate: G5, unit: instant, order: 13, in_minimum: true,
                               serves: [R-SR-01, R-SR-17, R-SY-08, 'live_state:ACC-LS-G1', 'named_spots:shot_clock_display']}
-    timing_instants:         {id: GS-STA-02, area: STA, file: sets_state, gate: G5, unit: event, order: 13, in_minimum: true,
+    timing_instants:         {id: GS-STA-02, area: STA, tier: must_be_right, games: 4, file: sets_state, gate: G5, unit: event, order: 15, in_minimum: true,
                               serves: [R-SY-02, R-SY-14, R-VA-10, R-PS-11, R-VI-02]}
-    make_frames:             {id: GS-STA-03, area: STA, file: sets_state, gate: G5, unit: event, order: 12, in_minimum: true,
+    make_frames:             {id: GS-STA-03, area: STA, tier: must_be_right, games: 4, file: sets_state, gate: G5, unit: event, order: 14, in_minimum: true,
                               serves: [R-MB-01, R-MB-04, 'live_state:ACC-LS-G2', 'live_state:cv_event_delay']}
-    control_state:           {id: GS-STA-04, area: STA, file: sets_state, gate: G6, unit: interval, order: 14, in_minimum: true,
+    control_state:           {id: GS-STA-04, area: STA, tier: must_be_right, games: 3, file: sets_state, gate: G6, unit: interval, order: 16, in_minimum: true,
                               serves: [R-MD-02, R-MD-03, R-MD-26, R-CG-06, R-SR-18, R-SR-19, R-SY-04, R-SY-11]}
-    whistles_audio:          {id: GS-STA-05, area: STA, file: sets_state, gate: G7, unit: event, order: 15, in_minimum: true,
+    whistles_audio:          {id: GS-STA-05, area: STA, tier: must_be_right, games: 3, file: sets_state, gate: G7, unit: event, order: 18, in_minimum: true,
                               serves: [R-RF-01, R-RF-19, R-AU-01, R-AU-04, R-AU-05, R-AU-06]}
-    officials_calls:         {id: GS-STA-06, area: STA, file: sets_state, gate: P2, unit: event, order: 21, in_minimum: false,
+    officials_calls:         {id: GS-STA-06, area: STA, tier: hard, games: 3, judgement: true, file: sets_state, gate: P2, unit: event, order: 22, in_minimum: false,
                               serves: [R-DT-12, R-RF-04, R-RF-05, R-RF-08, R-RF-11, R-RF-12, R-RF-14, R-RF-16, R-RF-17]}
-    restarts:                {id: GS-STA-07, area: STA, file: sets_state, gate: P1, unit: event, order: 20, in_minimum: false,
+    restarts:                {id: GS-STA-07, area: STA, tier: must_be_right, games: 3, file: sets_state, gate: P1, unit: event, order: 21, in_minimum: false,
                               serves: [R-DT-13, R-DT-14, R-DT-14b, R-DT-14c, R-DT-15, R-DT-19, R-ST-23, R-EV-15b, R-MM-06, R-BL-09]}
-    substitutions:           {id: GS-STA-08, area: STA, file: sets_state, gate: G3, unit: event, order: 5, in_minimum: true,
+    substitutions:           {id: GS-STA-08, area: STA, tier: must_be_right, games: 7, file: sets_state, gate: G3, unit: event, order: 7, in_minimum: true,
                               serves: [R-SY-16, 'identity_pack:substitution_timing']}
     # ---- tactics: P2-P5 and the movement grammar ----
-    turnovers:               {id: GS-TAC-01, area: TAC, file: sets_tactics, gate: P2, unit: item, order: 1, in_minimum: false,
+    turnovers:               {id: GS-TAC-01, area: TAC, tier: hard, games: 3, judgement: true, file: sets_tactics, gate: P2, unit: item, order: 5, in_minimum: false,
                               serves: [R-EV-30, 'movement_grammar:ball_actions']}
-    screens:                 {id: GS-TAC-02, area: TAC, file: sets_tactics, gate: P3, unit: possession, order: 18, in_minimum: false,
+    screens:                 {id: GS-TAC-02, area: TAC, tier: hard, games: 5, judgement: true, file: sets_tactics, gate: P3, unit: possession, order: 19, in_minimum: false,
                               serves: [R-ST-02, R-ST-29, R-ST-30, R-ST-33, R-PS-15, R-CH-03, R-CH-04, R-CO-09, R-DF-07, R-DF-16, 'movement_grammar:screens', 'movement_grammar:bigs']}
-    cuts_primitives:         {id: GS-TAC-03, area: TAC, file: sets_tactics, gate: P3, unit: event, order: 23, in_minimum: false,
+    cuts_primitives:         {id: GS-TAC-03, area: TAC, tier: hard, games: 5, judgement: true, file: sets_tactics, gate: P3, unit: event, order: 24, in_minimum: false,
                               serves: [R-ST-01, R-ST-18, R-ST-28, R-ST-36, R-PL-20, 'movement_grammar:cuts', 'movement_grammar:kinematics']}
-    ball_actions:            {id: GS-TAC-04, area: TAC, file: sets_tactics, gate: P2, unit: event, order: 22, in_minimum: false,
+    ball_actions:            {id: GS-TAC-04, area: TAC, tier: hard, games: 5, judgement: true, file: sets_tactics, gate: P2, unit: event, order: 23, in_minimum: false,
                               serves: [R-EV-02, R-EV-05, R-EV-06, R-EV-07, R-EV-23, R-EV-24, R-EV-25, R-EV-26, R-EV-27, R-EV-28, R-PS-14, R-PC-17, R-ST-26, R-ST-31, R-ST-32, 'movement_grammar:ball_actions']}
-    footwork_contact_hustle: {id: GS-TAC-05, area: TAC, file: sets_tactics, gate: P2, unit: event, order: 29, in_minimum: false,
+    footwork_contact_hustle: {id: GS-TAC-05, area: TAC, tier: hard, games: 5, judgement: true, file: sets_tactics, gate: P2, unit: event, order: 30, in_minimum: false,
                               serves: [R-EV-09, R-EV-19, R-EV-20, R-EV-29, R-DQ-17, R-DT-16, R-DT-21, R-DT-22]}
-    bigs_post:               {id: GS-TAC-06, area: TAC, file: sets_tactics, gate: P3, unit: event, order: 26, in_minimum: false,
+    bigs_post:               {id: GS-TAC-06, area: TAC, tier: hard, games: 5, judgement: true, file: sets_tactics, gate: P3, unit: event, order: 27, in_minimum: false,
                               serves: [R-ST-40, R-DF-07b, R-DF-29, 'movement_grammar:bigs']}
-    defense_matchups:        {id: GS-TAC-07, area: TAC, file: sets_tactics, gate: P4, unit: interval, order: 25, in_minimum: false,
+    defense_matchups:        {id: GS-TAC-07, area: TAC, tier: hard, games: 5, judgement: true, file: sets_tactics, gate: P4, unit: interval, order: 26, in_minimum: false,
                               serves: [R-DF-01, R-DF-02, R-DF-03, R-DF-08, R-DF-15, R-DF-22, R-DF-28, R-CH-05, R-MD-27, R-VL-17, 'movement_grammar:defense']}
-    defense_schemes:         {id: GS-TAC-08, area: TAC, file: sets_tactics, gate: P4, unit: possession, order: 19, in_minimum: false,
+    defense_schemes:         {id: GS-TAC-08, area: TAC, tier: hard, games: 5, judgement: true, file: sets_tactics, gate: P4, unit: possession, order: 20, in_minimum: false,
                               serves: [R-DF-05, R-DF-12, R-DF-18, R-DF-21, R-DF-23, 'movement_grammar:defense']}
-    transition:              {id: GS-TAC-09, area: TAC, file: sets_tactics, gate: P2, unit: possession, order: 24, in_minimum: false,
+    transition:              {id: GS-TAC-09, area: TAC, tier: hard, games: 5, judgement: true, file: sets_tactics, gate: P2, unit: possession, order: 25, in_minimum: false,
                               serves: [R-TR-01, R-TR-03, R-TR-04, R-TR-08, R-TR-09, R-TR-10, R-TR-12, R-TR-12b, R-TR-16, R-TR-20, R-TR-25, R-DF-20, R-DF-26, R-VL-15, 'movement_grammar:transition']}
-    sets_compositions:       {id: GS-TAC-10, area: TAC, file: sets_tactics, gate: P3, unit: chance, order: 27, in_minimum: false,
+    sets_compositions:       {id: GS-TAC-10, area: TAC, tier: hard, games: 5, judgement: true, file: sets_tactics, gate: P3, unit: chance, order: 28, in_minimum: false,
                               serves: [R-ST-05, R-ST-07, R-ST-08, R-ST-13, R-ST-19, R-ST-24, R-ST-37, R-CH-06, 'movement_grammar:composition']}
-    chance_starts:           {id: GS-TAC-11, area: TAC, file: sets_tactics, gate: P3, unit: chance, order: 28, in_minimum: false,
+    chance_starts:           {id: GS-TAC-11, area: TAC, tier: hard, games: 5, judgement: true, file: sets_tactics, gate: P3, unit: chance, order: 29, in_minimum: false,
                               serves: [R-PS-03, R-PS-04, R-PS-05, R-PS-06, R-PS-07, R-PS-09, R-PS-12, R-PS-13, R-PS-18, R-PS-19, R-MX-02, R-MX-04]}
-    named_spot_calibration:  {id: GS-TAC-12, area: TAC, file: sets_tactics, gate: baseline 1, unit: event, order: 30, in_minimum: false,
+    named_spot_calibration:  {id: GS-TAC-12, area: TAC, tier: hard, games: 5, judgement: true, file: sets_tactics, gate: baseline 1, unit: event, order: 4, in_minimum: true,
                               serves: [R-PC-23, 'named_spots:sign_conventions', 'named_spots:timing_windows']}
-    decision_reaction_timing: {id: GS-TAC-13, area: TAC, file: sets_tactics, gate: P5, unit: event, order: 32, in_minimum: false,
-                              serves: [R-VL-05, R-CO-01, R-CO-02, R-CO-03, R-PL-23]}
-    bench_and_coach:         {id: GS-TAC-14, area: TAC, file: sets_tactics, gate: P5, unit: clip, order: 33, in_minimum: false,
+    decision_reaction_timing: {id: GS-TAC-13, area: TAC, tier: hard, games: 5, judgement: true, file: sets_tactics, gate: P5, unit: event, order: 31, in_minimum: false,
+                              serves: [R-VL-05, R-CO-01, R-CO-02, R-CO-03]}
+    bench_and_coach:         {id: GS-TAC-14, area: TAC, tier: hard, games: 6, judgement: true, file: sets_tactics, gate: P5, unit: clip, order: 32, in_minimum: false,
                               serves: [R-CC-04, R-CC-10, R-CC-11]}
   order_notes:
-    1: 'turnovers: 65 items wait for him (40 session-resolved items to confirm, 25 exhibition items to redo; about 55 minutes), then the census of the core games. It finishes the only gold that exists'
-    2: 'floor points: the first 294 stills of the gold-frame list; G8 mapping, which every position row needs. A still that is a replay or a close-up is rejected with one key at the draw, so no census of camera segments has to come first'
-    3: 'game clock: pre-labels exist on 33 games; G5 and the live-state acceptance'
-    4: 'jersey numbers: the first 386 windows give the legible-read rate and the repeat-misread rate at 720p and 1080p; they decide whether the dense identity set is worth its cost on the recordings we have (OQ-GL-1)'
-    5: 'substitutions: the third identity input (substitution time in the feed against the video); stage 1 is one core game and the 1080p replay'
-    6: 'then the gate sets in gate order: G1 (boxes, pose), G2 (team), G3 (identity), G4 (ball frames, ball events), G5 (make frames, then timing instants on the same clips), G6 (control state), G7 (whistles), G8 (track clips)'
-    17: 'shot type: no gate reads it and the stills no longer wait for it, so it left the minimum schedule. Its replay part (2.1 h) is what the live-state pack waits for and can be done alone'
-    18: 'screens: his own tagging goes on in parallel from the start; it needs no vision gold'
-    19: 'possession census: right after the screens, before every other tactics set - it gives the where-to-look keys and the defense-look stratum that six later sets draw from'
-    20: 'restarts and officials: after the state sets whose items they reuse (inbounds of GS-STA-04, calls of GS-STA-05). The after-timeout part of the restarts waits for the set vocabulary of GS-TAC-10'
-    22: 'ball actions open the shot items, the chain-pass chances and the drives; the sets after them (cuts, transition, matchups, post, sets, chance starts, footwork, named spots) ride on those items and are cheap only in this order'
-    31: 'last: appearance cards (the row asks for equipment the owner ruled out), second marks for timing rows, bench and coach'
+    1: 'floor points: the first 294 stills of the gold-frame list, with the rim on the same stills. L1 (court registration) is what every position rests on, and the pipeline is registering courts now. A still that is a replay or a close-up is rejected with one key at the draw, so no census of camera segments has to come first'
+    2: 'person boxes, stage 1: the first 367 stills (5.0 h). The L2 truth for players, and the frame of the pose and team sets. Stage 2 (the other 368 stills, 4.5 h) is outside the schedules until its trigger (OQ-V1, OQ-V8)'
+    3: 'track clips: 25 clips with their own hand-verified tracks, the only L3 truth (purity, breaks per minute, HOTA), and the 49 timed runs between court lines, the only speed truth one camera gives (M0 asks "speed measured")'
+    4: 'named-spot checks, first step: the side and the region of 86 play-by-play shots, 12 corner threes among them, opened straight from the play-by-play rows (0.3 h). It comes before M1, which reads the play-by-play shot location as truth. Its drive-response part waits for the drives of GS-TAC-04 (order 23)'
+    5: 'turnovers: 65 items wait for him (40 session-resolved items to label blind, 25 exhibition items to redo; about 55 minutes), then the census of the core games. It finishes the only gold that exists and is the first L7 truth'
+    6: 'jersey numbers: the first 386 windows give the legible-read rate and the repeat-misread rate at 720p and 1080p; they decide whether the dense identity set is worth its cost on the recordings we have (OQ-GL-1). The opener of M2'
+    7: 'substitutions: the third identity input (substitution time in the feed against the video); stage 1 is one core game and the 1080p replay'
+    8: 'then the gate sets of the vision side: pose (G1), team (G2), the dense identity set if it is decided for (G3, TD-01), ball frames and ball events (G4, L5; the key moments of the jump shot ride on the shot items)'
+    13: 'state (M3): the game clock, make frames, timing instants on the same clips, control state, then the whistles (18). The clock set moved behind M1: its machine readings exist as pre-labels, and the clock is checked against the play-by-play at every scoring event without any label (R-SY-01) until then'
+    17: 'shot type: the order the owner accepted on 3 Dec (OQ-GL-12), outside the minimum schedule. Its replay part (2.1 h) is done whenever the live-state pack needs the replay recall; the rest follows the gate sets. The number is his; in the order of 0.1.1 it falls between control state (16) and the whistles (18). The review of 4 Dec would label it third and inside the minimum schedule, because its sampled instants are the only hand-checked sample of L0: that is OQ-GL-23, and nothing moves before his answer'
+    19: 'screens: his own tagging goes on in parallel from the start; it needs no vision gold'
+    20: 'possession census: right after the screens, before every other tactics set - it gives the where-to-look keys and the defense-look stratum that six later sets draw from'
+    21: 'restarts and officials: after the state sets whose items they reuse (inbounds of GS-STA-04, calls of GS-STA-05). The after-timeout part of the restarts waits for the set vocabulary of GS-TAC-10'
+    23: 'ball actions open the shot items, the chain-pass chances and the drives; the sets after them (cuts, transition, matchups, post, sets, chance starts, footwork) ride on those items and are cheap only in this order'
+    31: 'last: second marks for timing rows, bench and coach. Order 33 (appearance cards) is dropped and listed only because its record still exists'
 
 out_of_scope:   # label-needing rows that gold-v1 does not serve, each with the reason
   R-PC-05: {class: no_film_truth, why: 'asks a reference measurement of top speed and jump; one broadcast camera gives none'}
-  R-DT-08: {class: no_film_truth, why: 'asks hand-measured speed and heading on 20 runs; needs a radar or a timed reference'}
   R-CG-11: {class: no_film_truth, why: 'asks ball, release and jump height in 3D; one camera gives no height truth'}
   R-MM-04: {class: no_film_truth, why: 'asks a shot arc against a hand measurement; no 3D truth on film'}
-  R-PL-19: {class: no_film_truth, why: 'asks jump height to 0.10 m; no reference on film'}
-  R-PL-07: {class: no_film_truth, why: 'asks release height and entry angle in 3D; research row'}
   R-CC-07: {class: excluded_by_owner, why: 'timeout purpose needs staff vocabulary; the row is excluded for now (OD-GL-4)'}
 
 traceability:
@@ -730,6 +811,10 @@ traceability:
     sha256: a930b5c553112e0ff4d98864efa2ec6176aea680530c8eab78e535218d4b761c
     requirement_ids: 889
     requirement_ids_sha256: c7d2a866c5784a488327fb579748a16ac9cf710605f0a9a04a1410559f50168d
+  partly_served:   # rows of which film can label one part; the set serves that part and the rest stays out of scope
+    R-DT-08: {served_by: GS-VIS-10, served: 'speed bias and spread on timed runs between two painted lines (the row asks 20 runs; 49 are marked)', not_served: 'heading: no hand truth for a direction of travel on film; the filter and sigma columns need no label'}
+    R-PL-19: {served_by: GS-VIS-08, served: 'jump recall, flight time within 2 frames (take-off and landing marks on 86 jump shots) and precision on the shooter''s own track inside the clip', not_served: 'jump height to 0.10 m: no 3-D reference on film; jumps that are not shots (rebounds, blocks) are not marked'}
+    R-PL-07: {served_by: GS-VIS-08, served: 'release time within 0.05 s (the release frames of the 294 shot items; the row asks 100)', not_served: 'release height, arc and entry angle in 3-D: research part of the row, waits for R-CG-11'}
   merged_rows:   # merged row -> the row that carries it (keeper pass, pending sign-off); served when the carrier is served
     R-MM-03: R-RF-01
     R-RF-15: R-DT-12
@@ -831,16 +916,51 @@ traceability:
     'named_spots:shot_clock_display': {file: docs/data/named_spots.md, anchor: Shot-clock display convention}
 
 # ---------------------------------------------------------------------------------------------------------------------
+build:   # how the plan serves the build of docs/build/MISSION.md: the truth of every layer and the order of the milestones
+  rule: 'Every layer L0 to L8 names the sets that hold its hand truth, the part of each that the scoreboard number reads, and what needs no label. A truth that the build asks and no requirement row names is listed with row_pending and the follow-up that asks the keeper for the row; its test names the layer instead of a row (build_layer). The lint holds every set id, every part and the order of the first two milestones. A set that a milestone needs but whose place in the order the owner has decided otherwise is listed under pending with the open question that asks him again; it keeps the order he gave it, and the lint lets the entry stand only while that question is open.'
+  layers:
+    L0: {gives: 'which frames are live main-camera play', scoreboard: 'live-play recall and precision', sets: {GS-VIS-11: [main_camera_frames, other_frames, replay_segments]}, no_label: 'the scorebug clock running (clock maps of 33 games)'}
+    L1: {gives: 'pixel to court metres for every frame', scoreboard: 'reprojection error of court lines, metres', sets: {GS-VIS-09: [landmark_points, foot_points]}, no_label: 'court geometry of the named-spots pack'}
+    L2: {gives: 'players, referees, ball, rim', scoreboard: 'recall and precision per class', sets: {GS-VIS-01: [designated_team_boxes, other_team_ground_points], GS-VIS-03: [referee_boxes], GS-VIS-07: [visible_ball_frames, frames_without_visible_ball], GS-VIS-09: [rim_marks], GS-VIS-02: [slice_sample]}, no_label: 'ten players on the court (play-by-play lineups)', row_pending: {what: 'the rim as a detection class has no requirement row', part: 'GS-VIS-09 rim_marks', follow_up: FU-32}}
+    L3: {gives: 'one track per person through contact', scoreboard: 'track purity and breaks per minute', sets: {GS-VIS-10: [track_clips, line_crossings], GS-VIS-04: [dense_truth]}, no_label: 'identity anchors once L4 exists'}
+    L4: {gives: 'a name on a track, or openly unknown', scoreboard: 'wrong locked labels (target 0) and coverage', sets: {GS-VIS-05: [read_rate_windows], GS-STA-08: [sub_windows], GS-VIS-04: [dense_truth, slice_sample]}, no_label: 'jersey reads against the roster; play-by-play lineups'}
+    L5: {gives: 'ball position and holder', scoreboard: 'holder agreement with play-by-play events', sets: {GS-VIS-07: [visible_ball_frames], GS-VIS-08: [touches, shots]}, no_label: 'shots, rebounds and turnovers of the play-by-play'}
+    L6: {gives: 'pose and body measures in metres', scoreboard: 'repeatability of each measure across games', sets: {GS-VIS-08: [jump_shot_key_moments, release_body_points], GS-VIS-02: [facing_arrows]}, no_label: 'repeatability itself needs no label: the same player in different games, which needs locked identity (L4) and the action cut right (L7). The six identity games are the first games it can be read on; results/gold_test/sampler.json counts the MSU shooters with 10, 20 and 30 jump shots on them', row_pending: {what: 'the key moments of a jump shot and the pose points at the release have no requirement row', part: 'GS-VIS-08 jump_shot_key_moments and release_body_points', follow_up: FU-33}}
+    L7: {gives: 'screens, cuts, shots, turnovers', scoreboard: 'agreement with the owner''s labels and the play-by-play', sets: {GS-TAC-01: [core_census, gold_v0], GS-TAC-02: [ball_screens], GS-TAC-03: [focal_events], GS-TAC-04: [jumpers, finishes]}, no_label: 'play-by-play counts'}
+    L8: {gives: 'game state, possession value, win probability', scoreboard: 'calibration against outcomes and markets', sets: {GS-STA-01: [visible_instants], GS-STA-03: [field_goal_makes], GS-STA-04: [possession_intervals], GS-STA-05: [whistles]}, no_label: 'results and market prices; no hand label is asked for value or win probability'}
+  play_by_play:   # new on 4 Dec 2026: 2,700 and more games of play-by-play are held privately (37 when the plan was written)
+    what: 'Play-by-play is truth for what it is the record of (the score, fouls charged, who is credited, the shot value). It costs no label. A check against it needs the system''s output, so it runs on a game only when that game has video: the count that limits it is the held-out games with video, not the games of play-by-play.'
+    games_held: {value: 2700, unit: games, why: 'games of play-by-play held privately; the figure is a floor', evidence: 'decision: the lead''s note of 4 Dec 2026; counted in the private store, not by this pack'}
+    with_video_held_out: {value: 17, unit: games, why: 'coded gold games; 16 have a play-by-play the sampler has read and the hold game is read once per release candidate', evidence: 'measured: results/gold_test/sampler.json games'}
+    re_sized:
+      - 'Recall of live-ball turnovers (GS-TAC-01): read on the 164 play-by-play turnover rows with a steal of the fifteen coded games with a play-by-play, not on gold v0. No owner time. 132 are needed.'
+      - 'The shot-spot check (GS-TAC-12): its 86 rows are opened straight from the play-by-play of the five tactics games (477 located shot rows, 204 three-point tries), not through a later set. 0.29 h, order 4.'
+      - 'The rows that need no hand label (traceability.no_hand_label_rows: scores, fouls, lineups against the box score) are read on every held-out game with video and on every holdout game of the development pool, with games as the unit. On the play-by-play alone (the state fold: score, fouls, possession arrow from the rows) they run on all 2,700 games: at icc_game 0.06 that is far above the 62 games the 99 % tier needs at the policy.'
+      - 'Base rates that sized sets from 11 or 33 games (turnover rows per game, the live share, offensive fouls, free-throw trips, substitution rows) can now be counted on 2,700 games. They change no label count of 0.1.1; they replace the assumed rates when a set is re-sized (TD-04).'
+    cannot: 'More play-by-play does not make any hand-labelled set larger: a label needs film, and the pool has 36 recordings. Recall of events on film, positions, identity and timing stay limited by the gold games.'
+  video_pool:
+    new_recordings: {value: 2, unit: games, why: 'full games at a true 59.94 frames a second that are being added; the first recordings at the frame rate the identity pack asks', evidence: 'decision: the lead''s note of 4 Dec 2026; not yet in the pool file the sampler reads'}
+    role: 'none yet: OQ-GL-21. Until the owner decides they are training games of the development pool. docs/build/MISSION.md proves each layer on the best footage first, so the sets where one frame matters (stepped time marks, jersey windows, dense identity) are the ones a 59.94 gold game would serve.'
+  milestones:
+    M0: {exit: 'one two-minute live segment: players detected and tracked, court registered, overlay and numbers, speed measured', sets: [GS-VIS-09, GS-VIS-01, GS-VIS-10], pending: [{set: GS-VIS-11, pending_question: OQ-GL-23, why: 'the sampled instants of the shot-type set are the hand-checked sample of L0 (which frames are live main-camera play). The owner put the set at order 17, outside the minimum schedule (OQ-GL-12, 3 Dec). It stays there until he answers OQ-GL-23; until then L0 is read on what needs no label (the scorebug clock running)'}]}
+    M1: {exit: 'tracked shooter within 1.5 m of the play-by-play shot location on at least 80 % of located shots in two games', sets: [GS-TAC-12]}
+    M2: {exit: 'zero wrong locked labels on a hand-checked sample; coverage reported', sets: [GS-VIS-05, GS-STA-08, GS-VIS-03, GS-VIS-04]}
+    M3: {exit: 'a full game end to end; state agrees with play-by-play', sets: [GS-STA-01, GS-STA-03, GS-STA-02, GS-STA-04, GS-STA-05]}
+    M4: {exit: 'three body measures pass the repeatability gate', sets: []}
+    M5: {exit: 'possession value and win probability calibrated', sets: []}
+    M6: {exit: 'the jump shot: heat map and one explanation in body units', sets: [GS-VIS-08]}
+
+# ---------------------------------------------------------------------------------------------------------------------
 acceptance:
   ACC-GL-1:  {level: lint, metric: lint, scope: this pack, threshold: 'tools/specgen/gold/gllib.py --check reports 0 problems', on_fail: 'spec defect - fix before 0.1.x is accepted'}
   ACC-GL-2:  {level: lint, metric: traceability, scope: 'the 289 entries of the research inventory', threshold: 'every label-needing row is served by a set, carried by a merged parent or listed out of scope with a reason; every set serves at least one such row; every served id exists', on_fail: 'add the set, or cut the set nobody reads'}
   ACC-GL-3:  {level: lint, metric: sample sizes, scope: every n of every set, threshold: 'the power.py call stored as its basis gives the same labels and clusters within 1; every examined round number re-runs', on_fail: 'the n is not a plan: recompute it'}
-  ACC-GL-4:  {level: sampler, metric: manifests, scope: 'every set whose strata need no vision (results/gold_test/sampler.json); the strata that need detections are listed as after_p1 with the way they are filled', threshold: 'every stratum is filled to its planned count or listed as short with the count found; the same pool file and seed give the same manifest hash twice; every drawn item has an inclusion probability above 0', on_fail: 'sampler defect, or the stratum does not exist in the pool: say so in the set'}
+  ACC-GL-4:  {level: sampler, metric: manifests, scope: 'every set whose strata need no vision (results/gold_test/sampler.json); the strata that need detections are listed as after_detections with the way they are filled', threshold: 'every stratum is filled to its planned count or listed as short with the count found; the same pool file and seed give the same manifest hash twice; every drawn item has an inclusion probability above 0 and at most 1, and it is the probability the draw gives (tests/gold/test_sampler.py checks the two-stage and the forced-first draws against simulation)', on_fail: 'sampler defect, or the stratum does not exist in the pool: say so in the set'}
   ACC-GL-5:  {level: lint, metric: hygiene, scope: every file of the pack in the repo, threshold: '0 game keys, 0 game dates, 0 clip paths, 0 label rows; games appear as codes G01.. only', on_fail: 'remove it; the mapping stays private'}
   ACC-GL-6:  {level: labelling, metric: agreement, scope: every label type before its freeze, threshold: 'self-agreement >= 0.95 on max(5 %, 60) blind re-shows; the agreement statistic of the set at or above its threshold; owner against session reported', on_fail: 'the label type is paused; the guide is fixed; the items are queued again'}
   ACC-GL-7:  {level: lint, metric: every gate has its labels, scope: G1-G8, threshold: 'every row of a gate list that needs hand labels is served by a set of the minimum schedule', on_fail: 'the gate cannot be opened: add the set to the minimum schedule'}
   ACC-GL-8:  {level: labelling, metric: label honesty, scope: every gold item, threshold: '100 % carry the label_row_fields and the owner''s confirmation; 0 gold items whose only labeller is the session', on_fail: 'the item is not gold'}
-  ACC-GL-9:  {level: freeze, metric: frozen and never trained on, scope: every frozen version, threshold: 'manifest hash recorded; the intersection of gold item ids with every training and tuning manifest is empty; the hold game has one logged read per release candidate', on_fail: 'the run is void; the leak is removed and logged'}
+  ACC-GL-9:  {level: freeze, metric: frozen and never trained on, scope: every frozen version, threshold: 'manifest hash recorded; the intersection of gold item ids with every training, tuning and bake-off manifest is empty; at game level no development game holds a gold item and sampler.py --leak-check names no held-out game in any such manifest; the hold game has one logged read per release candidate and no session label', on_fail: 'the run is void; the leak is removed and logged (versioning.holdout_log)'}
   ACC-GL-10: {level: lint, metric: hours, scope: 'every set, every pass, both schedules and the cut list', threshold: 'hours of a set equal the sum of items x seconds / 3600 of its work items to 0.05 h; no work item lies in two passes; a schedule equals the sum of its sets less the overlap credits, and its weeks follow from the formula to 0.1; every cut saves the hours of its work items and loses exactly the rows its parts carry', on_fail: 'budget defect'}
 
 journal:
@@ -858,97 +978,231 @@ journal:
       - 'New file config/gold_v1/guide.yaml: 14 general rules (the owner''s turnover rules of 24 Oct made general: control first, offense and defense per sequence, seen apart from credited, live main-camera footage only, the final ruling, one event one item, see the outcome), the anchor frame of 16 kinds of time label, and for each of the 33 sets its rules, edge cases, examples in words and the points he must confirm. The lint holds it to the set index and to the files it cites. The design named no file for the guide text; it is kept as data so that the page is generated like the plan.'
       - 'Open questions completed: the twelve questions of the tactics author are now in sets_tactics.yaml as OQ-T1 to OQ-T12; OQ-GL-16 points at them; OQ-GL-17 (where the D19 register lives, because a public register would give away the gold games), OQ-GL-18 (the review of the guide draft) and OQ-GL-19 (the tool choice of P0.9) are new. Section follow_ups lists 31 edits outside this pack (requirement rows whose named sample the statistics do not support, each with a proposed wording; decisions; other baselines; tools), none of them applied.'
       - 'Design notes on record: gate decisions are read inside the gold games (games are strata); the statement across games is reported, not gated, because three games cap the effective n at 60. The date of this pack is 2 Dec 2026 (the lead''s binding note), not the 11 Nov of the first design text.'
+  - version: 0.1.1
+    date: '2026-12-04'
+    entries:
+      - 'Review loop 1 (4 Dec 2026): three independent reviews (statistics GS, protocol GP, trace GT; 37 findings) were reproduced one by one on pack 0.1.0 and applied. One line per finding follows. The owner''s "yes to all recommended" of 3 Dec 2026 is applied to all 44 questions (OD-GL-7); the build rule and the freeze lift are OD-GL-6.'
+      - 'Totals before and after. Minimum schedule: 15 sets, 56.65 h active, 69.5 h on the clock (35 weeks at 2 h) -> 16 sets, 54.24 h, 66.6 h (33 weeks); with the shot-type set inside it, which waits for the owner''s answer (OQ-GL-23), 17 sets, 59.97 h, 73.5 h (37 weeks). Full plan: 33 sets, 124.44 h, 155.8 h -> 32 sets, 119.84 h, 150.1 h. New lines outside both: stage-2 work 5.13 h (on a trigger), the hold game 9.95 h (11.4 h on the clock, after the freeze of gold-v1.0).'
+      - 'GS-01 (applied): the zero-swap exposure counted clock minutes the set excludes. GS-VIS-04 now samples 6 x 25 clock minutes; only main-camera minutes that are not excluded count (about 121; 119.8 needed), and the measured exposure is printed beside the bound. power.zero_event_plan takes exposure_share; the lint recomputes it.'
+      - 'GS-02 (applied): a clustered draw stored clusters filled over clusters available as the probability of an item. sampler.draw is now two stages (clusters at random, then items) and stores the product; the clock draw stores (runs drawn / runs) x instants / seconds of the run. The clock design effect is measured on the draw (2.254), not assumed (1.184): 2,416 instants are 1,072 effective, so the clock row is read at 98.75 %, not 99 %.'
+      - 'GS-03 (applied): items forced to the front of a draw are a certainty stratum (probability 1) and the rest a random sample with its own probability; a two-phase probability is stored when the forced items were themselves drawn. The crossings of GS-STA-04 are no longer forced from the fully labelled possessions.'
+      - 'GS-04 (applied): statistics.build_rule states the acceptance rule of the build beside the within-gold rule, with what each target needs in games. No gate set of gold-v1 can accept a layer under it; every pass is printed as within gold. set_index.tiers and gllib.build_rule_table give the tier and the need per set. The gap is OQ-GL-20.'
+      - 'GS-05 (applied): icc_game 0.05 -> 0.06 (the measured 0.059), with icc_game_judgement 0.21 and icc_game_low 0.03 beside it; min_games_across 7 -> 9 and the lint recomputes it from the icc.'
+      - 'GS-06 (applied, the replay rows excepted): a zero rule is only for a row that says 0, never or 100 %; every zero_gate names those words (row_is_literal_zero) and the lint asks for them. Two zero rules on rows that name a share became reported (period-start lineups, technical fouls linked). The replay recall rows (99 %, 98 %) keep the zero rule on the six-game census, because the owner accepted it on 3 Dec (OQ-V5): their tests name that answer (owner_decision), which the lint takes in place of the words while the question stays answered. Reading them as shares on the 300 segments with the bounds they support (96.5 %, 95 %) lowers what a pass shows; it is put to him as OQ-V7 and is not applied.'
+      - 'GS-07 (applied): live-ball turnover recall is no longer read on gold v0. It is gated on 164 play-by-play turnover rows with a steal on fifteen coded games (no label) and reported on the census of the core games (32 rows). The attribution fields of gold v0 are reported as on flagged items.'
+      - 'GS-08 (applied, by the second option of the finding): single gold items no longer lie on recordings without a role. Kit colours, the basket attacked and the opening tip come from the coded gold games only (16, 30 halves, 16). Gold v0 is gold too: its 202 frozen items lie on 11 recordings, 4 with a code and 7 without, and those 7 are held out as interim games (G18 to G24). The 12 recordings left are the development pool of docs/build/ARCHITECTURE.md 4.1, split by the sampler into 7 training and 5 holdout games. All 24 held-out recordings are in the register. The sampler refuses to draw a gold item on a development game and refuses a pool in which a gold v0 game is one.'
+      - 'GS-09 (applied): parts that cleared their need by less than the allowed excluded share are sized to need / 0.95: 198 crossings (33 per game), 132 live-ball rows (164 exist). Person boxes of stage 1 top up from the next frames of the list. The lint holds available_n to the need after exclusions.'
+      - 'GS-10 (applied): the tagging pass is 450 new tags (50 exist); the screen rate is one measured value (106 s) with the other as its check; the re-show sentences of the records cite gllib.reshow.'
+      - 'GP-01 (applied): the 40 session-resolved items of gold v0 are labelled blind; the session''s resolution is shown only afterwards as look again.'
+      - 'GP-02 (applied): turnover pre-labels are closed: the pilot holds 22 items at confidence 85 or more, under the floor of 30. Every policy row carries pilot_items, right and opens, and the lint holds opens to the two params.'
+      - 'GP-03 (applied): the error audit after a model run pairs every model-picked item with a random gold item, shows both blind without the model''s value, reports the gate before and after, and never touches the hold game (versioning.error_audit).'
+      - 'GP-04 (applied in this pack): team control follows NCAA rule 4-9: it lasts through a fumble, a deflected pass and an interrupted dribble; contested means no team control by Art. 4. GS-STA-04 and the guide are changed; the note in config/state_machine.yaml is follow-up FU-35.'
+      - 'GP-05 (applied): the turnover chapter of the guide carries TO-S1 (the slight tip), OD-3 (a steal is credited by default), OD-4 (a muffed pass is charged to the receiver) and TO-E1 (period or game clock; a shot-clock violation is a team turnover).'
+      - 'GP-06 (applied): combination values (stagger, elevator, stsb, stsa, double, ddrag, horns) are never the type of a gold tag; each screen gets its own type and the field combination names the whole (enums.screen_type_combination, maps.screen_combination_tags).'
+      - 'GP-07 (applied): ice is the on-ball defender''s position before the screen (field on_ball_pre), not a coverage; the coverage is read from the big and ice no longer maps to contain_drop.'
+      - 'GP-08 (applied, to confirm): the screen anchor of the guide is the grammar''s t_s in plain words, with lines for an unused screen, a hand-off and a slip or ghost.'
+      - 'GP-09 (applied): the live-turnover anchor is marked as not settled; both frames (loss, gain) are stored and the detector is scored on the frame its own definition names.'
+      - 'GP-10 (applied): one release frame for all packs (the first frame the ball is separated from the hands, t_rel of named_spots); the shot region is keyed from the last floor contact before the release (rule 5-1 Art. 5).'
+      - 'GP-11 (applied, to confirm): one video rule for an assist: the pass created the shot. The dribble count is a help, not the rule (TD-10).'
+      - 'GP-12 (applied): a box is loose only when one of its four edges lies more than about a hand outside the outermost visible point on that side, or a visible part is cut off.'
+      - 'GP-13 (applied in this pack): label_source has session_unconfirmed; the gold v0 codes are mapped on import; defender_role has lost and double is defined; touch_start and release_kind have hand_off. The wording of config/movement_grammar/ball_actions.yaml is follow-up FU-35.'
+      - 'GP-14 (applied): the development pool is drawn and registered now; every bake-off, tuning and training clip list is a manifest that sampler.py --leak-check reads at game level; no session labels or reviews the hold game (session_blind_share_hold_game 0). The first check found the M0 clip on G05 (holdout_log HL-01, OQ-GL-22).'
+      - 'GT-01 (applied, the shot-type set excepted): the order follows the milestones of the build: floor points and the rim (1), person boxes stage 1 (2), track clips with timed runs (3), the play-by-play shot check (4), then turnovers, identity, ball, state and tactics. The clock set moved from order 3 to 13. The shot-type set, the L0 truth, stays at order 17 and outside the minimum schedule, where the owner put it on 3 Dec (OQ-GL-12); labelling it third and inside the minimum is put to him as OQ-GL-23 and is not applied.'
+      - 'GT-02 (applied): the 25 track clips carry their own hand-verified tracks (0.53 h) and no longer wait for the dense identity set, which reuses them (overlap credit OC-2).'
+      - 'GT-03 (applied): the side and region check of the play-by-play shot location is a step of its own at order 4, before M1: 86 rows opened from the play-by-play, 0.29 h.'
+      - 'GT-04 (applied): the rim is marked in the image on the 294 floor-point stills (two edge clicks, 0.27 h); the missing requirement row is follow-up FU-32.'
+      - 'GT-05 (applied): 86 jump shots get the dip, the set point, the take-off and the landing beside the release, and 30 of them twelve body points at the release (0.93 h, GS-VIS-08). No point of the head. The missing row is follow-up FU-33.'
+      - 'GT-06 (applied): R-PL-19 and R-PL-07 are served in part (jump recall and flight time; release time); only their 3-D parts stay out of scope.'
+      - 'GT-07 (applied): R-DT-08 is served in part by the 49 timed runs between painted lines, which moved from GS-TAC-13 to the track clips (order 3) and left cut CUT-04.'
+      - 'GT-08 (applied in this pack): five sets whose items are pixel clicks or stepped frame marks go to CVAT (protocol.tools.by_set) and the lint asks it of every set with a pixel field. The two page elements the views catalogue lacks are follow-up FU-34.'
+      - 'GT-09 (applied): the text of OQ-GL-19 is corrected: four of the first seven sets need CVAT, so it is needed from the first label (TD-11).'
+      - 'GT-10 (applied): every question has a state. 19 of 19 core questions and 25 of 25 set-file questions are answered as of 3 Dec 2026, 13 of them with a to-do; the records they change are changed (first 367 box frames, GS-VIS-06 dropped, the detector pre-label rule after the freeze, the weekly rate kept at 2 h until he names it).'
+      - 'GT-11 (applied): the hold-game labels have a schedule line of their own (9.95 h active, 11.4 h on the clock), computed from the gate parts of the records.'
+      - 'GT-12 (applied): rules that rested on the build freeze are re-stated (status, CUT-12, the box pre-label, strata that wait for detections).'
+      - 'GT-13 (applied): questions a yes cannot close are to-dos with who and what they wait for (TD-01 to TD-14); OQ-T7 is closed as clean or late only, because hard against soft waited for staff (OD-GL-4).'
+      - 'New facts used. Play-by-play of 2,700 and more games (build.play_by_play): it re-sizes what play-by-play is the truth of (turnover recall, the shot check, the no-label rows) and no hand-labelled set. Two 59.94 fps games are coming (build.video_pool, OQ-GL-21). The evaluation rule of docs/build/ARCHITECTURE.md section 4 is followed: pass marks on the holdout games of the development pool, gold for the scoreboard only.'
+      - 'Tooling: power.py (games_needed, acceptance_rows, kish_design_effect, effective_n_weighted, exposure_share), sampler.py (two-stage and forced-first probabilities, the interim games of gold v0, the development split, --leak-check), gllib.py (the rules above in the lint; stage-2 work, the dropped set and the hold game in the budget; build_rule_table), gen_doc.py (the pages print the tiers, the build rule, the to-dos and the state of every question).'
+      - 'Independent check of the 0.1.1 change set (4 Dec 2026): two blocking findings, both repaired in this version. C1-01: the first split had left 7 recordings that hold frozen gold v0 items in the development pool (2 holdout, 5 training), because it looked at the manifests of gold-v1 only. They are interim games now; the register holds 24 recordings; the development pool is 12 (5 holdout, 7 training); the codes from G18 on changed (versioning.holdout_log HL-02); --leak-check reports an interim game as held out. C1-02: two records had been changed against answers the owner gave on 3 Dec before he was asked again. Both are back: the shot-type set at order 17 outside the minimum schedule (OQ-GL-12), and the replay recall rows as the zero rule on the six-game census (OQ-V5). The changes the review proposed are printed with their numbers in OQ-GL-23 and OQ-V7 and wait for his yes.'
+      - 'Not applied here, recorded as follow-ups because the files belong to other baselines: FU-34 (views catalogue), FU-35 (state machine note, ball-actions wording), FU-36 and FU-38 (the build streams), FU-37 (architecture page), FU-23 (identity pack gold_sample).'
 
 open_questions:
   - id: OQ-GL-1
     question: 'No recording in the pool meets the identity pack''s recording standard (1080p, 59.94 fps): 34 are 720p at 30 fps, 2 are 1080p at 29.97 fps. By ACC-R1 none of them may feed player-level numbers. Should the identity gold set be labelled on these recordings anyway?'
     recommended: 'Label the two cheap measurement sets first (jersey numbers GS-VIS-05, substitutions GS-STA-08) on one 720p game and one 1080p replay. They give the legible-read rate at both resolutions. Decide on the dense identity set (GS-VIS-04) after that; do not spend its hours before.'
-    status: open
+    status: answered_to_do
+    answered: '2026-12-03'
+    applied: 'Order: jersey numbers (6) and substitutions (7) come before the dense identity set (10), whose hours are spent only after their read rate and lag are known.'
+    to_do: TD-01
   - id: OQ-GL-2
     question: 'Gate rows give a target but no pass rule. This pack reads "pass" as: the one-sided 95 % lower bound is at or above the target minus a tolerance (min(1 - target, 0.05) for gates, 0.10 for class rows). Without a tolerance a system exactly at its target passes in 5 % of runs. Agree?'
     recommended: 'Yes. The tolerance is the price of a finite test set; it is printed beside every gate result.'
-    status: open
+    status: answered
+    answered: '2026-12-03'
+    applied: 'statistics.decision_rules.share_gate and the two tolerance params. This is the within-gold rule. The build rule of 4 Dec 2026 is stricter (statistics.build_rule) and is OQ-GL-20.'
   - id: OQ-GL-3
     question: 'Game counts are defined three ways: 3 + 1 (gold-v1), at least 5 (identity pack, K04, R-ST-10, R-DF-01, five grammar files), and "game 1 / game 2" (three timing rows). This pack keeps 3 core games and 1 hold game, adds 3 extra games for the sets that need 5 or 6, and 9 light games for the clock only. Agree?'
     recommended: 'Yes. Extra games get only the labels of the sets that need them.'
-    status: open
+    status: answered
+    answered: '2026-12-03'
+    applied: 'game_pool.roles: 3 core, 1 hold, 3 extra, 9 light, 1 source tier. Since 0.1.1 the other 19 recordings are the 7 interim games that hold gold v0 and the 12 games of the development pool.'
   - id: OQ-GL-4
     question: 'R-MB-04, R-VA-10 and R-SY-02 ask timing labels on "game 1" and "game 2" (the two tournament replays). One of the two must be the unseen hold game (it is the only other source, R-GT-01), and a hold game cannot also carry development timing labels.'
     recommended: 'One replay is the hold game. The timing labels move to the three core games plus the other replay.'
-    status: open
+    status: answered
+    answered: '2026-12-03'
+    applied: 'One replay is the hold game G04; the timing labels sit on the three core games and the source-tier replay G17.'
   - id: OQ-GL-5
     question: 'K04 asks at least 75 % on 300 screens from 5 games before fine coverages are shown. As a point rule a classifier at exactly 75 % passes in 53 % of runs. Read it as: lower bound at or above 0.65 on the 300?'
     recommended: 'Yes; and fine classes are reported one by one with their intervals, never gated one by one (23 screens per class on average).'
-    status: open
+    status: answered
+    answered: '2026-12-03'
+    applied: 'K04 is read as a lower bound of 0.65 on the 300 screens; fine classes are reported, never gated (follow-up FU-09).'
   - id: OQ-GL-6
     question: 'The coverage field of the screens tool has 8 values. Two of them (under, over) describe the on-ball defender''s route, not the coverage; they are 23 of the 44 coverage values tagged so far. K04 has 4 coarse classes. May the tool split the field into coverage (drop, hedge, switch, blitz, ice, none) and route (over, under)?'
     recommended: 'Yes, with the map of enums.maps.coverage_tool_to_coarse. The 23 tags then need the coverage value added (about 10 minutes).'
-    status: open
+    status: answered_to_do
+    answered: '2026-12-03'
+    applied: 'The field is split: coverage (drop, hedge, switch, blitz, none), route of the on-ball defender (over, under) and, new in 0.1.1, his position before the screen (ice), which the grammar keeps apart; ice no longer maps to contain_drop (enums.maps.coverage_tool_to_coarse).'
+    to_do: TD-08
   - id: OQ-GL-7
     question: 'There is no second human labeller. R-HR-10 (kappa at or above 0.75), R-HR-14 (kappa on shared possessions) and the defense grammar ("two coaches, kappa at or above 0.6") assume one.'
     recommended: 'Measure two things and name them honestly: your agreement with yourself on blind re-shows, and your agreement with the session''s blind labels. Use 0.80 for labels a gate reads and 0.75 elsewhere.'
-    status: open
+    status: answered
+    answered: '2026-12-03'
+    applied: 'quality_control: self-agreement on blind re-shows and agreement with the session''s blind labels; 0.80 for labels a gate reads, 0.75 elsewhere. On the hold game there is no session label.'
   - id: OQ-GL-8
     question: 'So far the screen tags cover MSU''s offense only. Coverages (K04) describe a defense; MSU''s own defense is seen on the opponent''s possessions.'
     recommended: 'Half of the sampled possessions are opponent possessions.'
-    status: open
+    status: answered
+    answered: '2026-12-03'
+    applied: 'GS-TAC-02 samples half of its possessions from the opponent''s offense.'
   - id: OQ-GL-9
     question: 'Every intra-cluster correlation of this pack except the game-level one is assumed. May the first labelled batch of each set (the first 10 %) be used to measure it and to re-size the rest of the set?'
     recommended: 'Yes. It changes how many labels are asked for, never which items count.'
-    status: open
+    status: answered_to_do
+    answered: '2026-12-03'
+    applied: 'Every record keeps its assumed correlation until the first 10 % of the set is labelled; then the set is re-sized.'
+    to_do: TD-04
   - id: OQ-GL-10
     question: 'The weekly budget is 2 h by default (R-HR-04). At 2 h a week the minimum schedule (G1-G8 on three games) takes 35 weeks and the full plan 78 weeks; at 5 h, 14 and 31 weeks; at 10 h, 7 and 16 weeks. Which rate?'
     recommended: 'At least 5 h a week until the minimum schedule is done: at 2 h the first gate result is eight months away and P1 cannot start before it. The order of the sets does not depend on the rate.'
-    status: open
+    status: answered_to_do
+    answered: '2026-12-03'
+    applied: 'Recorded as his intent. The schedules are still printed at 2, 5 and 10 h a week and planned at 2 h, the rate measured since 24 Oct, until he names the rate.'
+    to_do: TD-02
   - id: OQ-GL-11
     question: 'The clock row asks 99.5 % of frames within 0.1 s. Shown with the bound at 99 %, that needs 2,416 confirmed clock instants (about 5.4 h at an assumed 8 s each). With the bound at 98.5 % it needs 808 (1.8 h). Which?'
     recommended: 'Time the first 100 instants. At 4 s or less keep the 2,416 (2.7 h). At more, take the 808: the clock is also checked against the play-by-play at every scoring event without any label (R-SY-01). The draw on the real pool supports both: twelve games give 2,416 instants at one per clock run, stop, window or bug return, with 2,042 effective instants after weighting. Only the last-minute stratum is short (156 of 360: twelve games hold 89 clock runs under one minute); its number is reported with its own interval and cannot be a gate of its own.'
-    status: open
+    status: answered_to_do
+    answered: '2026-12-03'
+    applied: 'GS-STA-01 keeps 2,416 instants until the first 100 are timed. Since 0.1.1 the row is read at 98.75 %, not 99 %: the draw is worth 1,072 effective instants (OQ-GL-24).'
+    to_do: TD-03
   - id: OQ-GL-12
     question: 'The shot-type set (GS-VIS-11, 5.7 h) was order 2 and in the minimum schedule because main-camera play was to be the frame of every still draw. The stills are now rejected with one key when they show a replay or a close-up, so no gate waits for it. It was moved to order 17 and out of the minimum schedule. Agree?'
     recommended: 'Yes. Do its replay part (2.1 h) whenever the live-state pack needs the replay recall; the rest after the gate sets.'
-    status: open
+    status: answered
+    answered: '2026-12-03'
+    applied: 'Accepted on 3 Dec as asked, and the records hold it: GS-VIS-11 is order 17 and outside the minimum schedule. The build that started the same day reads the live-play part as the L0 truth, so the review of 4 Dec would label the set third and inside the minimum schedule. That would depart from this answer. It is put to him as OQ-GL-23 and is not applied.'
   - id: OQ-GL-13
     question: 'The blind re-show is max(5 %, 60 items) per label type. Counted per set it costs 12.7 h in the full plan (4.4 h in the minimum schedule), and for small sets most items are shown twice. Count the floor of 60 per guide chapter instead, so that sets that share a chapter share it?'
     recommended: 'Yes. The chapters are fixed when the guide is written; until then the budget keeps the per-set figure, which is the upper value.'
-    status: open
+    status: answered
+    answered: '2026-12-03'
+    applied: 'The floor of 60 is counted per guide chapter once the chapters are signed (TD-07). Until then the budget keeps the per-set figure, which is the upper value.'
   - id: OQ-GL-14
     question: 'The two tournament replays (the hold game and the 1080p source-tier game) have no clock map and no possession cut: the per-game pipeline has not run on them. Four timing sets, the substitution set and the 1080p jersey windows use the source-tier game. Run the pipeline on both replays now (no detector, the same OCR and play-by-play cut as for the other 34 recordings)?'
     recommended: 'Yes, before the first timing label. Until then those sets are drawn on the three core games and the replay windows are drawn over the whole recording.'
-    status: open
+    status: answered_to_do
+    answered: '2026-12-03'
+    applied: 'The sets that need G17 are drawn on the core games until the pipeline has run; the hold-game schedule waits for it.'
+    to_do: TD-14
   - id: OQ-GL-15
     question: 'The officials set asks 125 calls on the three core games in assumed shares of four call kinds. The play-by-play of those games holds 122 candidates: 57 fouls followed by free throws, 39 without, 22 violations and 4 offensive fouls (12 were asked). Take the calls in their natural shares, or add a fourth game?'
     recommended: 'Natural shares, and add G05 for the calls only if the set is labelled at all (it waits for the officials'' manual, OQ-S5 of sets_state). Offensive fouls are reported, never gated: three games hold four.'
-    status: open
+    status: answered
+    answered: '2026-12-03'
+    applied: 'GS-STA-06 takes the calls in their natural shares; offensive fouls are reported, never gated.'
   - id: OQ-GL-16
     question: 'The three set files carry their own open questions: OQ-V1 to OQ-V6 (sets_vision), OQ-S1 to OQ-S7 (sets_state) and OQ-T1 to OQ-T12 (sets_tactics). Each has a recommended answer. Shall they be answered in one sitting with the questions above?'
     recommended: 'Yes: 25 short answers beside the ones above. The ones that move hours are OQ-GL-1 (dense identity set), OQ-GL-10 (weekly rate), OQ-GL-11 and OQ-V1 (clock and box counts), OQ-S1 (control-state sample) and OQ-T3 (one focal player per possession).'
-    status: open
+    status: answered
+    answered: '2026-12-03'
+    applied: 'The 25 answers are recorded in the set files (status, answered, applied). Two questions were opened by the review of 4 Dec (OQ-V7, OQ-V8).'
   - id: OQ-GL-17
     question: 'Decision D19 and R-VA-11 ask a held-out game register at registry/holdout_games.csv, which is in the public repo. This pack keeps the game list private: the repo holds codes G01 to G17 only. A public register of the eight registered games would give the gold games away. Where does the register live?'
     recommended: 'Private, beside the manifests. The repo gets its counts per season (results/gold_test/sampler.json holds them) and the hash of the register. The path in R-VA-11 is changed (follow-up FU-27).'
-    status: open
+    status: answered
+    answered: '2026-12-03'
+    applied: 'The register is private, beside the manifests; the repo holds counts per season (results/gold_test/sampler.json). Follow-up FU-27 changes the path in R-VA-11.'
   - id: OQ-GL-18
     question: 'The labelling guide (docs/data/gold_v1_guide.md) is a draft. It makes your turnover rules general and adds a chapter per set, each with points for you to confirm. No label counts until its chapter has your sign-off (R-HR-15). In which order do you want to review it?'
     recommended: 'The general rules, the anchor-frame table and the first five chapters in labelling order (turnovers, floor points, game clock, jersey numbers, substitutions) before the first label: about 30 minutes of reading. Every other chapter when its set opens.'
-    status: open
+    status: answered_to_do
+    answered: '2026-12-03'
+    applied: 'The reading order is the labelling order of 0.1.1: general rules, anchor table, then floor points, person boxes, track clips, named-spot shot check, turnovers. The review of 4 Dec added points to confirm (anchors of the screen, the live turnover and the release; team control; the loose box).'
+    to_do: TD-07
   - id: OQ-GL-19
     question: 'Phase gate P0.9 asks that the labelling tool is chosen. Proposal: keep your local review tool for everything reviewed by clip (with frame stepping, a blind mode and the time per item added) and add CVAT, hosted on your Mac, for boxes, tracks and points only. Licensed video never leaves the machine. Agree?'
     recommended: 'Yes. The first four sets of the order need the review tool for three of them and CVAT for one (floor points).'
+    status: answered_to_do
+    answered: '2026-12-03'
+    applied: 'protocol.tools. The text of the question undercounted: of the first seven sets of the 0.1.1 order four need CVAT (floor points, person boxes, track clips, jersey windows), so CVAT is needed from the first label.'
+    to_do: TD-11
+  - id: OQ-GL-20
+    question: 'The build accepts a parameter only when the lower end of its 95 % interval meets the target itself, with games as the sampling unit, on held-out games (MISSION, 4 Dec). Gold-v1 cannot show that for any layer: three core games give at most 50 effective labels across games; the 95 % tier needs at least 4 games for a system with no error at all and 12 at this pack''s policy, the 99 % tier 18 and 62. How should a layer be accepted?'
+    recommended: 'In two readings, both printed. (1) Within gold, as this plan sizes it: a statement about the gold games at the target minus the tolerance. (2) The build rule, read where truth costs no label and many games exist: the score, fouls, shot locations, lineups and steals of the play-by-play on every held-out game with video. Where neither can show the target the parameter is printed as not shown, with the games it needs. Do not grow the hand-labelled gold to 18 or 62 games now; decide after M1 which sets get more games.'
     status: open
+    opened: '2026-12-04'
+  - id: OQ-GL-21
+    question: 'Two full games at a true 59.94 frames a second are being added to the pool. No recording met the identity pack''s standard before. Which role do they get?'
+    recommended: 'One becomes a gold game for the sets where the frame rate decides (jersey windows, dense identity, every stepped time mark: one frame is 17 ms instead of 33), the other joins the training games. Until you decide both are training games and no number on them is called held-out.'
+    status: open
+    opened: '2026-12-04'
+  - id: OQ-GL-22
+    question: 'The one frozen clip of milestone M0 (120 s) lies on G05, an extra game of gold: the detector and tracker bake-offs of M0 ran on it (versioning.holdout_log HL-01). Under the build rule G05 is then not unseen for L1 to L3.'
+    recommended: 'Keep G05 in gold for the sets where no model was chosen on it (screens, tactics, shot type). For L1 to L3 make the M0 choices again on a holdout game of the development pool, which the architecture asks anyway; until that is done the L1 to L3 numbers are printed without G05.'
+    status: open
+    opened: '2026-12-04'
+  - id: OQ-GL-23
+    question: 'You accepted OQ-GL-12 on 3 Dec: the shot-type set (GS-VIS-11, 5.73 h) at order 17, outside the minimum schedule. The records stand that way. The build that started that day reads the live-play part of the set (which frames are live main-camera play: 2,315 sampled instants, 3.2 h) as the L0 truth. Two plans. (a) As you accepted: the minimum schedule is 16 sets, 54.24 h active, 66.6 h on the clock, 33 weeks at 2 h a week. The shot-type set is finished in week 37 of the full plan. Until then L0 has no hand-checked number and is read on the scorebug clock alone. (b) The set third, after the person boxes, and inside the minimum schedule: 17 sets, 59.97 h active, 73.5 h on the clock, 37 weeks. The L0 sample is finished in week 9; the track clips and the shot check move back by about three and a half weeks (to weeks 10 and 11). Move it?'
+    recommended: 'Yes, plan (b): its 2,315 sampled instants are the only hand-checked sample of L0, and its replay part (2.1 h) is what the live-state pack waits for. It adds 5.73 h of his time (about three and a half weeks at 2 h) to the minimum schedule. Until you say yes the set stays at order 17 and outside the minimum schedule.'
+    status: open
+    opened: '2026-12-04'
+  - id: OQ-GL-24
+    question: 'The game clock is in the 99 % tier. The G5 table asks 99 % and the row 99.5 % within 0.1 s. The draw of 2,416 instants on twelve games is worth 1,072 effective instants, because run lengths differ widely and an error lasts a run: a pass can say 98.75 %, not 99 %. Accept that reading inside gold?'
+    recommended: 'Yes for now. The clock is also checked against the play-by-play at every scoring event on all 33 games with a clock map, without any label; that check, with games as the unit, is the one that can carry the 99 % tier. Change the draw (every k-th second) only if the first batch shows that an error does not last a whole run (TD-03).'
+    status: open
+    opened: '2026-12-04'
 
 questions_first:   # the page prints these before the full list
-  why: 'These nine decide hours or open phase gate P0.9 (guide, tool, game list). Every other question can be answered with "yes to all".'
+  why: 'The owner answered every question of 2 Dec with "yes to all recommended" on 3 Dec 2026. These are what is left: seven questions the review of 4 Dec opened, and the to-dos a yes could not close (section to_dos). The first five change what a pass means or which games count.'
   rows:
-    - {id: OQ-GL-1, short: 'Label the dense identity set on the 720p recordings now, or decide after the jersey-number and substitution sets?', answer: 'After them. The first 386 jersey windows and the first two substitution games cost about 3.8 h and measure the read rate and the substitution lag first.'}
-    - {id: OQ-GL-10, short: 'Weekly labelling rate: 2 h, 5 h or 10 h?', answer: 'At least 5 h a week until the minimum schedule is done: 14 weeks instead of 35.'}
-    - {id: OQ-GL-11, short: 'Clock set: 2,416 instants or 808?', answer: 'Time the first 100. Keep 2,416 at 4 s or less each; otherwise 808.'}
-    - {id: OQ-V1, short: 'Person boxes: all 735 frames (9.5 h) or the first 367 (5.0 h)?', answer: 'The first 367, timed. The rest only if the person filter sits near its limit.'}
-    - {id: OQ-S1, short: 'Control state: 113 sampled possessions (1.8 h) or all 402 (6.3 h)?', answer: 'The 113.'}
-    - {id: OQ-T3, short: 'Cuts and help actions: one focal player per possession, or all ten?', answer: 'One focal player.'}
-    - {id: OQ-GL-3, short: 'Game list: 3 core games, 1 hold game, 3 extra games, 9 clock-only games and 1 source-tier replay?', answer: 'Yes.'}
-    - {id: OQ-GL-18, short: 'The guide draft: which parts do you read before the first label?', answer: 'The general rules, the anchor table and the first five chapters: about 30 minutes.'}
-    - {id: OQ-GL-19, short: 'Tools: your review tool, plus CVAT on your Mac for boxes, tracks and points?', answer: 'Yes.'}
+    - {id: OQ-GL-20, short: 'The build rule (games as the unit, the bound at the target) cannot be shown by gold-v1 for any layer. Accept two readings, within gold and the build rule where label-free truth exists?', answer: 'Yes. Print "not shown" elsewhere, with the games it needs. Decide after M1 which sets get more games.'}
+    - {id: OQ-GL-22, short: 'The M0 bake-off clip lies on the gold game G05. Redo the M0 choices on a development holdout game?', answer: 'Yes. G05 stays in gold for the tactics sets; L1 to L3 are printed without it until then.'}
+    - {id: OQ-GL-21, short: 'The two new 59.94 fps games: gold, development, or one each?', answer: 'One each. Until you decide both are training games.'}
+    - {id: OQ-GL-24, short: 'Clock row: a pass can say 98.75 %, not 99 %, on twelve games. Accept inside gold?', answer: 'Yes. The 99 % tier is carried by the label-free check against the play-by-play on 33 games.'}
+    - {id: OQ-GL-23, short: 'Shot-type set: you put it at order 17, outside the minimum (16 sets, 54.24 h, 33 weeks). Move it to third place and inside (17 sets, 59.97 h, 37 weeks)?', answer: 'Yes: it is the L0 truth of the build. It stays at 17 until you say so.'}
+    - {id: OQ-V7, short: 'Replay recall: you accepted "none missed of 299". Read 98 % and 99 % as shares on the same 300 replays instead (a pass then shows "above 95 %" and "above 96.5 %")?', answer: 'Yes. A system at the target fails the zero rule 19 times in 20. The zero rule stays until you say so.'}
+    - {id: OQ-V8, short: 'Your yes to 367 box frames also loosens G2 (97.6 % and 93 %) and the pose slices. Accept for the first pass?', answer: 'Yes. Label stage 2 (5.1 h) only if the first model run lands inside those gaps.'}
+
+# ---------------------------------------------------------------------------------------------------------------------
+to_dos:   # what the owner's yes of 3 Dec 2026 could not close: a number, a measurement, an action or a source. who: owner | session
+  rule: 'A question whose recommended answer needs more than a yes is answered_to_do: the yes is recorded, the records are changed as far as the yes allows, and the rest is one row here with who holds the next step and what it waits for. The lint holds every answered_to_do question to a row.'
+  rows:
+    - {id: TD-01, who: owner, question: OQ-GL-1, what: 'Decide whether the dense identity set (GS-VIS-04, 7.9 h) is labelled on the 720p recordings.', waits_for: 'the legible-read rate of the first 386 jersey windows and the substitution lag of the first two games (about 3.8 h of labels)', due: 'when orders 6 and 7 are done'}
+    - {id: TD-02, who: owner, question: OQ-GL-10, what: 'Name the weekly labelling rate.', waits_for: 'a number from him: 2, 5 or 10 h a week. At 2 h the minimum schedule takes 33 weeks, at 5 h 13 (37 and 15 with the shot-type set inside, OQ-GL-23)', due: 'before the first label'}
+    - {id: TD-03, who: owner, question: OQ-GL-11, what: 'Time the first 100 clock instants; then 2,416 instants or 808, and one instant per run or every k-th second.', waits_for: 'his seconds per instant (4 s or less keeps the 2,416) and the measured correlation inside a run', due: 'first sitting of order 13'}
+    - {id: TD-04, who: session, question: OQ-GL-9, what: 'Measure the correlation inside a cluster on the first 10 % of each set and re-size the rest.', waits_for: 'the first labelled batch of each set', due: 'per set'}
+    - {id: TD-05, who: session, question: OQ-V1, what: 'Run the person filter on the 367 frames of stage 1 and say whether stage 2 is triggered.', waits_for: 'stage 1 labelled and a person filter that was not tuned on these frames', due: 'after order 2'}
+    - {id: TD-06, who: session, question: OQ-V2, what: 'Pilot box proposals of a public detector on 30 frames against his own boxes before any box is pre-filled.', waits_for: 'his first 30 boxed frames; a detector that is not the pipeline''s and shares no weights with it', due: 'first sitting of order 2'}
+    - {id: TD-07, who: owner, question: OQ-GL-18, what: 'Read the guide draft: general rules, anchor table and the first five chapters of the 0.1.1 order (floor points, person boxes, track clips, named-spot shot check, turnovers), with the points the review added.', waits_for: 'about 40 minutes of his reading; no label counts before its chapter is signed', due: 'before the first label'}
+    - {id: TD-08, who: owner, question: OQ-GL-6, what: 'Add the coverage value to the 23 tags whose coverage field holds a route; the session changes the tool to the three fields first.', waits_for: 'the tool change (session) and about 10 minutes of his time', due: 'before order 19'}
+    - {id: TD-09, who: owner, question: OQ-T2, what: 'Label the 40 session-resolved turnover items blind and redo the 25 exhibition items.', waits_for: 'about 55 minutes of his time', due: 'order 5'}
+    - {id: TD-10, who: owner, question: OQ-T12, what: 'Correct the video rule for an assist in the guide.', waits_for: 'his correction of one paragraph', due: 'before the first basket of GS-TAC-04 is keyed'}
+    - {id: TD-11, who: owner, question: OQ-GL-19, what: 'Install CVAT on the Mac and enter both tool licences in the licence register.', waits_for: 'an action from him (follow-up FU-30)', due: 'before the first label: order 1 needs it'}
+    - {id: TD-12, who: session, question: OQ-GL-19, what: 'Add frame stepping, the blind mode, the time per item and a frame mark to the review tool.', waits_for: 'the tool work (follow-ups FU-30 and FU-34)', due: 'before order 4, the first set on the review tool'}
+    - {id: TD-13, who: session, question: OQ-S5, what: 'Get the officials'' manual chapter on positions and rotations into the guide.', waits_for: 'a source: the chapter is not in docs/rules. If no public copy exists the owner is asked', due: 'before GS-STA-06, order 22'}
+    - {id: TD-14, who: session, question: OQ-GL-14, what: 'Run the per-game pipeline (clock reading and play-by-play cut, no detector) on G04 and G17. It is a script run: no session looks at a frame of G04.', waits_for: 'the run (follow-up FU-31)', due: 'before the first timing label; the hold-game schedule waits for it'}
 
 # ---------------------------------------------------------------------------------------------------------------------
 follow_ups:   # edits outside this pack that the plan asks for. None is applied by this baseline. kind: requirement (live requirements doc), decision (K or D record), baseline (another pack of the repo), repo, tool
@@ -956,10 +1210,10 @@ follow_ups:   # edits outside this pack that the plan asks for. None is applied 
   rows:
     - {id: FU-01, kind: requirement, where: 'gold-v1 definition (detection and tracking section)', now: '3 games and 1 unseen game; 2,000 player-frames; 200 frames of floor points; every possession of the 3 games labelled', proposed: 'Gold-v1 is the label sets of config/gold_v1: 3 core games, 1 hold game, 3 extra games, 9 clock-only games and 1 source-tier replay. Each set states its labels, its clusters and the bound it supports.', why: 'each round number was examined: 2,000 player-frames cannot show a swap, 200 floor frames fall short of the gate tolerance, and every possession is more than G6 needs (statistics.round_numbers_examined)', question: OQ-GL-3}
     - {id: FU-02, kind: requirement, where: 'gate tables G1 to G8', now: 'a target with no pass rule', proposed: 'A gate passes when the one-sided 95 % lower bound is at or above the target minus min(1 - target, 0.05). The point estimate and the gold version are printed beside it.', why: 'with no tolerance a system exactly at its target passes in 5 % of runs', question: OQ-GL-2}
-    - {id: FU-03, kind: requirement, where: 'R-ID-01 and the identity sample of the gold-v1 definition', now: '0 swaps on 2,000 player-frames', proposed: '0 swap events on hand-verified tracks of 6 games x 20 live minutes, reported with its exposure and the bound of 1.0 swap events per game. The 1,862 player-frames balanced over the seven slices carry the coverage per slice only.', why: 'a sparse frame sample hits a 2-frame swap with probability 0.2 %', question: OQ-GL-1}
+    - {id: FU-03, kind: requirement, where: 'R-ID-01 and the identity sample of the gold-v1 definition', now: '0 swaps on 2,000 player-frames', proposed: '0 swap events on hand-verified tracks of 6 games x 25 clock minutes, reported with the main-camera minutes that count (about 121) and the bound they give (1.0 swap events per game at 119.8 minutes). The 1,862 player-frames balanced over the seven slices carry the coverage per slice only.', why: 'a sparse frame sample hits a 2-frame swap with probability 0.2 %', question: OQ-GL-1}
     - {id: FU-04, kind: requirement, where: 'R-ID-02, exceptions column', now: 'n >= 200 per orientation slice', proposed: '405 player-frames per slice for the recall gate; 266 per slice for identity coverage; the on-the-floor slice is reported with its interval (about 60 exist on three games).', why: '200 per slice support a tolerance of 4.6 points at 0.97, not the 3 the gate has'}
     - {id: FU-05, kind: requirement, where: 'R-CG-03', now: '>= 200 frames from >= 3 arenas', proposed: '294 frames from the three core games. The 90th-percentile limit is the gate; the median and the figure per arena are reported with their intervals.', why: '200 frames support 6.3 points on the 90th-percentile limit; the median at the same strictness would need 616', question: OQ-V3 of sets_vision}
-    - {id: FU-06, kind: requirement, where: 'R-SR-01 and the G5 gate table', now: 'the row says 99.5 % of frames within 0.1 s; the gate table says clock exact >= 99 %', proposed: 'One wording: 99.5 % of sampled clock instants within 0.1 s, shown with the lower bound at 99 % on 2,416 instants (one per clock run on twelve games).', why: 'the two texts differ, and a label per frame is neither possible nor needed', question: OQ-GL-11}
+    - {id: FU-06, kind: requirement, where: 'R-SR-01 and the G5 gate table', now: 'the row says 99.5 % of frames within 0.1 s; the gate table says clock exact >= 99 %', proposed: 'One wording: 99.5 % of sampled clock instants within 0.1 s, shown with the lower bound at 98.75 % on 2,416 instants of twelve games (1,072 effective instants; 99 % as a bound needs 2,040).', why: 'the two texts differ, and a label per frame is neither possible nor needed', question: OQ-GL-11}
     - {id: FU-07, kind: requirement, where: 'R-SY-02 and the G5 gate table', now: 'the row says median 1.0 s and 95th percentile 3.0 s on 100 events of game 1; the gate table says 98 % within 1 s', proposed: 'Gate: 98 % of 558 marked events within 1.0 s, lower bound at 0.96, on the three core games and the source-tier replay. The median and the 95th percentile are reported.', why: '100 events can show neither reading', question: OQ-S2 of sets_state}
     - {id: FU-08, kind: requirement, where: 'R-MB-04, R-VA-10, R-SY-02, R-CO-02, R-PC-23 and decision K07', now: 'labels on "game 1" and "game 2" (the two tournament replays)', proposed: 'the three core games and the source-tier replay', why: 'one of the two replays is the unseen hold game and cannot carry development labels', question: OQ-GL-4}
     - {id: FU-09, kind: decision, where: 'K04 and R-DF-16', now: 'fine coverages are shown once accuracy is at least 75 % on 300 screens from 5 games', proposed: 'once the one-sided 95 % lower bound of fine-coverage accuracy on the 300 screens is at or above 0.65. Fine classes are reported one by one and never gated one by one.', why: 'as a point rule a classifier at exactly 75 % passes in 53 % of runs', question: OQ-GL-5}
@@ -969,19 +1223,26 @@ follow_ups:   # edits outside this pack that the plan asks for. None is applied 
     - {id: FU-13, kind: requirement, where: 'R-HR-10, R-HR-14, R-RF-14, R-MD-27 and the defense grammar', now: 'kappa between two labellers or two coaches (0.75, 0.6)', proposed: 'the owner''s agreement with himself on blind re-shows and his agreement with the session''s blind labels, on at least 100 shared items; 0.80 for labels a gate reads, 0.75 elsewhere', why: 'there is one human labeller', question: OQ-GL-7}
     - {id: FU-14, kind: requirement, where: 'R-SY-16', now: '98 % of possessions of the pilot games', proposed: '98 % of substitution stints on seven games (259 stints), shown with the lower bound at 0.95', why: 'a wrong lineup lasts a whole stint, so the test has one data point per stint', question: OQ-S3 of sets_state}
     - {id: FU-15, kind: requirement, where: 'R-DT-17', now: '0 non-players counted as players', proposed: '0 of the non-players on the floor in about 45 dead-ball stretches of the core games; the row is reported with the bound of 3.8 %', why: 'a plain zero has no meaning without its exposure', question: OQ-V5 of sets_vision}
-    - {id: FU-16, kind: requirement, where: 'R-VI-04 and R-SR-10', now: '>= 98 % of replay segments found; replay recall >= 99 %', proposed: '0 missed of the 299 replay segments of six games', why: 'three games hold about 150 replays; 99 % needs 299 with none missed', question: OQ-V5 of sets_vision}
+    - {id: FU-16, kind: requirement, where: 'R-VI-04 and R-SR-10', now: '>= 98 % of replay segments found; replay recall >= 99 %', proposed: 'only if the owner says yes to OQ-V7: shares on the 300 replay segments of six games, 98 % shown with the lower bound at 95 %, 99 % with the bound at 96.5 %; no event created from a replay stays a zero. Until then the rows are read as he accepted on 3 Dec (OQ-V5): none missed on the six-game census', why: 'both rows name a share: read as "0 missed" a system exactly at the target passes in 5 % of runs. At the policy tolerance they need 507 and 1,018 segments', question: OQ-V7 of sets_vision}
     - {id: FU-17, kind: requirement, where: 'R-ID-16', now: 'appearance cards with protective equipment', proposed: 'drop the row', why: 'the owner ruled protective equipment out on 11 Nov 2026', question: OQ-V4 of sets_vision}
     - {id: FU-18, kind: requirement, where: 'R-CO-01, R-CO-02 and R-CO-03', now: 'limits of 80 to 100 ms on 100 or 200 hand labels', proposed: '125 items each; every time is the mean of two blind marks', why: '80 ms is 2.4 frames at 30 frames per second; one mark is good to one frame', question: OQ-T9 of sets_tactics}
-    - {id: FU-19, kind: requirement, where: 'gate targets "calibrated on the first three labelled games" and the journals of the screens, composition, transition and defense grammar', now: 'a value is fitted on gold', proposed: 'fitted on development games, drawn outside the register and labelled by the same guide; checked on gold', why: 'gold is never tuned on (R-HR-07)'}
+    - {id: FU-19, kind: requirement, where: 'gate targets "calibrated on the first three labelled games" and the journals of the screens, composition, transition and defense grammar', now: 'a value is fitted on gold', proposed: 'fitted on the training games of the development pool and labelled by the same guide; pass marks judged on its holdout games; checked on gold', why: 'gold is never tuned on (R-HR-07)'}
     - {id: FU-20, kind: requirement, where: 'R-ST-05 and R-ST-13', now: '300 MSU chances; top-1 at least 80 %; a gain of 3 points', proposed: '125 chances first, read with the lower bound at 0.70. The 3 points of R-ST-13 are reported: 300 chances can show 5.6 points at best.', why: 'as a point rule 300 chances pass a matcher at exactly 80 % in 53 % of runs', question: OQ-T4 of sets_tactics}
     - {id: FU-21, kind: requirement, where: 'R-RF-08', now: '100 block or charge calls with the arc distance to 0.15 m', proposed: '35 calls from seven games, reported with their interval', why: 'the feed does not code these calls, and a clicked point is good to about 0.1 m', question: OQ-S5 of sets_state}
     - {id: FU-22, kind: requirement, where: 'R-EV-24, R-EV-25, R-DF-05, R-DF-12, R-DF-18 and the 200 possessions of the transition rows', now: 'named counts of rare events (200 fakes, 100 lobs, changes of scheme, presses, breaks)', proposed: 'reported on what five games hold, until a detector exists or more games are in gold', why: 'such events cannot be drawn at will: each would need 500 to 700 more possessions looked through', question: OQ-T10 of sets_tactics}
-    - {id: FU-23, kind: baseline, where: 'config/identity_pack.yaml gold_sample', now: 'at least 5 games; at least 20 crossings per game; ShotTracker ids replace hand labels if staff share them', proposed: '6 games; 32 crossings per game (R-ID-06 at 0.95 needs 188 in all); the ShotTracker sentence removed', why: '5 x 20 minutes bound the rate at 1.2 swap events per game; staff data are excluded (OD-GL-4)'}
+    - {id: FU-23, kind: baseline, where: 'config/identity_pack.yaml gold_sample', now: 'at least 5 games; at least 20 crossings per game; ShotTracker ids replace hand labels if staff share them', proposed: '6 games x 25 clock minutes (only main-camera minutes that are not excluded count: about 121); 33 crossings per game (R-ID-06 at 0.95 needs 188 after exclusions); the ShotTracker sentence removed', why: '5 x 20 minutes bound the rate at 1.2 swap events per game, and 6 x 20 clock minutes at 1.18 once the 15 % on other cameras are left out; staff data are excluded (OD-GL-4)'}
     - {id: FU-24, kind: baseline, where: 'config/state_machine.yaml, shot-clock status', now: 'the value off is written without quotes, so YAML reads it as false', proposed: 'quote it', why: 'the lint of this pack has to normalise it'}
     - {id: FU-25, kind: baseline, where: 'config/movement_grammar/screens.yaml', now: '11 of the 35 screen types of the owner''s tool have no item of that name (slot, horns, pistol, empty, logo, gortat, zoom, chin, floppy, gut, runner)', proposed: 'add the items, or map each to the item that covers it', why: 'the tags are the truth the grammar is checked against (enums.maps.screen_type_to_grammar)'}
-    - {id: FU-26, kind: repo, where: 'config/gold_v1 records', now: 'several parts are sized from assumed event rates; the pool showed other counts (about 210 dead-ball windows, not 400; 122 call candidates; 58 turnover rows; 62 free-throw trips)', proposed: 're-size those parts to the counts found, in pack 0.1.1, before the manifests are registered', why: 'results/gold_test/README.md section 2'}
+    - {id: FU-26, kind: repo, where: 'config/gold_v1 records', now: 'several parts are sized from assumed event rates; the pool showed other counts (about 210 dead-ball windows, not 400; 122 call candidates; 58 turnover rows; 62 free-throw trips)', proposed: 're-size those parts to the counts found before the manifests are registered. Pack 0.1.1 re-sized the parts the review named (clock design effect, crossings, single items, replay census, turnover recall); eight parts are still listed short in results/gold_test/sampler.json', why: 'results/gold_test/README.md section 2'}
     - {id: FU-27, kind: requirement, where: 'R-VA-11 and decision D19', now: 'the held-out register is registry/holdout_games.csv', proposed: 'the register is private, beside the manifests; the repo holds its counts per season and its hash', why: 'a public register gives the gold games away', question: OQ-GL-17}
     - {id: FU-28, kind: repo, where: 'results/w3_intake/made_basket_lag.md', now: 'names a video file and a provider game id', proposed: 'replace both by a game code', why: 'hygiene; the file is older than this pack and was not edited by it'}
     - {id: FU-29, kind: repo, where: 'config/gold_v1/sets_tactics.yaml', now: '83 fields are typed as code with their values in text', proposed: 'move the lists to core.enums, as was done for the vision and state files', why: 'the lint cannot hold a list that is text'}
     - {id: FU-30, kind: tool, where: 'the local review tool and CVAT', now: 'no frame stepping, no blind mode, no time per item; CVAT is not installed', proposed: 'add the three to the review tool; install CVAT locally; enter both licences in the licence register before the first label', why: 'protocol.tools.requirements; R-HR-14', question: OQ-GL-19}
     - {id: FU-31, kind: tool, where: 'the per-game pipeline', now: 'the two tournament replays have no clock map and no possession cut', proposed: 'run the pipeline on both (no detector)', why: 'the hold game and the source-tier game cannot carry video times until then', question: OQ-GL-14}
+    - {id: FU-32, kind: requirement, where: 'detection rows (L2 of docs/build/MISSION.md)', now: 'the build scores the rim as a detection class; no requirement row names it', proposed: 'a row: rim recall and precision in the image, target 0.95, on the 294 rim marks of GS-VIS-09', why: 'ball height and the shot arc later rest on the rim being found; the labels exist from order 1'}
+    - {id: FU-33, kind: requirement, where: 'movement fingerprint rows (M6 of docs/build/MISSION.md)', now: 'no row asks how often the key moments of a jump shot (dip, set point, take-off, release, landing) are right, nor the pose error at the release', proposed: 'a row: each key moment within 2 frames on 90 % of 86 marked jump shots; pose error per joint reported in torso lengths on 30 shots', why: 'stream D cannot state the error of a fingerprint feature without it; GS-VIS-08 carries the labels'}
+    - {id: FU-34, kind: baseline, where: 'config/views (review_item, variant_instant, label_units)', now: 'the frame page is a crop strip with one confirm key and the event page loops a clip with answer keys: neither takes a stepped frame mark or a pixel click', proposed: 'add two elements to review_item: frame_mark (step one frame, store the frame index per named moment) and point_click (a pixel point on the full frame, players allowed, no face crop); map the frame and event units of GS-VIS-07 and GS-VIS-08 to them', why: 'until then five sets go to CVAT (protocol.tools.by_set)', question: OQ-GL-19}
+    - {id: FU-35, kind: baseline, where: 'config/state_machine.yaml (note on team control) and config/movement_grammar/ball_actions.yaml (gold v0 note)', now: 'the state machine note says team control ends with a loose ball; the grammar calls gold v0 "202 reviewed turnovers"', proposed: 'team control by NCAA rule 4-9: it lasts through a fumble, a deflected pass and an interrupted dribble; gold v0 is 146 items reviewed by the owner and 56 resolved by the session', why: 'the guide and GS-STA-04 follow rule 4-9 since 0.1.1; other packs must not treat the 56 as owner-reviewed'}
+    - {id: FU-36, kind: repo, where: 'the frozen M0 clip list of the vision stream (private) and docs/build', now: 'the one frozen clip lies on the gold game G05; detector and tracker choices of M0 were made on it', proposed: 'make the M0 choices again on a holdout game of the development pool (G25 to G29) and run sampler.py --leak-check on every clip list before it is frozen', why: 'versioning.holdout_log HL-01; the build rule asks games never used to choose a model', question: OQ-GL-22}
+    - {id: FU-37, kind: repo, where: 'docs/build/ARCHITECTURE.md section 4.1', now: 'gold is described as 735 stills with boxes on all; the development pool is "all 19 recordings outside every gold-v1 code", split 12 and 7 as a proposal (section 4.1 and row P14)', proposed: 'boxes on the first 367 stills (stage 1), the rest on a trigger. The development pool is the 12 recordings that hold no gold item of any version: 7 of the 19 hold frozen gold v0 turnover items (R-VA-17) and are held-out interim games (G18 to G24). The split is drawn by the gold sampler: holdout G25 to G29 (three home, one away, one neutral; three venues), training G30 to G36. The page must name the smaller pool, and its bake-off rows that ask clips from holdout games (5 at most) and from training games (6 or more) fit it; no neutral game is among the training games', why: 'the owner took the first 367 frames (OQ-V1); gold v0 is registered and frozen gold, so its games cannot be development games; the split is in the private register since 0.1.1'}
+    - {id: FU-38, kind: repo, where: 'tests and tools of the build streams', now: 'nothing checks a clip or training manifest against the register', proposed: 'every stream calls tools/specgen/gold/sampler.py --leak-check on its clip, training and bake-off lists and keeps the printed codes in its run record. A list checked against the first split of 4 Dec is checked again: 7 recordings it called development games are held-out interim games (versioning.holdout_log HL-02)', why: 'ACC-GL-9 at game level; the check exists since 0.1.1'}

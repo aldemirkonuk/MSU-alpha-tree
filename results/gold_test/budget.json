@@ -1,7 +1,7 @@
 {
  "pack": "gold_v1",
- "version": "0.1.0",
- "date": "2026-12-02",
+ "version": "0.1.1",
+ "date": "2026-12-04",
  "params": {
   "overhead_share": 0.15,
   "reshow_share": 0.05,
@@ -15,13 +15,120 @@
  "sets": [
   {
    "order": 1,
+   "id": "GS-VIS-09",
+   "set": "floor_points",
+   "gate": "G8",
+   "in_minimum": true,
+   "dropped": false,
+   "tier": "hard",
+   "labels": 5255,
+   "work_items": 1365,
+   "hours": 3.56,
+   "stage2_hours": 0.0,
+   "gate_part_hours": 2.69,
+   "reshow_items": 68,
+   "reshow_hours": 0.18,
+   "unlocks": [
+    "G8: mapping error (L1 of the build)",
+    "the rim as a detection class (L2)"
+   ],
+   "clock_hours_to_here": 4.3,
+   "week_to_here": {
+    "2h": 2.1,
+    "5h": 0.9,
+    "10h": 0.4
+   }
+  },
+  {
+   "order": 2,
+   "id": "GS-VIS-01",
+   "set": "person_boxes",
+   "gate": "G1",
+   "in_minimum": true,
+   "dropped": false,
+   "tier": "hard",
+   "labels": 2617,
+   "work_items": 2951,
+   "hours": 5.0,
+   "stage2_hours": 4.52,
+   "gate_part_hours": 5.0,
+   "reshow_items": 148,
+   "reshow_hours": 0.25,
+   "unlocks": [
+    "G1 recall, precision and the person filter",
+    "the boxes that GS-VIS-02 and GS-VIS-03 read"
+   ],
+   "clock_hours_to_here": 10.3,
+   "week_to_here": {
+    "2h": 5.1,
+    "5h": 2.1,
+    "10h": 1.0
+   }
+  },
+  {
+   "order": 3,
+   "id": "GS-VIS-10",
+   "set": "full_tracks",
+   "gate": "G8",
+   "in_minimum": true,
+   "dropped": false,
+   "tier": "hard",
+   "labels": 74,
+   "work_items": 787,
+   "hours": 1.77,
+   "stage2_hours": 0.0,
+   "gate_part_hours": 1.43,
+   "reshow_items": 60,
+   "reshow_hours": 0.14,
+   "unlocks": [
+    "G8: HOTA, and the L3 numbers of the build (track purity, breaks per minute)",
+    "the tracking scores that every model version prints (R-VA-04)"
+   ],
+   "clock_hours_to_here": 12.4,
+   "week_to_here": {
+    "2h": 6.2,
+    "5h": 2.5,
+    "10h": 1.2
+   }
+  },
+  {
+   "order": 4,
+   "id": "GS-TAC-12",
+   "set": "named_spot_calibration",
+   "gate": "baseline 1",
+   "in_minimum": true,
+   "dropped": false,
+   "tier": "hard",
+   "labels": 293,
+   "work_items": 172,
+   "hours": 1.24,
+   "stage2_hours": 0.0,
+   "gate_part_hours": 0.0,
+   "reshow_items": 60,
+   "reshow_hours": 0.43,
+   "unlocks": [
+    "milestone M1 of the build: the play-by-play shot location may be read as truth (side and court end of each provider checked on film)",
+    "R-PC-23: the spot shooting map may be built from play-by-play coordinates"
+   ],
+   "clock_hours_to_here": 14.3,
+   "week_to_here": {
+    "2h": 7.2,
+    "5h": 2.9,
+    "10h": 1.4
+   }
+  },
+  {
+   "order": 5,
    "id": "GS-TAC-01",
    "set": "turnovers",
    "gate": "P2",
    "in_minimum": false,
+   "dropped": false,
+   "tier": "hard",
    "labels": 268,
    "work_items": 131,
    "hours": 1.4,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.0,
    "reshow_items": 60,
    "reshow_hours": 0.64,
@@ -29,68 +136,25 @@
     "gold v0 becomes gold: the only set that exists is finished in about 55 minutes",
     "R-EV-30: the turnover and steal attribution audit"
    ],
-   "clock_hours_to_here": 2.2,
+   "clock_hours_to_here": 16.6,
    "week_to_here": {
-    "2h": 1.1,
-    "5h": 0.5,
-    "10h": 0.2
+    "2h": 8.3,
+    "5h": 3.3,
+    "10h": 1.7
    }
   },
   {
-   "order": 2,
-   "id": "GS-VIS-09",
-   "set": "floor_points",
-   "gate": "G8",
-   "in_minimum": true,
-   "labels": 4961,
-   "work_items": 1071,
-   "hours": 3.29,
-   "gate_part_hours": 2.42,
-   "reshow_items": 60,
-   "reshow_hours": 0.18,
-   "unlocks": [
-    "G8: mapping error",
-    "every row that reads a position in metres"
-   ],
-   "clock_hours_to_here": 6.2,
-   "week_to_here": {
-    "2h": 3.1,
-    "5h": 1.2,
-    "10h": 0.6
-   }
-  },
-  {
-   "order": 3,
-   "id": "GS-STA-01",
-   "set": "game_clock_scorebug",
-   "gate": "G5",
-   "in_minimum": true,
-   "labels": 3534,
-   "work_items": 3534,
-   "hours": 7.44,
-   "gate_part_hours": 7.44,
-   "reshow_items": 177,
-   "reshow_hours": 0.37,
-   "unlocks": [
-    "G5 clock (R-SR-01)",
-    "live_state acceptance ACC-LS-G1 on film"
-   ],
-   "clock_hours_to_here": 15.1,
-   "week_to_here": {
-    "2h": 7.6,
-    "5h": 3.0,
-    "10h": 1.5
-   }
-  },
-  {
-   "order": 4,
+   "order": 6,
    "id": "GS-VIS-05",
    "set": "jersey_numbers",
    "gate": "G3",
    "in_minimum": true,
+   "dropped": false,
+   "tier": "must_be_right",
    "labels": 755,
    "work_items": 755,
    "hours": 6.29,
+   "stage2_hours": 0.0,
    "gate_part_hours": 3.22,
    "reshow_items": 60,
    "reshow_hours": 0.5,
@@ -98,22 +162,25 @@
     "the decision on the dense identity set (OQ-GL-1)",
     "the cue profile of the identity harness (identity_pack OQ-3)"
    ],
-   "clock_hours_to_here": 22.9,
+   "clock_hours_to_here": 24.3,
    "week_to_here": {
-    "2h": 11.4,
-    "5h": 4.6,
-    "10h": 2.3
+    "2h": 12.1,
+    "5h": 4.9,
+    "10h": 2.4
    }
   },
   {
-   "order": 5,
+   "order": 7,
    "id": "GS-STA-08",
    "set": "substitutions",
    "gate": "G3",
    "in_minimum": true,
+   "dropped": false,
+   "tier": "must_be_right",
    "labels": 259,
    "work_items": 259,
    "hours": 2.03,
+   "stage2_hours": 0.0,
    "gate_part_hours": 2.03,
    "reshow_items": 60,
    "reshow_hours": 0.47,
@@ -121,74 +188,108 @@
     "the third identity input: substitution time in the feed against video (sub_window_s)",
     "R-SY-16 lineups from video"
    ],
-   "clock_hours_to_here": 25.7,
+   "clock_hours_to_here": 27.1,
    "week_to_here": {
-    "2h": 12.8,
-    "5h": 5.1,
-    "10h": 2.6
-   }
-  },
-  {
-   "order": 6,
-   "id": "GS-VIS-01",
-   "set": "person_boxes",
-   "gate": "G1",
-   "in_minimum": true,
-   "labels": 6296,
-   "work_items": 5591,
-   "hours": 9.52,
-   "gate_part_hours": 9.52,
-   "reshow_items": 280,
-   "reshow_hours": 0.48,
-   "unlocks": [
-    "G1 recall, precision and the person filter",
-    "the boxes that GS-VIS-02 and GS-VIS-03 read"
-   ],
-   "clock_hours_to_here": 37.1,
-   "week_to_here": {
-    "2h": 18.6,
-    "5h": 7.4,
-    "10h": 3.7
-   }
-  },
-  {
-   "order": 7,
-   "id": "GS-VIS-02",
-   "set": "pose_orientation",
-   "gate": "G1",
-   "in_minimum": true,
-   "labels": 2835,
-   "work_items": 3757,
-   "hours": 4.36,
-   "gate_part_hours": 4.36,
-   "reshow_items": 188,
-   "reshow_hours": 0.22,
-   "unlocks": [
-    "G1: recall in every orientation slice",
-    "the slice label that GS-VIS-04 reads for coverage per slice"
-   ],
-   "clock_hours_to_here": 42.3,
-   "week_to_here": {
-    "2h": 21.2,
-    "5h": 8.5,
-    "10h": 4.2
+    "2h": 13.5,
+    "5h": 5.4,
+    "10h": 2.7
    }
   },
   {
    "order": 8,
+   "id": "GS-VIS-02",
+   "set": "pose_orientation",
+   "gate": "G1",
+   "in_minimum": true,
+   "dropped": false,
+   "tier": "hard",
+   "labels": 2835,
+   "work_items": 2653,
+   "hours": 3.75,
+   "stage2_hours": 0.61,
+   "gate_part_hours": 3.75,
+   "reshow_items": 133,
+   "reshow_hours": 0.19,
+   "unlocks": [
+    "G1: recall in every orientation slice",
+    "the slice label that GS-VIS-04 reads for coverage per slice"
+   ],
+   "clock_hours_to_here": 31.6,
+   "week_to_here": {
+    "2h": 15.8,
+    "5h": 6.3,
+    "10h": 3.2
+   }
+  },
+  {
+   "order": 9,
    "id": "GS-VIS-03",
    "set": "team_labels",
    "gate": "G2",
    "in_minimum": true,
-   "labels": 3562,
-   "work_items": 508,
-   "hours": 1.52,
-   "gate_part_hours": 1.52,
+   "dropped": false,
+   "tier": "hard",
+   "labels": 3542,
+   "work_items": 488,
+   "hours": 1.18,
+   "stage2_hours": 0.0,
+   "gate_part_hours": 1.18,
    "reshow_items": 60,
-   "reshow_hours": 0.18,
+   "reshow_hours": 0.15,
    "unlocks": [
     "G2 team assignment",
     "the jersey pairing of every recording, which the game draw needs"
+   ],
+   "clock_hours_to_here": 33.1,
+   "week_to_here": {
+    "2h": 16.6,
+    "5h": 6.6,
+    "10h": 3.3
+   }
+  },
+  {
+   "order": 10,
+   "id": "GS-VIS-04",
+   "set": "identity_player_frames",
+   "gate": "G3",
+   "in_minimum": true,
+   "dropped": false,
+   "tier": "must_be_right",
+   "labels": 145350,
+   "work_items": 6662,
+   "hours": 7.88,
+   "stage2_hours": 0.0,
+   "gate_part_hours": 7.88,
+   "reshow_items": 333,
+   "reshow_hours": 0.39,
+   "unlocks": [
+    "G3 (zero wrong locked labels, with its exposure)",
+    "the coverage target of the identity metric (OD-GL-3)"
+   ],
+   "clock_hours_to_here": 42.6,
+   "week_to_here": {
+    "2h": 21.3,
+    "5h": 8.5,
+    "10h": 4.3
+   }
+  },
+  {
+   "order": 11,
+   "id": "GS-VIS-07",
+   "set": "ball_frames",
+   "gate": "G4",
+   "in_minimum": true,
+   "dropped": false,
+   "tier": "hard",
+   "labels": 392,
+   "work_items": 392,
+   "hours": 1.31,
+   "stage2_hours": 0.0,
+   "gate_part_hours": 1.31,
+   "reshow_items": 60,
+   "reshow_hours": 0.2,
+   "unlocks": [
+    "G4: ball recall, precision, holder and state"
    ],
    "clock_hours_to_here": 44.3,
    "week_to_here": {
@@ -198,82 +299,69 @@
    }
   },
   {
-   "order": 9,
-   "id": "GS-VIS-04",
-   "set": "identity_player_frames",
-   "gate": "G3",
-   "in_minimum": true,
-   "labels": 144000,
-   "work_items": 5702,
-   "hours": 6.62,
-   "gate_part_hours": 6.62,
-   "reshow_items": 285,
-   "reshow_hours": 0.33,
-   "unlocks": [
-    "G3 (zero wrong locked labels, with its exposure)",
-    "the coverage target of the identity metric (OD-GL-3)"
-   ],
-   "clock_hours_to_here": 52.2,
-   "week_to_here": {
-    "2h": 26.1,
-    "5h": 10.4,
-    "10h": 5.2
-   }
-  },
-  {
-   "order": 10,
-   "id": "GS-VIS-07",
-   "set": "ball_frames",
-   "gate": "G4",
-   "in_minimum": true,
-   "labels": 392,
-   "work_items": 392,
-   "hours": 1.31,
-   "gate_part_hours": 1.31,
-   "reshow_items": 60,
-   "reshow_hours": 0.2,
-   "unlocks": [
-    "G4: ball recall, precision, holder and state"
-   ],
-   "clock_hours_to_here": 53.9,
-   "week_to_here": {
-    "2h": 27.0,
-    "5h": 10.8,
-    "10h": 5.4
-   }
-  },
-  {
-   "order": 11,
+   "order": 12,
    "id": "GS-VIS-08",
    "set": "ball_event_times",
    "gate": "G4",
    "in_minimum": true,
+   "dropped": false,
+   "tier": "hard",
    "labels": 588,
-   "work_items": 632,
-   "hours": 4.18,
+   "work_items": 748,
+   "hours": 5.11,
+   "stage2_hours": 0.0,
    "gate_part_hours": 4.18,
    "reshow_items": 60,
-   "reshow_hours": 0.4,
+   "reshow_hours": 0.41,
    "unlocks": [
     "G4: event times and dribble count",
     "the touch record of R-EV-04"
    ],
-   "clock_hours_to_here": 59.1,
+   "clock_hours_to_here": 50.5,
    "week_to_here": {
-    "2h": 29.6,
-    "5h": 11.8,
+    "2h": 25.3,
+    "5h": 10.1,
+    "10h": 5.1
+   }
+  },
+  {
+   "order": 13,
+   "id": "GS-STA-01",
+   "set": "game_clock_scorebug",
+   "gate": "G5",
+   "in_minimum": true,
+   "dropped": false,
+   "tier": "must_be_right",
+   "labels": 3534,
+   "work_items": 3534,
+   "hours": 7.44,
+   "stage2_hours": 0.0,
+   "gate_part_hours": 7.44,
+   "reshow_items": 177,
+   "reshow_hours": 0.37,
+   "unlocks": [
+    "G5 clock (R-SR-01)",
+    "live_state acceptance ACC-LS-G1 on film"
+   ],
+   "clock_hours_to_here": 59.5,
+   "week_to_here": {
+    "2h": 29.7,
+    "5h": 11.9,
     "10h": 5.9
    }
   },
   {
-   "order": 12,
+   "order": 14,
    "id": "GS-STA-03",
    "set": "make_frames",
    "gate": "G5",
    "in_minimum": true,
+   "dropped": false,
+   "tier": "must_be_right",
    "labels": 273,
    "work_items": 273,
    "hours": 0.95,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.95,
    "reshow_items": 60,
    "reshow_hours": 0.21,
@@ -281,22 +369,25 @@
     "G5: make frame (R-MB-04, K07)",
     "live-state ACC-LS-G2 on film and the measured make-confirm delay"
    ],
-   "clock_hours_to_here": 60.4,
+   "clock_hours_to_here": 60.8,
    "week_to_here": {
-    "2h": 30.2,
-    "5h": 12.1,
-    "10h": 6.0
+    "2h": 30.4,
+    "5h": 12.2,
+    "10h": 6.1
    }
   },
   {
-   "order": 13,
+   "order": 15,
    "id": "GS-STA-02",
    "set": "timing_instants",
    "gate": "G5",
    "in_minimum": true,
+   "dropped": false,
+   "tier": "must_be_right",
    "labels": 1058,
    "work_items": 861,
    "hours": 2.28,
+   "stage2_hours": 0.0,
    "gate_part_hours": 1.89,
    "reshow_items": 60,
    "reshow_hours": 0.16,
@@ -304,80 +395,37 @@
     "G5 sync (R-SY-02)",
     "lag-corrected state times (R-SY-14) and the window parameters of the live-state pack (make_confirm_window_s, the team-foul window)"
    ],
-   "clock_hours_to_here": 63.2,
+   "clock_hours_to_here": 63.6,
    "week_to_here": {
-    "2h": 31.6,
-    "5h": 12.6,
-    "10h": 6.3
-   }
-  },
-  {
-   "order": 14,
-   "id": "GS-STA-04",
-   "set": "control_state",
-   "gate": "G6",
-   "in_minimum": true,
-   "labels": 1082,
-   "work_items": 555,
-   "hours": 3.16,
-   "gate_part_hours": 2.68,
-   "reshow_items": 60,
-   "reshow_hours": 0.34,
-   "unlocks": [
-    "G6: control state and basket attacked",
-    "frontcourt status and the backcourt count (R-MD-26, R-SR-18)"
-   ],
-   "clock_hours_to_here": 67.2,
-   "week_to_here": {
-    "2h": 33.6,
-    "5h": 13.4,
-    "10h": 6.7
-   }
-  },
-  {
-   "order": 15,
-   "id": "GS-STA-05",
-   "set": "whistles_audio",
-   "gate": "G7",
-   "in_minimum": true,
-   "labels": 2521,
-   "work_items": 1404,
-   "hours": 3.57,
-   "gate_part_hours": 1.9,
-   "reshow_items": 70,
-   "reshow_hours": 0.18,
-   "unlocks": [
-    "G7: whistle recall, precision and onset (R-RF-01)",
-    "whistle onsets as anchors of the clock map (the merged row R-MM-03)"
-   ],
-   "clock_hours_to_here": 71.5,
-   "week_to_here": {
-    "2h": 35.7,
-    "5h": 14.3,
-    "10h": 7.1
+    "2h": 31.8,
+    "5h": 12.7,
+    "10h": 6.4
    }
   },
   {
    "order": 16,
-   "id": "GS-VIS-10",
-   "set": "full_tracks",
-   "gate": "G8",
+   "id": "GS-STA-04",
+   "set": "control_state",
+   "gate": "G6",
    "in_minimum": true,
-   "labels": 25,
-   "work_items": 338,
-   "hours": 0.91,
-   "gate_part_hours": 0.91,
+   "dropped": false,
+   "tier": "must_be_right",
+   "labels": 1063,
+   "work_items": 536,
+   "hours": 3.13,
+   "stage2_hours": 0.0,
+   "gate_part_hours": 2.68,
    "reshow_items": 60,
-   "reshow_hours": 0.16,
+   "reshow_hours": 0.35,
    "unlocks": [
-    "G8: HOTA",
-    "the tracking scores that every model version prints (R-VA-04)"
+    "G6: control state and basket attacked",
+    "frontcourt status and the backcourt count (R-MD-26, R-SR-18)"
    ],
-   "clock_hours_to_here": 72.7,
+   "clock_hours_to_here": 67.5,
    "week_to_here": {
-    "2h": 36.3,
-    "5h": 14.5,
-    "10h": 7.3
+    "2h": 33.8,
+    "5h": 13.5,
+    "10h": 6.8
    }
   },
   {
@@ -386,9 +434,12 @@
    "set": "shot_type_segments",
    "gate": "P1",
    "in_minimum": false,
-   "labels": 4269,
-   "work_items": 3701,
+   "dropped": false,
+   "tier": "hard",
+   "labels": 4270,
+   "work_items": 3702,
    "hours": 5.73,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.0,
    "reshow_items": 185,
    "reshow_hours": 0.29,
@@ -396,45 +447,77 @@
     "R-VI-03: the main-camera filter every vision gate stands on",
     "replay recall for the state record and the live-state replay guard"
    ],
-   "clock_hours_to_here": 79.6,
+   "clock_hours_to_here": 74.4,
    "week_to_here": {
-    "2h": 39.8,
-    "5h": 15.9,
-    "10h": 8.0
+    "2h": 37.2,
+    "5h": 14.9,
+    "10h": 7.4
    }
   },
   {
    "order": 18,
-   "id": "GS-TAC-02",
-   "set": "screens",
-   "gate": "P3",
-   "in_minimum": false,
-   "labels": 500,
-   "work_items": 700,
-   "hours": 16.39,
-   "gate_part_hours": 0.0,
-   "reshow_items": 60,
-   "reshow_hours": 1.4,
+   "id": "GS-STA-05",
+   "set": "whistles_audio",
+   "gate": "G7",
+   "in_minimum": true,
+   "dropped": false,
+   "tier": "must_be_right",
+   "labels": 2521,
+   "work_items": 1404,
+   "hours": 3.57,
+   "stage2_hours": 0.0,
+   "gate_part_hours": 1.9,
+   "reshow_items": 70,
+   "reshow_hours": 0.18,
    "unlocks": [
-    "R-ST-02: the screen detector on film (the movement grammar's largest open item: ball-screen recall)",
-    "K04: the gate that lets fine coverages be shown"
+    "G7: whistle recall, precision and onset (R-RF-01)",
+    "whistle onsets as anchors of the clock map (the merged row R-MM-03)"
    ],
-   "clock_hours_to_here": 99.8,
+   "clock_hours_to_here": 78.7,
    "week_to_here": {
-    "2h": 49.9,
-    "5h": 20.0,
-    "10h": 10.0
+    "2h": 39.3,
+    "5h": 15.7,
+    "10h": 7.9
    }
   },
   {
    "order": 19,
+   "id": "GS-TAC-02",
+   "set": "screens",
+   "gate": "P3",
+   "in_minimum": false,
+   "dropped": false,
+   "tier": "hard",
+   "labels": 500,
+   "work_items": 650,
+   "hours": 14.92,
+   "stage2_hours": 0.0,
+   "gate_part_hours": 0.0,
+   "reshow_items": 60,
+   "reshow_hours": 1.38,
+   "unlocks": [
+    "R-ST-02: the screen detector on film (the movement grammar's largest open item: ball-screen recall)",
+    "K04: the gate that lets fine coverages be shown"
+   ],
+   "clock_hours_to_here": 97.2,
+   "week_to_here": {
+    "2h": 48.6,
+    "5h": 19.4,
+    "10h": 9.7
+   }
+  },
+  {
+   "order": 20,
    "id": "GS-TAC-08",
    "set": "defense_schemes",
    "gate": "P4",
    "in_minimum": false,
+   "dropped": false,
+   "tier": "hard",
    "labels": 675,
    "work_items": 990,
    "hours": 3.62,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.0,
    "reshow_items": 60,
    "reshow_hours": 0.22,
@@ -442,45 +525,51 @@
     "the scheme state of every second of five games (R-DF-05, R-DF-12)",
     "the lists of post, lob, zone and press possessions that four other sets draw from"
    ],
-   "clock_hours_to_here": 104.2,
+   "clock_hours_to_here": 101.6,
    "week_to_here": {
-    "2h": 52.1,
-    "5h": 20.8,
-    "10h": 10.4
-   }
-  },
-  {
-   "order": 20,
-   "id": "GS-STA-07",
-   "set": "restarts",
-   "gate": "P1",
-   "in_minimum": false,
-   "labels": 627,
-   "work_items": 662,
-   "hours": 4.19,
-   "gate_part_hours": 0.0,
-   "reshow_items": 60,
-   "reshow_hours": 0.38,
-   "unlocks": [
-    "free-throw and throw-in formations (R-DT-13, R-DT-14)",
-    "the special-situation layer (R-ST-23)"
-   ],
-   "clock_hours_to_here": 109.4,
-   "week_to_here": {
-    "2h": 54.7,
-    "5h": 21.9,
-    "10h": 10.9
+    "2h": 50.8,
+    "5h": 20.3,
+    "10h": 10.2
    }
   },
   {
    "order": 21,
+   "id": "GS-STA-07",
+   "set": "restarts",
+   "gate": "P1",
+   "in_minimum": false,
+   "dropped": false,
+   "tier": "must_be_right",
+   "labels": 608,
+   "work_items": 643,
+   "hours": 4.13,
+   "stage2_hours": 0.0,
+   "gate_part_hours": 0.0,
+   "reshow_items": 60,
+   "reshow_hours": 0.39,
+   "unlocks": [
+    "free-throw and throw-in formations (R-DT-13, R-DT-14)",
+    "the special-situation layer (R-ST-23)"
+   ],
+   "clock_hours_to_here": 106.7,
+   "week_to_here": {
+    "2h": 53.4,
+    "5h": 21.3,
+    "10h": 10.7
+   }
+  },
+  {
+   "order": 22,
    "id": "GS-STA-06",
    "set": "officials_calls",
    "gate": "P2",
    "in_minimum": false,
+   "dropped": false,
+   "tier": "hard",
    "labels": 688,
    "work_items": 1055,
    "hours": 3.64,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.0,
    "reshow_items": 60,
    "reshow_hours": 0.21,
@@ -488,22 +577,25 @@
     "officials' roles and rotations (R-DT-12, K24)",
     "signal and mechanism rows of P2"
    ],
-   "clock_hours_to_here": 113.8,
+   "clock_hours_to_here": 111.1,
    "week_to_here": {
-    "2h": 56.9,
-    "5h": 22.8,
-    "10h": 11.4
+    "2h": 55.6,
+    "5h": 22.2,
+    "10h": 11.1
    }
   },
   {
-   "order": 22,
+   "order": 23,
    "id": "GS-TAC-04",
    "set": "ball_actions",
    "gate": "P2",
    "in_minimum": false,
+   "dropped": false,
+   "tier": "hard",
    "labels": 882,
    "work_items": 1026,
    "hours": 3.87,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.0,
    "reshow_items": 60,
    "reshow_hours": 0.23,
@@ -511,22 +603,25 @@
     "R-EV-02, R-EV-06: passes and drives on film, the base of every chance row of P3",
     "the ball-actions family of the movement grammar (baseline 2)"
    ],
-   "clock_hours_to_here": 118.5,
+   "clock_hours_to_here": 115.8,
    "week_to_here": {
-    "2h": 59.2,
-    "5h": 23.7,
-    "10h": 11.8
+    "2h": 57.9,
+    "5h": 23.2,
+    "10h": 11.6
    }
   },
   {
-   "order": 23,
+   "order": 24,
    "id": "GS-TAC-03",
    "set": "cuts_primitives",
    "gate": "P3",
    "in_minimum": false,
+   "dropped": false,
+   "tier": "hard",
    "labels": 1793,
    "work_items": 1459,
    "hours": 6.56,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.0,
    "reshow_items": 73,
    "reshow_hours": 0.33,
@@ -534,22 +629,25 @@
     "R-ST-01: the first check of the cut and relocation detectors on film",
     "the cuts and kinematics families of the movement grammar (baseline 2)"
    ],
-   "clock_hours_to_here": 126.3,
+   "clock_hours_to_here": 123.7,
    "week_to_here": {
-    "2h": 63.2,
-    "5h": 25.3,
-    "10h": 12.6
+    "2h": 61.8,
+    "5h": 24.7,
+    "10h": 12.4
    }
   },
   {
-   "order": 24,
+   "order": 25,
    "id": "GS-TAC-09",
    "set": "transition",
    "gate": "P2",
    "in_minimum": false,
+   "dropped": false,
+   "tier": "hard",
    "labels": 312,
    "work_items": 248,
    "hours": 4.19,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.0,
    "reshow_items": 60,
    "reshow_hours": 1.01,
@@ -557,22 +655,25 @@
     "R-TR-08, R-TR-09: the transition window and class on film",
     "the transition family of the movement grammar (baseline 2)"
    ],
-   "clock_hours_to_here": 132.2,
+   "clock_hours_to_here": 129.5,
    "week_to_here": {
-    "2h": 66.1,
-    "5h": 26.4,
-    "10h": 13.2
+    "2h": 64.8,
+    "5h": 25.9,
+    "10h": 13.0
    }
   },
   {
-   "order": 25,
+   "order": 26,
    "id": "GS-TAC-07",
    "set": "defense_matchups",
    "gate": "P4",
    "in_minimum": false,
+   "dropped": false,
+   "tier": "hard",
    "labels": 873,
    "work_items": 792,
    "hours": 3.83,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.0,
    "reshow_items": 60,
    "reshow_hours": 0.29,
@@ -580,22 +681,25 @@
     "R-DF-01: the matchup model against film, the base of every defensive credit",
     "the defense family of the movement grammar (baseline 2): matchup, closeout, help ladder"
    ],
-   "clock_hours_to_here": 136.9,
+   "clock_hours_to_here": 134.2,
    "week_to_here": {
-    "2h": 68.4,
-    "5h": 27.4,
-    "10h": 13.7
+    "2h": 67.1,
+    "5h": 26.8,
+    "10h": 13.4
    }
   },
   {
-   "order": 26,
+   "order": 27,
    "id": "GS-TAC-06",
    "set": "bigs_post",
    "gate": "P3",
    "in_minimum": false,
+   "dropped": false,
+   "tier": "hard",
    "labels": 88,
    "work_items": 88,
    "hours": 0.86,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.0,
    "reshow_items": 60,
    "reshow_hours": 0.58,
@@ -603,22 +707,25 @@
     "R-ST-40: post touch and seal as two labels",
     "R-DF-07b, R-DF-29: post defense, doubles and lob help"
    ],
-   "clock_hours_to_here": 138.4,
+   "clock_hours_to_here": 135.8,
    "week_to_here": {
-    "2h": 69.2,
-    "5h": 27.7,
-    "10h": 13.8
+    "2h": 67.9,
+    "5h": 27.2,
+    "10h": 13.6
    }
   },
   {
-   "order": 27,
+   "order": 28,
    "id": "GS-TAC-10",
    "set": "sets_compositions",
    "gate": "P3",
    "in_minimum": false,
+   "dropped": false,
+   "tier": "hard",
    "labels": 269,
    "work_items": 269,
    "hours": 2.76,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.0,
    "reshow_items": 60,
    "reshow_hours": 0.62,
@@ -626,22 +733,25 @@
     "R-ST-05: the set matcher against film",
     "the composition family of the movement grammar (baseline 2)"
    ],
-   "clock_hours_to_here": 142.2,
+   "clock_hours_to_here": 139.6,
    "week_to_here": {
-    "2h": 71.1,
-    "5h": 28.4,
-    "10h": 14.2
+    "2h": 69.8,
+    "5h": 27.9,
+    "10h": 14.0
    }
   },
   {
-   "order": 28,
+   "order": 29,
    "id": "GS-TAC-11",
    "set": "chance_starts",
    "gate": "P3",
    "in_minimum": false,
+   "dropped": false,
+   "tier": "hard",
    "labels": 184,
    "work_items": 258,
    "hours": 2.7,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.0,
    "reshow_items": 60,
    "reshow_hours": 0.63,
@@ -649,22 +759,25 @@
     "the twelve possession-start rows of P3, which name no sample of their own",
     "R-MX-02: why a mismatch arose, the input of the mismatch value rows"
    ],
-   "clock_hours_to_here": 146.0,
+   "clock_hours_to_here": 143.3,
    "week_to_here": {
-    "2h": 73.0,
-    "5h": 29.2,
-    "10h": 14.6
+    "2h": 71.7,
+    "5h": 28.7,
+    "10h": 14.3
    }
   },
   {
-   "order": 29,
+   "order": 30,
    "id": "GS-TAC-05",
    "set": "footwork_contact_hustle",
    "gate": "P2",
    "in_minimum": false,
+   "dropped": false,
+   "tier": "hard",
    "labels": 532,
    "work_items": 594,
    "hours": 3.09,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.0,
    "reshow_items": 60,
    "reshow_hours": 0.31,
@@ -672,90 +785,51 @@
     "R-EV-19: the contest fields the shot-quality model reads",
     "R-DT-21, R-DT-22: footwork from pose, the first check on film"
    ],
-   "clock_hours_to_here": 149.8,
+   "clock_hours_to_here": 147.2,
    "week_to_here": {
-    "2h": 74.9,
-    "5h": 30.0,
-    "10h": 15.0
-   }
-  },
-  {
-   "order": 30,
-   "id": "GS-TAC-12",
-   "set": "named_spot_calibration",
-   "gate": "baseline 1",
-   "in_minimum": false,
-   "labels": 293,
-   "work_items": 172,
-   "hours": 1.07,
-   "gate_part_hours": 0.0,
-   "reshow_items": 60,
-   "reshow_hours": 0.38,
-   "unlocks": [
-    "R-PC-23: the spot shooting map may be built from play-by-play coordinates",
-    "baseline 1 (named spots): the two section-12 items that film labels can settle"
-   ],
-   "clock_hours_to_here": 151.4,
-   "week_to_here": {
-    "2h": 75.7,
-    "5h": 30.3,
-    "10h": 15.1
+    "2h": 73.6,
+    "5h": 29.4,
+    "10h": 14.7
    }
   },
   {
    "order": 31,
-   "id": "GS-VIS-06",
-   "set": "appearance_cards",
-   "gate": "P1",
-   "in_minimum": false,
-   "labels": 149,
-   "work_items": 50,
-   "hours": 0.21,
-   "gate_part_hours": 0.0,
-   "reshow_items": 50,
-   "reshow_hours": 0.21,
-   "unlocks": [
-    "R-ID-16, in the part that survived the owner's decision"
-   ],
-   "clock_hours_to_here": 151.9,
-   "week_to_here": {
-    "2h": 75.9,
-    "5h": 30.4,
-    "10h": 15.2
-   }
-  },
-  {
-   "order": 32,
    "id": "GS-TAC-13",
    "set": "decision_reaction_timing",
    "gate": "P5",
    "in_minimum": false,
-   "labels": 434,
-   "work_items": 434,
-   "hours": 2.72,
+   "dropped": false,
+   "tier": "hard",
+   "labels": 385,
+   "work_items": 385,
+   "hours": 2.38,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.0,
    "reshow_items": 60,
-   "reshow_hours": 0.38,
+   "reshow_hours": 0.37,
    "unlocks": [
     "R-CO-01, R-CO-02: latency rows that can be gated at all",
     "R-VL-05: the first check of the decision-quality sign"
    ],
-   "clock_hours_to_here": 155.4,
+   "clock_hours_to_here": 150.3,
    "week_to_here": {
-    "2h": 77.7,
-    "5h": 31.1,
-    "10h": 15.5
+    "2h": 75.1,
+    "5h": 30.1,
+    "10h": 15.0
    }
   },
   {
-   "order": 33,
+   "order": 32,
    "id": "GS-TAC-14",
    "set": "bench_and_coach",
    "gate": "P5",
    "in_minimum": false,
+   "dropped": false,
+   "tier": "hard",
    "labels": 265,
    "work_items": 265,
    "hours": 0.98,
+   "stage2_hours": 0.0,
    "gate_part_hours": 0.0,
    "reshow_items": 60,
    "reshow_hours": 0.22,
@@ -763,29 +837,50 @@
     "R-CC-04, R-CC-11: the coach and conduct rows of P5",
     "nothing a gate or a baseline waits for: this set is last"
    ],
-   "clock_hours_to_here": 156.7,
+   "clock_hours_to_here": 151.6,
    "week_to_here": {
-    "2h": 78.4,
-    "5h": 31.3,
-    "10h": 15.7
+    "2h": 75.8,
+    "5h": 30.3,
+    "10h": 15.2
    }
+  },
+  {
+   "order": 33,
+   "id": "GS-VIS-06",
+   "set": "appearance_cards",
+   "gate": "P1",
+   "in_minimum": false,
+   "dropped": true,
+   "tier": "no_share",
+   "labels": 149,
+   "work_items": 50,
+   "hours": 0.21,
+   "stage2_hours": 0.0,
+   "gate_part_hours": 0.0,
+   "reshow_items": 50,
+   "reshow_hours": 0.21,
+   "unlocks": [
+    "R-ID-16, in the part that survived the owner's decision"
+   ],
+   "clock_hours_to_here": null,
+   "week_to_here": null
   }
  ],
  "by_area": {
+  "VIS": {
+   "sets": 10,
+   "labels": 165678,
+   "hours": 41.59
+  },
   "TAC": {
    "sets": 14,
-   "labels": 7368,
-   "hours": 54.05
-  },
-  "VIS": {
-   "sets": 11,
-   "labels": 167832,
-   "hours": 43.94
+   "labels": 7319,
+   "hours": 52.39
   },
   "STA": {
    "sets": 8,
-   "labels": 10042,
-   "hours": 27.26
+   "labels": 10004,
+   "hours": 27.17
   }
  },
  "passes": {
@@ -793,7 +888,7 @@
    {
     "id": "PASS-01",
     "name": "gold-frame stills",
-    "visits": 735,
+    "visits": 392,
     "unit": "stills",
     "sets": [
      "GS-STA-06",
@@ -803,8 +898,8 @@
      "GS-VIS-07",
      "GS-VIS-09"
     ],
-    "work_items": 9479,
-    "hours": 15.59
+    "work_items": 9774,
+    "hours": 15.86
    },
    {
     "id": "PASS-02",
@@ -853,11 +948,10 @@
     "sets": [
      "GS-TAC-04",
      "GS-TAC-05",
-     "GS-TAC-07",
-     "GS-TAC-12"
+     "GS-TAC-07"
     ],
-    "work_items": 708,
-    "hours": 1.93
+    "work_items": 622,
+    "hours": 1.81
    },
    {
     "id": "PASS-06",
@@ -893,44 +987,23 @@
      "GS-TAC-02",
      "GS-TAC-07"
     ],
-    "work_items": 931,
-    "hours": 16.96
-   },
-   {
-    "id": "PASS-09",
-    "name": "breaks",
-    "visits": 86,
-    "unit": "breaks",
-    "sets": [
-     "GS-TAC-09",
-     "GS-TAC-13"
-    ],
-    "work_items": 135,
-    "hours": 3.68
+    "work_items": 881,
+    "hours": 15.49
    },
    {
     "id": "PASS-10",
     "name": "hand-verified identity tracks",
-    "visits": 24,
+    "visits": 30,
     "unit": "blocks of 5 live minutes",
     "sets": [
      "GS-VIS-04",
      "GS-VIS-10"
     ],
-    "work_items": 5890,
-    "hours": 6.77
+    "work_items": 7250,
+    "hours": 8.57
    }
   ],
   "own": [
-   {
-    "id": "own:GS-TAC-01",
-    "sets": [
-     "GS-TAC-01"
-    ],
-    "work_rows": 3,
-    "work_items": 131,
-    "hours": 1.4
-   },
    {
     "id": "own:GS-VIS-09",
     "sets": [
@@ -941,13 +1014,40 @@
     "hours": 0.87
    },
    {
-    "id": "own:GS-STA-01",
+    "id": "own:GS-VIS-01",
     "sets": [
-     "GS-STA-01"
+     "GS-VIS-01"
     ],
-    "work_rows": 4,
-    "work_items": 3534,
-    "hours": 7.44
+    "work_rows": 3,
+    "work_items": 613,
+    "hours": 0.98
+   },
+   {
+    "id": "own:GS-VIS-10",
+    "sets": [
+     "GS-VIS-10"
+    ],
+    "work_rows": 2,
+    "work_items": 199,
+    "hours": 1.09
+   },
+   {
+    "id": "own:GS-TAC-12",
+    "sets": [
+     "GS-TAC-12"
+    ],
+    "work_rows": 1,
+    "work_items": 86,
+    "hours": 0.29
+   },
+   {
+    "id": "own:GS-TAC-01",
+    "sets": [
+     "GS-TAC-01"
+    ],
+    "work_rows": 3,
+    "work_items": 131,
+    "hours": 1.4
    },
    {
     "id": "own:GS-VIS-05",
@@ -968,15 +1068,6 @@
     "hours": 2.03
    },
    {
-    "id": "own:GS-VIS-01",
-    "sets": [
-     "GS-VIS-01"
-    ],
-    "work_rows": 3,
-    "work_items": 613,
-    "hours": 0.98
-   },
-   {
     "id": "own:GS-VIS-02",
     "sets": [
      "GS-VIS-02"
@@ -991,17 +1082,26 @@
      "GS-VIS-03"
     ],
     "work_rows": 1,
-    "work_items": 36,
-    "hours": 0.6
+    "work_items": 16,
+    "hours": 0.27
    },
    {
     "id": "own:GS-VIS-08",
     "sets": [
      "GS-VIS-08"
     ],
-    "work_rows": 1,
-    "work_items": 294,
-    "hours": 1.06
+    "work_rows": 3,
+    "work_items": 410,
+    "hours": 1.99
+   },
+   {
+    "id": "own:GS-STA-01",
+    "sets": [
+     "GS-STA-01"
+    ],
+    "work_rows": 4,
+    "work_items": 3534,
+    "hours": 7.44
    },
    {
     "id": "own:GS-STA-03",
@@ -1027,8 +1127,17 @@
      "GS-STA-04"
     ],
     "work_rows": 6,
-    "work_items": 555,
-    "hours": 3.16
+    "work_items": 536,
+    "hours": 3.13
+   },
+   {
+    "id": "own:GS-VIS-11",
+    "sets": [
+     "GS-VIS-11"
+    ],
+    "work_rows": 5,
+    "work_items": 3702,
+    "hours": 5.73
    },
    {
     "id": "own:GS-STA-05",
@@ -1038,24 +1147,6 @@
     "work_rows": 6,
     "work_items": 1318,
     "hours": 2.95
-   },
-   {
-    "id": "own:GS-VIS-10",
-    "sets": [
-     "GS-VIS-10"
-    ],
-    "work_rows": 1,
-    "work_items": 150,
-    "hours": 0.75
-   },
-   {
-    "id": "own:GS-VIS-11",
-    "sets": [
-     "GS-VIS-11"
-    ],
-    "work_rows": 5,
-    "work_items": 3701,
-    "hours": 5.73
    },
    {
     "id": "own:GS-TAC-08",
@@ -1072,8 +1163,8 @@
      "GS-STA-07"
     ],
     "work_rows": 9,
-    "work_items": 662,
-    "hours": 4.19
+    "work_items": 643,
+    "hours": 4.13
    },
    {
     "id": "own:GS-STA-06",
@@ -1107,9 +1198,9 @@
     "sets": [
      "GS-TAC-09"
     ],
-    "work_rows": 3,
-    "work_items": 162,
-    "hours": 0.84
+    "work_rows": 4,
+    "work_items": 248,
+    "hours": 4.19
    },
    {
     "id": "own:GS-TAC-07",
@@ -1157,15 +1248,6 @@
     "hours": 0.96
    },
    {
-    "id": "own:GS-VIS-06",
-    "sets": [
-     "GS-VIS-06"
-    ],
-    "work_rows": 1,
-    "work_items": 50,
-    "hours": 0.21
-   },
-   {
     "id": "own:GS-TAC-14",
     "sets": [
      "GS-TAC-14"
@@ -1173,11 +1255,20 @@
     "work_rows": 4,
     "work_items": 265,
     "hours": 0.98
+   },
+   {
+    "id": "own:GS-VIS-06",
+    "sets": [
+     "GS-VIS-06"
+    ],
+    "work_rows": 1,
+    "work_items": 50,
+    "hours": 0.21
    }
   ],
   "work_rows_in_two_passes": [],
-  "hours_shared": 59.13,
-  "hours_own": 66.1,
+  "hours_shared": 55.93,
+  "hours_own": 70.59,
   "overlap_credits": [
    {
     "id": "OC-1",
@@ -1186,51 +1277,597 @@
      "GS-VIS-02"
     ],
     "hours": 0.78
+   },
+   {
+    "id": "OC-2",
+    "sets": [
+     "GS-VIS-10",
+     "GS-VIS-04"
+    ],
+    "hours": 0.53
    }
   ]
  },
  "schedules": {
   "minimum": {
-   "sets": 15,
-   "labels": 172141,
-   "hours": 56.65,
-   "overlap_credit_hours": 0.78,
-   "reshow_hours": 4.38,
-   "clock_hours": 69.5,
+   "sets": 16,
+   "labels": 170409,
+   "hours": 54.24,
+   "overlap_credit_hours": 1.31,
+   "reshow_hours": 4.24,
+   "clock_hours": 66.6,
    "weeks": {
-    "2h": 34.8,
-    "5h": 13.9,
-    "10h": 7.0
+    "2h": 33.3,
+    "5h": 13.3,
+    "10h": 6.7
    },
-   "gate_parts_hours": 50.17,
-   "gate_parts_clock_hours": 61.6,
+   "gate_parts_hours": 46.22,
+   "gate_parts_clock_hours": 56.7,
    "gate_parts_weeks": {
-    "2h": 30.8,
-    "5h": 12.3,
-    "10h": 6.2
+    "2h": 28.4,
+    "5h": 11.3,
+    "10h": 5.7
    }
   },
   "full": {
-   "sets": 33,
-   "labels": 185242,
-   "hours": 124.44,
-   "overlap_credit_hours": 0.78,
-   "reshow_hours": 12.69,
-   "clock_hours": 155.8,
+   "sets": 32,
+   "labels": 183001,
+   "hours": 119.84,
+   "overlap_credit_hours": 1.31,
+   "reshow_hours": 12.28,
+   "clock_hours": 150.1,
    "weeks": {
-    "2h": 77.9,
-    "5h": 31.2,
-    "10h": 15.6
+    "2h": 75.0,
+    "5h": 30.0,
+    "10h": 15.0
    },
-   "gate_parts_hours": 50.17,
-   "gate_parts_clock_hours": 61.6,
+   "gate_parts_hours": 46.22,
+   "gate_parts_clock_hours": 56.7,
    "gate_parts_weeks": {
-    "2h": 30.8,
-    "5h": 12.3,
-    "10h": 6.2
+    "2h": 28.4,
+    "5h": 11.3,
+    "10h": 5.7
    }
+  },
+  "stage_2": {
+   "hours": 5.13,
+   "sets": [
+    "GS-VIS-01",
+    "GS-VIS-02"
+   ]
+  },
+  "hold_game": {
+   "sets": [
+    {
+     "id": "GS-VIS-01",
+     "games": 3,
+     "hours": 1.67
+    },
+    {
+     "id": "GS-VIS-02",
+     "games": 3,
+     "hours": 1.25
+    },
+    {
+     "id": "GS-VIS-03",
+     "games": 3,
+     "hours": 0.3
+    },
+    {
+     "id": "GS-VIS-05",
+     "games": 6,
+     "hours": 0.54
+    },
+    {
+     "id": "GS-VIS-07",
+     "games": 3,
+     "hours": 0.44
+    },
+    {
+     "id": "GS-VIS-08",
+     "games": 3,
+     "hours": 1.39
+    },
+    {
+     "id": "GS-VIS-09",
+     "games": 3,
+     "hours": 0.9
+    },
+    {
+     "id": "GS-VIS-10",
+     "games": 3,
+     "hours": 0.48
+    },
+    {
+     "id": "GS-STA-01",
+     "games": 12,
+     "hours": 0.62
+    },
+    {
+     "id": "GS-STA-02",
+     "games": 4,
+     "hours": 0.47
+    },
+    {
+     "id": "GS-STA-03",
+     "games": 4,
+     "hours": 0.24
+    },
+    {
+     "id": "GS-STA-04",
+     "games": 3,
+     "hours": 0.89
+    },
+    {
+     "id": "GS-STA-05",
+     "games": 4,
+     "hours": 0.47
+    },
+    {
+     "id": "GS-STA-08",
+     "games": 7,
+     "hours": 0.29
+    }
+   ],
+   "hours": 9.95,
+   "clock_hours": 11.4
   }
  },
+ "build_rule": [
+  {
+   "id": "GS-VIS-09",
+   "order": 1,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.06,
+   "games_in_gold": 3,
+   "strict_n_eff": 59,
+   "strict_games": 4,
+   "policy_n_eff": 188,
+   "policy_games": 12,
+   "ceiling_n_eff": 50.0,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-VIS-01",
+   "order": 2,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.06,
+   "games_in_gold": 3,
+   "strict_n_eff": 59,
+   "strict_games": 4,
+   "policy_n_eff": 188,
+   "policy_games": 12,
+   "ceiling_n_eff": 50.0,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-VIS-10",
+   "order": 3,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.06,
+   "games_in_gold": 3,
+   "strict_n_eff": 59,
+   "strict_games": 4,
+   "policy_n_eff": 188,
+   "policy_games": 12,
+   "ceiling_n_eff": 50.0,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-TAC-12",
+   "order": 4,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 5,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 23.8,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-TAC-01",
+   "order": 5,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 3,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 14.3,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-VIS-05",
+   "order": 6,
+   "tier": "must_be_right",
+   "target": 0.99,
+   "icc_game": 0.06,
+   "games_in_gold": 6,
+   "strict_n_eff": 299,
+   "strict_games": 18,
+   "policy_n_eff": 1018,
+   "policy_games": 62,
+   "ceiling_n_eff": 100.0,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-STA-08",
+   "order": 7,
+   "tier": "must_be_right",
+   "target": 0.99,
+   "icc_game": 0.06,
+   "games_in_gold": 7,
+   "strict_n_eff": 299,
+   "strict_games": 18,
+   "policy_n_eff": 1018,
+   "policy_games": 62,
+   "ceiling_n_eff": 116.7,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-VIS-02",
+   "order": 8,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.06,
+   "games_in_gold": 3,
+   "strict_n_eff": 59,
+   "strict_games": 4,
+   "policy_n_eff": 188,
+   "policy_games": 12,
+   "ceiling_n_eff": 50.0,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-VIS-03",
+   "order": 9,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.06,
+   "games_in_gold": 3,
+   "strict_n_eff": 59,
+   "strict_games": 4,
+   "policy_n_eff": 188,
+   "policy_games": 12,
+   "ceiling_n_eff": 50.0,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-VIS-04",
+   "order": 10,
+   "tier": "must_be_right",
+   "target": 0.99,
+   "icc_game": 0.06,
+   "games_in_gold": 6,
+   "strict_n_eff": 299,
+   "strict_games": 18,
+   "policy_n_eff": 1018,
+   "policy_games": 62,
+   "ceiling_n_eff": 100.0,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-VIS-07",
+   "order": 11,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.06,
+   "games_in_gold": 3,
+   "strict_n_eff": 59,
+   "strict_games": 4,
+   "policy_n_eff": 188,
+   "policy_games": 12,
+   "ceiling_n_eff": 50.0,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-VIS-08",
+   "order": 12,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.06,
+   "games_in_gold": 3,
+   "strict_n_eff": 59,
+   "strict_games": 4,
+   "policy_n_eff": 188,
+   "policy_games": 12,
+   "ceiling_n_eff": 50.0,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-STA-01",
+   "order": 13,
+   "tier": "must_be_right",
+   "target": 0.99,
+   "icc_game": 0.06,
+   "games_in_gold": 12,
+   "strict_n_eff": 299,
+   "strict_games": 18,
+   "policy_n_eff": 1018,
+   "policy_games": 62,
+   "ceiling_n_eff": 200.0,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-STA-03",
+   "order": 14,
+   "tier": "must_be_right",
+   "target": 0.99,
+   "icc_game": 0.06,
+   "games_in_gold": 4,
+   "strict_n_eff": 299,
+   "strict_games": 18,
+   "policy_n_eff": 1018,
+   "policy_games": 62,
+   "ceiling_n_eff": 66.7,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-STA-02",
+   "order": 15,
+   "tier": "must_be_right",
+   "target": 0.99,
+   "icc_game": 0.06,
+   "games_in_gold": 4,
+   "strict_n_eff": 299,
+   "strict_games": 18,
+   "policy_n_eff": 1018,
+   "policy_games": 62,
+   "ceiling_n_eff": 66.7,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-STA-04",
+   "order": 16,
+   "tier": "must_be_right",
+   "target": 0.99,
+   "icc_game": 0.06,
+   "games_in_gold": 3,
+   "strict_n_eff": 299,
+   "strict_games": 18,
+   "policy_n_eff": 1018,
+   "policy_games": 62,
+   "ceiling_n_eff": 50.0,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-VIS-11",
+   "order": 17,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.06,
+   "games_in_gold": 6,
+   "strict_n_eff": 59,
+   "strict_games": 4,
+   "policy_n_eff": 188,
+   "policy_games": 12,
+   "ceiling_n_eff": 100.0,
+   "verdict": "a perfect system can be shown"
+  },
+  {
+   "id": "GS-STA-05",
+   "order": 18,
+   "tier": "must_be_right",
+   "target": 0.99,
+   "icc_game": 0.06,
+   "games_in_gold": 3,
+   "strict_n_eff": 299,
+   "strict_games": 18,
+   "policy_n_eff": 1018,
+   "policy_games": 62,
+   "ceiling_n_eff": 50.0,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-TAC-02",
+   "order": 19,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 5,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 23.8,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-TAC-08",
+   "order": 20,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 5,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 23.8,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-STA-07",
+   "order": 21,
+   "tier": "must_be_right",
+   "target": 0.99,
+   "icc_game": 0.06,
+   "games_in_gold": 3,
+   "strict_n_eff": 299,
+   "strict_games": 18,
+   "policy_n_eff": 1018,
+   "policy_games": 62,
+   "ceiling_n_eff": 50.0,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-STA-06",
+   "order": 22,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 3,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 14.3,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-TAC-04",
+   "order": 23,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 5,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 23.8,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-TAC-03",
+   "order": 24,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 5,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 23.8,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-TAC-09",
+   "order": 25,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 5,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 23.8,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-TAC-07",
+   "order": 26,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 5,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 23.8,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-TAC-06",
+   "order": 27,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 5,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 23.8,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-TAC-10",
+   "order": 28,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 5,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 23.8,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-TAC-11",
+   "order": 29,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 5,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 23.8,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-TAC-05",
+   "order": 30,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 5,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 23.8,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-TAC-13",
+   "order": 31,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 5,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 23.8,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-TAC-14",
+   "order": 32,
+   "tier": "hard",
+   "target": 0.95,
+   "icc_game": 0.21,
+   "games_in_gold": 6,
+   "strict_n_eff": 59,
+   "strict_games": 13,
+   "policy_n_eff": 188,
+   "policy_games": 40,
+   "ceiling_n_eff": 28.6,
+   "verdict": "not shown"
+  },
+  {
+   "id": "GS-VIS-06",
+   "order": 33,
+   "tier": "no_share"
+  }
+ ],
  "cut_list": {
   "cuts": [
    {
@@ -1269,12 +1906,11 @@
     "id": "CUT-04",
     "set": "GS-TAC-13",
     "scope": "whole_set",
-    "saves_h": 2.72,
+    "saves_h": 2.38,
     "loses": [
      "R-CO-01",
      "R-CO-02",
      "R-CO-03",
-     "R-PL-23",
      "R-VL-05"
     ],
     "in_minimum": false
@@ -1302,17 +1938,6 @@
    },
    {
     "id": "CUT-07",
-    "set": "GS-TAC-03",
-    "scope": "parts",
-    "saves_h": 2.5,
-    "loses": [
-     "R-ST-28",
-     "movement_grammar:cuts"
-    ],
-    "in_minimum": false
-   },
-   {
-    "id": "CUT-08",
     "set": "GS-STA-06",
     "scope": "whole_set",
     "saves_h": 3.64,
@@ -1330,7 +1955,7 @@
     "in_minimum": false
    },
    {
-    "id": "CUT-09",
+    "id": "CUT-08",
     "set": "GS-STA-05",
     "scope": "parts",
     "saves_h": 0.7,
@@ -1342,7 +1967,7 @@
     "in_minimum": true
    },
    {
-    "id": "CUT-10",
+    "id": "CUT-09",
     "set": "GS-STA-04",
     "scope": "parts",
     "saves_h": 0.48,
@@ -1352,7 +1977,7 @@
     "in_minimum": true
    },
    {
-    "id": "CUT-11",
+    "id": "CUT-10",
     "set": "GS-STA-02",
     "scope": "parts",
     "saves_h": 0.39,
@@ -1363,12 +1988,23 @@
     "in_minimum": true
    },
    {
-    "id": "CUT-12",
+    "id": "CUT-11",
     "set": "GS-VIS-11",
     "scope": "parts",
     "saves_h": 0.47,
     "loses": [
      "R-VI-21"
+    ],
+    "in_minimum": false
+   },
+   {
+    "id": "CUT-12",
+    "set": "GS-TAC-03",
+    "scope": "parts",
+    "saves_h": 2.5,
+    "loses": [
+     "R-ST-28",
+     "movement_grammar:cuts"
     ],
     "in_minimum": false
    }
@@ -1382,22 +2018,23 @@
      "value": 3.57,
      "unit": "h",
      "why": "fewer instants at the same 8 s each",
-     "evidence": "calc: (2,416 - 808) x 8 s / 3600; power.plan(0.995, 0.01, weight_deff 1.184) = 808"
+     "evidence": "calc: (2,416 - 808) x 8 s / 3600"
     },
-    "costs": "the 99.5 % clock row is shown with the bound at 98.5 % instead of 99 %",
+    "costs": "the 99.5 % clock row is read with a still looser bound. What 808 instants are worth has not been drawn: by the design effect of the 2,416 (2.254) they would be about 360 effective instants, which bound the row near 98 %, not at the 98.5 % pack 0.1.0 stated",
     "question": "OQ-GL-11"
    },
    {
     "id": "RED-02",
     "set": "GS-VIS-01",
     "what": "boxes on the first 367 gold frames instead of 735",
+    "applied": "2026-12-03",
     "saves_h": {
-     "value": 4.5,
+     "value": 4.52,
      "unit": "h",
-     "why": "1,833 boxes instead of 3,672, with their keys",
-     "evidence": "calc: sets_vision OQ-V1 - 5.0 h against 9.5 h"
+     "why": "applied as stage 1 of the set (OQ-V1, accepted 3 Dec 2026): 1,833 boxes with their keys; the other 368 frames are stage 2 and are outside both schedules until its trigger",
+     "evidence": "calc: 9.52 - 5.0 h, the stage-2 work items of GS-VIS-01"
     },
-    "costs": "the row \"at most 0.5 % lost\" of G1 is shown with the bound at 98.5 % instead of 99 %",
+    "costs": "the row \"at most 0.5 % lost\" of G1 is shown with the bound at 98.7 % instead of 99 %; G2 is shown with the bound at 97.6 % instead of 98 % and each pairing at 93 % instead of 94 %; the common orientation slices of the pose set hold about 250 player-frames instead of 405 until stage 2 or more top-up boxes exist (OQ-V8)",
     "question": "OQ-V1 of sets_vision"
    },
    {
@@ -1405,12 +2042,12 @@
     "set": "GS-VIS-04",
     "what": "the dense identity set is put off",
     "saves_h": {
-     "value": 3.03,
+     "value": 4.29,
      "unit": "h",
-     "why": "his 6.62 h of track checks fall away; the jersey top-up (3.07 h) and the own tracks of the 25 clips (0.52 h) come back",
-     "evidence": "calc: 6.62 - (6.29 - 3.22) - (1.43 - 0.91)"
+     "why": "his 7.89 h of track checks fall away; the jersey top-up (3.07 h) comes back and the credit for the clip tracks (0.53 h) is lost",
+     "evidence": "calc: 7.89 - (6.29 - 3.22) - 0.53"
     },
-    "costs": "G3 cannot open: the zero-swap row R-ID-01 and the crossing and re-entry rows have no exposure. The session work of the dense set (unmeasured, large) also falls away",
+    "costs": "G3 cannot open: the zero-swap row R-ID-01 and the crossing and re-entry rows have no exposure. The session work of the dense set (unmeasured, large) also falls away. The track scores of L3 are not touched: the track clips carry their own tracks since 0.1.1",
     "question": "OQ-GL-1"
    }
   ]

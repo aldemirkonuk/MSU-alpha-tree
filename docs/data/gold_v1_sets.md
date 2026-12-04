@@ -1,6 +1,6 @@
 # Gold-v1 label sets: the full records
 
-Date: 2026-12-02. Version 0.1.0. Status: proposal under the build freeze (baseline 7 of 8). A plan, not labels. Every number is an engineering proposal; each one says whether it is measured (and where), computed (and how) or assumed (and why).
+Date: 2026-12-04. Version 0.1.1. Status: plan for the build that started on 3 Dec 2026, when the owner lifted the build freeze (baseline 7 of 8; docs/build/MISSION.md). A plan, not labels. Every number is an engineering proposal; each one says whether it is measured (and where), computed (and how) or assumed (and why). Review loop 1 of 4 Dec 2026 is applied (journal 0.1.1).
 
 This page is generated from `config/gold_v1/sets_*.yaml`, `config/gold_v1/core.yaml` and `results/gold_test/sampler.json` by `tools/specgen/gold/gen_doc.py` (prose from `tools/specgen/gold/sets_template.md`). Do not edit it by hand.
 
@@ -10,44 +10,46 @@ Games appear by code only. Units are seconds, metres, frames and hours of Aldemi
 
 ## 1. Vision sets (gates G1 to G4, G8 and the identity pack)
 
-Eleven records: the worked record GS-VIS-04 and ten written on 2 Dec 2026 (sets-vision step). Hours are the owner's active time with no pre-fill, because no box, point or class pre-label has been measured yet; each record says what a passed pilot would save. 11 sets, 167,832 labels, 43.94 h.
+Eleven records: the worked record GS-VIS-04 and ten written on 2 Dec 2026 (sets-vision step), revised on 4 Dec 2026 (review loop 1). GS-VIS-06 is dropped by the owner and kept as a record. Hours are the owner's active time with no pre-fill, because no box, point or class pre-label has been measured yet; each record says what a passed pilot would save. 10 sets, 165,678 labels, 41.59 h.
 
 | Set | One label is | Gate | Order | Labels | Hours | Pre-label | Agreement |
 |---|---|---|---|---|---|---|---|
-| GS-VIS-01 Person boxes and non-player exclusion | box | G1 | 6 | 6,296 | 9.52 | allowed | box 0.95 |
-| GS-VIS-02 Orientation slices and torso facing | player-frame | G1 | 7 | 2,835 | 4.36 | allowed | class 0.8 |
-| GS-VIS-03 Team labels by jersey pairing | box | G2 | 8 | 3,562 | 1.52 | allowed | class 0.8 |
-| GS-VIS-04 Identity player-frames | player-frame | G3 | 9 | 144,000 | 6.62 | allowed | identity 1 |
-| GS-VIS-05 Jersey numbers and the readable share | track | G3 | 4 | 755 | 6.29 | allowed | reading 0.995 |
-| GS-VIS-06 Appearance card items | item | P1 | 31 | 149 | 0.21 | allowed | class 0.75 |
-| GS-VIS-07 Ball on sampled frames | frame | G4 | 10 | 392 | 1.31 | allowed | class 0.8 |
-| GS-VIS-08 Ball event times, touches and rim contact | event | G4 | 11 | 588 | 4.18 | allowed | time 0.95 |
-| GS-VIS-09 Floor points and court mapping error | point | G8 | 2 | 4,961 | 3.29 | allowed | point 0.1 |
-| GS-VIS-10 Track clips for tracking scores | clip | G8 | 16 | 25 | 0.91 | allowed | box 0.95 |
-| GS-VIS-11 Camera shot type, replays and stat graphics | interval | P1 | 17 | 4,269 | 5.73 | allowed | class 0.8 |
+| GS-VIS-01 Person boxes and non-player exclusion | box | G1 | 2 | 6,297 | 9.52 | allowed | box 0.95 |
+| GS-VIS-02 Orientation slices and torso facing | player-frame | G1 | 8 | 2,835 | 4.36 | allowed | class 0.8 |
+| GS-VIS-03 Team labels by jersey pairing | box | G2 | 9 | 3,542 | 1.18 | allowed | class 0.8 |
+| GS-VIS-04 Identity player-frames | player-frame | G3 | 10 | 145,350 | 7.89 | allowed | identity 1 |
+| GS-VIS-05 Jersey numbers and the readable share | track | G3 | 6 | 755 | 6.29 | allowed | reading 0.995 |
+| GS-VIS-06 Appearance card items | item | P1 | 33 | 149 | 0.21 | allowed | class 0.75 |
+| GS-VIS-07 Ball on sampled frames | frame | G4 | 11 | 392 | 1.31 | allowed | class 0.8 |
+| GS-VIS-08 Ball event times, touches and rim contact | event | G4 | 12 | 588 | 5.11 | allowed | time 0.95 |
+| GS-VIS-09 Floor points and court mapping error | point | G8 | 1 | 5,255 | 3.56 | allowed | point 0.1 |
+| GS-VIS-10 Track clips for tracking scores | clip | G8 | 3 | 74 | 1.77 | allowed | box 0.95 |
+| GS-VIS-11 Camera shot type, replays and stat graphics | interval | P1 | 17 | 4,270 | 5.73 | allowed | class 0.8 |
 
 **Shared passes of this file.**
 
-- **gold frames.** One seeded list of 735 main-camera stills of the three core games (245 per game), uniform over the seconds in which the game clock runs by the clock map, plus 5 % from the set-up of restarts (free throws, throw-ins). A drawn still that turns out to be a replay or a close-up is rejected with one key and the next one of the list takes its place, so no census of camera segments has to exist first. The sets take the list in its seeded order: floor points the first 294, ball frames the first 392, person boxes all 735. A ground point clicked for GS-VIS-09 is not clicked again for GS-VIS-01. A box drawn for GS-VIS-01 is not drawn again for GS-VIS-02 or GS-VIS-03.
+- **gold frames.** One seeded list of 735 main-camera stills of the three core games (245 per game), uniform over the seconds in which the game clock runs by the clock map, plus 5 % from the set-up of restarts (free throws, throw-ins). A drawn still that turns out to be a replay or a close-up is rejected with one key and the next one of the list takes its place, so no census of camera segments has to exist first. The sets take the list in its seeded order: floor points and the rim the first 294, person boxes the first 367 (stage 1; all 735 with stage 2), ball frames the first 392. A ground point clicked for GS-VIS-09 is not clicked again for GS-VIS-01. A box drawn for GS-VIS-01 is not drawn again for GS-VIS-02 or GS-VIS-03.
 - **ball pass.** GS-VIS-07 and GS-VIS-08 are one sitting. Frames inside a labelled pass or shot flight get their ball state from the event times, with no extra key.
-- **identity tracks.** GS-VIS-10 cuts its 25 clips out of the hand-verified tracks of GS-VIS-04 on the core games. If GS-VIS-04 is put off (OQ-GL-1), GS-VIS-10 pays for its own tracks; the record gives both figures.
+- **identity tracks.** GS-VIS-10 makes the hand-verified tracks of its own 25 clips (order 3): it is the only L3 truth and does not wait for the dense identity set. The clips lie inside the dense blocks of the core games, so that GS-VIS-04, if it is labelled (OQ-GL-1), takes those tracks as they are (overlap credit OC-2).
 
 ### GS-VIS-01 Person boxes and non-player exclusion
 
-Gate or phase G1; unit box; order 6; minimum schedule: yes; labeller: owner. Serves: R-DT-01, R-DT-02, R-DT-17, R-VI-06, R-VI-07.
+Gate or phase G1; unit box; order 2; minimum schedule: yes; labeller: owner. Serves: R-DT-01, R-DT-02, R-DT-17, R-VI-06, R-VI-07.
 
-**One label.** Where the on-court players are on a still, and what must never be taken for one. On each of the 735 gold frames the sampler names one team (home or away, in turn). The owner draws a box around each on-court player of that team, by four extreme clicks, and clicks the ground point of each on-court player of the other team, so that every player of the frame is known. Two small parts add the cases the gate rows name: people who are not players but stand on the floor during a dead ball (mascot, cheer, band, staff, trainer), and broadcast graphics that show a person. One label is one box, one ground point or one graphic rectangle.
+**One label.** Where the on-court players are on a still, and what must never be taken for one. On each gold frame of the set (stage 1: the first 367 of the list; stage 2: the other 368) the sampler names one team (home or away, in turn). The owner draws a box around each on-court player of that team, by four extreme clicks, and clicks the ground point of each on-court player of the other team, so that every player of the frame is known. Two small parts add the cases the gate rows name: people who are not players but stand on the floor during a dead ball (mascot, cheer, band, staff, trainer), and broadcast graphics that show a person. One label is one box, one ground point or one graphic rectangle.
 
-**How many and why.** 6,296 labels in 735 clusters. Cluster unit: frame: the five boxed players of one still. Intra-cluster correlation 0.2 (five players of one frame share blur, camera distance and crowding; assumed: core statistics.params.icc_same_frame; measured on the first batch (OQ-GL-9)). Cluster size 5, design effect 1.8.
+**How many and why.** 6,297 labels in 735 clusters. Cluster unit: frame: the five boxed players of one still. Intra-cluster correlation 0.2 (five players of one frame share blur, camera distance and crowding; assumed: core statistics.params.icc_same_frame; measured on the first batch (OQ-GL-9)). Cluster size 5, design effect 1.8.
 
 | Part | What | Labels | Clusters | Tier | Basis (power.py) | Reads |
 |---|---|---|---|---|---|---|
-| designated team boxes | boxes of the on-court players of the named team, five per gold frame | 3,672 | 735 | gate | `plan(target=0.995, tolerance=0.005, icc=0.2, cluster_size=5)` | 2,040 effective boxes for a bound at 99 %; times 1.8 for five players per frame |
-| other team ground points | ground points of the other team on the 441 frames that are not floor-point frames (there GS-VIS-09 already holds all ten) | 2,205 | 441 | - | `census(count_per_cluster=5, clusters=441)` |  |
+| designated team boxes | stage 1: boxes of the on-court players of the named team, five per gold frame, on the first 367 frames | 1,833 | 367 | gate | `plan(target=0.99, tolerance=0.01, icc=0.2, cluster_size=5)` | 1,018 effective boxes for the recall row with the bound at 98 %; times 1.8 for five players per frame. The owner chose this size on 3 Dec 2026 (OQ-V1) |
+| designated team boxes stage 2 | stage 2: the same on frames 368-735, labelled only after its trigger (stage2 below) | 1,840 | 368 | - | `census(count_per_cluster=5, clusters=368)` | with stage 1 it gives the 3,672 boxes of power.plan(0.995, 0.005, icc 0.2, cluster_size 5): the "at most 0.5 % lost" row with the bound at 99 %, and the 3,054 boxes G2 asks |
+| other team ground points | stage 1: ground points of the other team on the 73 boxed frames that are not floor-point frames (there GS-VIS-09 already holds all ten) | 365 | 73 | - | `census(count_per_cluster=5, clusters=73)` |  |
+| other team ground points stage 2 | stage 2: ground points of the other team on frames 368-735 | 1,840 | 368 | - | `census(count_per_cluster=5, clusters=368)` |  |
 | dead ball non players | every non-player on the playing surface in the dead-ball stretches of the core games that the recording shows | 270 | - | - | `census(count_per_cluster=90, clusters=3)` | assumed 15 stretches per game with 6 people each; the breaks of these replays are shortened, so the count found may be lower and is reported |
 | graphic regions | one rectangle per graphic that shows a person (lower third, replay wipe, sponsor card) over main-camera play | 149 | 149 | - | `zero_failure_plan(target=0.98)` |  |
 
-Per stratum: designated team boxes: 1,224 boxes per game on 245 frames; other team ground points: 5 per frame on frames 295-735; dead ball non players: about 90 per game; graphic regions: about 50 per game.
+Per stratum: designated team boxes: stage 1: about 611 boxes per game on 122 frames; designated team boxes stage 2: about 613 per game on 123 frames; other team ground points: 5 per frame on frames 295-367; other team ground points stage 2: 5 per frame on frames 368-735; dead ball non players: about 90 per game; graphic regions: about 50 per game.
 
 <details><summary>Tests, derived sizes and examined numbers</summary>
 
@@ -55,23 +57,24 @@ Tests that read a part sized by another test:
 
 | Test | Rows | Basis | Needs | Available |
 |---|---|---|---|---|
-| recall | R-DT-01 | `plan(target=0.99, tolerance=0.01, icc=0.2, cluster_size=5)` | 1,833 | 3,672 boxes |
-| precision | R-DT-01 | `plan(target=0.98, tolerance=0.02, icc=0.2, cluster_size=10)` | 1,420 | about 7,350 player detections on 735 fully marked frames |
-| non-players excluded | R-DT-02 | `plan(target=0.99, tolerance=0.01, icc=0.2, cluster_size=7)` | 2,240 | about 5,100 non-player detections (7 per frame: the smoke test saw a median of 17 people per frame) |
+| recall | R-DT-01 | `plan(target=0.99, tolerance=0.01, icc=0.2, cluster_size=5)` | 1,833 | 1,835 boxes on the 367 frames of stage 1 |
+| precision | R-DT-01 | `plan(target=0.98, tolerance=0.02, icc=0.2, cluster_size=10)` | 1,420 | about 3,670 player detections on the 367 fully marked frames of stage 1 |
+| non-players excluded | R-DT-02 | `plan(target=0.99, tolerance=0.01, icc=0.2, cluster_size=7)` | 2,240 | about 2,570 non-player detections on stage 1 (7 per frame: the smoke test saw a median of 17 people per frame); about 5,100 with stage 2 |
+| on-court players kept at the policy tolerance | R-DT-02 | `plan(target=0.995, tolerance=0.005, icc=0.2, cluster_size=5)` | 3,672 | 3,673 boxes with both stages; stage 1 alone supports a tolerance of 0.008 |
 
 Numbers the requirements name, examined:
 
-- **on gold-v1 (no n in the rows)** (R-DT-01, R-DT-02): Three numbers were weighed. Ten boxes per frame: 5,712 boxes on 572 frames. Five per frame: 3,672 on 735, which is 4.0 h less drawing. A bound at 98.5 % instead of 99 % for the "0.5 % lost" row: 1,228 boxes, and the recall row (1,833) then sets the size (OQ-V1).
+- **on gold-v1 (no n in the rows)** (R-DT-01, R-DT-02): Three numbers were weighed. Ten boxes per frame: 5,712 boxes on 572 frames. Five per frame: 3,672 on 735, which is 4.0 h less drawing. A bound at 98.5 % instead of 99 % for the "0.5 % lost" row: 1,228 boxes, and the recall row (1,833) then sets the size. The owner took the last on 3 Dec 2026 (OQ-V1): stage 1 is 1,833 boxes on 367 frames; with them the "0.5 % lost" row reads at 98.7 %.
 - **0 of them counted as players** (R-DT-17): A census of what three games show. Six people of one stretch are near copies (icc 0.5 assumed), so 270 boxes are 77 effective. Zero failures bound the share at 3.8 %.
 
 Tests:
 
 | Test | Rows | What it computes | Rule | Part |
 |---|---|---|---|---|
-| recall of on-court players | R-DT-01 | share of boxed on-court players that a detection finds and the filter keeps as player, pooled and per play phase Result reads: target 0.99, threshold 0.98: needs 1,833 boxes; the set holds 3,672. | `share_gate` | designated team boxes |
-| precision of player detections | R-DT-01 | share of detections classed as player that are true players (matching rule above), on all 735 frames Result reads: target 0.98, threshold 0.96: needs 1,420 player detections on full frames; about 7,350 exist. | `share_gate` | designated team boxes |
-| on-court players kept by the filter | R-DT-02 | share of found on-court players that the person filter keeps (the row allows 0.5 % lost) Result reads: target 0.995, threshold 0.99: this is the row that sets the 3,672 boxes. | `share_gate` | designated team boxes |
-| non-players excluded | R-DT-02 | share of non-player detections (referees, bench, coaches, crowd) that the filter does not class as player Result reads: target 0.99, threshold 0.98: needs 2,240 non-player detections at about 7 per frame; 735 frames give about 5,100. The count depends on the detector and is printed. | `share_gate` | other team ground points |
+| recall of on-court players | R-DT-01 | share of boxed on-court players that a detection finds and the filter keeps as player, pooled and per play phase Result reads: target 0.99, threshold 0.98: needs 1,833 boxes; stage 1 holds 1,835 on 367 frames. That leaves no room for excluded boxes: for every box excluded the next frame of the list is boxed until 1,833 confirmed boxes exist (at the 5 % limit that is 19 frames, 0.26 h). | `share_gate` | designated team boxes |
+| precision of player detections | R-DT-01 | share of detections classed as player that are true players (matching rule above), on every boxed frame Result reads: target 0.98, threshold 0.96: needs 1,420 player detections on full frames; stage 1 holds about 3,670. | `share_gate` | designated team boxes |
+| on-court players kept by the filter | R-DT-02 | share of found on-court players that the person filter keeps (the row allows 0.5 % lost) Result reads: target 0.995. Stage 1 (1,833 boxes, 1,018 effective) supports a tolerance of 0.008: a pass says "at most 1.3 % lost". The policy threshold of 0.99 needs the 3,672 boxes of both stages; that is the trigger of stage 2. | `share_gate` | designated team boxes |
+| non-players excluded | R-DT-02 | share of non-player detections (referees, bench, coaches, crowd) that the filter does not class as player Result reads: target 0.99, threshold 0.98: needs 2,240 non-player detections at about 7 per frame; the 367 frames of stage 1 give about 2,570, both stages about 5,100. The count depends on the detector and is printed. | `share_gate` | other team ground points |
 | non-players on the floor during dead balls | R-DT-17 | boxed non-players on the playing surface that the system counts as players: 0 of n Result reads: 0 of 270 in about 45 dead-ball stretches is 0 of 77 effective: at most 3.8 % are taken for players. The row's plain "0" cannot be shown on three games. | `zero_gate` | dead ball non players |
 | false players from graphics | R-VI-07 | graphics with a person image in which a player detection has its centre: 0 of n Result reads: 0 of 149: at most 2 % of such graphics give a false player. | `zero_gate` | graphic regions |
 | recall inside usable possessions | R-VI-06 | recall of boxed players on frames of possessions the system flags usable, against the recall on the others Result reads: the 0.6 coverage threshold is tuned on development games, never on these frames (split_rules.tuning). | `share_gate` | designated team boxes |
@@ -80,27 +83,32 @@ Tests:
 
 **Strata.** game: G01 0.334, G02 0.333, G03 0.333; time block: first half early 0.25, first half late 0.25, second half early 0.375, last five minutes 0.125; play phase: half court 0.69, transition window 0.11, shot and rebound window 0.15, restart set up 0.05.
 
-**Sampling.** The gold-frame list (shared_passes.gold_frames): per game and time block, stills drawn uniformly over the seconds in which the clock runs, at least 5 s apart, plus the restart set-ups. The draw is proportional, so the pooled numbers need no weights; the play-phase shares above are what a uniform draw is expected to give (assumed from play-by-play counts: 4 s after a defensive rebound or steal, 3 s around a shot) and the real shares are printed. A phase with fewer than 50 frames is topped up from its play-by-play windows with the probability stored. The named team alternates down the list. Dead-ball part: every stretch of a core game in which a non-player stands on the playing surface, one still per stretch, every such person boxed. Graphic part: the first 149 graphics with a person image, in recording order, spread over the three games.
+**Sampling.** The gold-frame list (shared_passes.gold_frames): per game and time block, stills drawn uniformly over the seconds in which the clock runs, at least 5 s apart, plus the restart set-ups. The draw is proportional, so the pooled numbers need no weights; the play-phase shares above are what a uniform draw is expected to give (assumed from play-by-play counts: 4 s after a defensive rebound or steal, 3 s around a shot) and the real shares are printed. A phase with fewer than 50 frames is topped up from its play-by-play windows with the probability stored. The named team alternates down the list. Stage 1 is the first 367 stills of the list; because the list is in seeded order, a prefix of it is a random sample of the whole. Dead-ball part: every stretch of a core game in which a non-player stands on the playing surface, one still per stretch, every such person boxed. Graphic part: the first 149 graphics with a person image, in recording order, spread over the three games.
 
 **Left out.** replay, slow-motion and non-main-camera stills: rejected at the draw with one key; timeouts and intermissions, except for the dead-ball part; the crowd and the bench outside the playing surface: no box; a detection there is a non-player by the matching rule; the hold game G04.
 
-**Pre-label.** Allowed. By: session: proposes the stills, the candidate dead-ball stretches and the candidate graphics. Boxes are proposed only after the pilot. Why: No box pre-label has been measured. The build freeze forbids running a detector on video, and a box guessed from a still by the session is unmeasured. A proposed box that misses a player invites the labeller to miss him too, and missed players are what this set measures. Condition: a blind pilot on at least 30 frames: 0 missed players and at least 0.90 of the session's boxes at intersection over union 0.7 against his (protocol.pre_label_policy). Until then he draws every box. The count key (players_in_view) is always made before any box is shown. Never shown: a box from the system under test; a box shown before he has keyed how many players he sees.
+**Pre-label.** Allowed. By: session: proposes the stills, the candidate dead-ball stretches and the candidate graphics. Boxes may be proposed by a public person detector, by inference only, once it has passed the pilot (OQ-V2, accepted 3 Dec 2026; the build freeze that forbade running a detector was lifted the same day). Why: No box pre-label has been measured yet. A proposed box that misses a player invites the labeller to miss him too, and missed players are what this set measures. So the proposing detector is never the detector the pipeline uses or one that shares its weights, and it is never tuned on these frames. Condition: a blind pilot on at least 30 frames of stage 1: 0 missed players and at least 0.90 of the proposed boxes at intersection over union 0.7 against his (protocol.pre_label_policy). Until then he draws every box. The count key (players_in_view) is always made before any box is shown. Never shown: a box from the system under test, or from a detector that shares its weights or was chosen by a bake-off on these games; a box shown before he has keyed how many players he sees.
 
-**Time.** 9.52 h of active time; mean 5.442 s per label (34,265 s of work items over 6,296 marks; a box costs 7 s, a ground point about 1.2 s; calc: the work items below).
+**Time.** 9.52 h of active time; mean 5.443 s per label (34,272 s of work items over 6,297 marks; a box costs 7 s, a ground point about 1.2 s; calc: the work items below).
 
 | Work item | Items | Seconds each | What he does | Why this time | Evidence |
 |---|---|---|---|---|---|
-| boxes of the designated team | 3,672 | 7 | four extreme clicks per box | drawn from scratch | published: Papadopoulos et al. 2017, extreme clicking (core budget.params.published_box_s). Crowd workers on photos; his own rate is timed on the first 30 frames |
-| ground points of the other team | 441 | 6 | five clicks on each of 441 frames | 2.4 s for the first point of a frame and 0.9 s for each further one | published: Bearman et al. 2016 (core budget.params.published_point_s) |
-| count and phase keys | 735 | 3 | players in view and frame kind, once per frame | two key presses after a look at the still | assumed: timed on the first 30 frames |
+| boxes of the designated team | 1,833 | 7 | stage 1, frames 1-367: four extreme clicks per box | drawn from scratch | published: Papadopoulos et al. 2017, extreme clicking (core budget.params.published_box_s). Crowd workers on photos; his own rate is timed on the first 30 frames |
+| boxes of the designated team, stage 2 | 1,840 | 7 | frames 368-735: four extreme clicks per box | drawn from scratch | published: Papadopoulos et al. 2017 (core budget.params.published_box_s) |
+| ground points of the other team | 73 | 6 | stage 1: five clicks on each of frames 295-367 | 2.4 s for the first point of a frame and 0.9 s for each further one | published: Bearman et al. 2016 (core budget.params.published_point_s) |
+| ground points of the other team, stage 2 | 368 | 6 | five clicks on each of frames 368-735 | 2.4 s for the first point of a frame and 0.9 s for each further one | published: Bearman et al. 2016 (core budget.params.published_point_s) |
+| count and phase keys | 367 | 3 | stage 1: players in view and frame kind, once per frame | two key presses after a look at the still | assumed: timed on the first 30 frames |
+| count and phase keys, stage 2 | 368 | 3 | players in view and frame kind, once per frame | two key presses after a look at the still | assumed: timed on the first 30 frames |
 | dead-ball boxes | 270 | 7 | boxes of non-players on the floor | as a player box | published: Papadopoulos et al. 2017 |
 | graphic rectangles | 149 | 7 | one rectangle per graphic | as a box | published: Papadopoulos et al. 2017 |
 | dead-ball and graphic stills opened | 194 | 3 | 45 dead-ball stills and 149 graphic stills | a look and a class key | assumed: timed on the first batch |
-| rejected draws | 130 | 1.5 | stills of the list that are not main-camera play, on frames 1-735 | one key | assumed: 15 % of draws made while the clock runs show another camera; counted on the first 100 draws |
+| rejected draws | 65 | 1.5 | stage 1: stills of the list that are not main-camera play, on frames 1-367 | one key | assumed: 15 % of draws made while the clock runs show another camera; counted on the first 100 draws |
+| rejected draws, stage 2 | 65 | 1.5 | stills of the list that are not main-camera play, on frames 368-735 | one key | assumed: as stage 1 |
 
-- hours if pre label opens: 5.8 h (if proposed boxes pass the pilot: 1.6 s to check a box and 7 s to redraw an assumed 30 % of them is 3.7 s per box)
+- hours stage1: 5 h (the work items of stage 1: what both schedules count)
+- hours if pre label opens: 3.3 h (stage 1 if proposed boxes pass the pilot: 1.6 s to check a box and 7 s to redraw an assumed 30 % of them is 3.7 s per box, which saves 1.7 h on 1,833 boxes)
 
-**Quality.** Agreement: box: share of re-shown boxes with intersection over union at or above 0.7 against the first box (at least 0.95); count: share of re-shown frames with the same number of on-court players (at least 0.95). Re-shown blind: 0.05 of the items (blind re-show of 5 % of the frames: 37 frames, 184 boxes, above the 60 the policy asks). Consistency checks: CC-01 five per team, CC-03 numbers on the roster, CC-12 live main camera only.
+**Quality.** Agreement: box: share of re-shown boxes with intersection over union at or above 0.7 against the first box (at least 0.95); count: share of re-shown frames with the same number of on-court players (at least 0.95). Re-shown blind: 0.05 of the items (blind re-show of 5 % of the work items of both stages (gllib.reshow gives the count), above the 60 the policy asks; a re-shown frame is boxed again in full). Consistency checks: CC-01 five per team, CC-03 numbers on the roster, CC-12 live main camera only.
 
 **Exists already.** none: no box exists. Reusable: the ground points of GS-VIS-09 on frames 1-294; the play-by-play times for the phase windows.
 
@@ -108,13 +116,14 @@ Tests:
 
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
-| gold frames prefix | derived | 735 | 735 | 0 | the first 735 stills of the gold-frame list |
+| gold frames prefix | derived | 367 | 367 | 0 | the first 367 stills of the gold-frame list |
 
 **Unlocks.** G1 recall, precision and the person filter; the boxes that GS-VIS-02 and GS-VIS-03 read; R-VI-06 and R-VI-07.
 
 <details><summary>Notes of the record</summary>
 
-- This is the costliest set of the vision minimum: 7.1 of its 9.5 h are the 3,672 boxes. OQ-V1 offers the cut to 1,833 boxes on 367 frames (5.0 h in all).
+- With both stages this is the costliest set of the vision minimum: 7.1 of its 9.5 h are the 3,672 boxes. The owner took the cut of OQ-V1 on 3 Dec 2026: stage 1 is 1,833 boxes on 367 frames (5.0 h in all) and is what the schedules count.
+- What stage 1 alone leaves short, in other sets: G2 reads the team of these boxes and asks 3,054 (GS-VIS-03); the pose set keys three boxes per boxed frame and asks 405 per slice (GS-VIS-02). Both records say what 367 frames support. OQ-V8 puts that to the owner.
 - Five boxed players per frame instead of ten: the design effect falls from 2.8 to 1.8, so the same effective sample costs 2,040 fewer boxes and 163 more frames. The other team is still marked, by points, so precision stays defined.
 - The G1 gate table also asks recall of 97 % in every orientation slice. That part is GS-VIS-02.
 - All three core recordings are 720p at 30 fps. The numbers hold for that recording class (OQ-GL-1).
@@ -124,7 +133,7 @@ Tests:
 
 ### GS-VIS-02 Orientation slices and torso facing
 
-Gate or phase G1; unit player-frame; order 7; minimum schedule: yes; labeller: owner. Serves: R-ID-02, R-DT-10.
+Gate or phase G1; unit player-frame; order 8; minimum schedule: yes; labeller: owner. Serves: R-ID-02, R-DT-10.
 
 **One label.** One on-court player on one still, with his box and three things about his body: the orientation slice (one of the seven of R-ID-02), where his chest points (an arrow on the floor plane), and his stance. The slice part is a balanced sample, 405 player-frames per slice, because every slice needs its own verdict. Common slices come from the boxes of GS-VIS-01. Rare slices (bent over, airborne, on the floor) are topped up from play-by-play windows where they happen.
 
@@ -153,7 +162,7 @@ Tests:
 
 | Test | Rows | What it computes | Rule | Part |
 |---|---|---|---|---|
-| detection recall per orientation slice | R-ID-02 | share of player-frames of a slice that a detection finds (matching rule of GS-VIS-01), one verdict per slice Result reads: G1 gate table: 0.97 in every slice, threshold 0.94: 405 player-frames per slice. | `share_gate` | slice sample |
+| detection recall per orientation slice | R-ID-02 | share of player-frames of a slice that a detection finds (matching rule of GS-VIS-01), one verdict per slice Result reads: G1 gate table: 0.97 in every slice, threshold 0.94: 405 player-frames per slice. With stage 1 of the boxes alone (367 frames, 1,101 slice keys) the four common slices hold about 250 each, which supports a threshold of 0.93 instead of 0.94; the rare slices are filled by the top-up either way. | `share_gate` | slice sample |
 | identity per orientation slice | R-ID-02 | share of player-frames of a slice whose best identity label is right, once tracks carry identity; the slice label is also what the coverage per slice of GS-VIS-04 reads Result reads: row: 0.90 in every slice, threshold 0.85: needs 353 per slice. Locked labels stay under the zero rule of GS-VIS-04 (OD-GL-3). | `share_gate` | slice sample |
 | torso facing error | R-DT-10 | share of player-frames whose facing error is 20 degrees or less (the row asks a median of 20); stance, hands up and airborne as agreement shares Result reads: share at or above 0.50, threshold 0.40: needs 188 arrows; 560 give each of five slices its own figure to 10 points. | `percentile_gate` | facing arrows |
 
@@ -161,7 +170,7 @@ Tests:
 
 **Strata.** orientation slice: facing camera 0.143, back turned 0.143, side left 0.143, side right 0.143, bent over 0.143, airborne 0.143, on the floor 0.142; game: G01 0.334, G02 0.333, G03 0.333; source: gold frame 0.649, event window top up 0.351.
 
-**Sampling.** Step 1: on every gold frame the tool picks three of the five boxed players at random and he keys their slice (2,205 keys). That is a probability sample of player-frames, so it also gives the share of each slice in live play, which weights every pooled number. Step 2: per slice, up to 405 of them are kept, at most two per still. Step 3: a slice that is short is topped up from stills inside play-by-play windows: 1 s around shots, rebounds and blocks for airborne; 2 s around fouls, held balls, steals and turnovers for on the floor; free throws and dead-ball set-ups for bent over. He steps to a frame that shows the slice, boxes up to two such players and the window's probability is stored. Expected from step 1 (assumed shares, printed after the first 150 frames): about 154 bent over, 55 airborne, 11 on the floor. A slice that cannot reach 405 is reported with the count found and marked short. Facing arrows: 112 per slice, drawn at random inside the five slices with a body axis.
+**Sampling.** Step 1: on every boxed gold frame the tool picks three of the five boxed players at random and he keys their slice (1,101 keys on the 367 frames of stage 1; 2,205 with stage 2 of GS-VIS-01). That is a probability sample of player-frames, so it also gives the share of each slice in live play, which weights every pooled number. Step 2: per slice, up to 405 of them are kept, at most two per still. Step 3: a slice that is short is topped up from stills inside play-by-play windows: 1 s around shots, rebounds and blocks for airborne; 2 s around fouls, held balls, steals and turnovers for on the floor; free throws and dead-ball set-ups for bent over. He steps to a frame that shows the slice, boxes up to two such players and the window's probability is stored. Expected from step 1 (assumed shares, printed after the first 150 frames): about 154 bent over, 55 airborne, 11 on the floor. A slice that cannot reach 405 is reported with the count found and marked short. Facing arrows: 112 per slice, drawn at random inside the five slices with a body axis.
 
 **Left out.** replay, slow-motion and non-main-camera stills; players with less than half of the body in the frame; the facing arrow of airborne and on-the-floor players: no floor direction can be read; the hold game G04.
 
@@ -171,14 +180,16 @@ Tests:
 
 | Work item | Items | Seconds each | What he does | Why this time | Evidence |
 |---|---|---|---|---|---|
-| slice keys on gold frames | 2,205 | 2 | three random boxes per gold frame | one key on a crop | assumed: below a point click (2.4 s, published); timed on the first 150 frames |
+| slice keys on gold frames | 1,101 | 2 | stage 1: three random boxes per boxed gold frame, frames 1-367 | one key on a crop | assumed: below a point click (2.4 s, published); timed on the first 150 frames |
+| slice keys on gold frames, stage 2 | 1,104 | 2 | three random boxes per gold frame on frames 368-735, once stage 2 of GS-VIS-01 has boxed them | one key on a crop | assumed: as stage 1 |
 | top-up stills found | 331 | 10 | stepping inside an event window to a still that shows the slice, two players per still | a short scrub of a 2-4 s window | assumed: his median gap between turnover saves is 13.6 s for a whole clip; timed in the first sitting |
 | top-up boxes | 661 | 7 | 251 bent over, 350 airborne and the about 60 on the floor that three games are expected to show | drawn from scratch | published: Papadopoulos et al. 2017 |
 | facing arrows with stance keys | 560 | 6 | one dragged arrow, one stance key, one hands-up key | a drag and two keys | assumed: two point clicks (2.4 s each, published) plus keys |
 
+- hours stage1: 3.75 h (everything but the slice keys on frames 368-735)
 - hours if pre label opens: 3.1 h (slice keys become confirms at an assumed 1 s and top-up boxes at 3.7 s)
 
-**Quality.** Agreement: class: Cohen's kappa of the orientation slice between the first key and the blind re-show, with the confusion table (at least 0.8); class: Cohen's kappa of the facing sector (eight sectors of 45 degrees) between the two arrows; the median difference in degrees is printed beside it (at least 0.8). Re-shown blind: 0.05 of the items (blind re-show of 142 player-frames, above the 60 the policy asks; every re-shown arrow is drawn again). Consistency checks: CC-01 five per team, CC-12 live main camera only.
+**Quality.** Agreement: class: Cohen's kappa of the orientation slice between the first key and the blind re-show, with the confusion table (at least 0.8); class: Cohen's kappa of the facing sector (eight sectors of 45 degrees) between the two arrows; the median difference in degrees is printed beside it (at least 0.8). Re-shown blind: 0.05 of the items (blind re-show of 5 % of the work items (gllib.reshow gives the count), above the 60 the policy asks; every re-shown arrow is drawn again). Consistency checks: CC-01 five per team, CC-12 live main camera only.
 
 **Exists already.** none. Reusable: the boxes of GS-VIS-01; the court mapping of GS-VIS-09 on frames 1-294 turns an image arrow into a floor direction.
 
@@ -186,7 +197,7 @@ Tests:
 
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
-| event window top up | after p1 | 2,835 | - | 0 | rare slices (airborne, on the floor, bent over) are topped up from 1 to 2 s windows around play-by-play shots, rebounds, blocks, fouls and turnovers; which still holds which slice is his key, or a pose estimate once P1 runs. The windows themselves are the events of the core games in this manifest |
+| event window top up | after detections | 2,835 | - | 0 | rare slices (airborne, on the floor, bent over) are topped up from 1 to 2 s windows around play-by-play shots, rebounds, blocks, fouls and turnovers; which still holds which slice is his key, or a pose estimate of a model that is not the system under test. The windows themselves are the events of the core games in this manifest |
 
 **Unlocks.** G1: recall in every orientation slice; the slice label that GS-VIS-04 reads for coverage per slice; R-DT-10 torso facing, which the cuts and defense grammars use.
 
@@ -201,19 +212,19 @@ Tests:
 
 ### GS-VIS-03 Team labels by jersey pairing
 
-Gate or phase G2; unit box; order 8; minimum schedule: yes; labeller: owner. Serves: R-DT-03, R-ID-08, R-ID-15.
+Gate or phase G2; unit box; order 9; minimum schedule: yes; labeller: owner. Serves: R-DT-03, R-ID-08, R-ID-15.
 
 **One label.** The team of every box. For the players this is no new mark: a box of GS-VIS-01 was drawn for the team the sampler named, so it carries home or away. New here are the referees, boxed on the first 158 gold frames, and one label per recording of the pool: the kit colours of both teams, which is the jersey pairing nobody has written down.
 
-**How many and why.** 3,562 labels in 611 clusters. Cluster unit: frame: the five boxed team-mates of one still. Intra-cluster correlation 0.5 (five team-mates of one frame wear one kit under one light: a kit confusion hits all of them; assumed: the value of icc_same_clip, above icc_same_frame because the cause is shared; measured on the first batch (OQ-GL-9)). Cluster size 5, design effect 3.
+**How many and why.** 3,542 labels in 611 clusters. Cluster unit: frame: the five boxed team-mates of one still. Intra-cluster correlation 0.5 (five team-mates of one frame wear one kit under one light: a kit confusion hits all of them; assumed: the value of icc_same_clip, above icc_same_frame because the cause is shared; measured on the first batch (OQ-GL-9)). Cluster size 5, design effect 3.
 
 | Part | What | Labels | Clusters | Tier | Basis (power.py) | Reads |
 |---|---|---|---|---|---|---|
 | player team labels | team of the boxed players; the boxes are those of GS-VIS-01 and cost nothing here | 3,054 | 611 | gate | `plan(target=0.99, tolerance=0.01, icc=0.5, cluster_size=5)` | 1,018 effective labels, times 3.0 for five team-mates per frame |
 | referee boxes | boxes of the referees in view | 472 | 158 | gate | `plan(target=0.97, tolerance=0.03, icc=0.2, cluster_size=3)` |  |
-| kit labels | kit colours of both teams, once per recording of the pool | 36 | - | - | `census(count_per_cluster=36, clusters=1)` |  |
+| kit labels | kit colours of both teams, once per coded gold game other than the hold game | 16 | - | - | `census(count_per_cluster=16, clusters=1)` |  |
 
-Per stratum: player team labels: 1,011 needed per core game for its pairing, 1,224 exist; referee boxes: up to three per frame on 158 frames; kit labels: one per recording.
+Per stratum: player team labels: 1,011 needed per core game for its pairing; about 611 exist after stage 1 of GS-VIS-01 and 1,224 after stage 2; referee boxes: up to three per frame on 158 frames; kit labels: one per coded gold game other than the hold game: 16.
 
 <details><summary>Tests, derived sizes and examined numbers</summary>
 
@@ -225,28 +236,28 @@ Tests:
 
 | Test | Rows | What it computes | Rule | Part |
 |---|---|---|---|---|
-| team label, all pairings | R-DT-03 | share of boxed players and referees whose team label (home, away, referee) is right Result reads: target 0.99, threshold 0.98: needs 3,054 player boxes; 3,672 exist. | `share_gate` | player team labels |
-| team label per jersey pairing | R-DT-03 | the same share per core game, which is per pairing: three pairings Result reads: target 0.97, threshold 0.94: needs 1,011 boxes per pairing; each core game holds 1,224. Pairings 4 to 6 are read on the tracks of G05-G07 when GS-VIS-04 exists. | `share_gate` | player team labels |
+| team label, all pairings | R-DT-03 | share of boxed players and referees whose team label (home, away, referee) is right Result reads: target 0.99, threshold 0.98: needs 3,054 player boxes. Stage 1 of GS-VIS-01 holds 1,835 (611 effective), which supports a tolerance of 0.014: a pass then says "above 97.6 %". The 3,054 need stage 2. | `share_gate` | player team labels |
+| team label per jersey pairing | R-DT-03 | the same share per core game, which is per pairing: three pairings Result reads: target 0.97, threshold 0.94: needs 1,011 boxes per pairing. Stage 1 holds about 611 per core game (204 effective), which supports a tolerance of 0.039: a pass then says "above 93 %" per pairing; each core game holds 1,224 with stage 2. Pairings 4 to 6 are read on the tracks of G05-G07 when GS-VIS-04 exists. | `share_gate` | player team labels |
 | referees | R-DT-03 | share of boxed referees that are classed referee and given no team | `share_gate` | referee boxes |
-| cross-team swaps | R-ID-08 | boxed players that carry an identity from the other team's roster: 0 of n, with the pairs of equal numbers on both rosters listed Result reads: 0 of 3,672 boxes is 0 of 1,224 effective: at most 0.24 % of player boxes swapped across teams. | `zero_gate` | player team labels |
+| cross-team swaps | R-ID-08 | boxed players that carry an identity from the other team's roster: 0 of n, with the pairs of equal numbers on both rosters listed Result reads: 0 of the 1,835 boxes of stage 1 is 0 of 611 effective: at most 0.49 % of player boxes swapped across teams; with stage 2, 0 of 3,672 (1,224 effective) bounds it at 0.24 %. | `zero_gate` | player team labels |
 | synthetic kit images | R-ID-15 | paired difference in team-label accuracy with and without the synthetic images, on the same boxes Result reads: 1,224 effective pairs can show a gain of 0.7 point if the two models differ on 1 % of boxes; the row's 0.5 point needs 2,471. | `paired_gain` | player team labels |
 
 </details>
 
 **Strata.** game: G01 0.334, G02 0.333, G03 0.333; team: home 0.5, away 0.5.
 
-**Sampling.** The gold-frame list. The named team alternates, so each pairing is seen from both sides in equal counts. Referees are boxed on frames 1 to 158. The kit label is made for all 36 recordings before the core games are drawn, because the draw asks three different pairings (game_pool.selection_rule).
+**Sampling.** The gold-frame list. The named team alternates, so each pairing is seen from both sides in equal counts. Referees are boxed on frames 1 to 158. The kit label is made for the 16 coded gold games other than the hold game before the core games are registered, because the draw asks three different pairings (game_pool.selection_rule). The kit colours of the 12 development games may be written down too, as pool metadata: they are not gold and no test of this pack reads them.
 
 **Left out.** coaches, bench and crowd: no box. Which non-players leak through the filter is an error audit after each model run, not a label; replay, slow-motion and non-main-camera stills; the hold game G04.
 
 **Pre-label.** Allowed. By: session: the team of a player box is set by the sampler's named team, not guessed. Referee boxes are proposed only after the box pilot of GS-VIS-01. Why: the team of a box is fixed by which team he was asked to box; nothing is inferred from colours. Condition: the box pilot of GS-VIS-01 (at least 30 frames, 0.90 at intersection over union 0.7); until then he draws the referee boxes. Never shown: a team guessed from colour by a model.
 
-**Time.** 1.52 h of active time; mean 1.534 s per label (5,464 s of work items over 3,562 labels; the 3,054 player labels cost nothing; calc: the work items below).
+**Time.** 1.18 h of active time; mean 1.204 s per label (mean over the labels of the record: the work items below over 3,542 labels; calc: 4,264 s of work items over 3,542 labels (pack 0.1.1)).
 
 | Work item | Items | Seconds each | What he does | Why this time | Evidence |
 |---|---|---|---|---|---|
 | referee boxes | 472 | 7 | four extreme clicks per box | drawn from scratch | published: Papadopoulos et al. 2017 |
-| kit colours per recording | 36 | 60 | one look at the opening minutes of each recording | open the recording, find both teams, type six colours | assumed: core game_pool.pool.not_recorded says about 1 minute |
+| kit colours per recording | 16 | 60 | one look at the opening minutes of each coded gold game other than the hold game | open the recording, find both teams, type six colours | assumed: core game_pool.pool.not_recorded says about 1 minute |
 
 **Quality.** Agreement: class: Cohen's kappa of the class (home, away, referee) on re-shown boxes (at least 0.8); box: share of re-shown referee boxes at intersection over union 0.7 (at least 0.95). Re-shown blind: 0.127 of the items (60 re-shown referee boxes of 472 (5 % would be 24); the player boxes are re-shown in GS-VIS-01). Consistency checks: CC-01 five per team, CC-03 numbers on the roster, CC-04 one place per player.
 
@@ -257,12 +268,14 @@ Tests:
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
 | items | derived | None | - | 0 | team labels ride on the boxes of GS-VIS-01; referee boxes on gold frames 1-158; kit labels: all recordings |
+| kit labels | census | 16 | 16 | 0 | one item per recording of the coded gold games that can give it: 16 exist; no development game gives one |
 
 **Unlocks.** G2 team assignment; the jersey pairing of every recording, which the game draw needs; R-ID-08 as a zero with its bound.
 
 <details><summary>Notes of the record</summary>
 
-- The kit label (36 minutes) comes before everything else in practice: without it the core games cannot be drawn by pairing.
+- The kit label (16 minutes) comes before everything else in practice: without it the core games cannot be drawn by pairing.
+- The player part of G2 rides on the boxes of GS-VIS-01. The owner chose stage 1 of that set (OQ-V1); with it this gate reads at 97.6 % overall and 93 % per pairing, not at 98 % and 94 %. OQ-V8 asks whether that is accepted or stage 2 is labelled.
 - R-ID-08 is also seen in GS-VIS-04, where every track has a player. Here it is the cheap early reading.
 - R-ID-15 asks a 0.5-point gain. These labels can show 0.7 at best. With the tracks of GS-VIS-04 the pairs are enough.
 
@@ -270,18 +283,18 @@ Tests:
 
 ### GS-VIS-04 Identity player-frames
 
-Gate or phase G3; unit player-frame; order 9; minimum schedule: yes; labeller: owner. Serves: R-ID-01, R-ID-06, R-ID-07, R-ID-13, R-ID-17, R-DT-05, R-DT-06, R-DT-24, R-MM-02, identity_pack:gold_sample, identity_pack:ACC-1, identity_pack:ACC-2, identity_pack:ACC-3, identity_pack:ACC-4, identity_pack:ACC-5, identity_pack:ACC-6, identity_pack:ACC-8, identity_pack:ACC-9, identity_pack:ACC-10, identity_pack:ACC-C1, identity_pack:ACC-P1, identity_pack:OQ-7.
+Gate or phase G3; unit player-frame; order 10; minimum schedule: yes; labeller: owner. Serves: R-ID-01, R-ID-06, R-ID-07, R-ID-13, R-ID-17, R-DT-05, R-DT-06, R-DT-24, R-MM-02, identity_pack:gold_sample, identity_pack:ACC-1, identity_pack:ACC-2, identity_pack:ACC-3, identity_pack:ACC-4, identity_pack:ACC-5, identity_pack:ACC-6, identity_pack:ACC-8, identity_pack:ACC-9, identity_pack:ACC-10, identity_pack:ACC-C1, identity_pack:ACC-P1, identity_pack:OQ-7.
 
 **One label.** Who each on-court player is, on hand-verified tracks. Two parts with two jobs. The DENSE part is the identity pack's gold sample: stretches of live play in which every player has a hand-verified track, with truth on every frame near cuts, chain boundaries and encounters and at 2 Hz elsewhere. It is the exposure in which a swap can be seen, so it carries the zero. The SLICE part is the 2,000 player-frames of the gold-v1 definition, re-sized: a balanced sample over the seven body orientations, drawn from inside the dense part, which adds one label (the orientation) and carries the coverage figure per slice.
 
-**How many and why.** 144,000 labels in 6 clusters. Cluster unit: frame (slice part: two player-frames per sampled frame); game for the event counts of the dense part. Intra-cluster correlation 0.2 (two players of one frame share image quality and camera distance; assumed: core statistics.params.icc_same_frame; measured on the first batch (OQ-GL-9)). Cluster size 2, design effect 1.2.
+**How many and why.** 145,350 labels in 6 clusters. Cluster unit: frame (slice part: two player-frames per sampled frame); game for the event counts of the dense part. Intra-cluster correlation 0.2 (two players of one frame share image quality and camera distance; assumed: core statistics.params.icc_same_frame; measured on the first batch (OQ-GL-9)). Cluster size 2, design effect 1.2.
 
 | Part | What | Labels | Clusters | Tier | Basis (power.py) | Reads |
 |---|---|---|---|---|---|---|
-| dense truth | exposure for the zero-swap claim: live minutes with hand-verified tracks for all ten players | 144,000 | 6 | - | `zero_event_plan(max_rate=0.025, units_per_exposure=1,200, round_exposure_to=20)` | max_rate 0.025 = one event per 40 live minutes (one game); 1,200 grid player-frames per live minute; 20 live minutes per game |
+| dense truth | exposure for the zero-swap claim: main-camera live minutes with hand-verified tracks for all ten players | 145,350 | 6 | - | `zero_event_plan(max_rate=0.025, units_per_exposure=1,200, round_exposure_to=25, exposure_share=0.8075)` | max_rate 0.025 = one event per 40 live minutes (one game); 119.8 minutes must count; 0.8075 of the sampled minutes are expected to (main camera 0.85, kept 0.95), so 148.4 clock minutes are sampled, rounded up to 25 per game on six games: 150, of which 121.1 count; 1,200 grid player-frames per minute that counts |
 | slice sample | balanced sample over the seven orientation slices for coverage per slice | 1,862 | 931 | - | `half_width_plan(p=0.3, half_width=0.06, icc=0.2, cluster_size=2, strata=7)` | coverage near 0.30 (the identity harness reaches 0.29-0.38 of in-view frames with near-perfect cues), known to 6 points per slice |
 
-Per stratum: dense truth: 24,000 grid player-frames per game (20 live minutes x 2 Hz x 10 players); the frames inside the windows are interpolated on the verified tracks and are not counted; slice sample: 266 player-frames per orientation slice, two per sampled frame.
+Per stratum: dense truth: about 24,200 grid player-frames per game that count (25 clock minutes, of which about 20.2 are main camera and kept, x 2 Hz x 10 players); the frames inside the windows are interpolated on the verified tracks and are not counted; slice sample: 266 player-frames per orientation slice, two per sampled frame.
 
 <details><summary>Tests, derived sizes and examined numbers</summary>
 
@@ -289,22 +302,22 @@ Tests that read a part sized by another test:
 
 | Test | Rows | Basis | Needs | Available |
 |---|---|---|---|---|
-| crossings | R-ID-06 | `plan(target=0.95, tolerance=0.05)` | 188 | at least 32 per game x 6 games = 192 |
+| crossings | R-ID-06 | `plan(target=0.95, tolerance=0.05)` | 188 | at least 33 per game x 6 games = 198, which leaves 188 after an excluded share of 5 % |
 
 Numbers the requirements name, examined:
 
 - **2,000 player-frames on 3 games, balanced across seven slices** (gold-v1 definition (live requirements, detection and tracking)): kept for the slice part, re-sized to 7 x 266 = 1,862 (2,000 would give 5.8 points per slice). It cannot carry the zero.
 - **n >= 200 per orientation slice** (R-ID-02, exceptions column): 200 labels are 167 effective: coverage to 7 points. 266 give 6 points.
-- **5 games x 20 min of live play** (identity_pack:gold_sample): 100 live minutes bound the rate at 1.2 swap events per game; 120 at 1.0; the 60 minutes of three games at 2.0. Proposed: 6 games x 20 min.
+- **5 games x 20 min of live play** (identity_pack:gold_sample): 100 minutes that count bound the rate at 1.2 swap events per game; 120 at 1.0; 60 at 2.0. The minutes that count are main-camera minutes that are not excluded: 6 x 20 clock minutes give about 102 at a main-camera share of 0.85 (1.18 per game), 97 if 5 % are also excluded. Proposed: 6 games x 25 clock minutes, about 121 that count (0.99 per game).
 
 Tests:
 
 | Test | Rows | What it computes | Rule | Part |
 |---|---|---|---|---|
-| zero wrong locked labels | R-ID-01, R-ID-17, identity_pack:gold_sample, identity_pack:ACC-1, identity_pack:ACC-5 | swap events of locked labels in the dense part (a locked label on a box of another player, any length), and per-player precision Result reads: 0 events in 120 live minutes: fewer than 1.0 event per 40-minute game at one-sided 95 %; the per-game counts beside it. | `zero_event_rate` | dense truth |
+| zero wrong locked labels | R-ID-01, R-ID-17, identity_pack:gold_sample, identity_pack:ACC-1, identity_pack:ACC-5 | swap events of locked labels in the dense part (a locked label on a box of another player, any length), and per-player precision Result reads: 0 events in the measured main-camera live minutes of 150 clock minutes (about 121 are expected; 119.8 are needed): fewer than 1.0 event per 40-minute game at one-sided 95 %. The measured exposure and the per-game counts are printed beside the bound; with less than 119.8 minutes the bound printed is the one the exposure gives, above 1.0. | `zero_event_rate` | dense truth |
 | live swap events | identity_pack:ACC-2 | swap events of live labels in the dense part, per game | `zero_event_rate` | dense truth |
 | coverage of locked labels | identity_pack:ACC-4, identity_pack:ACC-9 | share of in-view player-frames that carry a locked label, pooled (weighted by inclusion probability) and per orientation slice, context, uniform variant and arena Result reads: no gate: the target is set after gold-v1 (OD-GL-3). Known to 6 points per slice. | `reported` | slice sample |
-| re-confirmed after a crossing | R-ID-06, R-DT-24, identity_pack:ACC-6 | share of crossings after which both players carry their right locked label within 2 s; every crossing carries an id-swap check Result reads: target 0.95, threshold 0.90: 188 crossings needed; the sampler asks at least 32 per game. | `share_gate` | dense truth |
+| re-confirmed after a crossing | R-ID-06, R-DT-24, identity_pack:ACC-6 | share of crossings after which both players carry their right locked label within 2 s; every crossing carries an id-swap check Result reads: target 0.95, threshold 0.90: 188 crossings needed; the sampler asks at least 33 per game, 198 in all, so that an excluded share of 5 % still leaves 188. | `share_gate` | dense truth |
 | restored after a cut, a substitution or a frame entry | R-ID-07, R-DT-06, identity_pack:ACC-10 | time from the first frame after a camera cut, a substitution or a re-entry to the right locked label: median and the share never restored | `percentile_gate` | dense truth |
 | players on the court | R-DT-05 | per frame of the 2 Hz grid: the count of players per team and the list of missing players against truth | `zero_gate` | dense truth |
 | tracking and identity scores | identity_pack:ACC-3 | IDF1 over the dense stretches, per stretch | `mean_score` | dense truth |
@@ -314,25 +327,25 @@ Tests:
 
 </details>
 
-**Strata.** game: G01 0.167, G02 0.167, G03 0.167, G05 0.167, G06 0.166, G07 0.166; time block: first half early 0.25, first half late 0.25, second half early 0.25, last five minutes 0.25; orientation slice: facing camera 0.143, back turned 0.143, side left 0.143, side right 0.143, bent over 0.143, airborne 0.143, on the floor 0.142.
+**Strata.** game: G01 0.167, G02 0.167, G03 0.167, G05 0.167, G06 0.166, G07 0.166; time block: first half early 0.2, first half late 0.2, second half early 0.4, last five minutes 0.2; orientation slice: facing camera 0.143, back turned 0.143, side left 0.143, side right 0.143, bent over 0.143, airborne 0.143, on the floor 0.142.
 
-**Sampling.** Dense part: per game, four blocks of 5 live minutes (one per time_block), whole possessions, chosen by the seeded draw among the blocks that together hold at least 32 crossings and 5 substitution windows. Inside a block it is a census. Slice part: main-camera frames of the dense blocks, at least 5 s apart per player (statistics.params.min_gap_same_track_s), two players per frame, drawn per orientation slice with equal counts; the slice of a player-frame comes from the pose set (GS-VIS-02) and is confirmed by the owner. Rare slices (airborne, on the floor) are searched in the whole dense part; if a slice stays below 266 the count found is reported and the slice is marked short. Every slice player-frame stores its inclusion probability; the pooled coverage is weighted by it.
+**Sampling.** Dense part: per game, five blocks of 5 live minutes (one in each of the first three time blocks named above, two in the 15 minutes of second_half_early, one in the last five minutes), whole possessions, chosen by the seeded draw among the blocks that together hold at least 33 crossings and 5 substitution windows. Inside a block it is a census of its main-camera frames; the minutes that count are measured when the tracks are verified, and a game that falls short of its share takes one more block of the same seeded order. Slice part: main-camera frames of the dense blocks, at least 5 s apart per player (statistics.params.min_gap_same_track_s), two players per frame, drawn per orientation slice with equal counts; the slice of a player-frame comes from the pose set (GS-VIS-02) and is confirmed by the owner. Rare slices (airborne, on the floor) are searched in the whole dense part; if a slice stays below 266 the count found is reported and the slice is marked short. Every slice player-frame stores its inclusion probability; the pooled coverage is weighted by it.
 
 **Left out.** replay, slow-motion and non-main-camera frames (GS-VIS-11 gives the segments); players out of view: they are listed as missing, not labelled; referees, bench and staff: person class of GS-VIS-01; dead-ball time outside the five substitution windows of a game.
 
 **Pre-label.** Allowed. By: session: boxes and tracks proposed from key frames it has stepped through; the roster pick of a stretch start prefilled from the stretch before and the play-by-play lineup. Why: dense tracks cost about 2 h of labour per 30 s when made from scratch (published); they are never the owner's work. He confirms tracks and checks encounters, not frames. Condition: a blind pilot of at least 30 stretch starts against his own picks at or above 0.90 (protocol.pre_label_policy); until it passes, stretch starts are shown without a guess. Never shown: an identity taken from a chain of the system under test; any face cue or headshot; a jersey number guess shown before GS-VIS-05 has measured the read rate.
 
-**Time.** 6.62 h of active time; mean 0.165 s per label (he confirms tracks and encounters, not frames: 23,826 s of work items over 144,000 grid player-frames; calc: the work items below; every rate in them is assumed until the pilot).
+**Time.** 7.89 h of active time; mean 0.1953 s per label (he confirms tracks and encounters, not frames: 28,386 s of work items over 145,350 grid player-frames; calc: the work items below; every rate in them is assumed until the pilot).
 
 | Work item | Items | Seconds each | What he does | Why this time | Evidence |
 |---|---|---|---|---|---|
-| stretch starts | 2,400 | 4 | the ten players at the start of each main-camera stretch: 6 games x 40 stretches x 10 | one roster pick per player, mostly a confirm | assumed: between a point click (2.4 s, published) and his fastest turnover class (9.7 s median). Timed in the pilot |
-| encounter checks | 1,440 | 6 | one look per encounter that the two tracks did not trade places: 6 games x 20 min x 12 per live minute | a short strip before and after the encounter with the two tracks coloured | assumed: 12 encounters per live minute is a guess from the harness (36-50 % of player boxes lie inside encounter segments); the pilot counts them and times the check |
+| stretch starts | 3,000 | 4 | the ten players at the start of each main-camera stretch: 6 games x 50 stretches x 10 | one roster pick per player, mostly a confirm | assumed: between a point click (2.4 s, published) and his fastest turnover class (9.7 s median). Timed in the pilot |
+| encounter checks | 1,800 | 6 | one look per encounter that the two tracks did not trade places: 6 games x 25 min x 12 per live minute | a short strip before and after the encounter with the two tracks coloured | assumed: 12 encounters per live minute is a guess from the harness (36-50 % of player boxes lie inside encounter segments); the pilot counts them and times the check |
 | orientation slices | 1,862 | 3 | confirm the slice of each sampled player-frame | one key press on a still with the proposed slice | assumed: a point click costs 2.4 s (published) |
 
-Session work: Unmeasured and large. Published: about 2 h per 30 s of video for full tracks from scratch, which would be 480 h for 120 minutes. With corrected detector boxes it is less; nobody has measured how much. A pilot on the first 2 live minutes of one game times both his items and the session's work before the set is committed.
+Session work: Unmeasured and large. Published: about 2 h per 30 s of video for full tracks from scratch, which would be 600 h for 150 minutes. With corrected detector boxes it is less; nobody has measured how much. A pilot on the first 2 live minutes of one game times both his items and the session's work before the set is committed.
 
-**Quality.** Agreement: identity: share of re-shown stretch starts and encounter checks with the same player (at least 1). Re-shown blind: 0.05 of the items (blind re-show by the owner: 5 % of the 3,840 track items is 192, above the 60 the policy asks. The session labels every stretch start blind as the second rater). Consistency checks: CC-01 five per team, CC-03 numbers on the roster, CC-04 one place per player, CC-09 event order, CC-12 live main camera only.
+**Quality.** Agreement: identity: share of re-shown stretch starts and encounter checks with the same player (at least 1). Re-shown blind: 0.05 of the items (blind re-show by the owner: 5 % of all 6,662 work items, which is 333 (gllib.reshow; above the 60 the policy asks). The session labels every stretch start blind as the second rater). Consistency checks: CC-01 five per team, CC-03 numbers on the roster, CC-04 one place per player, CC-09 event order, CC-12 live main camera only.
 
 **Exists already.** none: no identity label exists. Reusable: nothing. The play-by-play lineups are a check (CC-03), not labels.
 
@@ -340,26 +353,27 @@ Session work: Unmeasured and large. Published: about 2 h per 30 s of video for f
 
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
-| dense blocks | drawn | 24 | 24 | 0 | substitution windows inside the four blocks per game: min 17 (5 are asked). Crossings (32 per game) are counted after P1 detections; a game below 32 takes the next block combination of the same seeded order |
-| crossings per block | after p1 | None | - | 0 | the tracker's crossing detector counts box overlaps of two players per block; the count decides whether the seeded combination stands |
-| orientation slices | after p1 | None | - | 0 | the slice of a player-frame is his key on the gold frames (GS-VIS-02); the balanced draw of 266 per slice is made on pose estimates of the dense blocks |
-| encounter and chain boundary windows | after p1 | None | - | 0 | the frames within 1 s of cuts, chain boundaries and encounters come from the tracker's own chains; truth stays on the hand-verified tracks |
+| dense blocks | drawn | 30 | 30 | 0 | substitution windows inside the 5 blocks per game: min 24 (5 are asked). Crossings (33 per game) are counted once detections exist; a game below 33 takes the next block combination of the same seeded order. Only the main-camera minutes of a block count as exposure, and they are measured when the tracks are verified |
+| crossings per block | after detections | None | - | 0 | the tracker's crossing detector counts box overlaps of two players per block; the count decides whether the seeded combination stands |
+| orientation slices | after detections | None | - | 0 | the slice of a player-frame is his key on the gold frames (GS-VIS-02); the balanced draw of 266 per slice is made on pose estimates of the dense blocks |
+| encounter and chain boundary windows | after detections | None | - | 0 | the frames within 1 s of cuts, chain boundaries and encounters come from the tracker's own chains; truth stays on the hand-verified tracks |
 
 **Unlocks.** G3 (zero wrong locked labels, with its exposure); the coverage target of the identity metric (OD-GL-3); identity_pack acceptance ACC-1 to ACC-10 on film; every player-level number.
 
 <details><summary>Notes of the record</summary>
 
-- Recording standard: none of the six games meets ACC-R1 (720p at 30 fps). A zero on them is a zero for recordings the identity pack says it will not use for player-level numbers. This set is not started before OQ-GL-1 is answered.
+- Recording standard: none of the six games meets ACC-R1 (720p at 30 fps). A zero on them is a zero for recordings the identity pack says it will not use for player-level numbers. OQ-GL-1 is answered (3 Dec 2026): this set is not started before the jersey and substitution sets have measured the read rate and the lag (to-do TD-01).
 - It comes after the jersey set (GS-VIS-05) and the substitution set (GS-STA-08): they measure the legible-read rate, the repeat-misread rate and the substitution lag for a few hours, and decide whether this set is worth its cost on these recordings.
 - Truth is never interpolated along a chain of the system, only along a track he has verified (identity_pack:gold_sample).
 - A 2 Hz grid at 30 fps: the grid frame is every 15th frame. Inside the windows truth is on every frame.
-- Flaw found in the pack's sample: 20 crossings per game give 120, fewer than the 188 that R-ID-06 needs. The sampler asks 32.
+- Flaw found in the pack's sample: 20 crossings per game give 120, fewer than the 188 that R-ID-06 needs. The sampler asks 33 (198 in all: 188 after an excluded share of 5 %).
+- The 25 track clips of GS-VIS-10 lie inside the dense blocks of the core games and are labelled first (order 3). This set takes their tracks as they are: 250 stretch starts and 150 encounter checks of the items below are then already done (core budget overlap credit OC-2, 0.53 h).
 
 </details>
 
 ### GS-VIS-05 Jersey numbers and the readable share
 
-Gate or phase G3; unit track; order 4; minimum schedule: yes; labeller: owner. Serves: R-ID-04, R-ID-05, R-DT-18, identity_pack:OQ-3.
+Gate or phase G3; unit track; order 6; minimum schedule: yes; labeller: owner. Serves: R-ID-04, R-ID-05, R-DT-18, identity_pack:OQ-3.
 
 **One label.** One player followed by eye through one 6 s window of main-camera play. The label is his true number, the stretches of the window in which a person can read that number on the single frame (each marked full or partial, front or back), and his height in pixels. No system is needed to get the first answer: the share of frames with a readable number, the readable stretches per visible second and the share of 6 s windows with none come from the labels alone. They are the first of the three identity inputs that must be measured before any tuning, and they decide whether the dense identity set is worth its cost on the recordings we have.
 
@@ -426,16 +440,16 @@ Tests:
 
 <details><summary>Notes of the record</summary>
 
-- Order 5 means the first part (3.2 h). The top-up (3.1 h) waits for the decision on GS-VIS-04: if that set is labelled, every one of its tracks carries the true number and R-ID-04 is read there on thousands of tracks. The top-up is then dropped.
+- Order 7 means the first part (3.2 h). The top-up (3.1 h) waits for the decision on GS-VIS-04: if that set is labelled, every one of its tracks carries the true number and R-ID-04 is read there on thousands of tracks. The top-up is then dropped.
 - Readable by a person is an upper bound for a reader. If he can read the number on 20 % of frames, no reader reaches the 0.4 reads per visible second the good harness profile assumes.
-- The 1080p replay has no code in game_pool.roles. It is called the source-tier replay here.
+- The 1080p replay is the source-tier game G17 (core game_pool.roles).
 - Published for comparison only: about 6 % of hockey crops were legible. Ours is unmeasured.
 
 </details>
 
 ### GS-VIS-06 Appearance card items
 
-Gate or phase P1; unit item; order 31; minimum schedule: no; labeller: owner. Serves: R-ID-16.
+Gate or phase P1; unit item; order 33; minimum schedule: no; labeller: owner. Serves: R-ID-16.
 
 **One label.** One clothing item of one player in one game, as the appearance card stores it: shoe colour, headband, tights. The row still asks for protective equipment. The identity pack dropped that on the owner's word (health-adjacent, not an identity cue), and this pack labels no health cue. So the set covers the three clothing fields only, and it is the first candidate to be cut.
 
@@ -483,7 +497,7 @@ Tests:
 
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
-| items | derived | None | - | 0 | waits for the official box score (players with at least 2 minutes); 50 player-games by seeded draw |
+| items | derived | None | - | 0 | dropped by the owner on 3 Dec 2026 (OQ-V4); the record is kept until the requirement row is removed |
 
 **Unlocks.** R-ID-16, in the part that survived the owner's decision.
 
@@ -496,7 +510,7 @@ Tests:
 
 ### GS-VIS-07 Ball on sampled frames
 
-Gate or phase G4; unit frame; order 10; minimum schedule: yes; labeller: owner. Serves: R-BL-01, R-BL-02, R-BL-03.
+Gate or phase G4; unit frame; order 11; minimum schedule: yes; labeller: owner. Serves: R-BL-01, R-BL-02, R-BL-03.
 
 **One label.** The ball on one still: whether it can be seen, where its centre is, who holds it and what state it is in. The stills are the first 392 gold frames, so each one already has its players marked. He looks at a strip of 2 s around the still, because a state (passed, loose) cannot be read from one frame.
 
@@ -565,9 +579,9 @@ Tests:
 
 ### GS-VIS-08 Ball event times, touches and rim contact
 
-Gate or phase G4; unit event; order 11; minimum schedule: yes; labeller: owner. Serves: R-BL-04, R-BL-06, R-BL-08, R-EV-04.
+Gate or phase G4; unit event; order 12; minimum schedule: yes; labeller: owner. Serves: R-BL-04, R-BL-06, R-BL-08, R-EV-04, R-PL-07, R-PL-19.
 
-**One label.** Two kinds of item, each marked by stepping frames. A touch item is one player's touch of the ball: the frame the pass to him leaves the passer, the frame he catches it, how many times he dribbles, with which hand, and the frame the ball leaves him again (pass, shot or turnover). A shot item is one field-goal try: the release frame and, for a miss, what the ball hit. One touch item gives a pass start, a catch, a touch time and a dribble count at once.
+**One label.** Two kinds of item, each marked by stepping frames. A touch item is one player's touch of the ball: the frame the pass to him leaves the passer, the frame he catches it, how many times he dribbles, with which hand, and the frame the ball leaves him again (pass, shot or turnover). A shot item is one field-goal try: the release frame and, for a miss, what the ball hit. One touch item gives a pass start, a catch, a touch time and a dribble count at once. On 86 of the shot items that are jump shots four more frames are marked, the key moments the movement fingerprint reads: the dip, the set point, the take-off and the landing. On 30 of those the twelve joints of the shooter are clicked at the release, so that the error of the pose model can be stated.
 
 **How many and why.** 588 labels in 588 clusters. Cluster unit: possession: one touch item per sampled possession; shots are their own draw. Intra-cluster correlation 0.2 (would apply to two items of one possession; the draw takes one per type; assumed: core statistics.params.icc_same_possession). Cluster size 1, design effect 1.
 
@@ -575,8 +589,10 @@ Gate or phase G4; unit event; order 11; minimum schedule: yes; labeller: owner. 
 |---|---|---|---|---|---|---|
 | touches | touch items, one per sampled possession | 294 | 294 | gate | `plan(target=0.9, tolerance=0.05)` |  |
 | shots | field-goal tries drawn from the play-by-play shot rows | 294 | 294 | gate | `plan(target=0.9, tolerance=0.05)` |  |
+| jump shot key moments | jump shots among the shot items with the dip, the set point, the take-off and the landing marked beside the release | 86 | 86 | class | `plan(target=0.9, tolerance=0.1)` | a 0.90 share at the class tolerance; the same 86 carry the jump recall and the flight time of R-PL-19 |
+| release body points | the twelve joints of the shooter at the release frame, on 30 of the jump shots | 360 | 30 | - | `census(count_per_cluster=12, clusters=30)` | assumed: 30 shots, the smallest sample the pack takes for an agreement figure; grown if the first reading is used for more than a report |
 
-Per stratum: touches: 98 per game: 250 that begin with a pass and 44 that begin with a rebound, a steal or a throw-in; shots: 98 per game.
+Per stratum: touches: 98 per game: 250 that begin with a pass and 44 that begin with a rebound, a steal, a hand-off or a throw-in; shots: 98 per game; jump shot key moments: the first 86 jump shots of the shot items in seeded order; release body points: the first 30 of those, twelve joints each.
 
 <details><summary>Tests, derived sizes and examined numbers</summary>
 
@@ -584,6 +600,7 @@ Tests that read a part sized by another test:
 
 | Test | Rows | Basis | Needs | Available |
 |---|---|---|---|---|
+| release time | R-PL-07 | `plan(target=0.9, tolerance=0.1)` | 86 | 294 shot items |
 | touch time | R-EV-04 | `plan(target=0.9, tolerance=0.1)` | 86 | 294 touches |
 | rim contact | R-BL-08 | `plan(target=0.85, tolerance=0.1)` | 106 | about 162 misses (0.55 of 294, from the box scores) |
 
@@ -591,6 +608,7 @@ Numbers the requirements name, examined:
 
 - **300 labelled events per type** (R-BL-04): About right: 300 support a tolerance of 4.7 points and the plan asks 294. Read as a bound at 0.85, not as "90 % observed", which a system exactly at 90 % meets in 55 % of runs.
 - **200 labelled misses** (R-BL-08): Three games hold about 200 misses in all, so the row asks a census. 106 are enough at the class tolerance; the 162 that come with the shot sample support 7.7 points.
+- **200 labelled jumps; 100 shots** (R-PL-19, R-PL-07): 86 marked jump shots carry the 90 % rows at the class tolerance; 200 would support 6.3 points. The 100 shots of R-PL-07 are met by the 294 release frames this set marks anyway.
 
 Tests:
 
@@ -601,26 +619,34 @@ Tests:
 | dribble count | R-BL-06 | share of touches whose dribble count is within 1 of the label Result reads: target 0.90, threshold 0.85: 294 touches. | `share_gate` | touches |
 | touch time | R-EV-04 | share of touches whose time from catch to release is within 0.2 s of the label; hand as an agreement share; touches per possession against the labelled count on the sampled possessions Result reads: target 0.90 at the class tolerance: needs 86; 294 exist. | `share_gate` | touches |
 | rim contact | R-BL-08 | share of missed shots with the right contact class Result reads: target 0.85, threshold 0.75: needs 106 misses; about 162 of the 294 shots miss. | `share_gate` | shots |
+| release time for the shot physics row | R-PL-07 | share of shots whose release time is within 0.05 s of the hand frame. At 30 frames per second that is 1.5 frames, so it is read as within 1 frame, and the label itself must agree with its re-show to 1 frame Result reads: target 0.90 at the class tolerance: needs 86; 294 exist (the row names 100). Release height, arc and entry angle in 3-D are the part of the row that film cannot label (core traceability.partly_served). | `share_gate` | shots |
+| jumps of the shooter | R-PL-19 | recall: share of marked jumps (take-off to landing of a jump shot) that the system stores as a jump; flight time: share within 2 frames of the marked take-off-to-landing time; precision on the shooter's own track inside the clip, where every jump he makes is marked Result reads: target 0.90 at the class tolerance: needs 86 jumps (the row names 200). Jumps that are not shots are not marked, so precision is read on the shooter inside his clip only. Jump height is the part of the row that film cannot label. | `share_gate` | jump shot key moments |
+| key moments of the jump shot | build layer L6 (no requirement row yet) | per moment (dip, set point, take-off, landing), share of system frames within 2 frames of the hand frame; the timings between moments (dip to release, take-off to release) as differences in frames Result reads: no requirement row names a target (follow-up FU-33). Sized for a 0.90 share at the class tolerance: 86 jump shots. This is what lets the movement fingerprint say how often its key-moment detector is right. | `share_gate` | jump shot key moments |
+| pose points at the release | build layer L6 (no requirement row yet) | distance between each clicked joint and the pose model's joint at the release frame, in torso lengths of the shooter: median and 90th percentile per joint Result reads: 30 shots, up to twelve joints each. A first reading of the pose error that bounds every fingerprint feature stated in torso units; no gate. | `reported` | release body points |
 
 </details>
 
 **Strata.** game: G01 0.334, G02 0.333, G03 0.333; touch start: pass 0.85, rebound steal or throw in 0.15; shot result: make 0.45, miss 0.55.
 
-**Sampling.** Touches: a possession is drawn from the play-by-play cut, then a rank k; the item is the k-th touch of the possession. 85 % of the items are touches that begin with a pass and 15 % are first touches (rebound, steal, throw-in), which is about their share in play and keeps the long dribbles of first touches in the sample. On 44 items, drawn at random among those that end in a pass, the catch of that pass is marked too, so that catches reach 294. Shots: drawn from the play-by-play shot rows of the core games, with makes and misses in their natural share. The play-by-play clock and the clock map place the clip; the frames are his.
+**Sampling.** Touches: a possession is drawn from the play-by-play cut, then a rank k; the item is the k-th touch of the possession. 85 % of the items are touches that begin with a pass and 15 % are first touches (rebound, steal, throw-in), which is about their share in play and keeps the long dribbles of first touches in the sample. On 44 items, drawn at random among those that end in a pass, the catch of that pass is marked too, so that catches reach 294. Shots: drawn from the play-by-play shot rows of the core games, with makes and misses in their natural share. The play-by-play clock and the clock map place the clip; the frames are his. Key moments: the first 86 jump shots among the shot items, in a seeded order of their own; the first 30 of them get the body points.
 
-**Left out.** free throws: no pass, no dribble, a fixed release spot; events seen only in a replay; tips and deflections that nobody controls: they are loose-ball events of GS-TAC-05; the hold game G04.
+**Left out.** free throws: no pass, no dribble, a fixed release spot; events seen only in a replay; tips and deflections that nobody controls: they are loose-ball events of GS-TAC-05; jumps that are not shots (rebounds, blocks): not marked; any point of the head or the face; the hold game G04.
 
 **Pre-label.** Allowed. By: session: cuts the clip from the play-by-play row and the clock map (a machine reading); no frame is proposed. Why: the clip window is clerical. A proposed frame would pull his mark toward it, and K07 asks a hand label good to 1 frame. Condition: no frame is pre-filled. Frame proposals open only after a blind pilot of at least 30 events with 0.90 within 1 frame of his. Never shown: an event time from the tracker under test.
 
-**Time.** 4.18 h of active time; mean 25.6 s per label (15,052 s of work items over 588 items; calc: the work items below).
+**Time.** 5.11 h of active time; mean 31.3 s per label (18,404 s of work items over 588 items; calc: the work items below).
 
 | Work item | Items | Seconds each | What he does | Why this time | Evidence |
 |---|---|---|---|---|---|
 | touch items | 294 | 37 | watch 6 s; three frame marks at 8 s; dribble count 4 s; hand, kind and player 3 s | three stepped marks dominate | assumed: his hard turnover items took 42.7 s (core budget.params.owner_s_turnover_hard_item); a stepped mark is assumed at 8 s and timed on the first 30 items |
 | next catches | 44 | 8 | one more frame mark | one stepped mark | assumed: timed on the first 30 items |
 | shot items | 294 | 13 | watch 4 s; release mark 8 s; contact key on misses | one stepped mark and one key | assumed: his median gap between turnover saves is 13.6 s |
+| jump-shot key moments | 86 | 32 | on a jump shot that is already open: step to the dip, the set point, the take-off and the landing | four stepped marks | assumed: a stepped mark is put at 8 s above; timed on the first 10 |
+| body points at the release | 30 | 20 | twelve joints clicked on the release frame, or keyed not visible | 2.4 s for the first click and 0.9 s for each further one is 12.3 s; a zoom and the hidden joints add the rest | published: Bearman et al. 2016 for the clicks (core budget.params.published_point_s); the rest assumed |
 
-**Quality.** Agreement: time: share of re-shown marks within 2 frames of the first mark; the share within 1 frame beside it (at least 0.95); count: share of re-shown touches with the same dribble count (at least 0.95); class: Cohen's kappa of the rim contact class (at least 0.8). Re-shown blind: 0.204 of the items (60 re-shown items per kind (120 of 588): time labels need their own re-show sample). Consistency checks: CC-09 event order, CC-10 official counts, CC-11 no duplicates, CC-12 live main camera only.
+- hours split: gate parts 4.18, other parts 0.93 (G4 reads the touch and shot items; the key moments and the body points serve the movement fingerprint (L6) and R-PL-19)
+
+**Quality.** Agreement: time: share of re-shown marks within 2 frames of the first mark; the share within 1 frame beside it (at least 0.95); count: share of re-shown touches with the same dribble count (at least 0.95); class: Cohen's kappa of the rim contact class (at least 0.8). Re-shown blind: 0.204 of the items (60 re-shown items per kind (120 of 588): time labels need their own re-show sample. A re-shown jump shot is marked again in all its moments). Consistency checks: CC-09 event order, CC-10 official counts, CC-11 no duplicates, CC-12 live main camera only.
 
 **Exists already.** none. Reusable: the play-by-play shot rows as the shot frame; the possession cut; the clock maps.
 
@@ -630,13 +656,16 @@ Tests:
 |---|---|---|---|---|---|
 | touch possessions | drawn | 294 | 294 | 0 | one touch per possession: the first touch for 15 % of the items, else the k-th touch (k = 2 to 4; a shorter possession gives its last touch) |
 | shots | drawn | 294 | 294 | 0 |  |
+| jump shot key moments | derived | 86 | 86 | 0 | the first 86 jump shots, in seeded order, among the 294 shot items of this set (197 of them are jump shots); the first 30 of these also get the body points at the release |
 
-**Unlocks.** G4: event times and dribble count; the touch record of R-EV-04; per-state ball figures for passes and shots in flight (GS-VIS-07).
+**Unlocks.** G4: event times and dribble count; the touch record of R-EV-04; per-state ball figures for passes and shots in flight (GS-VIS-07); the key moments of the jump shot (milestone M6) and the jump and release rows of the measurement lab.
 
 <details><summary>Notes of the record</summary>
 
 - The row says 2 frames (0.067 s at 30 fps); the G4 gate table says 0.1 s (3 frames). The gate reads the row; both shares are printed.
 - The make frame of a made shot is GS-STA-03. This set marks the release only, so a made shot of both sets gives release and make from two independent marks.
+- The release frame is one anchor for every pack: the first frame on which the ball is separated from the hands, as config/named_spots.yaml defines t_rel. Pack 0.1.0 said "the last frame a hand is on the ball", one frame earlier.
+- Movement fingerprint (docs/build/MISSION.md): the features are read at the dip, the set point, the release and the landing. The definitions of dip and set point are this pack's and wait for his confirmation in the guide. Repeatability (M4) needs no label; it needs the same shooter in several games, which the six identity games give once identity is locked (results/gold_test/sampler.json counts the shooters with 10, 20 and 30 jump shots).
 - A hand mark must itself be good to 1 frame (K07). If fewer than 95 % of re-shown marks fall within 2 frames, the event type is paused and its rule in the guide is tightened.
 - Full ball timelines of whole possessions were weighed and dropped: about 160 s per possession, 13 h for 300. Sampling one touch per possession serves the same rows for 3 h.
 
@@ -644,16 +673,17 @@ Tests:
 
 ### GS-VIS-09 Floor points and court mapping error
 
-Gate or phase G8; unit point; order 2; minimum schedule: yes; labeller: owner. Serves: R-CG-03, R-CG-04, R-CG-08, R-DT-20, R-DT-23, R-PS-02, R-CC-09, R-VI-22, identity_pack:ACC-R2, named_spots:floor_error.
+Gate or phase G8; unit point; order 1; minimum schedule: yes; labeller: owner. Serves: R-CG-03, R-CG-04, R-CG-08, R-DT-20, R-DT-23, R-PS-02, R-CC-09, R-VI-22, identity_pack:ACC-R2, named_spots:floor_error.
 
-**One label.** Clicked points on a still. First, six painted court landmarks, each with its name: their true place on the court is known from the court file, so they give the mapping error of that frame with no further truth. Second, the ground point of every on-court player: mapped through the six landmarks it is the player's true floor position, to about 0.1 m. The frames are the first 294 gold frames. Three small parts serve single rows: which feet are on the floor, the head coach's ground point, and a hand estimate of where each secondary camera stands.
+**One label.** Clicked points on a still. First, six painted court landmarks, each with its name: their true place on the court is known from the court file, so they give the mapping error of that frame with no further truth. Second, the ground point of every on-court player: mapped through the six landmarks it is the player's true floor position, to about 0.1 m. The frames are the first 294 gold frames. On the same stills the two edges of every rim in view are clicked: the build scores the rim as a detection class and nothing else in gold marks it in the image. Three small parts serve single rows: which feet are on the floor, the head coach's ground point, and a hand estimate of where each secondary camera stands.
 
-**How many and why.** 4,961 labels in 294 clusters. Cluster unit: frame: all points of one still share one camera pose. Intra-cluster correlation 0.2 (ten ground points of one frame share the mapping error and differ by place and pose; assumed: core statistics.params.icc_same_frame; measured on the first batch (OQ-GL-9)). Cluster size 10, design effect 2.8.
+**How many and why.** 5,255 labels in 294 clusters. Cluster unit: frame: all points of one still share one camera pose. Intra-cluster correlation 0.2 (ten ground points of one frame share the mapping error and differ by place and pose; assumed: core statistics.params.icc_same_frame; measured on the first batch (OQ-GL-9)). Cluster size 10, design effect 2.8.
 
 | Part | What | Labels | Clusters | Tier | Basis (power.py) | Reads |
 |---|---|---|---|---|---|---|
 | landmark points | six named landmarks on each of 294 frames | 1,764 | 294 | gate | `plan(target=0.9, tolerance=0.05, icc=1, cluster_size=6)` |  |
 | foot points | ground point of every on-court player on the same 294 frames | 2,940 | 294 | - | `census(count_per_cluster=10, clusters=294)` | all ten, not a few: it costs 10.5 s a frame, needs no rule for choosing players, and gives the pairs per game that ACC-R2 reads |
+| rim marks | the rim in the image: one mark (two edge clicks) per still, or the key that no rim is in view | 294 | 294 | - | `census(count_per_cluster=1, clusters=294)` | every still of the floor-point pass; 188 would do for a 0.95 share at the gate tolerance, and the stills are open anyway |
 | grounded feet | left and right foot on the floor or not, for two random players on 57 frames | 226 | 57 | - | `half_width_plan(p=0.9, half_width=0.05, icc=0.2, cluster_size=4)` |  |
 | coach points | ground point of a head coach in view | 156 | 156 | class | `plan(target=0.5, tolerance=0.1)` |  |
 | coach box clips | clips of 5 s labelled in or out of the coaching box | 86 | 86 | class | `plan(target=0.9, tolerance=0.1)` |  |
@@ -688,6 +718,7 @@ Tests:
 | coach position | R-CC-09 | share of coach ground points within 0.50 m (the row asks the median) | `percentile_gate` | coach points |
 | coach in or out of the box | R-CC-09 | share of clips whose in-or-out label agrees | `share_gate` | coach box clips |
 | secondary camera centres | R-VI-22 | registered cameras whose centre lies within 2.0 m of the hand estimate: x of 15, with the exact interval Result reads: 15 cameras cannot carry a 90 % gate: even 15 of 15 bounds the share at 82 %. | `reported` | secondary cameras |
+| rim found in the image | build layer L2 (no requirement row yet) | recall: share of marked rims that a detection of class rim covers (its box holds the marked centre and its width is within a factor of two of the marked width); precision: share of rim detections on the 294 stills that cover a marked rim Result reads: no requirement row names a target (follow-up FU-32). At 0.95 with the gate tolerance 188 rims are needed; the 294 stills hold about one each. Stills with no rim in view give the false-detection count. | `share_gate` | rim marks |
 
 </details>
 
@@ -699,18 +730,19 @@ Tests:
 
 **Pre-label.** Allowed. By: session: none; the tool asks for landmarks by name. Why: no landmark pre-label has been measured, and a landmark taken from the mapping under test would make the test circular. Condition: no point is pre-filled. Proposed landmarks open only after a blind pilot of at least 30 frames with a median distance to his clicks of 0.10 m or less. Never shown: a landmark or a ground point from the court mapping or the detector under test.
 
-**Time.** 3.29 h of active time; mean 2.388 s per label (11,846 s of work items over 4,961 points; calc: the work items below).
+**Time.** 3.56 h of active time; mean 2.439 s per label (12,816 s of work items over 5,255 marks; calc: the work items below).
 
 | Work item | Items | Seconds each | What he does | Why this time | Evidence |
 |---|---|---|---|---|---|
 | landmark frames | 294 | 18 | six named clicks per frame | 3 s per named landmark: a click and a look at which one the tool asks for | assumed: above the published 2.4 s first and 0.9 s further click (Bearman et al. 2016) because each landmark has a name; timed on the first 20 frames |
 | ground points | 294 | 10.5 | ten clicks per frame with the airborne key where needed | 2.4 s first click and 0.9 s for each further one | published: Bearman et al. 2016 (core budget.params.published_point_s) |
 | grounded feet | 226 | 1.5 | one key per foot | a key on a zoomed crop | assumed: timed on the first batch |
+| rim marks | 294 | 3.3 | the count of rims in view, then two clicks per rim: its left and its right edge | 2.4 s for the first click and 0.9 s for the second, on a still that is already open | published: Bearman et al. 2016 (core budget.params.published_point_s) |
 | coach points | 156 | 3 | one click and a team key | one point click on a frame that is already open | assumed: a head coach is in view on at least 53 % of the frames; if not, the extra frames need landmarks at 18 s each |
 | coach clips | 86 | 10 | one key after a 5 s clip | a clip and a key | measured: his median gap between turnover saves, 13.6 s for a harder decision (core protocol.review_windows) |
 | secondary cameras | 15 | 120 | mark the camera on the venue plan from three stills | a worksheet per camera with stills and the seating chart side by side | assumed: no timing exists |
 
-- hours gate parts: 2.42 h (landmarks, ground points and grounded feet: what G8 needs. The coach and camera parts serve two Should rows of later phases and can wait)
+- hours gate parts: 2.69 h (landmarks, ground points, grounded feet and the rim: what G8 and the L1 and L2 numbers of the build need. The coach and camera parts serve two Should rows of later phases and can wait)
 
 **Quality.** Agreement: point: median distance in metres on the court between the first click and the re-click of the same landmark or player (at most 0.1 m); class: Cohen's kappa of the foot keys and of the in-or-out label (at least 0.8). Re-shown blind: 0.204 of the items (60 re-clicked frames of 294 (5 % would be 15): a point agreement of 0.10 m needs its own sample). Consistency checks: CC-01 five per team, CC-08 named-spot membership, CC-12 live main camera only.
 
@@ -722,7 +754,7 @@ Tests:
 |---|---|---|---|---|---|
 | gold frames prefix | derived | 294 | 294 | 0 | the first 294 stills of the gold-frame list |
 
-**Unlocks.** G8: mapping error; every row that reads a position in metres; the ground points that GS-VIS-01 reuses on frames 1-294; the film calibration of the named spots (capture radii, grounded foot).
+**Unlocks.** G8: mapping error (L1 of the build); the rim as a detection class (L2); every row that reads a position in metres; the ground points that GS-VIS-01 reuses on frames 1-294; the film calibration of the named spots (capture radii, grounded foot).
 
 <details><summary>Notes of the record</summary>
 
@@ -735,67 +767,78 @@ Tests:
 
 ### GS-VIS-10 Track clips for tracking scores
 
-Gate or phase G8; unit clip; order 16; minimum schedule: yes; labeller: owner. Serves: R-DT-04, R-VA-04.
+Gate or phase G8; unit clip; order 3; minimum schedule: yes; labeller: owner. Serves: R-DT-04, R-VA-04, R-DT-08, R-PL-23.
 
-**One label.** A clip is 30 s of main-camera play in which every on-court player has a hand-verified track: a box on each frame and one id from entry to exit, checked through every encounter. Tracking scores are means over such clips. The 25 clips are cut out of the dense stretches of GS-VIS-04 on the three core games, so the tracks are not made twice. Two things are added here: a check of box tightness, which the identity set does not need and the scores do, and court landmarks once a second on five clips, for the score that also asks where a player stands.
+**One label.** A clip is 30 s of main-camera play in which every on-court player has a hand-verified track: a box on each frame and one id from entry to exit, checked through every encounter. Tracking scores are means over such clips, and they are the only L3 truth of the build (track purity, breaks per minute). The 25 clips carry their own tracks: this set does not wait for the dense identity set. They lie inside the dense blocks of the three core games, so that GS-VIS-04, if it is labelled, takes these tracks as they are. Three things are added: a check of box tightness, court landmarks once a second on five clips, for the score that also asks where a player stands, and 49 runs of one player between two painted lines with both crossing frames. A run over a known distance in a marked time is the only speed and distance truth one camera gives.
 
-**How many and why.** 25 labels in 25 clusters. Cluster unit: clip: one score per clip. Intra-cluster correlation 0.5 (frames of one clip are not independent, which is why the clip is the unit and its score one value; assumed: core statistics.params.icc_same_clip; with one score per clip it does not enter the size). Cluster size 1, design effect 1.
+**How many and why.** 74 labels in 74 clusters. Cluster unit: clip: one score per clip. Intra-cluster correlation 0.5 (frames of one clip are not independent, which is why the clip is the unit and its score one value; assumed: core statistics.params.icc_same_clip; with one score per clip it does not enter the size). Cluster size 1, design effect 1.
 
 | Part | What | Labels | Clusters | Tier | Basis (power.py) | Reads |
 |---|---|---|---|---|---|---|
 | track clips | clips of 30 s with hand-verified tracks of all ten players | 25 | 25 | - | `mean_plan(sd=0.1, half_width=0.04)` | a mean known to 0.04 if single clips scatter by 0.10 (assumed until the first model run prints the spread) |
 | game state clips | clips that also carry court landmarks once a second | 5 | 5 | - | `mean_plan(sd=0.1, half_width=0.09)` |  |
 | box audit | key-frame boxes he checks and redraws where they are loose | 188 | 188 | gate | `plan(target=0.95, tolerance=0.05)` | the box agreement the pack asks of gate labels: 0.95 at intersection over union 0.7 |
+| line crossings | runs of one player between two painted lines with both crossing frames | 49 | 49 | report | `mean_plan(sd=0.05, half_width=0.014)` | assumed spread of the relative distance error 5 %; the mean known to 1.4 %. R-PL-23 names 50, R-DT-08 names 20 |
 
-Per stratum: track clips: 8, 8 and 9 clips per core game; game state clips: five of the 25, spread over the three games; box audit: 188 key-frame boxes drawn at random over the 25 clips.
+Per stratum: track clips: 8, 8 and 9 clips per core game; game state clips: five of the 25, spread over the three games; box audit: 188 key-frame boxes drawn at random over the 25 clips; line crossings: 16 or 17 runs per core game.
 
 <details><summary>Tests, derived sizes and examined numbers</summary>
 
 Numbers the requirements name, examined:
 
-- **HOTA >= 0.70 on gold-v1 (no n in the row)** (R-DT-04): 25 clips are 12.5 minutes of play. Zero tracklets with two people in them bound the rate at 0.24 per minute; the real zero claim is the 120 minutes of GS-VIS-04.
+- **50 hand-measured court-line crossings; 20 hand-timed runs** (R-PL-23, R-DT-08): Kept (49 by the plan), and moved here from the timing set in 0.1.1: a run between two painted lines is the only distance and speed truth one camera gives, and the first milestone of the build asks "speed measured". 20 runs fix a speed bias to 0.22 m/s, 49 to 0.14 m/s, if single runs scatter by 0.5 m/s.
+- **HOTA >= 0.70 on gold-v1 (no n in the row)** (R-DT-04): 25 clips are 12.5 minutes of play. Zero tracklets with two people in them bound the rate at 0.24 per minute; the real zero claim is the 121 main-camera minutes of GS-VIS-04.
 
 Tests:
 
 | Test | Rows | What it computes | Rule | Part |
 |---|---|---|---|---|
-| HOTA | R-DT-04 | HOTA per clip and its mean weighted by inclusion probability; tracklets that hold two people (count, must be 0); fragments per player per 10 minutes Result reads: target 0.70, passes when the lower end of the clip interval is at or above 0.65; 25 clips give a half-width of 0.04 if clip scores scatter by 0.10. | `mean_score` | track clips |
+| HOTA | R-DT-04 | HOTA per clip and its mean weighted by inclusion probability; track purity (share of a system track's frames that belong to its main person) and breaks per minute, the L3 numbers of the build; tracklets that hold two people (count, must be 0); fragments per player per 10 minutes Result reads: target 0.70, passes when the lower end of the clip interval is at or above 0.65; 25 clips give a half-width of 0.04 if clip scores scatter by 0.10. | `mean_score` | track clips |
 | tracking scores per model version | R-VA-04 | HOTA, IDF1 and identity switches on the 25 clips; GS-HOTA on the five clips with landmarks Result reads: GS-HOTA on five clips is known to 0.09: a first reading, not a gate (G8 asks it reported). | `reported` | game state clips |
+| speed on timed runs | R-DT-08 | per run, the system's mean speed over the run minus the painted distance over the marked time: the bias (mean) and the spread (standard deviation) over the runs, each with a bootstrap interval. The row asks a bias of at most 0.3 m/s and a spread of at most 0.5 m/s Result reads: the row names 20 runs: they fix the bias to 0.22 m/s if single runs scatter by 0.5 m/s, 49 fix it to 0.14 m/s. A mark good to 1 frame over a run of 4 s adds 0.02 s, under 1 %. Heading has no hand truth and stays out (core traceability.partly_served). | `reported` | line crossings |
+| metres covered | R-PL-23 | relative error of the stored distance over the run against the painted distance, tested as the share within 5 % at or above one half; the mean with a bootstrap interval | `percentile_gate` | line crossings |
 
 </details>
 
 **Strata.** game: G01 0.32, G02 0.32, G03 0.36; clip kind: half court set 0.4, transition 0.3, crowded paint 0.3.
 
-**Sampling.** Clips are drawn inside the dense blocks of GS-VIS-04 on G01 to G03, at least 30 s apart, by clip kind: transition clips start at a defensive rebound or a steal of the play-by-play, crowded-paint clips hold a rebound after a shot in the paint, the rest are half-court sets. Hard kinds are over-drawn (0.3 each against about 0.15 in play); each clip stores its probability and the mean is weighted back.
+**Sampling.** Clips are drawn inside the seeded dense blocks on G01 to G03, at least 30 s apart, by clip kind: transition clips start at a defensive rebound or a steal of the play-by-play, crowded-paint clips hold a rebound after a shot in the paint, the rest are half-court sets. Hard kinds are over-drawn (0.3 each against about 0.15 in play); each clip stores its probability and the mean is weighted back. Runs: break-like possessions of the core games in seeded order (first action within 8 s of game clock); he picks one player whose run crosses two painted lines in frame, and a possession with no such run is rejected with one key.
 
-**Left out.** clips cut short by a camera cut before 10 s; referees and bench: players only, as the published basketball tracking sets; the hold game G04.
+**Left out.** clips cut short by a camera cut before 10 s; referees and bench: players only, as the published basketball tracking sets; runs on which a line is hidden or out of frame at the crossing; the hold game G04.
 
-**Pre-label.** Allowed. By: session: the tracks are those of GS-VIS-04 (boxes proposed from key frames, every track verified by him). Why: dense tracks from scratch cost about 2 h of labour per 30 s (published): never his work. Condition: the conditions of GS-VIS-04, and the box audit of this set: at least 0.95 of 188 audited boxes kept as they are. Below that every key-frame box of the 25 clips is checked. Never shown: a track or a box from the tracker under test.
+**Pre-label.** Allowed. By: session: boxes and tracks of the 25 clips, proposed from key frames it has stepped through; the roster pick of a track start prefilled from the play-by-play lineup. He verifies every track. No crossing frame of a run is proposed. Why: dense tracks from scratch cost about 2 h of labour per 30 s (published): never his work. He confirms tracks and checks encounters, not frames. Condition: a blind pilot of at least 30 track starts against his own picks at or above 0.90 (protocol.pre_label_policy); until it passes, track starts are shown without a guess. The box audit of this set: at least 0.95 of 188 audited boxes kept as they are; below that every key-frame box of the 25 clips is checked. Never shown: a track or a box from the tracker under test; an identity taken from a chain of the system under test; any face cue.
 
-**Time.** 0.91 h of active time; mean 130.56 s per label (3,264 s of work items over 25 clips; calc: the work items below).
+**Time.** 1.77 h of active time; mean 86.34 s per label (6,389 s of work items over 25 clips and 49 runs; calc: the work items below).
 
 | Work item | Items | Seconds each | What he does | Why this time | Evidence |
 |---|---|---|---|---|---|
+| track starts | 250 | 4 | the ten players at the start of each of the 25 clips: one roster pick per track | one roster pick per player, mostly a confirm | assumed: the rate of the stretch starts of GS-VIS-04; timed on the first clip |
+| track encounter checks | 150 | 6 | one look per encounter that the two tracks did not trade places: 12.5 minutes x 12 per live minute | a short strip before and after the encounter with the two tracks coloured | assumed: the rate of the encounter checks of GS-VIS-04; 12 encounters per live minute is a guess from the harness, counted on the first clip |
 | box audit | 188 | 3 | look at a key-frame box and redraw it if loose | a look, and a redraw at 7 s on an assumed one box in five | assumed: no measured value; timed on the first clip |
 | landmark frames of the game-state clips | 150 | 18 | six named landmarks once a second on five clips of 30 s | as a landmark frame of GS-VIS-09 | assumed: GS-VIS-09 times it first |
+| line crossings | 49 | 25 | a run found in a break, two stepped frames, one pick of the two lines | two stepped marks and the finding | assumed: timed on the first 10 |
 
-- hours if identity set is put off: 1.43 h (his part of making the 25 clips alone: 250 stretch-start picks at 4 s and 150 encounter checks at 6 s more. The session's part is then about 50 h at the published rate)
+- hours split: gate parts 1.43, other parts 0.34 (G8 reads the track clips with their audit and landmarks; the runs serve R-DT-08 and R-PL-23 and the speed number of M0)
 
-**Quality.** Agreement: box: share of audited boxes with intersection over union at or above 0.7 between the stored box and his (at least 0.95); identity: share of re-shown encounter checks with the same two players (at least 1). Re-shown blind: 0.32 of the items (60 of the 188 audited boxes are shown again). Consistency checks: CC-01 five per team, CC-04 one place per player, CC-12 live main camera only.
+Session work: Unmeasured. Published: about 2 h per 30 s of video for full tracks from scratch, which would be about 50 h for the 25 clips. With corrected detector boxes it is less; the first clip times both his items and the session's work.
 
-**Exists already.** none. Reusable: the hand-verified tracks of GS-VIS-04 on G01-G03: 60 live minutes, of which the clips take 12.5.
+**Quality.** Agreement: box: share of audited boxes with intersection over union at or above 0.7 between the stored box and his (at least 0.95); identity: share of re-shown track starts and encounter checks with the same players (at least 1); time: share of re-marked crossing frames within 2 frames (at least 0.95). Re-shown blind: 0.32 of the items (60 of the 188 audited boxes are shown again, and 60 items across the track checks and the runs (gllib.reshow gives the count for the budget)). Consistency checks: CC-01 five per team, CC-03 numbers on the roster, CC-04 one place per player, CC-09 event order, CC-12 live main camera only.
+
+**Exists already.** none. Reusable: nothing yet. The dense identity set, if labelled, takes the tracks of these clips; the painted distances come from config/court_ncaa_men.yaml.
 
 **The draw on the real pool.**
 
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
-| track clips | drawn | 25 | 25 | 0 | clip starts inside the dense blocks of GS-VIS-04 on the core games, at least 30 s apart |
+| track clips | drawn | 25 | 25 | 0 | clip starts inside the seeded dense blocks on the core games, at least 30 s apart. The clips carry their own hand-verified tracks; the dense identity set, if it is labelled, reuses them |
+| line crossings | drawn | 49 | 49 | 0 | break-like possessions of the core games (first action within 8 s of game clock): one run of one player between two painted lines per possession, picked by him; a possession with no such run in frame is rejected with one key and the next of the seeded order takes its place |
 
-**Unlocks.** G8: HOTA; the tracking scores that every model version prints (R-VA-04).
+**Unlocks.** G8: HOTA, and the L3 numbers of the build (track purity, breaks per minute); the tracking scores that every model version prints (R-VA-04); the speed check of M0 and the distance row R-PL-23.
 
 <details><summary>Notes of the record</summary>
 
-- If GS-VIS-04 is labelled, the scores can also be computed on all of its 60 core minutes; the 25 clips are the registered, weighted sample the gate reads.
+- Pack 0.1.0 cut the clips out of the tracks of GS-VIS-04 and gave this set no track work of its own. The owner then put the dense set off (OQ-GL-1), which left L3 with no truth for a reason that has nothing to do with tracking. Since 0.1.1 the clips carry their own tracks (0.53 h of his time) and the dense set reuses them.
+- If GS-VIS-04 is labelled, the scores can also be computed on all of its core minutes; the 25 clips are the registered, weighted sample the gate reads.
 - GS-HOTA needs a true floor position per frame. Landmarks on all 25 clips would cost 3.75 h; five clips cost 0.75 h and give a first figure. G8 asks the score reported, not passed.
 - The clip spread of 0.10 is assumed. If the first run shows 0.15, 25 clips give 0.06 and the set grows to 55.
 
@@ -807,13 +850,13 @@ Gate or phase P1; unit interval; order 17; minimum schedule: no; labeller: owner
 
 **One label.** Three kinds of label about what the broadcast shows. A frame label: the shot type of one sampled instant (nine classes), and for an instant that is not the main camera, the camera view. A replay segment: its first and last frame, found as a census on six games, because a missed replay is the costly error (a replayed basket must never score twice). A stat graphic: its text, typed out. No census of every camera cut is asked: the other vision sets reject a non-main still at the draw, with one key.
 
-**How many and why.** 4,269 labels in 1,891 clusters. Cluster unit: camera interval: about 1.5 sampled instants fall into one unbroken main-camera interval. Intra-cluster correlation 0.5 (two instants of one unbroken camera interval share the classifier's error; assumed: core statistics.params.icc_same_clip. One instant every 12 s against main-camera intervals of about 15 s gives about 1.5 per interval; counted on the first game). Cluster size 1.5, design effect 1.25.
+**How many and why.** 4,270 labels in 1,892 clusters. Cluster unit: camera interval: about 1.5 sampled instants fall into one unbroken main-camera interval. Intra-cluster correlation 0.5 (two instants of one unbroken camera interval share the classifier's error; assumed: core statistics.params.icc_same_clip. One instant every 12 s against main-camera intervals of about 15 s gives about 1.5 per interval; counted on the first game). Cluster size 1.5, design effect 1.25.
 
 | Part | What | Labels | Clusters | Tier | Basis (power.py) | Reads |
 |---|---|---|---|---|---|---|
 | main camera frames | sampled instants that show the main wide camera | 1,273 | 849 | gate | `plan(target=0.99, tolerance=0.01, icc=0.5, cluster_size=1.5)` | 1,018 effective instants, times 1.25 |
 | other frames | the sampled instants of the other eight shot types, met on the way | 1,042 | - | - | `census(count_per_cluster=1,042, clusters=1)` | he labels instants down the list until 1,273 are main camera; at an assumed main-camera share of 0.55 that is 2,315 instants. The share is printed after the first 200 |
-| replay segments | every replay and slow-motion segment of six games | 299 | 299 | - | `zero_failure_plan(target=0.99)` | the fewest segments at which zero misses show 99 %; at an assumed 50 per game that is six games |
+| replay segments | every replay and slow-motion segment of six games | 300 | 6 | - | `census(count_per_cluster=50, clusters=6)` | a census: an assumed 50 segments per game on six games (counted on the first game). The zero rule of R-SR-10 needs 299 with none missed (derived sizes below); six games, because three hold about 150 |
 | stat graphics | characters of typed stat graphics | 1,655 | 42 | class | `plan(target=0.95, tolerance=0.05, icc=0.2, cluster_size=40)` |  |
 
 Per stratum: main camera frames: about 212 per game on six games; other frames: about 174 per game; replay segments: about 50 per game on six games; stat graphics: 14 graphics per core game, about 40 characters each.
@@ -825,12 +868,14 @@ Tests that read a part sized by another test:
 | Test | Rows | Basis | Needs | Available |
 |---|---|---|---|---|
 | main-camera recall | R-VI-03 | `plan(target=0.97, tolerance=0.03)` | 337 | 1,273 instants |
-| decision time | live_state:shot_type_decision_time | `plan(target=0.95, tolerance=0.05)` | 188 | 299 segment starts |
+| decision time | live_state:shot_type_decision_time | `plan(target=0.95, tolerance=0.05)` | 188 | 300 segment starts |
+| replay recall with none missed | R-SR-10 | `zero_failure_plan(target=0.99)` | 299 | about 300 segments on six games |
+| replay segments found with none missed | R-VI-04 | `zero_failure_plan(target=0.98)` | 149 | about 300 segments on six games |
 | camera view per view | R-VI-19 | `half_width_plan(p=0.9, half_width=0.1, strata=12)` | 444 | about 1,042 non-main instants |
 
 Numbers the requirements name, examined:
 
-- **>= 98 % of replay segments found; >= 99 % replay recall (no n)** (R-VI-04, R-SR-10): Three games hold about 150 replays: enough for the 98 % row only if none is missed. The 99 % row needs 299 with none missed, so the census goes to six games. A gate that allows misses would need 1,018 segments, about 20 games.
+- **>= 98 % of replay segments found; >= 99 % replay recall (no n)** (R-VI-04, R-SR-10): Three games hold about 150 replays: enough for the 98 % row only if none is missed. The 99 % row needs 299 with none missed, so the census goes to six games; the owner accepted that reading on 3 Dec (OQ-V5) and the records keep it. Its cost: both rows name a share below 1, and read as zero rules (0 of 299, 0 of 149) they pass a system that is exactly as good as the row asks in 5 % of runs. At the policy tolerance the 99 % row needs 1,018 segments (about 20 games) and the 98 % row 507 (about ten). The 300 segments of six games could also be read as shares with looser bounds: 99 % with the bound at 96.5 % (252 needed) and 98 % with the bound at 95 % (255 needed). Whether to change the reading is OQ-V7; nothing changes before his answer.
 - **500 labelled non-main frames** (R-VI-19): More than the pooled test needs (86). About right if each of the 12 views is to have a figure (444). The frame sample brings about 1,042 without a separate draw.
 - **200 labelled graphics** (R-VI-21): 200 graphics are about 8,000 characters, 909 effective: a tolerance of 2 points, far finer than a Should row needs. 42 graphics give 5 points for a fifth of the typing.
 
@@ -839,8 +884,9 @@ Tests:
 | Test | Rows | What it computes | Rule | Part |
 |---|---|---|---|---|
 | main wide camera | R-VI-03 | precision and recall of the class main_wide on the sampled instants; the confusion table over the nine classes Result reads: precision 0.99, threshold 0.98: 1,273 main-camera instants. Recall 0.97 needs 337. | `share_gate` | main camera frames |
-| replay segments found | R-VI-04 | labelled replay and slow-motion segments that the system does not flag: 0 of n; events created inside a labelled segment: 0 Result reads: 0 of 149 shows 98 %. | `zero_gate` | replay segments |
-| replay recall in the state record | R-SR-10 | the same zero on all segments of the six games Result reads: 0 of 299 shows 99 %. One miss among 299 leaves a bound of 98.4 %. | `zero_gate` | replay segments |
+| replay segments found | R-VI-04 | labelled replay and slow-motion segments that the system does not flag: 0 of n on the census of six games Result reads: none missed. 0 of 149 shows 98 %; the census holds about 300, and 0 of 300 shows 99 %. The rule of the pack the owner said yes to on 3 Dec: OQ-V5 names R-SR-10, and this row rides on the same census and the same zero. The row names a share, so the review of 4 Dec would read it as one: with the bound at 95 % on the 300 segments (255 needed), or at the policy tolerance of 0.02 on 507 segments, about ten games. That is OQ-V7 and is applied only after his yes. | `zero_gate` | replay segments |
+| no event created from replay frames | R-VI-04 | events the system creates inside a labelled replay segment: 0 of n segments Result reads: 0 of 300 segments bounds the share of replays that create an event at 1.0 %. | `zero_gate` | replay segments |
+| replay recall in the state record | R-SR-10 | the same zero on all segments of the six games, read against the 99 % of the state record Result reads: none missed. 0 of 299 shows 99 %; one miss among 299 leaves a bound of 98.4 %. The owner accepted this reading on 3 Dec (OQ-V5: the six-game census, 299 replays with none missed). Its cost, found by the review of 4 Dec: a system exactly at 99 % misses none of 299 in 5 % of runs. The other readings are OQ-V7 (a share with the bound at 96.5 % on the same 300 segments, 252 needed; or the policy tolerance of 0.01 on 1,018 segments, about 20 games) and are applied only after his yes. | `zero_gate` | replay segments |
 | replay decision time | live_state:shot_type_decision_time | time from the first frame of a labelled replay to the system's flag: share at or below 1.0 s (replay_guard_s), and the 95th percentile Result reads: share at or above 0.95, threshold 0.90: needs 188 segment starts; 299 exist. | `percentile_gate` | replay segments |
 | camera view of non-main frames | R-VI-19 | share of non-main instants with the right camera view, pooled and per view Result reads: target 0.90, threshold 0.80: needs 86; each of 12 views to 10 points needs 37, 444 in all; about 1,042 exist, but rare views (skycam, rail) will be short. | `share_gate` | other frames |
 | stat graphics | R-VI-21 | share of characters read right Result reads: target 0.95, threshold 0.90: 1,655 characters on 42 graphics. | `share_gate` | stat graphics |
@@ -855,19 +901,20 @@ Tests:
 
 **Pre-label.** Allowed. By: session: a candidate list of replay segments. No shot type and no boundary frame is filled in. Why: a candidate list saves him the search; its misses are measured by his scan of the core games, so they cannot hide. Condition: the candidate list is shown; the class of a frame is shown only after a blind pilot of at least 30 instants at 0.90 (protocol.pre_label_policy). The list is trusted on the extra games only if his scan of the core games finds no replay it missed. Never shown: a shot type from the classifier under test.
 
-**Time.** 5.73 h of active time; mean 4.831 s per label (20,624 s of work items over 4,269 labels, of which 1,655 are typed characters; calc: the work items below).
+**Time.** 5.73 h of active time; mean 4.835 s per label (20,644 s of work items over 4,270 labels, of which 1,655 are typed characters; calc: the work items below).
 
 | Work item | Items | Seconds each | What he does | Why this time | Evidence |
 |---|---|---|---|---|---|
 | shot type of sampled instants | 2,315 | 4 | one key on a 2 s strip | a strip and a key | assumed: a frame class is one key press on a still (core protocol.tools.by_unit.frame); telling a replay from a live close-up needs the strip. Timed on the first 100 |
 | camera view of non-main instants | 1,042 | 2 | a second key | one more key on the same strip | assumed: timed on the first 100 |
-| replay segments | 299 | 20 | confirm the candidate and step to its first and last frame | two stepped marks at 8 s and a look | assumed: published work on soccer broadcasts took about 14 s per camera change from scratch (research C.5); timed on the first game |
+| replay segments | 300 | 20 | confirm the candidate and step to its first and last frame | two stepped marks at 8 s and a look | assumed: published work on soccer broadcasts took about 14 s per camera change from scratch (research C.5); timed on the first game |
 | scan of dead-ball time | 3 | 540 | one pass at four times speed over the dead-ball time of each core game | about 36 minutes outside live play per recording, at four times speed | measured: header reads of the 36 recordings, median length 76.5 minutes (private research file); the 40 minutes of live play are assumed and read from the clock map of the game drawn |
 | stat graphics | 42 | 40 | type the text of one graphic | about 40 characters with numbers | assumed: timed on the first five |
 
-- hours replay part: 2.11 h (replay segments and the scan: the part the live-state pack waits for)
+- hours replay part: 2.12 h (replay segments and the scan: the part the live-state pack waits for)
+- hours live play part: 3.15 h (the shot type and the camera view of the 2,315 sampled instants: the hand-checked sample of L0 (which frames are live main-camera play))
 
-**Quality.** Agreement: class: Cohen's kappa of the shot type between the first key and the blind re-show, with the confusion table (at least 0.8); time: share of re-stepped replay starts within 2 frames (at least 0.95); reading: share of re-typed graphic lines that are identical (at least 0.98). Re-shown blind: 0.05 of the items (116 re-shown instants of 2,315 and 60 re-stepped replay starts). Consistency checks: CC-09 event order, CC-11 no duplicates.
+**Quality.** Agreement: class: Cohen's kappa of the shot type between the first key and the blind re-show, with the confusion table (at least 0.8); time: share of re-stepped replay starts within 2 frames (at least 0.95); reading: share of re-typed graphic lines that are identical (at least 0.98). Re-shown blind: 0.05 of the items (5 % of the work items (gllib.reshow gives the count): re-shown instants and at least 60 re-stepped replay starts). Consistency checks: CC-09 event order, CC-11 no duplicates.
 
 **Exists already.** none: no shot-type label exists. Reusable: the 1 fps stills and the hidden-scorebug stretches of the live-state measurements, as hints for the candidate list.
 
@@ -881,7 +928,8 @@ Tests:
 
 <details><summary>Notes of the record</summary>
 
-- The first index gave this set order 2 because main-camera play was to be the sampling frame of the other sets. With rejection at the draw that link is gone, so the integration step moved the set to order 17 and out of the minimum schedule. Only the replay part is urgent (2.1 h); the frame part (3.2 h) follows the gate sets.
+- The first index gave this set order 2 because main-camera play was to be the sampling frame of the other sets. With rejection at the draw that link is gone, so the integration step moved the set to order 17 and out of the minimum schedule, and the owner accepted that on 3 Dec (OQ-GL-12). Only the replay part is urgent (2.1 h); the frame part (3.2 h) follows the gate sets.
+- The build that started on 3 Dec reads the frame part as the hand-checked sample of L0 (which frames are live main-camera play), so the review of 4 Dec would label the set third and inside the minimum schedule. That departs from his answer and is put to him as OQ-GL-23. Until he answers the set stays at order 17 and outside the minimum schedule.
 - Every rejected draw of the gold-frame list is a free main-or-not label. They are kept and printed beside this set's figures, as a second sample drawn from in-period time.
 - The unit of the index is interval. A frame label is an interval of one frame; the graphics part counts characters. The label count of this set mixes the three.
 - A census of every camera cut of three games (about 1,800 intervals) was weighed: 7 h at the published 14 s per change. The sample answers R-VI-03 for 2.6 h.
@@ -890,18 +938,18 @@ Tests:
 
 ## 2. State sets (gates G5 to G7 and the live-state pack)
 
-Eight records: the worked record GS-STA-01 and seven written on 2 Dec 2026 (sets-state step). Hours are the owner's active time. No frame, class or state is pre-filled: he is shown machine readings of the bug and the official play-by-play, nothing the session judged. 8 sets, 10,042 labels, 27.26 h.
+Eight records: the worked record GS-STA-01 and seven written on 2 Dec 2026 (sets-state step). Hours are the owner's active time. No frame, class or state is pre-filled: he is shown machine readings of the bug and the official play-by-play, nothing the session judged. 8 sets, 10,004 labels, 27.17 h.
 
 | Set | One label is | Gate | Order | Labels | Hours | Pre-label | Agreement |
 |---|---|---|---|---|---|---|---|
-| GS-STA-01 Game clock and scorebug | instant | G5 | 3 | 3,534 | 7.44 | allowed | reading 0.995 |
-| GS-STA-02 Timing instants, play-by-play alignment and scorebug lag | event | G5 | 13 | 1,058 | 2.28 | allowed | time 0.95 |
-| GS-STA-03 Make frames | event | G5 | 12 | 273 | 0.95 | allowed | time 0.95 |
-| GS-STA-04 Ball-control state, possessions and frontcourt status | interval | G6 | 14 | 1,082 | 3.16 | allowed | class 0.8 |
-| GS-STA-05 Whistles, call latency and audio events | event | G7 | 15 | 2,521 | 3.57 | not allowed | time 0.95 |
-| GS-STA-06 Officials, signals and calls | event | P2 | 21 | 688 | 3.64 | not allowed | class 0.75 |
-| GS-STA-07 Restarts, free throws, throw-ins and out-of-bounds plays | event | P1 | 20 | 627 | 4.19 | allowed | identity 1 |
-| GS-STA-08 Substitution times and lineups from video | event | G3 | 5 | 259 | 2.03 | allowed | identity 1 |
+| GS-STA-01 Game clock and scorebug | instant | G5 | 13 | 3,534 | 7.44 | allowed | reading 0.995 |
+| GS-STA-02 Timing instants, play-by-play alignment and scorebug lag | event | G5 | 15 | 1,058 | 2.28 | allowed | time 0.95 |
+| GS-STA-03 Make frames | event | G5 | 14 | 273 | 0.95 | allowed | time 0.95 |
+| GS-STA-04 Ball-control state, possessions and frontcourt status | interval | G6 | 16 | 1,063 | 3.13 | allowed | class 0.8 |
+| GS-STA-05 Whistles, call latency and audio events | event | G7 | 18 | 2,521 | 3.57 | not allowed | time 0.95 |
+| GS-STA-06 Officials, signals and calls | event | P2 | 22 | 688 | 3.64 | not allowed | class 0.75 |
+| GS-STA-07 Restarts, free throws, throw-ins and out-of-bounds plays | event | P1 | 21 | 608 | 4.13 | allowed | identity 1 |
+| GS-STA-08 Substitution times and lineups from video | event | G3 | 7 | 259 | 2.03 | allowed | identity 1 |
 
 **Shared passes of this file.**
 
@@ -916,36 +964,36 @@ Eight records: the worked record GS-STA-01 and seven written on 2 Dec 2026 (sets
 
 ### GS-STA-01 Game clock and scorebug
 
-Gate or phase G5; unit instant; order 3; minimum schedule: yes; labeller: owner. Serves: R-SR-01, R-SR-17, R-SY-08, live_state:ACC-LS-G1, named_spots:shot_clock_display.
+Gate or phase G5; unit instant; order 13; minimum schedule: yes; labeller: owner. Serves: R-SR-01, R-SR-17, R-SY-08, live_state:ACC-LS-G1, named_spots:shot_clock_display.
 
 **One label.** The clock the scorebug shows, to the frame. R-SR-01 asks the clock state on every frame, right within 0.1 s on 99.5 % of them. One game has about 132,000 frames in period, and above 1:00 the bug shows whole seconds, so truth cannot be a label per frame. Truth is a sample of INSTANTS: one video frame, the reading on it, and the two tick frames (the frames on which the digit changes) that bracket it. Between two ticks the clock is known to one frame. The same items carry the shot clock, the running flag and the period. Three smaller parts add the clock starts with their trigger, the shot-clock resets with their cause, and instants inside hidden stretches whose clock is pinned by the readings on both sides.
 
 **Truth.** The clock as the bug displays it, aligned to its ticks. How far the bug lags the official clock is not in this set: it is R-SY-14 (GS-STA-02).
 
-**How many and why.** 3,534 labels in 12 clusters. Cluster unit: clock run (the stretch between a start and a stop of the game clock, or between a stop and a start); one instant per run. Intra-cluster correlation 0.5 (an offset error lasts for the whole run; it only matters when a run is sampled twice; assumed: core statistics.params.icc_same_clock_run). Cluster size 1, design effect 1. Weighting: design effect 1.184 (The hard situations are oversampled so that each can be reported. The gate number is the share over all visible frames, so every stratum is weighted back to its share of them. That costs 18 % more labels.)
+**How many and why.** 3,534 labels in 12 clusters. Cluster unit: clock run (the stretch between a start and a stop of the game clock, or between a stop and a start); one instant per run, and a further one in the longest runs where a game has fewer runs than instants. Intra-cluster correlation 0.5 (an offset error lasts for the whole run; it only matters when a run is sampled twice; assumed: core statistics.params.icc_same_clock_run). Cluster size 1, design effect 1. Weighting: design effect 2.348 (The gate number is the share over all visible seconds. An instant stands for the seconds of its run, so an instant of a long run weighs more than one of a short run, and the hard situations are oversampled on top. Pack 0.1.0 counted the second cost only (design effect 1.184) and stored, for every instant, the share of runs drawn: that weighted each situation by its number of runs, not its seconds. The draw is now two stages with the probability each stage gives, and the design effect is the one the stored weights have.)
 
 | Part | What | Labels | Clusters | Tier | Basis (power.py) | Reads |
 |---|---|---|---|---|---|---|
-| visible instants | instants with the bug visible, one per clock run, for the 99.5 % row | 2,416 | 2,416 | gate | `plan(target=0.995, tolerance=0.005, icc=0.5, cluster_size=1, weight_deff=1.184)` | 2,040 effective instants, times 1.184 for the weighting |
+| visible instants | instants with the bug visible, one per clock run, for the 99.5 % row | 2,416 | 2,416 | gate | `plan(target=0.995, tolerance=0.0075, icc=0.5, cluster_size=1, weight_deff=2.348)` | 1,029 effective instants for a bound at 98.75 %, times a design effect of up to 2.348; the draw measured 2.254 |
 | clock starts | clock starts on the core games with the trigger and the start frame | 188 | 188 | gate | `plan(target=0.95, tolerance=0.05)` |  |
 | shot clock resets | shot-clock resets and no-resets on the core games with values and cause | 507 | 507 | gate | `plan(target=0.98, tolerance=0.02)` |  |
 | hidden pinned instants | instants inside hidden stretches whose clock is pinned by the readings on both sides, in three age bands | 423 | 423 | - | `half_width_plan(p=0.9, half_width=0.05, strata=3)` | a share near 0.90 known to 5 points per age band |
 | display convention | frame counts from start to first digit change | 35 | 35 | - | `mean_plan(sd=3, half_width=1)` | a mean known to 1 frame if single counts scatter by 3 frames (assumed until the first 20 are counted) |
 
-Per stratum: visible instants: running_whole_seconds 846, stopped 483, start_stop_window 483, last_minute_tenths 362, after_bug_return 242; about 202 per game on 12 games; clock starts: 63 per core game; shot clock resets: 169 per core game; hidden pinned instants: 141 per age band (1-2 s, 3-5 s, 6-10 s).
+Per stratum: visible instants: planned by the shares below: running_whole_seconds 846, stopped 483, start_stop_window 483, last_minute_tenths 362, after_bug_return 242. Drawn on the real pool: 951, 642, 480, 103 and 240 (twelve games hold 89 clock runs under one minute, so what that situation cannot hold went to running and stopped); about 201 per game; clock starts: 63 per core game; shot clock resets: 169 per core game; hidden pinned instants: 141 per age band (1-2 s, 3-5 s, 6-10 s).
 
 <details><summary>Tests, derived sizes and examined numbers</summary>
 
 Numbers the requirements name, examined:
 
-- **every frame ("clock state every frame", "gold-v1 clock labels")** (R-SR-01 and live_state:ACC-LS-G1; neither names a size): A label per frame is 396,000 labels on three games: not possible, and not needed. 598 instants with zero misses would also show 99.5 %, but a system that is right on 99.9 % of frames passes that rule only in 55 % of runs. 2,040 effective instants let a system at 99.5 % pass in 80 % of runs with the bound at 99 %. 682 would do the same with the bound at 98.5 % (OQ-GL-11).
-- **"game clock exact >= 99 %" of the G5 gate table** (live requirements, detection and tracking, gate table): The gate table and the row differ (99 % against 99.5 % within 0.1 s). The set is sized for the row; a pass under it also shows the gate table's 99 % as a lower bound.
+- **every frame ("clock state every frame", "gold-v1 clock labels")** (R-SR-01 and live_state:ACC-LS-G1; neither names a size): A label per frame is 396,000 labels on three games: not possible, and not needed. 598 instants with zero misses would also show 99.5 %, but a system that is right on 99.9 % of frames passes that rule only in 55 % of runs. 2,040 effective instants let a system at 99.5 % pass in 80 % of runs with the bound at 99 %; 1,029 do the same with the bound at 98.75 %, and 682 with the bound at 98.5 % (OQ-GL-11). These are effective instants: on the real pool 2,416 instants are 1,072 effective ones.
+- **"game clock exact >= 99 %" of the G5 gate table** (live requirements, detection and tracking, gate table): The gate table and the row differ (99 % against 99.5 % within 0.1 s). The set is sized for the row. Since 0.1.1 a pass shows 98.75 % as the lower bound, not the 99 % of the gate table: the draw is worth 1,072 effective instants, and 99 % would need 2,040.
 
 Tests:
 
 | Test | Rows | What it computes | Rule | Part |
 |---|---|---|---|---|
-| clock within 0.1 s where the bug is visible | R-SR-01, live_state:ACC-LS-G1 | share of visible instants whose system game clock is within 0.1 s of truth and whose period, shot clock and live / dead flag are right; weighted to all visible in-period frames; each situation beside it Result reads: target 0.995, tolerance 0.005: a pass says "right on more than 99 % of visible frames", which is the figure of the G5 gate table. | `share_gate` | visible instants |
+| clock within 0.1 s where the bug is visible | R-SR-01, live_state:ACC-LS-G1 | share of visible instants whose system game clock is within 0.1 s of truth and whose period, shot clock and live / dead flag are right; weighted to all visible in-period frames; each situation beside it Result reads: target 0.995, tolerance 0.0075: a pass says "right on more than 98.75 % of visible frames". The 99 % of the G5 gate table cannot be shown as a lower bound on these twelve games: that needs 2,040 effective instants and the draw gives 1,072, because run lengths differ widely (median 8 s, a tenth above 72 s) and an error is assumed to last a whole run. | `share_gate` | visible instants |
 | hidden frames by age and grade | live_state:ACC-LS-G1 | for instants inside hidden stretches whose clock is pinned: share within 1 s, by age since the last reading and by the grade the fuser gave | `reported` | hidden pinned instants |
 | clock-start trigger | R-SR-17 | share of clock starts whose stored trigger (throw-in touch, jump-ball tap, free-throw touch, period start) equals the label | `share_gate` | clock starts |
 | shot-clock resets | R-SY-08 | share of labelled resets and no-resets found with the right values before and after (target 0.98), and the share with the right cause (target 0.95) | `share_gate` | shot clock resets |
@@ -955,7 +1003,7 @@ Tests:
 
 **Strata.** clock situation: running whole seconds 0.35, stopped 0.2, start stop window 0.2, last minute tenths 0.15, after bug return 0.1; game role: core 0.25, light 0.583, light low availability 0.167; hidden age: age 1 2 s 0.334, age 3 5 s 0.333, age 6 10 s 0.333.
 
-**Sampling.** The frame of the draw is the 1 fps clock map of each game: its clock runs, its stops and starts, its hidden stretches. Visible instants: per game about 202, one per clock run, a random frame inside the run, drawn per situation with the shares above (start_stop_window = within 1 s of a start or a stop; after_bug_return = within 3 s after a hidden stretch; last_minute_tenths = the clock shows tenths). Twelve games: the three core games, two of the four low-availability games and seven more light games over the networks not yet used, so that every scorebug layout of the pool is in. A game with fewer runs than its count gives a second instant from its longest runs, at least 10 s apart. Clock starts and shot-clock resets: simple random samples of the starts and resets of the core games. Hidden instants: a random second inside hidden stretches of 1 to 10 s on all twelve games, kept only if the readings on both sides pin the clock (it ran throughout, or it stood throughout). Every item stores its inclusion probability.
+**Sampling.** The frame of the draw is the 1 fps clock map of each game: its clock runs, its stops and starts, its hidden stretches. Visible instants: per game about 201, in two stages per situation with the shares above (start_stop_window = within 1 s of a start or a stop; after_bug_return = within 3 s after a hidden stretch; last_minute_tenths = the clock shows tenths). Stage 1 is a simple random sample of the clock runs (or stops, windows, bug returns) of the situation; stage 2 is one second of the run at random. Twelve games: the three core games, two of the four low-availability games and seven more light games over the networks not yet used, so that every scorebug layout of the pool is in. A game with fewer runs than its count takes every run once and gives the further instants to its longest runs, at least 10 s apart. Every instant stores the probability this gives it: the share of runs drawn times instants over seconds of its run. Clock starts and shot-clock resets: simple random samples of the starts and resets of the core games. Hidden instants: a random second inside hidden stretches of 1 to 10 s on all twelve games, kept only if the readings on both sides pin the clock (it ran throughout, or it stood throughout). Every item stores its inclusion probability.
 
 **Left out.** frames outside a period (pregame, intermission, final); replay, slow-motion, commercial and studio frames (GS-VIS-11): a bug inside a replay is not the live clock; hidden stretches longer than 10 s and those in which the clock stopped part of the way: their truth cannot be pinned from the bug; the two tournament replays until OQ-GL-4 is answered.
 
@@ -978,7 +1026,7 @@ Tests:
 
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
-| visible instants | drawn | 2,416 | 2,416 | 0 | one instant per clock run, stop, start-or-stop window and bug return; a second instant of a run at least 10 s away where a game is short; what a stratum still lacks is handed to the strata that lower the weighting most, one per unused run: {'running_whole_seconds': 80, 'stopped': 46, 'after_bug_return': 62, 'start_stop_window': 16} |
+| visible instants | drawn | 2,416 | 2,416 | 0 | two stages per game and situation: a simple random sample of the clock runs, stops, start-or-stop windows and bug returns, then one second of each at random; where a game has fewer of them than its count, a simple random sample of those that span 20 s or more gives a second instant at least 10 s from the first (228 in all); what a situation still cannot hold is handed to the situations whose labels carry the largest weight: {'stopped': 158, 'running_whole_seconds': 99}. Every instant stores the probability this procedure gives it |
 | clock starts | drawn | 188 | 188 | 0 |  |
 | shot clock resets | drawn | 507 | 507 | 0 | candidates are the play-by-play rows after which the shot clock resets or must not reset |
 | hidden pinned instants | drawn | 423 | 423 | 0 |  |
@@ -989,21 +1037,22 @@ Tests:
 
 - Label error: a 99.5 % gate needs labels wrong on fewer than 0.17 % of items. Re-shows cannot show that (1,796 with zero disagreements would be needed). Three sources must agree instead: the machine reading, his confirmation and the tick check CC-06; an item on which any two differ is re-shown.
 - Why twelve games and not three: one instant per clock run, about 200 runs per game. The light games cost no extra preparation because their clock maps exist, and they bring every scorebug layout of the pool into the gate.
-- The pass is read inside these twelve games. Across games it is reported only: at icc_game 0.05 twelve games cap the effective n at 240.
-- Per situation the set can only report: 242 instants after a bug return bound the miss share at 1.2 % if none is missed.
+- The pass is read inside these twelve games. Across games it is reported only: at icc_game 0.06 twelve games cap the effective n at 200.
+- Per situation the set can only report: 240 instants after a bug return bound the miss share at 1.2 % if none is missed.
+- What limits this set is the number of clock runs, not the number of instants. If the first labelled batch shows that an error does not last a whole run (icc_same_clock_run well below 0.5), a draw of every k-th second, which gives long runs several instants and every second one weight, is the better design; that is decided with OQ-GL-9 and OQ-GL-11 (to-do TD-03).
 - At 30 fps a tick is known to 0.033 s, well inside the 0.1 s of the row. The two 29.97 fps replays would need the frame rate per file (K07 says so for makes).
-- The hours rest on 8 s per instant, which nobody has measured. If the first 100 take 4 s, the set costs 4.8 h; if they take 8 s, OQ-GL-11 offers 808 instants with the bound at 98.5 % (3.9 h in all).
+- The hours rest on 8 s per instant, which nobody has measured. If the first 100 take 4 s, the set costs 4.8 h; if they take 8 s, OQ-GL-11 offers 808 instants (3.9 h in all). What 808 instants are worth has not been drawn: by the design effect of the 2,416 (2.254) they would be about 360 effective instants, which bound the row near 98 %, not at the 98.5 % pack 0.1.0 stated.
 - Finding outside this pack: config/state_machine.yaml writes the shot-clock status value off without quotes, so YAML reads it as false. The lint here reads it as off.
 
 </details>
 
 ### GS-STA-02 Timing instants, play-by-play alignment and scorebug lag
 
-Gate or phase G5; unit event; order 13; minimum schedule: yes; labeller: owner. Serves: R-SY-02, R-SY-14, R-VA-10, R-PS-11, R-VI-02.
+Gate or phase G5; unit event; order 15; minimum schedule: yes; labeller: owner. Serves: R-SY-02, R-SY-14, R-VA-10, R-PS-11, R-VI-02.
 
 **One label.** One label is one video frame of an event whose true time is seen or heard: a rebound is secured, a free throw leaves the hand, a whistle starts, the ball is lost. Four tests read these frames. R-SY-02: the video time the system gives each play-by-play event. R-SY-14: how far each scorebug field runs behind the true event; here the label is the frame on which the bug field changes, found by a pixel difference and confirmed by him, paired with the true frame. R-PS-11: the shot clock at the release of a shot, a reading with its two tick frames as in GS-STA-01. R-VI-02: every jump of the game clock across a cut of the recording. R-VA-10 asks that this timing gold exists and that every latency figure cites it. A frame that another set marks is taken from that set and never marked twice.
 
-**Truth.** The frame on which the event is seen or heard, to 1 frame. The anchor of each event type is fixed in the guide: make = ball centre below the ring (GS-STA-03); miss = release (GS-VIS-08); free throw = release; rebound = first frame of control; foul, violation and timeout = whistle onset; live turnover = the frame the ball is lost.
+**Truth.** The frame on which the event is seen or heard, to 1 frame. The anchor of each event type is fixed in the guide: make = ball centre below the ring (GS-STA-03); miss = release (GS-VIS-08); free throw = release; rebound = first frame of control; foul, violation and timeout = whistle onset. The anchor of a live turnover is not settled: the guide proposes the frame the ball is lost and the grammar times the event at the first control frame of the gaining team (config/movement_grammar/ball_actions.yaml, live_ball_turnover t0), which on an intercepted pass is about 15 frames later. Until the owner has confirmed one (guide, chapter timing instants), both frames are marked on a live turnover and the detector is scored on the frame its own definition names.
 
 **How many and why.** 1,058 labels in 4 clusters. Cluster unit: possession: the 558 play-by-play events fall into about 372 possessions, 1.5 events per possession touched. Every other part has one item per event. Intra-cluster correlation 0.2 (two events of one possession share the clock-map offset of that moment; assumed: core statistics.params.icc_same_possession). Cluster size 1.5, design effect 1.1.
 
@@ -1108,7 +1157,7 @@ Tests:
 
 ### GS-STA-03 Make frames
 
-Gate or phase G5; unit event; order 12; minimum schedule: yes; labeller: owner. Serves: R-MB-01, R-MB-04, live_state:ACC-LS-G2, live_state:cv_event_delay.
+Gate or phase G5; unit event; order 14; minimum schedule: yes; labeller: owner. Serves: R-MB-01, R-MB-04, live_state:ACC-LS-G2, live_state:cv_event_delay.
 
 **One label.** One label is the make frame of one made basket: the first frame on which the centre of the ball is below the ring plane, found by stepping frames on a zoomed view of the rim, good to 1 frame. With it he keys what could be seen: the ball through the net, the net moving, both or neither, and whether the make was shown live on the main camera. That a basket was made, by whom and for how many points is the play-by-play; nobody labels it. Every made field goal of the four timing games is marked, and a sample of made free throws.
 
@@ -1190,23 +1239,23 @@ Tests:
 
 ### GS-STA-04 Ball-control state, possessions and frontcourt status
 
-Gate or phase G6; unit interval; order 14; minimum schedule: yes; labeller: owner. Serves: R-MD-02, R-MD-03, R-MD-26, R-CG-06, R-SR-18, R-SR-19, R-SY-04, R-SY-11.
+Gate or phase G6; unit interval; order 16; minimum schedule: yes; labeller: owner. Serves: R-MD-02, R-MD-03, R-MD-26, R-CG-06, R-SR-18, R-SR-19, R-SY-04, R-SY-11.
 
-**One label.** R-MD-02 asks the ball-control state on every frame. Nobody labels 400,000 frames, and inside one possession the frames stand or fall together. Truth is a list of CHANGES: the frame on which the state changes and the new state (one of six: one team's ball, the other team's ball, contested, in flight, inbound pending, dead). Between two changes every frame is known. 113 possessions of the core games are labelled in full this way, about five changes each. Four smaller parts ride on the same clips or on a still: the attributes of an inbound (side, court half, team), the frame a team gains frontcourt status with the clause that gave it, the basket a team attacks in a half, and the closely-guarded count of a hold.
+**One label.** R-MD-02 asks the ball-control state on every frame. Nobody labels 400,000 frames, and inside one possession the frames stand or fall together. Truth is a list of CHANGES: the frame on which the state changes and the new state (one of six: one team's ball, the other team's ball, contested, in flight, inbound pending, dead). Contested means no team control by rule 4-9 Art. 4: a jump ball, and a rebound that is tapped or batted until a player secures it. A ball that is loose after control (a fumble, a deflected or muffed pass) is still the ball of the team that had it; the change carries the key loose_after_control. Between two changes every frame is known. 113 possessions of the core games are labelled in full this way, about five changes each. Four smaller parts ride on the same clips or on a still: the attributes of an inbound (side, court half, team), the frame a team gains frontcourt status with the clause that gave it, the basket a team attacks in a half, and the closely-guarded count of a hold.
 
-**Truth.** Team control by the rules (4-9): it lasts through a pass and ends with a try, a loose ball or a dead ball. "In flight" is a try in the air, not a pass. A change mark is good to 2 frames; the row allows 0.2 s (6 frames).
+**Truth.** Team control by NCAA rule 4-9. A team is in control while a player holds or dribbles the ball, while it is passed between teammates (also when the pass is muffed), and during an interrupted dribble or any loose ball (Art. 2; rule 4-24 lists the fumble and the deflected pass as loose balls "even though there is still team control"). It continues until the ball is in flight on a try, an opponent secures control or the ball becomes dead (Art. 3). There is no team control during a jump ball, the tapping of a rebound, a try in flight, and the batting that follows any of these until a player secures control (Art. 4). "In flight" is a try in the air, not a pass. A change mark is good to 2 frames; the row allows 0.2 s (6 frames). Pack 0.1.0 said control "ends with a try, a loose ball or a dead ball": that was wrong for the loose ball.
 
-**How many and why.** 1,082 labels in 3 clusters. Cluster unit: possession: about five labelled changes each. Intra-cluster correlation 0.2 (two changes of one possession share the tracking of that play; assumed: core statistics.params.icc_same_possession). Cluster size 5, design effect 1.8. Weighting: design effect 1.06 (Loose balls are where the control state is hard. Scramble possessions are 40 % of the sample and about 28 % of play, and the gate number is weighted back. That costs 6 % more labels.)
+**How many and why.** 1,063 labels in 3 clusters. Cluster unit: possession: about five labelled changes each. Intra-cluster correlation 0.2 (two changes of one possession share the tracking of that play; assumed: core statistics.params.icc_same_possession). Cluster size 5, design effect 1.8. Weighting: design effect 1.06 (Loose balls are where the control state is hard. Scramble possessions are 40 % of the sample and about 28 % of play, and the gate number is weighted back. That costs 6 % more labels.)
 
 | Part | What | Labels | Clusters | Tier | Basis (power.py) | Reads |
 |---|---|---|---|---|---|---|
 | possession intervals | every change of control state inside 113 fully labelled possessions | 561 | 113 | gate | `plan(target=0.9, tolerance=0.05, icc=0.2, cluster_size=5, weight_deff=1.06)` | 294 effective changes, times 1.8 for five changes per possession, times 1.06 for the weighting |
-| crossings | possessions that begin in the backcourt: control-start frame, frontcourt frame, clause | 188 | 188 | gate | `plan(target=0.95, tolerance=0.05)` |  |
+| crossings | possessions that begin in the backcourt: control-start frame, frontcourt frame, clause | 198 | 198 | gate | `plan(target=0.95, tolerance=0.05)` | 188 are needed; 198 are drawn so that an excluded share of 5 % still leaves 188. A simple random sample per game: since 0.1.1 no possession is forced in, so every crossing has one weight |
 | inbounds | inbound-pending intervals with side, court half and team | 188 | 188 | gate | `plan(target=0.95, tolerance=0.05)` |  |
-| basket attacked | the basket the home team attacks, per game and half | 59 | 59 | - | `zero_failure_plan(target=0.95)` |  |
+| basket attacked | the basket the home team attacks, per game and half | 30 | 15 | - | `census(count_per_cluster=2, clusters=15)` | a census of the coded gold games with a clock map (the three core games and the twelve clock games; the hold game and the source-tier replay have no clock map yet). A bound of 5 % would need 59 halves |
 | closely guarded holds | holds under a close defender in the frontcourt, with start and end frame | 86 | 86 | class | `plan(target=0.9, tolerance=0.1)` |  |
 
-Per stratum: possession intervals: 38 possessions per core game: 23 plain and 15 scramble; about 187 changes per game; crossings: 63 per core game; about 80 of the 188 lie in fully labelled possessions; inbounds: 63 per core game; about 79 lie in fully labelled possessions and 109 are added; basket attacked: two halves of 30 pool games (59 are needed, 60 are labelled); closely guarded holds: 29 per core game.
+Per stratum: possession intervals: 38 possessions per core game: 23 plain and 15 scramble; about 187 changes per game; crossings: 66 per core game; 98 of the 198 lie in fully labelled possessions (the draw on the real pool); inbounds: 63 per core game; about 79 lie in fully labelled possessions and 109 are added; basket attacked: both halves of the 15 coded gold games with a clock map: 30; closely guarded holds: 29 per core game.
 
 <details><summary>Tests, derived sizes and examined numbers</summary>
 
@@ -1220,8 +1269,8 @@ Tests that read a part sized by another test:
 Numbers the requirements name, examined:
 
 - **every possession of the 3 games** (gold-v1 definition (live requirements, detection and tracking)): A census of about 402 possessions holds 2,010 changes. It would put the bound at 0.876 for changes and 0.929 for frames, against 0.85 and 0.90 from the sample, and cost 6.3 h against 1.8 h. The gate does not need it (OQ-S1). The census is kept where it is cheap: makes, whistles, turnovers.
-- **200 labelled backcourt-to-frontcourt crossings** (R-MD-26): About right. The plan asks 188, and the same items give the hand-timed backcourt count of R-SR-18, which names no number.
-- **100 % correct on gold games** (R-CG-06): Three games have six halves. Six right answers bound the error share at 39 %. 59 halves with none wrong bound it at 5 %; a half costs 5 s, so the halves of 30 pool games are labelled.
+- **200 labelled backcourt-to-frontcourt crossings** (R-MD-26): About right. The plan asks 188 and draws 198 (an excluded share of 5 % leaves 188); the same items give the hand-timed backcourt count of R-SR-18, which names no number.
+- **100 % correct on gold games** (R-CG-06): Three games have six halves. Six right answers bound the error share at 39 %. 59 halves with none wrong would bound it at 5 %; the coded gold games with a clock map give 30, which bound it at 9.5 %. The other halves of the pool lie on development games and interim games and get no label of gold-v1 (core game_pool.split_rules.single_items).
 - **100 labelled touches** (R-SR-19): 86 holds meet the class tolerance. The row means holds under a close defender, which are a small part of all touches and must be found by eye.
 
 Tests:
@@ -1235,33 +1284,33 @@ Tests:
 | inbound attributes | R-MD-03 | share of labelled inbounds with side, court half and inbounding team all right; each attribute beside it | `share_gate` | inbounds |
 | frontcourt status time and clause | R-MD-26 | share of labelled crossings whose status-change time is within 0.20 s; share with the right clause. The share of "uncertain" frames and the fit with play-by-play violations are counts on system output | `share_gate` | crossings |
 | backcourt count | R-SR-18 | share of the same possessions whose system count at the crossing is within 0.2 s of the hand count. That every 10-second violation of the play-by-play has a count of 10.0 s or more needs no label | `share_gate` | crossings |
-| basket attacked | R-CG-06 | halves on which the system has the wrong basket: 0 of n Result reads: 0 of 59 bounds the error share at 5 %. | `zero_gate` | basket attacked |
+| basket attacked | R-CG-06 | halves on which the system has the wrong basket: 0 of n Result reads: 0 wrong of 30 halves bounds the error share at 9.5 %. Pack 0.1.0 asked 59 halves for a bound of 5 %; they came from recordings without a gold-v1 code, which are development games of the build or interim games of gold v0. The 5 % bound needs 30 gold games with a clock map and gold-v1 has 15. | `zero_gate` | basket attacked |
 | closely-guarded count | R-SR-19 | share of labelled holds whose system count is within 0.3 s of the hand count | `share_gate` | closely guarded holds |
 
 </details>
 
 **Strata.** possession kind: plain 0.6, scramble 0.4; game: G01 0.334, G02 0.333, G03 0.333; offense: msu 0.5, opponent 0.5; possession length: under 8 s 0.2, from 8 s 0.8; inbound place: backcourt end line after score 0.5, sideline 0.3, frontcourt baseline 0.2.
 
-**Sampling.** Full possessions: 38 per core game from the play-by-play cut, 23 plain and 15 scramble, half on each team's offense, short possessions (under 8 s, the stand-in for transition before any tempo label exists) in their natural share. The labelled span runs from the first frame of the possession to the first frame of the next, so the dead ball and the inbound after it are inside. Crossings: 188 possessions that begin with control in the backcourt, drawn at random; those already labelled in full come first. Inbounds: every inbound of the full possessions, then a random draw of throw-in restarts until 188, in the natural shares of the three places. Basket attacked: both halves of 30 pool games with a clock map, from one main-camera still each. Holds: every closely-guarded hold he sees in the full possessions, then further half-court possessions in seeded order until 86. Zone or man and press or no press are not known before labelling; they are keyed in GS-TAC-08 and the numbers are split by them afterwards.
+**Sampling.** Full possessions: 38 per core game from the play-by-play cut, 23 plain and 15 scramble, half on each team's offense, short possessions (under 8 s, the stand-in for transition before any tempo label exists) in their natural share. The labelled span runs from the first frame of the possession to the first frame of the next, so the dead ball and the inbound after it are inside. Crossings: 198 possessions that begin with control in the backcourt, a simple random sample per game. Pack 0.1.0 put the fully labelled possessions first and still gave every crossing one probability; the fully labelled ones over-sample scrambles, so that sample was not the random sample the gate needs. The crossings that happen to lie in a fully labelled possession need one mark less. Inbounds: every inbound of the full possessions, then a random draw of throw-in restarts until 188, in the natural shares of the three places. Basket attacked: both halves of the 15 coded gold games with a clock map, from one main-camera still each; never the hold game, never a development game. Holds: every closely-guarded hold he sees in the full possessions, then further half-court possessions in seeded order until 86. Zone or man and press or no press are not known before labelling; they are keyed in GS-TAC-08 and the numbers are split by them afterwards.
 
 **Left out.** frames inside a replay or off the main camera: the state is carried through and the frames are left out of the per-frame number (CC-12); possessions cut by a break in the recording; overtime and the intermission; the hold game G04.
 
 **Pre-label.** Allowed. By: session: the play-by-play gives the order of the states of a possession (rebound, make, foul, turnover) and the clock map places them to a few seconds; the transition type is derived afterwards. Why: the order of official events is the record, not a judgement. He sets every frame himself. A state the play-by-play cannot see (contested, loose ball) is never proposed. Condition: no frame and no contested or in-flight state is pre-filled. Frame proposals open only after a blind pilot of 30 possessions with 0.90 of the session's changes within 0.2 s of his. Never shown: a control state from the tracker under test; the possession cut as the time of a change.
 
-**Time.** 3.16 h of active time; mean 10.51 s per label (mean over the work items below; calc: 11,367 s over 1,082 labels).
+**Time.** 3.13 h of active time; mean 10.51 s per label (mean over the work items below; calc: 11,367 s over 1,082 labels).
 
 | Work item | Items | Seconds each | What he does | Why this time | Evidence |
 |---|---|---|---|---|---|
 | full possessions | 113 | 56 | watch the possession once (about 20 s), set five change marks at 5 s each, key the tempo, key side, half and team of the inbound | a 34 s span at 1.6 times its length | published: action spotting on full games took 1.2 times the game length (research C.5); change marks need a pause each, so 1.6 is assumed. Timed on the first 20 possessions |
-| crossings inside full possessions | 80 | 8 | one more mark and the clause key | the clip is open and the control start is marked | assumed: one stepped mark |
-| other crossings | 108 | 14 | a clip from the possession start to 2 s after the centre line: two marks and the clause | two marks at 0.2 s grain and one key | assumed: his median gap between turnover saves is 13.6 s (measured) |
+| crossings inside full possessions | 98 | 8 | one more mark and the clause key | the clip is open and the control start is marked | assumed: one stepped mark |
+| other crossings | 100 | 14 | a clip from the possession start to 2 s after the centre line: two marks and the clause | two marks at 0.2 s grain and one key | assumed: his median gap between turnover saves is 13.6 s (measured) |
 | added inbounds | 109 | 8 | a still of the throw-in: three keys | three keys on one still | assumed: timed on the first 30 |
-| basket attacked | 59 | 5 | one still per half, one key | one key | assumed: a point click is 2.4 s (published); loading the still is the rest |
+| basket attacked | 30 | 5 | one still per half, one key | one key | assumed: a point click is 2.4 s (published); loading the still is the rest |
 | closely-guarded holds | 86 | 20 | find the hold, two marks | two marks and the judgement of the 1.83 m by eye | assumed: timed on the first 20 |
 
 - hours split: gate parts 2.68, other parts 0.48 (other = the closely-guarded holds (R-SR-19, a Should row of P2))
 
-**Quality.** Agreement: class: Cohen's kappa of the state per frame on the re-shown possessions, with the confusion table of the six states (at least 0.8); time: share of re-shown change, crossing and hold marks within 3 frames (0.1 s, half of what the rows allow) (at least 0.95); count: share of re-shown possessions with the same number of changes (at least 0.95). Re-shown blind: 0.139 of the items (blind re-show of 12 full possessions (60 changes), 30 crossings, 30 inbounds and 30 holds: 150 of 1,082). Consistency checks: CC-02 one ball, CC-07 legal transitions, CC-09 event order, CC-10 official counts, CC-12 live main camera only.
+**Quality.** Agreement: class: Cohen's kappa of the state per frame on the re-shown possessions, with the confusion table of the six states (at least 0.8); time: share of re-shown change, crossing and hold marks within 3 frames (0.1 s, half of what the rows allow) (at least 0.95); count: share of re-shown possessions with the same number of changes (at least 0.95). Re-shown blind: 0.137 of the items (blind re-show of 12 full possessions (60 changes), 30 crossings, 30 inbounds and 30 holds: 150 of 1,092). Consistency checks: CC-02 one ball, CC-07 legal transitions, CC-09 event order, CC-10 official counts, CC-12 live main camera only.
 
 **Exists already.** no hand label. 4,456 possession cuts on 33 games come from the play-by-play. Reusable: the cuts as the sampling frame and as clip windows; the play-by-play order as the proposed order of states.
 
@@ -1270,8 +1319,9 @@ Tests:
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
 | full possessions | drawn | 113 | 113 | 0 | scramble = offensive rebound, block, steal or jump ball in the rows |
-| crossings | drawn | 188 | 188 | 0 | frame: possessions that start after a make, a defensive rebound, a steal or a period start (proxy for control in the backcourt); fully labelled possessions come first |
+| crossings | drawn | 198 | 198 | 0 | frame: possessions that start after a make, a defensive rebound, a steal or a period start (proxy for control in the backcourt). A simple random sample per game: no possession is forced in, so every crossing has one weight |
 | inbounds | drawn | 188 | 188 | 0 | frame: the play-by-play rows after which the ball is thrown in (made field goals; fouls without shots, violations, timeouts and held balls). Sideline against frontcourt baseline is not in the feed: he keys it. Inbounds inside the fully labelled possessions are taken first when the item is opened |
+| basket attacked | census | 30 | 30 | 0 | one item per half of the coded gold games that can give it: 30 exist; no development game gives one |
 
 **Unlocks.** G6: control state and basket attacked; frontcourt status and the backcourt count (R-MD-26, R-SR-18); the throw-in list that GS-STA-07 builds on; possession and chance truth for every per-possession row of the tactics sets.
 
@@ -1280,7 +1330,7 @@ Tests:
 - Per state the set can only report: contested and in-flight intervals are short, a few per cent of the frames.
 - The row allows 0.2 s for a change, so a change mark need not be frame-exact. Marks are set to 2 frames anyway because the same frames feed the transition times of R-SY-11.
 - Why crossings and inbounds get their own draw: 113 possessions hold only about 80 of each, and both rows are at 95 %.
-- The 59 halves come from games outside the coded ones. Only that one label per half is gold there (core change request).
+- The halves come from the coded gold games with a clock map: the three core games and the twelve clock games. Pack 0.1.0 took them from 30 games, 18 of them recordings without a gold-v1 code; those are development games of the build or interim games of gold v0 and get no label of gold-v1 (core game_pool.split_rules.single_items). The bound loosens from 5 % to 9.5 %.
 - A hold "within 1.83 m" is judged by eye here. The distance itself comes from tracking and floor mapping (GS-VIS-09), not from this label.
 - If the first 20 possessions take 80 s instead of 56 s, the full possessions cost 2.5 h instead of 1.8 h; the count stays.
 
@@ -1288,7 +1338,7 @@ Tests:
 
 ### GS-STA-05 Whistles, call latency and audio events
 
-Gate or phase G7; unit event; order 15; minimum schedule: yes; labeller: owner. Serves: R-RF-01, R-RF-19, R-AU-01, R-AU-04, R-AU-05, R-AU-06.
+Gate or phase G7; unit event; order 18; minimum schedule: yes; labeller: owner. Serves: R-RF-01, R-RF-19, R-AU-01, R-AU-04, R-AU-05, R-AU-06.
 
 **One label.** One label is the onset of one referee whistle, marked on a sound picture (spectrogram) of a dead-ball window with the sound playing, good to 0.03 s. A dead-ball window runs from 3 s before the game clock stops to the moment it starts again. Every window of the four timing games is looked at, so the list of whistles is complete inside them: that is what recall and precision need. The same look gives horn onsets with their kind and a flag for arena music. Three smaller parts: the contact frame and the signal frame of 86 calls (whistle latency), 125 single seconds keyed for crowd reaction, and 58 short commentary utterances typed out by hand.
 
@@ -1389,7 +1439,7 @@ Tests:
 
 ### GS-STA-06 Officials, signals and calls
 
-Gate or phase P2; unit event; order 21; minimum schedule: no; labeller: owner. Serves: R-DT-12, R-RF-04, R-RF-05, R-RF-08, R-RF-11, R-RF-12, R-RF-14, R-RF-16, R-RF-17.
+Gate or phase P2; unit event; order 22; minimum schedule: no; labeller: owner. Serves: R-DT-12, R-RF-04, R-RF-05, R-RF-08, R-RF-11, R-RF-12, R-RF-14, R-RF-16, R-RF-17.
 
 **One label.** The item is one call: a whistle with the official who made it, his signal and the foul or violation behind it. 125 calls of the core games are labelled; 86 of them come from GS-STA-05 with contact frame, signal frame and calling official already set. Here he adds the contact mechanism, the signal code, whether contact is seen at all, and whether the play lay in the caller's primary area. Around the calls sit five small parts: the role of each official on 58 stills (lead, trail, centre) with a click on his feet, 106 rotations and post-foul switches, 63 signals that are not calls (three-point attempt, timeout, held ball), 35 block or charge calls with the defender's feet against the restricted-area arc, and the start of 125 visible counts.
 
@@ -1494,13 +1544,13 @@ Tests:
 
 ### GS-STA-07 Restarts, free throws, throw-ins and out-of-bounds plays
 
-Gate or phase P1; unit event; order 20; minimum schedule: no; labeller: owner. Serves: R-DT-13, R-DT-14, R-DT-14b, R-DT-14c, R-DT-15, R-DT-19, R-ST-23, R-EV-15b, R-MM-06, R-BL-09.
+Gate or phase P1; unit event; order 21; minimum schedule: no; labeller: owner. Serves: R-DT-13, R-DT-14, R-DT-14b, R-DT-14c, R-DT-15, R-DT-19, R-ST-23, R-EV-15b, R-MM-06, R-BL-09.
 
 **One label.** The item is one restart. For a free throw: who stands in which lane space and who leaves early, and for the routine the frame the shooter gets the ball, the release frame and his dribbles. For a throw-in: who gets the first pass, the frame the ball is at the thrower's disposal and the frame it leaves his hands, and for a frontcourt throw-in the formation and the spot. For a ball out of bounds: who touched it last, on which frame, why, and where it left the court. For a timeout: the set run and the defense shown on the next possession. For the opening tip: the two jumpers. Which restart follows which event, and after which timeout, is the play-by-play; side, court half and team of a throw-in are already in GS-STA-04.
 
 **Truth.** What is seen on the main camera at the restart. Players are named by jersey number against the play-by-play lineup.
 
-**How many and why.** 627 labels in 7 clusters. Cluster unit: the restart; one free throw per trip. Intra-cluster correlation 0.2 (would apply to two labels of one restart; the draw takes one item per restart; assumed: core statistics.params.icc_same_possession). Cluster size 1, design effect 1.
+**How many and why.** 608 labels in 7 clusters. Cluster unit: the restart; one free throw per trip. Intra-cluster correlation 0.2 (would apply to two labels of one restart; the draw takes one item per restart; assumed: core statistics.params.icc_same_possession). Cluster size 1, design effect 1.
 
 | Part | What | Labels | Clusters | Tier | Basis (power.py) | Reads |
 |---|---|---|---|---|---|---|
@@ -1510,11 +1560,11 @@ Gate or phase P1; unit event; order 20; minimum schedule: no; labeller: owner. S
 | throw in counts | throw-ins with the at-disposal frame and the release frame | 86 | 86 | class | `plan(target=0.9, tolerance=0.1)` |  |
 | frontcourt throw ins | frontcourt throw-ins with formation and designated spot | 106 | 106 | class | `plan(target=0.85, tolerance=0.1)` |  |
 | after timeout possessions | the first possession after every timeout of seven games, with set family and defense shown | 98 | 7 | - | `census(count_per_cluster=14, clusters=7)` | the policy plan asks 106; seven games hold about 98 |
-| opening tips | the two jumpers of the opening tip | 35 | 35 | - | `census(count_per_cluster=1, clusters=35)` |  |
+| opening tips | the two jumpers of the opening tip | 16 | 16 | - | `census(count_per_cluster=1, clusters=16)` | the coded gold games other than the hold game; all 16 have a play-by-play |
 | oob plays | balls out of bounds with last toucher, touch frame and cause | 86 | 86 | class | `plan(target=0.9, tolerance=0.1)` |  |
 | exit points | out-of-bounds plays with the exit point and six landmarks clicked | 35 | 35 | - | `mean_plan(sd=0.3, half_width=0.1)` |  |
 
-Per stratum: ft formations: one free throw of 65 of about 84 trips on the four timing games; ft routines: 86 attempts on the same trips; throw in first pass: 65 of the 188 inbounds of GS-STA-04; throw in counts: 86 throw-ins, first those whose first touch GS-STA-01 marks; frontcourt throw ins: 106: about 15 per game on seven games; after timeout possessions: every one of seven games, about 14 per game; opening tips: one per game on 35 pool games; oob plays: 86 from the whistle list of GS-STA-05, G05 added if short; 35 of them with the exit point.
+Per stratum: ft formations: one free throw of 65 of about 84 trips on the four timing games; ft routines: 86 attempts on the same trips; throw in first pass: 65 of the 188 inbounds of GS-STA-04; throw in counts: 86 throw-ins, first those whose first touch GS-STA-01 marks; frontcourt throw ins: 106: about 15 per game on seven games; after timeout possessions: every one of seven games, about 14 per game; opening tips: one per game on the 16 coded gold games other than the hold game; oob plays: 86 from the whistle list of GS-STA-05, G05 added if short; 35 of them with the exit point.
 
 <details><summary>Tests, derived sizes and examined numbers</summary>
 
@@ -1524,7 +1574,7 @@ Tests that read a part sized by another test:
 |---|---|---|---|---|
 | throw-in spot | R-DT-19 | `plan(target=0.95, tolerance=0.1)` | 65 | about 70 of the 106 frontcourt throw-ins |
 | after-timeout labels at the policy | R-EV-15b | `plan(target=0.85, tolerance=0.1)` | 106 | about 98 on seven games |
-| jumpers at the policy | R-DT-15 | `plan(target=0.95, tolerance=0.1)` | 65 | 35 opening tips in the pool |
+| jumpers at the policy | R-DT-15 | `plan(target=0.95, tolerance=0.1)` | 65 | 16 opening tips on the coded gold games |
 
 Numbers the requirements name, examined:
 
@@ -1545,7 +1595,7 @@ Tests:
 | throw-in formation | R-DT-14c | share of labelled frontcourt throw-ins with the right formation (target 0.85) | `share_gate` | frontcourt throw ins |
 | throw-in spot | R-DT-19 | share of the same throw-ins after a foul or violation with the right designated spot (target 0.95) Result reads: needs 65 at the class tolerance; about 70 of the 106 follow a foul or violation. | `share_gate` | frontcourt throw ins |
 | after-timeout set and defense | R-EV-15b | share of labelled after-timeout possessions with the right set family, and with the right "defense changed" flag (target 0.85). Points on the possession are the play-by-play Result reads: about 98 possessions support a tolerance of 0.107, just outside the 0.10 of the policy. | `share_gate` | after timeout possessions |
-| jumpers | R-DT-15 | share of opening tips with both jumpers right (target 0.95). The match of jump balls and held balls to the play-by-play needs no label Result reads: 35 tips support a tolerance of 0.147: the row can fail on them, it cannot pass at the policy. | `share_gate` | opening tips |
+| jumpers | R-DT-15 | share of opening tips with both jumpers right (target 0.95). The match of jump balls and held balls to the play-by-play needs no label Result reads: 16 tips (the coded gold games other than the hold game) support a tolerance of 0.188: the row can fail on them, it cannot pass at the policy. Pack 0.1.0 took 35 tips, most of them from recordings without a gold-v1 code (development games of the build and interim games of gold v0). | `share_gate` | opening tips |
 | out-of-bounds plays | R-BL-09 | share of labelled plays with the right last toucher (target 0.90); cause and touch time beside it; exit point against the clicked point on 35 plays (median with its interval, against 0.30 m). The awarded team is the play-by-play | `share_gate` | oob plays |
 
 </details>
@@ -1558,7 +1608,7 @@ Tests:
 
 **Pre-label.** Allowed. By: official record only: the play-by-play gives the list of free throws, timeouts and tips, the after-timeout flag and the ten players on the court as the pick list for every jersey number. Why: a pick list of ten cuts the keying; the choice stays his. No formation, set, toucher or frame is proposed. Condition: nothing the session judges is pre-filled. A class proposal opens only after a blind pilot of 30 items of that class at 0.90. Never shown: a set or formation name from the session (type right on 17 of 41 in the screens pilot); lineups as truth for who stands where.
 
-**Time.** 4.19 h of active time; mean 24.05 s per label (mean over the work items below; calc: 15,082 s over 627 labels).
+**Time.** 4.13 h of active time; mean 24.431 s per label (mean over the labels of the record: the work items below over 608 labels; calc: 14,854 s of work items over 608 labels (pack 0.1.1)).
 
 | Work item | Items | Seconds each | What he does | Why this time | Evidence |
 |---|---|---|---|---|---|
@@ -1568,13 +1618,13 @@ Tests:
 | throw-in counts | 86 | 18 | two stepped marks | two marks and a short look | assumed: 8 s per stepped mark |
 | formations and spots | 106 | 12 | look at the set-up, two keys | two class keys on a still | assumed: his dead-ball turnover class took 12.4 s (median, measured) |
 | after-timeout possessions | 98 | 45 | watch the possession, key the set family and the defense | a full viewing and two tactical classes | assumed: between his turnover item (27.5 s) and half of a screens possession (3.3 min), both measured |
-| opening tips | 35 | 12 | two numbers | two picks on one still | assumed: 5 s per number read |
+| opening tips | 16 | 12 | two numbers | two picks on one still | assumed: 5 s per number read |
 | out-of-bounds plays | 86 | 22 | watch 5 s, mark the last touch, key the toucher and the cause | one stepped mark and two keys | assumed: near his 27.5 s per turnover item (measured) |
 | exit points | 35 | 20 | seven clicks | the exit point and six landmarks | assumed: 7 clicks at 0.9 to 2.4 s (published) |
 
-- hours split: gate parts 0, other parts 4.19 (no gate reads this set; it is not in the minimum schedule. The after-timeout part alone is 1.23 h)
+- hours split: gate parts 0, other parts 4.18 (no gate reads this set; it is not in the minimum schedule. The after-timeout part alone is 1.23 h)
 
-**Quality.** Agreement: identity: share of re-shown items with the same player in every field (lane spaces, first-pass target, last toucher, jumpers) (at least 1); time: share of re-shown routine, count and touch marks within 2 frames (at least 0.9); class: Cohen's kappa of formation, spot, cause and set family (at least 0.75); point: median distance between two clicks of one exit point, in metres on the floor (at most 0.1). Re-shown blind: 0.191 of the items (blind re-show of 60 time items (routines and counts) and 60 class and number items (lane spaces, formations, touchers): 120 of 627). Consistency checks: CC-03 numbers on the roster, CC-08 named-spot membership, CC-09 event order, CC-10 official counts, CC-12 live main camera only.
+**Quality.** Agreement: identity: share of re-shown items with the same player in every field (lane spaces, first-pass target, last toucher, jumpers) (at least 1); time: share of re-shown routine, count and touch marks within 2 frames (at least 0.9); class: Cohen's kappa of formation, spot, cause and set family (at least 0.75); point: median distance between two clicks of one exit point, in metres on the floor (at most 0.1). Re-shown blind: 0.192 of the items (blind re-show of 60 time items (routines and counts) and 60 class and number items (lane spaces, formations, touchers): 120 of 624). Consistency checks: CC-03 numbers on the roster, CC-08 named-spot membership, CC-09 event order, CC-10 official counts, CC-12 live main camera only.
 
 **Exists already.** none. The screens tool holds a start tag per possession cut (live, transition, baseline or sideline out of bounds), made from the play-by-play. Reusable: those tags as the list of frontcourt throw-ins; the inbounds of GS-STA-04; the clock starts of GS-STA-01; the whistles of GS-STA-05.
 
@@ -1585,6 +1635,7 @@ Tests:
 | ft formations | drawn | 65 | 65 | 0 |  |
 | after timeout possessions | census | 98 | 82 | 16 | on the games with a possession cut; the source-tier replay adds its own once its cut exists |
 | frontcourt throw ins | drawn | 106 | 106 | 0 | frame: possessions that start from a dead ball other than a made basket; backcourt ones are rejected by his key |
+| opening tips | census | 16 | 16 | 0 | one item per recording of the coded gold games that can give it: 16 exist; no development game gives one |
 
 **Unlocks.** free-throw and throw-in formations (R-DT-13, R-DT-14); the special-situation layer (R-ST-23); after-timeout rows once GS-TAC-10 has its set vocabulary; out-of-bounds attribution (R-BL-09).
 
@@ -1600,7 +1651,7 @@ Tests:
 
 ### GS-STA-08 Substitution times and lineups from video
 
-Gate or phase G3; unit event; order 5; minimum schedule: yes; labeller: owner. Serves: R-SY-16, identity_pack:substitution_timing.
+Gate or phase G3; unit event; order 7; minimum schedule: yes; labeller: owner. Serves: R-SY-16, identity_pack:substitution_timing.
 
 **One label.** One label is one substitution window: a dead ball in which the play-by-play logs at least one substitution. He marks the frame on which the first new player steps onto the court, reads the numbers of who came in and who went off, and keys whether the play-by-play rows are right. If the change is not shown (a replay or a cut break covers it), he reads the numbers of the new players at the first live picture after it. At the start of each half he confirms all ten players once. From then on the lineup of every possession is known by video, and the gap between the play-by-play time and the step-on frame is the lag the identity pack waits for.
 
@@ -1636,7 +1687,7 @@ Tests:
 | substitution lag | identity_pack:substitution_timing | step-on time minus the play-by-play time through the clock map: median, 90th, 95th and 99th percentile and the largest; share within 3 s and within 8 s (sub_window_s); split by kind of dead ball. For windows not shown: the time to the first number read Result reads: about 196 shown windows give a share near 0.95 to +-3 points. | `reported` | sub windows |
 | play-by-play row errors | identity_pack:substitution_timing | share of windows whose rows are wrong, missing, extra or in the wrong dead ball, with its interval; beside the published 2.87 % | `reported` | sub windows |
 | lineups against video | R-SY-16 | share of possessions whose system lineup equals the video lineup. Interval on stints: one data point per window and per period start. Every difference between play-by-play time and video time is listed Result reads: target 0.98. 259 stints support a tolerance of 0.03: the bound is read at 0.95, not at the 0.96 of the policy. | `share_gate` | sub windows |
-| starting lineups | R-SY-16 | period starts on which the system has a wrong player on the court: 0 of n | `zero_gate` | period start lineups |
+| starting lineups | R-SY-16 | period starts on which the system has a wrong player on the court: the count of n Result reads: the row names 98 % of stints, not a zero, so the period starts are no zero rule of their own: the count is reported with its exact bound and the row is read on the stints. | `reported` | period start lineups |
 
 </details>
 
@@ -1681,28 +1732,28 @@ Tests:
 
 ## 3. Tactics sets (phases P2 to P5 and the movement grammar)
 
-Fourteen records. GS-TAC-02 is the worked example of the core step and is unchanged; the other thirteen were written on 2 Dec 2026. 14 sets, 7,368 labels, 54.05 h.
+Fourteen records, written on 2 Dec 2026 and revised on 4 Dec 2026 (review loop 1): the turnover recall is read on what can show it, gold v0 is re-labelled blind, the screens fields follow the grammar, the shot-spot check moved before milestone M1 and the timed runs moved to the track clips (GS-VIS-10). 14 sets, 7,319 labels, 52.39 h.
 
 | Set | One label is | Gate | Order | Labels | Hours | Pre-label | Agreement |
 |---|---|---|---|---|---|---|---|
-| GS-TAC-01 Turnovers (gold v0 into v1) | item | P2 | 1 | 268 | 1.40 | allowed | class 0.75 |
-| GS-TAC-02 Screens (atomic tags) | possession | P3 | 18 | 500 | 16.39 | not allowed | class 0.75 |
-| GS-TAC-03 Cuts and movement primitives | event | P3 | 23 | 1,793 | 6.56 | not allowed | class 0.75 |
-| GS-TAC-04 Ball actions (passes, drives, shots, dribble moves) | event | P2 | 22 | 882 | 3.87 | allowed | class 0.75 |
-| GS-TAC-05 Footwork, contests, rebounds and hustle | event | P2 | 29 | 532 | 3.09 | allowed | class 0.75 |
-| GS-TAC-06 Post touches, seals and post defense | event | P3 | 26 | 88 | 0.86 | not allowed | class 0.75 |
-| GS-TAC-07 Matchups, help, switches and closeouts | interval | P4 | 25 | 873 | 3.83 | not allowed | class 0.75 |
-| GS-TAC-08 Scheme state per possession (the possession census) | possession | P4 | 19 | 675 | 3.62 | allowed | class 0.75 |
-| GS-TAC-09 Transition phases, numbers and roles | possession | P2 | 24 | 312 | 4.19 | allowed | class 0.75 |
-| GS-TAC-10 Sets, alignments and systems | chance | P3 | 27 | 269 | 2.76 | not allowed | class 0.75 |
-| GS-TAC-11 How a chance starts (advance, first pass, first action, matchups) | chance | P3 | 28 | 184 | 2.70 | allowed | class 0.75 |
-| GS-TAC-12 Named-spot checks on film | event | baseline 1 | 30 | 293 | 1.08 | not allowed | class 0.75 |
-| GS-TAC-13 Rated decisions and doubled timing marks | event | P5 | 32 | 434 | 2.72 | not allowed | time 0.9 |
-| GS-TAC-14 Coach reactions, conduct gestures, bench counts | clip | P5 | 33 | 265 | 0.98 | allowed | class 0.75 |
+| GS-TAC-01 Turnovers (gold v0 into v1) | item | P2 | 5 | 268 | 1.40 | not allowed | class 0.75 |
+| GS-TAC-02 Screens (atomic tags) | possession | P3 | 19 | 500 | 14.92 | not allowed | class 0.75 |
+| GS-TAC-03 Cuts and movement primitives | event | P3 | 24 | 1,793 | 6.56 | not allowed | class 0.75 |
+| GS-TAC-04 Ball actions (passes, drives, shots, dribble moves) | event | P2 | 23 | 882 | 3.87 | allowed | class 0.75 |
+| GS-TAC-05 Footwork, contests, rebounds and hustle | event | P2 | 30 | 532 | 3.09 | allowed | class 0.75 |
+| GS-TAC-06 Post touches, seals and post defense | event | P3 | 27 | 88 | 0.86 | not allowed | class 0.75 |
+| GS-TAC-07 Matchups, help, switches and closeouts | interval | P4 | 26 | 873 | 3.83 | not allowed | class 0.75 |
+| GS-TAC-08 Scheme state per possession (the possession census) | possession | P4 | 20 | 675 | 3.62 | allowed | class 0.75 |
+| GS-TAC-09 Transition phases, numbers and roles | possession | P2 | 25 | 312 | 4.19 | allowed | class 0.75 |
+| GS-TAC-10 Sets, alignments and systems | chance | P3 | 28 | 269 | 2.76 | not allowed | class 0.75 |
+| GS-TAC-11 How a chance starts (advance, first pass, first action, matchups) | chance | P3 | 29 | 184 | 2.70 | allowed | class 0.75 |
+| GS-TAC-12 Named-spot checks on film | event | baseline 1 | 4 | 293 | 1.24 | not allowed | class 0.75 |
+| GS-TAC-13 Rated decisions and doubled timing marks | event | P5 | 31 | 385 | 2.38 | not allowed | time 0.9 |
+| GS-TAC-14 Coach reactions, conduct gestures, bench counts | clip | P5 | 32 | 265 | 0.98 | allowed | class 0.75 |
 
 ### GS-TAC-01 Turnovers (gold v0 into v1)
 
-Gate or phase P2; unit item; order 1; minimum schedule: no; labeller: owner. Serves: R-EV-30, movement_grammar:ball_actions.
+Gate or phase P2; unit item; order 5; minimum schedule: no; labeller: owner. Serves: R-EV-30, movement_grammar:ball_actions.
 
 **One label.** One item is one turnover candidate: a play-by-play turnover row, a caption hit, or an event the session found and he accepted. The label says what kind it is (live ball with a steal, live ball without a steal, dead ball, not a turnover), who is charged, who gets the steal, and apart from that who touched the ball first (deflector), who ended with it (recoverer) and who committed an offensive foul. It follows the official statistics rule and the final ruling. Gold v0 holds 202 such items on 11 games. For v1 the 40 items the session resolved alone are confirmed by him, the 25 exhibition items are redone in full, 137 stay as they are, and every turnover of the three core games is added (about 66). That turnovers and steals happened and to whom they are credited is the official record; no label repeats it.
 
@@ -1711,11 +1762,11 @@ Gate or phase P2; unit item; order 1; minimum schedule: no; labeller: owner. Ser
 | Part | What | Labels | Clusters | Tier | Basis (power.py) | Reads |
 |---|---|---|---|---|---|---|
 | gold v0 | the frozen list of 24 Oct 2026 | 202 | 1 | class | `census(count_per_cluster=202, clusters=1)` | one fixed list; it is not a sample of turnovers |
-| v0 reconfirm | items of gold v0 decided by the session alone and never shown to him again, outside the exhibition | 40 | 1 | report | `census(count_per_cluster=40, clusters=1)` |  |
+| v0 reconfirm | items of gold v0 decided by the session alone and never shown to him again, outside the exhibition; he labels them blind | 40 | 1 | report | `census(count_per_cluster=40, clusters=1)` |  |
 | v0 exhibition redo | every item of the exhibition game: no play-by-play, 16 of 25 session-resolved, 9 marked not a turnover | 25 | 1 | report | `census(count_per_cluster=25, clusters=1)` |  |
 | core census | every turnover candidate of the three core games | 66 | 3 | report | `census(count_per_cluster=22, clusters=3)` | 730 flagged items on 34 games are 21.5 per game |
 
-Per stratum: gold v0: 202 items on 11 games: 137 kept, 40 confirmed, 25 redone; core census: about 22 per core game, both teams.
+Per stratum: gold v0: 202 items on 11 games: 137 kept, 40 labelled again blind, 25 redone; core census: about 22 per core game, both teams.
 
 <details><summary>Tests, derived sizes and examined numbers</summary>
 
@@ -1723,20 +1774,20 @@ Tests that read a part sized by another test:
 
 | Test | Rows | Basis | Needs | Available |
 |---|---|---|---|---|
-| live-ball recall at the policy | movement_grammar:ball_actions | `plan(target=0.8, tolerance=0.1)` | 125 | 97 live-ball items in gold v0 and about 31 in the census |
+| live-ball recall at the policy | movement_grammar:ball_actions | `plan(target=0.8, tolerance=0.1)` | 125 | 164 play-by-play turnover rows with a steal on the fifteen coded games with a play-by-play (no label; results/gold_test/sampler.json measured_counts); 132 leave 125 after an excluded share of 5 %. The census of the core games holds 32 of them: reported, not a gate |
 
 Numbers the requirements name, examined:
 
-- **at least 50 instances per class from at least 5 games** (R-ST-10; config/movement_grammar/ball_actions.yaml item ba_validation_plan): Gold v0 already holds 97 live-ball and 87 dead-ball items from 11 games, so the floor of 50 is met for both. 50 shows a failure, not a pass: the recall row reads 128.
-- **gold or labelled sample (no number)** (R-EV-30): 202 items support a tolerance of 0.06 on the attribution fields. The 66 census items alone support 0.14: enough to list differences, not to gate.
+- **at least 50 instances per class from at least 5 games** (R-ST-10; config/movement_grammar/ball_actions.yaml item ba_validation_plan): Gold v0 holds 97 live-ball and 87 dead-ball items from 11 games, but it is a list of flagged items and cannot serve recall. 50 shows a failure, not a pass. Recall is gated on the play-by-play steal rows of fifteen games (no label) and reported on the census.
+- **gold or labelled sample (no number)** (R-EV-30): 202 flagged items would support a tolerance of 0.06 if they were a sample; they are not, so the attribution fields are reported. The 66 census items alone support 0.14, the 32 live-ball ones among them 0.19: enough to list differences, not to gate.
 
 Tests:
 
 | Test | Rows | What it computes | Rule | Part |
 |---|---|---|---|---|
 | official counts and the list of differences | R-EV-30 | per core game and team: turnovers and steals of the system against the play-by-play (no label), and every difference listed with his label and the rule that decided it. On the census the share of play-by-play turnover rows he keeps as turnovers, and the events he adds Result reads: the row gives no target. A census has no sampling error inside the three games; 66 items say little about other games. | `reported` | core census |
-| attribution fields | R-EV-30 | share of gold items on which the system has the same kind, charged player and steal credit (proposed target 0.90); deflector and recoverer beside it; the 15 not-a-turnover items alone: the system must create no turnover on them | `share_gate` | gold v0 |
-| live-ball turnover detector | movement_grammar:ball_actions | recall of live_ball_turnover plus turnover_abstention on the live-ball items (target 0.80), matched within 2.0 s; precision of detector hits against the census of the core games; the abstention reasons against his kinds Result reads: recall reads the 97 live-ball items of gold v0 and about 31 of the census: 128, where 125 are needed. Precision reads the census alone and is reported. | `share_gate` | core census |
+| attribution fields | R-EV-30 | share of gold items on which the system has the same kind, charged player and steal credit (proposed target 0.90); deflector and recoverer beside it; the 15 not-a-turnover items alone: the system must create no turnover on them Result reads: reported as "on flagged items", never as a gate: gold v0 is a list of items that were flagged because they were found, with no inclusion probability, so a share on it says nothing about turnovers nobody flagged. Pack 0.1.0 called this a share gate. | `reported` | gold v0 |
+| live-ball turnover detector | movement_grammar:ball_actions | recall of live_ball_turnover plus turnover_abstention (target 0.80), matched within 2.0 s, in two readings. (a) On his census of the core games: every live-ball turnover he keyed. (b) On the play-by-play: every turnover row with a steal row at the same clock on the coded games with a play-by-play, which costs no label. Precision of detector hits against the census of the core games; the abstention reasons against his kinds Result reads: Pack 0.1.0 read recall on 97 live-ball items of gold v0 plus about 31 of the census. Gold v0 cannot serve recall (core versioning.gold_v0): 76 % of those items were flagged because they were found. Reading (a) is the census alone: 32 live-ball rows on three games support a tolerance of 0.19, so it is reported with its interval and is not a gate. Reading (b) is the gate: the play-by-play of the fifteen coded games with one holds 164 turnover rows with a steal (132 are needed: 125 at the class tolerance and room for an excluded share of 5 %). The official record is the truth for "a steal was credited" (core truth_sources.official_box_score); how often such a row is not a live-ball turnover on film is measured on the census and printed beside the number. Precision reads the census alone and is reported. | `share_gate` | core census |
 
 </details>
 
@@ -1746,13 +1797,13 @@ Tests:
 
 **Left out.** replay and review-centre footage: a clip that shows only a replay is returned as misaligned (his rule 5); the hold game G04; the 535 items of the session's first pass on 23 more games: never gold, they order the queue only; items marked unsure stay in the list and are read by no test.
 
-**Pre-label.** Allowed. By: the session, for the kind only, and only at its own confidence of 85 or more. The play-by-play gives the type and the two teams' lineups as pick lists. Why: at 85 or more the session was right on 21 of 22; below that a guess costs more than it saves. Condition: every flagged item is shown, with or without a proposal: the four misses were the items a proposal would have hidden. Pilot: blind, 36 items, 11 Nov 2026: kind right on 21 of 22 at confidence 85 or more, 6 of 9 at 70-84, 0 of 5 below 70; all 4 not-a-turnover cases missed; 1.2 minutes and about 15 thousand tokens per item. Never shown: not a turnover: the session missed all four, so it never proposes it and never drops an item; charged player, steal credit, deflector, recoverer, offensive foul: no pilot measured them; any kind at confidence below 85.
+**Pre-label.** Not allowed. By: nobody yet. Every item is shown blind: the play-by-play gives the type and the two teams' lineups as pick lists, and no kind is proposed. The session rates every item blind beside him; when 30 items it rated 85 or more have been keyed by him and at least 27 of them agree, the kind may be proposed at 85 or more, never "not a turnover" (core protocol.pre_label_policy). Why: the pilot holds 22 items at confidence 85 or more, under the floor of 30 the policy sets, and the one-sided 95 % lower bound of 21 of 22 is 0.82, under the 0.90 it asks. Pack 0.1.0 opened the pre-label on that pilot. Condition: every flagged item is shown, with or without a proposal: the four misses were the items a proposal would have hidden. Pilot: blind, 36 items, 11 Nov 2026: kind right on 21 of 22 at confidence 85 or more, 6 of 9 at 70-84, 0 of 5 below 70; all 4 not-a-turnover cases missed; 1.2 minutes and about 15 thousand tokens per item. Never shown: not a turnover: the session missed all four, so it never proposes it and never drops an item; charged player, steal credit, deflector, recoverer, offensive foul: no pilot measured them; any kind at confidence below 85; the session's resolution of a gold v0 item before he has keyed it: 30 of the 40 session-resolved items outside the exhibition were resolved at confidence 75 to 82, the band in which the pilot was right on 6 of 9.
 
 **Time.** 1.40 h of active time; mean 18.74 s per label (mean over the 268 items: 137 cost nothing more; calc: 5,023 s of the work items over 268 items).
 
 | Work item | Items | Seconds each | What he does | Why this time | Evidence |
 |---|---|---|---|---|---|
-| confirm session-resolved items | 40 | 42.7 | one item with the session's resolution and its frames beside it | his time per disputed item | measured: second pass of 24 Oct 2026, 45 items (core budget.params.owner_s_turnover_hard_item) |
+| label session-resolved items blind | 40 | 42.7 | one item of gold v0 that the session resolved alone, shown like a new item: the clip and the pick lists, no resolution. After he has keyed it, a difference from the session's resolution is shown once as "look again" | his time per disputed item | measured: second pass of 24 Oct 2026, 45 items (core budget.params.owner_s_turnover_hard_item) |
 | redo the exhibition items | 25 | 60 | one caption-only item, with questions to him (his rule 10) | no play-by-play row to lean on; above his hard-item time | assumed: items with a typed note took him 50 s (measured); timed on the first 10 |
 | census of the core games | 66 | 27.5 | one new item | his first-pass time per item | measured: first pass of 24 Oct 2026, 195 items (core budget.params.owner_s_turnover_item) |
 
@@ -1770,19 +1821,19 @@ Tests:
 
 <details><summary>Notes of the record</summary>
 
-- What is kept, what is redone. Kept: 137 owner-decided items outside the exhibition. Confirmed: 40 session-resolved items outside the exhibition. Redone: all 25 exhibition items (16 of them session-resolved). The core index speaks of 56 confirmations in 40 minutes; with the exhibition redo it is 65 items in about 55 minutes.
+- What is kept, what is redone. Kept: 137 owner-decided items outside the exhibition. Labelled again, blind: 40 session-resolved items outside the exhibition (pack 0.1.0 showed him the session's resolution; 30 of the 40 were resolved below confidence 85). Redone: all 25 exhibition items (16 of them session-resolved). The core index speaks of 56 confirmations in 40 minutes; with the exhibition redo it is 65 items in about 55 minutes.
 - Official data serve the count. "Turnovers and steals equal the play-by-play" needs no label (core truth_sources.official_box_score). Labels serve what the record cannot: events it lists that are not turnovers on film (15 of 202), events it misses, and who touched and recovered.
 - Live ball without a steal is about 1 in 97 live turnovers. He does not label it from intuition (his rule 9): the tool shows the manual rule for it.
-- Gold v0 is a list of flagged items. It gives no recall of turnovers nobody flagged; only the census does, and only for three games.
+- Gold v0 is a list of flagged items. It gives no recall of turnovers nobody flagged. The census does, for three games (32 live-ball rows: reported). The gate reading of recall uses the play-by-play steal rows of the fifteen coded games with a play-by-play, which cost no label; the 2,700 and more games of play-by-play held since Dec 2026 give the base rates (live share, steals per game) but no recall, because recall needs the film.
 - No frame is marked. The detector is matched within 2.0 s, and the clip second is enough for that.
 
 </details>
 
 ### GS-TAC-02 Screens (atomic tags)
 
-Gate or phase P3; unit possession; order 18; minimum schedule: no; labeller: owner. Serves: R-ST-02, R-ST-29, R-ST-30, R-ST-33, R-PS-15, R-CH-03, R-CH-04, R-CO-09, R-DF-07, R-DF-16, movement_grammar:screens, movement_grammar:bigs.
+Gate or phase P3; unit possession; order 19; minimum schedule: no; labeller: owner. Serves: R-ST-02, R-ST-29, R-ST-30, R-ST-33, R-PS-15, R-CH-03, R-CH-04, R-CO-09, R-DF-07, R-DF-16, movement_grammar:screens, movement_grammar:bigs.
 
-**One label.** Every screen of a sampled possession as one atomic tag, in the owner's own tool and schema: family, type, screener, user, time, the user's read, the screener's action, the exit, the coverage. A combination (Spain, Ram, screen the screener as a set) is derived from its atomic tags and is never tagged. The sampling unit is the possession and every screen in it is tagged, so a detector hit with no tag is a false positive and a possession marked "none" counts. A second pass adds a few attribute fields on 200 ball screens.
+**One label.** Every screen of a sampled possession as one atomic tag, in the owner's own tool and schema: family, type, screener, user, time, the user's read, the screener's action, the exit, the coverage. A combination (Spain, Ram, screen the screener as a set, a stagger, an elevator, a double or double drag) is derived from its atomic tags and is never the type of a tag: each of its screens gets its own single-screen type and the field combination names what it belongs to. The sampling unit is the possession and every screen in it is tagged, so a detector hit with no tag is a false positive and a possession marked "none" counts. A second pass adds a few attribute fields on 200 ball screens.
 
 **How many and why.** 500 labels in 5 clusters. Cluster unit: possession (every screen in it is tagged; two screens of one possession share the tracking and the defence). Intra-cluster correlation 0.2 (two screens of one possession; assumed: core statistics.params.icc_same_possession; measured on the first batch (OQ-GL-9)). Cluster size 2, design effect 1.2.
 
@@ -1824,11 +1875,11 @@ Tests:
 
 **Pre-label.** Not allowed. By: nobody for the tag fields. The session cuts the clips, orders the possessions and proposes the start type from the play-by-play. Why: the session's screen tags are not good enough to show, and a prefilled type would pull his label toward it. Pilot: measured twice against his 50 tags. 7 Nov: recall 0.24-0.47, family, type and coverage unreliable. 11 Nov, blind, 24 possessions: 82 % of his screens found, 67 % of the session's tags matched one of his, family 37 of 41, screener and user about 90 %, exact type 17 of 41, screener action 14 of 32, coverage 20 of 41; confidence did not predict type correctness. After he has tagged: the session's own blind tags become a "look again" list: a possession in which it saw a screen that he did not tag is shown to him once more, without the session's type. It finds 82 % of his screens, so it is a completeness check, never a label.
 
-**Time.** 16.39 h of active time; mean 118 s per label (106 s per tag in the tagging pass plus the attribute pass spread over all 500 tags; measured: 106 s active per tag, 50 tags on 24 possessions, first session on a new tool (an upper value); the attribute pass is assumed).
+**Time.** 14.92 h of active time; mean 107.4 s per label (mean over the labels of the record: the work items below over 500 labels; calc: 53,700 s of work items over 500 labels (pack 0.1.1)).
 
 | Work item | Items | Seconds each | What he does | Why this time | Evidence |
 |---|---|---|---|---|---|
-| tagging pass | 500 | 106 | one atomic tag | his active time per tag | measured: tag timestamps of his first session, 50 tags, gaps over 600 s dropped; he also gave tool feedback in that session, so it is an upper value |
+| tagging pass | 450 | 106 | one atomic tag. 500 tags are asked and the 50 he made on G05 are kept, so 450 are new | his active time per tag | measured: tag timestamps of his first session, 50 tags, gaps over 600 s dropped; he also gave tool feedback in that session, so it is an upper value |
 | attribute pass | 200 | 30 | six attribute fields and two frame marks on one ball screen he has already tagged | he knows the play; the fields are single keys, the marks need frame stepping | assumed: about his time per turnover item (27.5 s, measured). Timed on the first 20 |
 
 **Quality.** Agreement: class: on re-shown possessions: share of screens found both times (same screener and user within 1.0 s); Cohen's kappa of family, type, action and coverage on the screens found both times; raw agreement and the confusion table beside each (at least 0.75); time: share of re-marked screen frames within 2 frames (attribute pass) (at least 0.9). Re-shown blind: 0.12 of the items (blind re-show by the owner of whole possessions: the policy asks at least 60 tags, which is 29 possessions (12 % of 238) and about 1.8 h. The session tags every possession blind as the second rater). Consistency checks: CC-03 numbers on the roster, CC-09 event order, CC-10 official counts, CC-11 no duplicates, CC-12 live main camera only.
@@ -1845,7 +1896,7 @@ Tests:
 
 <details><summary>Notes of the record</summary>
 
-- The coverage field mixes two things. drop, hedge, switch, blitz and ice say what the screener's defender did; under and over say which way the on-ball defender went. K04's four coarse classes are of the first kind, and the grammar already stores the route apart (ball_screen_coverage outputs route and coverage_coarse). Of his 44 coverage values so far 23 are under or over: those screens have no coverage class yet (OQ-GL-6).
+- The coverage field of the tool mixes three things. drop, hedge, switch and blitz say what the screener's defender did; under and over say which way the on-ball defender went; ice says where the on-ball defender stood before the screen (the grammar: "[pre: ice | ...] -> ... -> [drop_coverage | show | blitz | switch]", and the coarse class "from the X-big slot"). K04's four coarse classes are of the first kind. Pack 0.1.0 put ice with the first kind and mapped it to contain_drop; an ice with the big up at the level is a show. Since 0.1.1 ice is a value of on_ball_pre and the coverage of that screen is keyed from the big. Of his 44 coverage values so far 23 are under or over: those screens have no coverage class yet (to-do TD-08).
 - Eleven of the tool's 35 types have no item of that name in the screens grammar (slot, horns, pistol, empty, logo, gortat, zoom, chin, floppy, gut, runner): enums.maps.screen_type_to_grammar. The detector cannot be scored on a type it does not emit; those tags score family and coverage only.
 - His tags so far are MSU offense. Coverage is a property of a defense, and MSU's own defense is on the opponent's possessions: half of the sample (OQ-GL-8).
 - Not gold for tuning: the grammar plans to fit the screen thresholds "on gold". Those fits use development games (core game_pool.split_rules.tuning), not these five.
@@ -1856,7 +1907,7 @@ Tests:
 
 ### GS-TAC-03 Cuts and movement primitives
 
-Gate or phase P3; unit event; order 23; minimum schedule: no; labeller: owner. Serves: R-ST-01, R-ST-18, R-ST-28, R-ST-36, R-PL-20, movement_grammar:cuts, movement_grammar:kinematics.
+Gate or phase P3; unit event; order 24; minimum schedule: no; labeller: owner. Serves: R-ST-01, R-ST-18, R-ST-28, R-ST-36, R-PL-20, movement_grammar:cuts, movement_grammar:kinematics.
 
 **One label.** One label is one off-ball movement of one attacker: the player, the kind (a cut or a relocation word of the cuts family), the frame he starts to go, the frame he arrives or stops, what set it off, and whether he changed direction hard. The sampling unit is a focal player in a possession: the tool marks one attacker and he tags every cut and relocation of that player from the start of the possession to its end. Because everything of the focal player is tagged, a detector hit on him with no tag is a false positive. Two cheap parts ride beside it: a two-second window of one player keyed with how he moves (forward run, slide, crossover run, backpedal), and later a blind audit of detector hits for the fifteen named cuts. Speed bands (jog, run, sprint) are not labelled: film gives no speed truth.
 
@@ -1932,7 +1983,7 @@ Tests:
 
 ### GS-TAC-04 Ball actions (passes, drives, shots, dribble moves)
 
-Gate or phase P2; unit event; order 22; minimum schedule: no; labeller: owner. Serves: R-EV-02, R-EV-05, R-EV-06, R-EV-07, R-EV-23, R-EV-24, R-EV-25, R-EV-26, R-EV-27, R-EV-28, R-PS-14, R-PC-17, R-ST-26, R-ST-31, R-ST-32, movement_grammar:ball_actions.
+Gate or phase P2; unit event; order 23; minimum schedule: no; labeller: owner. Serves: R-EV-02, R-EV-05, R-EV-06, R-EV-07, R-EV-23, R-EV-24, R-EV-25, R-EV-26, R-EV-27, R-EV-28, R-PS-14, R-PC-17, R-ST-26, R-ST-31, R-ST-32, movement_grammar:ball_actions.
 
 **One label.** Three passes over film. (1) The chain pass: on 60 sampled chances he tags every pass (passer, receiver, role, height, hands, delivery, no-look) and on 144 chances every drive (driver, start frame, direction, side, hand, result), the number of ball reversals and the frame of the first paint touch. Because every pass and drive of a sampled chance is tagged, a detector hit with no tag is a false positive. (2) The shot pass: 270 shots from the play-by-play list, 135 jump shots and 135 layups or dunks, each with shot family, footwork or finish subtype and shooting hand. (3) The dribble pass: 100 touches with three or more dribbles, every move in them typed. Fakes and lobs are marked where he sees them; they are too rare to size. That a shot was taken, made or missed, by whom and for how many points is the play-by-play.
 
@@ -2039,7 +2090,7 @@ Tests:
 
 ### GS-TAC-05 Footwork, contests, rebounds and hustle
 
-Gate or phase P2; unit event; order 29; minimum schedule: no; labeller: owner. Serves: R-EV-09, R-EV-19, R-EV-20, R-EV-29, R-DQ-17, R-DT-16, R-DT-21, R-DT-22.
+Gate or phase P2; unit event; order 30; minimum schedule: no; labeller: owner. Serves: R-EV-09, R-EV-19, R-EV-20, R-EV-29, R-DQ-17, R-DT-16, R-DT-21, R-DT-22.
 
 **One label.** Five small parts, each riding on items another set has already opened. Contest: on 125 of the shot items of GS-TAC-04, whether the closest defender has a hand up and the contest class. Rebounds: 106 missed shots with who boxes out whom and whether the rebound is contested, 62 of them with the point where the ball is secured. Deflections: every deflection and loose-ball recovery seen in the 144 chances of the chain pass. Assists: 150 made baskets of home games with the pass that led to them, by a video rule fixed before the first one is keyed. Footwork: 125 touches that start a dribble from a hold, stepped frame by frame for stop type, pivot foot, first step and a lifted pivot. Steals, blocks and charges as credited are the official record.
 
@@ -2126,7 +2177,7 @@ Tests:
 
 ### GS-TAC-06 Post touches, seals and post defense
 
-Gate or phase P3; unit event; order 26; minimum schedule: no; labeller: owner. Serves: R-ST-40, R-DF-07b, R-DF-29, movement_grammar:bigs.
+Gate or phase P3; unit event; order 27; minimum schedule: no; labeller: owner. Serves: R-ST-40, R-DF-07b, R-DF-29, movement_grammar:bigs.
 
 **One label.** One item is one post action: a post touch (a catch with the back or the side to the basket near the lane) or a seal that got no pass. For the offense: who, the catch frame, whether he sealed before it and from which frame, and the kind in the words of the bigs family. For the defense: who guards him, the position at the catch (front, three-quarter, behind), whether a second defender doubles, from where and on what trigger, and when the post is fronted whether a weak-side helper covers the lob and whether a lob is thrown. Every post action of the possessions that the possession census (GS-TAC-08) flags is labelled, on five games. Roll, pop, slip, short roll and ghost are screener actions and are tagged in GS-TAC-02.
 
@@ -2198,7 +2249,7 @@ Tests:
 
 ### GS-TAC-07 Matchups, help, switches and closeouts
 
-Gate or phase P4; unit interval; order 25; minimum schedule: no; labeller: owner. Serves: R-DF-01, R-DF-02, R-DF-03, R-DF-08, R-DF-15, R-DF-22, R-DF-28, R-CH-05, R-MD-27, R-VL-17, movement_grammar:defense.
+Gate or phase P4; unit interval; order 26; minimum schedule: no; labeller: owner. Serves: R-DF-01, R-DF-02, R-DF-03, R-DF-08, R-DF-15, R-DF-22, R-DF-28, R-CH-05, R-MD-27, R-VL-17, movement_grammar:defense.
 
 **One label.** Six parts. (1) Defender instants: the tool marks one defender at one instant of half-court play and shows 3 s around it. He keys whom the defender guards (or nobody, in a zone), what the defender is doing (on the ball, denying, in the gap, in help), how many passes his man is from the ball, and who protects the rim at that instant. Matchups are stored per second as intervals; an instant is one second of one such interval. (2) Pass reactions: on 125 passes of GS-VIS-08, who closes out and the frame he starts to move. (3) Switches: on 106 screens he tagged as switched, whether the switch was clean or late. (4) Tags: on 125 ball screens, whether a help defender tags the roller and who. (5) Shots: on 86 rim attempts the rim defender, on 106 jump shots whether the defender steps into the landing space, on 35 of them the landing point. (6) A focal defender in 59 possessions: every help action he makes, in the words of the defense family.
 
@@ -2297,7 +2348,7 @@ Tests:
 
 ### GS-TAC-08 Scheme state per possession (the possession census)
 
-Gate or phase P4; unit possession; order 19; minimum schedule: no; labeller: owner. Serves: R-DF-05, R-DF-12, R-DF-18, R-DF-21, R-DF-23, movement_grammar:defense.
+Gate or phase P4; unit possession; order 20; minimum schedule: no; labeller: owner. Serves: R-DF-05, R-DF-12, R-DF-18, R-DF-21, R-DF-23, movement_grammar:defense.
 
 **One label.** Every possession of five games gets one quick look and a few keys: the defense it faces (man, zone with its shape, press with its depth and shape, a junk defense), and whether the scheme changes inside the possession. Between two labelled changes the scheme of every second is known, so this is the scheme state per second without anybody labelling seconds. A press possession also gets the frames the press starts and ends, contain or trap, and what it falls back into. Smaller parts ride on it: the pick-up point class on 106 possessions and its clicked point on 43, and four MSU defensive principles on 106 MSU defensive possessions. Three more keys are set in the same look and cost nothing: break-like, post action seen, lob seen. They are not labels of a test; they tell GS-TAC-09, GS-TAC-06 and GS-TAC-04 where to look.
 
@@ -2388,7 +2439,7 @@ Tests:
 
 ### GS-TAC-09 Transition phases, numbers and roles
 
-Gate or phase P2; unit possession; order 24; minimum schedule: no; labeller: owner. Serves: R-TR-01, R-TR-03, R-TR-04, R-TR-08, R-TR-09, R-TR-10, R-TR-12, R-TR-12b, R-TR-16, R-TR-20, R-TR-25, R-DF-20, R-DF-26, R-VL-15, movement_grammar:transition.
+Gate or phase P2; unit possession; order 25; minimum schedule: no; labeller: owner. Serves: R-TR-01, R-TR-03, R-TR-04, R-TR-08, R-TR-09, R-TR-10, R-TR-12, R-TR-12b, R-TR-16, R-TR-20, R-TR-25, R-DF-20, R-DF-26, R-VL-15, movement_grammar:transition.
 
 **One label.** One item is one live change of possession: a defensive rebound, a steal, a blocked shot recovered, or a quick inbound after a made basket. Every item gets the frame the new team secures the ball, the class (primary break, early offense, half court), the numbers at the secure moment and whether a numbers advantage was there and was used. An item that is a break gets the full record: where it ends and why, six phase frames, who fills which lane, the numbers at one more second, and for the defense who stops the ball, who is last back, who protects the rim, when it is set, and for two defenders the frame they are back and whether they started late. Two small parts: at 64 of the missed shots that start an item, whether two of the shooting team's players crash or retreat; and every break stopped by a foul, with the clear-path flag.
 
@@ -2478,7 +2529,7 @@ Tests:
 
 ### GS-TAC-10 Sets, alignments and systems
 
-Gate or phase P3; unit chance; order 27; minimum schedule: no; labeller: owner. Serves: R-ST-05, R-ST-07, R-ST-08, R-ST-13, R-ST-19, R-ST-24, R-ST-37, R-CH-06, movement_grammar:composition.
+Gate or phase P3; unit chance; order 28; minimum schedule: no; labeller: owner. Serves: R-ST-05, R-ST-07, R-ST-08, R-ST-13, R-ST-19, R-ST-24, R-ST-37, R-CH-06, movement_grammar:composition.
 
 **One label.** One label is one MSU half-court chance with the name of what was run: the set family from the template list, or motion, continuity, isolation, scramble, or another named set written out; the alignment the five are in when the handler slows; and for a continuity or a rule-based offense the system and how many cycles it ran. A chance with a named set also gets its phase boundaries as frames. Chances against a zone or a press get their events tagged. He labels as a coach watching film would, with public coaching names. Combinations of screens (Spain, Ram, screen the screener) are not typed here when his atomic screen tags already give them: the tool derives them and shows a conflict if his family label disagrees.
 
@@ -2566,7 +2617,7 @@ Tests:
 
 ### GS-TAC-11 How a chance starts (advance, first pass, first action, matchups)
 
-Gate or phase P3; unit chance; order 28; minimum schedule: no; labeller: owner. Serves: R-PS-03, R-PS-04, R-PS-05, R-PS-06, R-PS-07, R-PS-09, R-PS-12, R-PS-13, R-PS-18, R-PS-19, R-MX-02, R-MX-04.
+Gate or phase P3; unit chance; order 29; minimum schedule: no; labeller: owner. Serves: R-PS-03, R-PS-04, R-PS-05, R-PS-06, R-PS-07, R-PS-09, R-PS-12, R-PS-13, R-PS-18, R-PS-19, R-MX-02, R-MX-04.
 
 **One label.** One label is the start record of one chance, filled while he watches it once or twice: who brings the ball up and how, where and when it crosses half court, the first pass (passer, receiver, type), the first dribble after the first frontcourt catch (who, direction, hand, which way the defender forces him), the first action (type, side, frame), the sides the ball visits in order, how many passes and touches, and for a chance that ends in a shot how often the shooter's defender changed and why. On 43 chances he also taps the path of the ball through the court regions, and on 31 the five matchups at the start. Mismatches are marked where he sees one, and on the switches of GS-TAC-07 that leave one.
 
@@ -2651,9 +2702,9 @@ Tests:
 
 ### GS-TAC-12 Named-spot checks on film
 
-Gate or phase baseline 1; unit event; order 30; minimum schedule: no; labeller: owner. Serves: R-PC-23, named_spots:sign_conventions, named_spots:timing_windows.
+Gate or phase baseline 1; unit event; order 4; minimum schedule: yes; labeller: owner. Serves: R-PC-23, named_spots:sign_conventions, named_spots:timing_windows.
 
-**One label.** Three checks of the named-spot dictionary against film. (1) On 86 shots: the court region the shooter stands in at the release and the side, as he sees it. The play-by-play coordinate of the same shot must land in the same region. (2) Twelve of those shots are corner threes, three for each team in each half: their side on film against the sign of the provider's x. (3) On the 86 drives of GS-TAC-04: every lift, drift, shake and fill by another attacker and the low man's rotation, each with the frame it starts, so that the timing windows of the dictionary can be compared with what players do. Capture radii and band edges are fitted to tracked positions, not to labels, and are not in this set.
+**One label.** Three checks of the named-spot dictionary against film. (1) On 86 shots: the court region of the shooter's last floor contact before the release and the side, as he sees it. The play-by-play coordinate of the same shot must land in the same region. (2) Twelve of those shots are corner threes, three for each team in each half: their side on film against the sign of the provider's x. (3) On the 86 drives of GS-TAC-04: every lift, drift, shake and fill by another attacker and the low man's rotation, each with the frame it starts, so that the timing windows of the dictionary can be compared with what players do. Capture radii and band edges are fitted to tracked positions, not to labels, and are not in this set.
 
 **How many and why.** 293 labels in 5 clusters. Cluster unit: the shot; the drive for the responses. Intra-cluster correlation 0.2 (two responses to one drive; assumed: core statistics.params.icc_same_possession). Cluster size 1, design effect 1.
 
@@ -2688,37 +2739,40 @@ Tests:
 
 </details>
 
-**Strata.** game: G01 0.2, G02 0.2, G03 0.2, G05 0.2, G06 0.2; half: first half 0.5, second half 0.5; team: msu 0.5, opponent 0.5.
+**Strata.** game: G01 0.2, G02 0.2, G03 0.2, G05 0.2, G06 0.2; half: first half 0.5, second half 0.5; team: msu 0.5, opponent 0.5; shot range: three pointer 0.65, other 0.35.
 
-**Sampling.** Shot spots: 86 of the shot items of GS-TAC-04 at random by half and team, after the 12 corner threes are taken first (three per team and half, from the play-by-play rows with a corner coordinate; a row whose shot is not a corner three on film is itself a finding). Drive responses: every one of the 86 drives of GS-TAC-04.
+**Sampling.** Shot spots (step 1, order 5, before milestone M1): 86 play-by-play shot rows of the five tactics games, opened straight from the play-by-play (the row gives the clock; the clock map places the clip), at random by half and team. The draw never reads the coordinate, because the coordinate is the thing under test: it over-draws three-point tries (56 of the 86) so that about twelve corner threes are among them, and he keys which ones are corner threes on film. If fewer than twelve turn up, further three-point tries of the same seeded order are opened until there are twelve. Every row stores its probability. Pack 0.1.0 drew the 86 from the shot items of GS-TAC-04, which put this check at order 30, long after the milestone that reads the play-by-play location as truth. Drive responses (step 2): every one of the 86 drives of GS-TAC-04.
 
 **Left out.** capture radii, wing band edges, the dunker box: fitted to the density of tracked positions, not labelled; zone and press anchors: fitted to tracked positions; the grounded-foot classifier and the floor-position error: GS-VIS-09; the shot-clock display convention: GS-STA-01; NBA and Synergy coordinates: not held; the hold game G04.
 
 **Pre-label.** Not allowed. By: nobody. The session opens the shot item and hides the play-by-play coordinate; it opens each drive with the pick list of the four other attackers. Why: the play-by-play coordinate is the thing under test, and no pilot exists for the relocation words. Pilot: none. The CBBD sign was checked once on 4 makes of the exhibition; nothing else of this set was ever labelled. A pilot of 30 drives opens with the set. Never shown: the play-by-play coordinate or its region beside the shot; a relocation word from the session.
 
-**Time.** 1.08 h of active time; mean 13.21 s per label (mean over the work items; calc: 3,870 s over 293 labels).
+**Time.** 1.24 h of active time; mean 15.263 s per label (mean over the labels of the record: the work items below over 293 labels; calc: 4,472 s of work items over 293 labels (pack 0.1.1)).
 
 | Work item | Items | Seconds each | What he does | Why this time | Evidence |
 |---|---|---|---|---|---|
-| shot spots | 86 | 5 | two keys on a shot item already open | the release is replayed once | assumed: two key presses |
+| shot spots | 86 | 12 | one shot opened from its play-by-play row: watch it once, two keys (region, side) | the release is replayed once | assumed: two key presses |
 | drives watched for responses | 86 | 40 | one drive, about 2.4 responses with two frames each | four or five stepped marks | assumed: a stepped mark is put at 8 s in GS-VIS-08 |
+
+- hours first step: 0.29 h (step 1, the shot spots alone (86 x 12 s): what order 4 means. The drive responses (0.96 h) wait for the drives of GS-TAC-04, order 23)
 
 **Quality.** Agreement: class: Cohen's kappa of the region and of the response word on re-shown items (at least 0.75); time: share of re-marked response frames within 2 frames (at least 0.9). Re-shown blind: 0.41 of the items (blind re-show of 60 shot spots and 25 drives (about 60 responses)). Consistency checks: CC-03 numbers on the roster, CC-08 named-spot membership, CC-09 event order, CC-12 live main camera only.
 
-**Exists already.** the CBBD sign check on 4 exhibition makes. Reusable: the shot items and the drive items of GS-TAC-04.
+**Exists already.** the CBBD sign check on 4 exhibition makes. Reusable: the drive items of GS-TAC-04 for the second step.
 
 **The draw on the real pool.**
 
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
-| items | derived | None | - | 0 | shot spots are 86 of the shot items of GS-TAC-04; drive responses are its 86 drives |
+| shot spots | drawn | 86 | 86 | 0 | play-by-play shot rows that carry a coordinate, opened directly (not through the shot items of GS-TAC-04). Three-point tries are over-drawn so that twelve corner threes are among them; the coordinate itself is never shown and is not read by the draw |
+| items | derived | None | - | 0 | drive responses ride on the 86 drives of GS-TAC-04; the shot spots are drawn above |
 
 **Cannot be labelled yet.**
 
 - Whether MSU staff use the spot words (slot, nail, dunker, short corner, lift, shake) the way the dictionary defines them. Staff are excluded for now. The words follow public coaching use; the check with staff stays open and no gold label depends on it.
 - The transition thresholds of section 12 of the named-spots page (handler speed, set dwell). They are fitted on development breaks labelled by the chapter of GS-TAC-09, not on gold.
 
-**Unlocks.** R-PC-23: the spot shooting map may be built from play-by-play coordinates; baseline 1 (named spots): the two section-12 items that film labels can settle.
+**Unlocks.** milestone M1 of the build: the play-by-play shot location may be read as truth (side and court end of each provider checked on film); R-PC-23: the spot shooting map may be built from play-by-play coordinates; baseline 1 (named spots): the two section-12 items that film labels can settle.
 
 <details><summary>Notes of the record</summary>
 
@@ -2729,11 +2783,11 @@ Tests:
 
 ### GS-TAC-13 Rated decisions and doubled timing marks
 
-Gate or phase P5; unit event; order 32; minimum schedule: no; labeller: owner. Serves: R-VL-05, R-CO-01, R-CO-02, R-CO-03, R-PL-23.
+Gate or phase P5; unit event; order 31; minimum schedule: no; labeller: owner. Serves: R-VL-05, R-CO-01, R-CO-02, R-CO-03.
 
 **One label.** Four parts. (1) Rated decisions: on 135 touches he says whether the player had a clearly better option than the one he took, and which. The test reads only the sign. (2) Catch to action: the catch frame and the frame of the first action on 125 touches, marked a second time, blind, at least a week after the first marks of GS-VIS-08. (3) Reaction onsets: the same second mark for the 125 onset frames of GS-TAC-07, with a key for a defender who moved before the pass left the hand. The timing rows ask 80 to 100 ms, which is two to three frames; one mark is good to one frame, so the rows cannot be read until each time has two marks. (4) Fifty runs of a player between two court lines, with the two crossing frames: a known distance to check metres covered.
 
-**How many and why.** 434 labels in 3 clusters. Cluster unit: the touch, the pass, the run: one item each. Intra-cluster correlation 0.2 (would apply to two items of one possession; the draws take one; assumed: core statistics.params.icc_same_possession). Cluster size 1, design effect 1.
+**How many and why.** 385 labels in 3 clusters. Cluster unit: the touch, the pass, the run: one item each. Intra-cluster correlation 0.2 (would apply to two items of one possession; the draws take one; assumed: core statistics.params.icc_same_possession). Cluster size 1, design effect 1.
 
 | Part | What | Labels | Clusters | Tier | Basis (power.py) | Reads |
 |---|---|---|---|---|---|---|
@@ -2741,9 +2795,8 @@ Gate or phase P5; unit event; order 32; minimum schedule: no; labeller: owner. S
 | catch to action | touches with the second marks of catch and first action | 125 | 125 | class | `plan(target=0.8, tolerance=0.1)` |  |
 | reaction onsets | pass reactions with the second mark of the onset | 125 | 125 | class | `plan(target=0.8, tolerance=0.1)` |  |
 | pre moved onsets | reactions he keys as started before the release | 25 | 125 | report | `census(count_per_cluster=0.2, clusters=125)` | assumed: one reaction in five |
-| line crossings | runs between two painted lines with both crossing frames | 49 | 49 | report | `mean_plan(sd=0.05, half_width=0.014)` | assumed spread of the relative error 5 %; the mean known to 1.4 %. The row names 50 |
 
-Per stratum: rated decisions: 135 of the 294 touch items of GS-VIS-08; catch to action: 125 of them; reaction onsets: the 125 pass reactions of GS-TAC-07; pre moved onsets: about one in five of them; line crossings: 49 runs on the breaks of GS-TAC-09.
+Per stratum: rated decisions: 135 of the 294 touch items of GS-VIS-08; catch to action: 125 of them; reaction onsets: the 125 pass reactions of GS-TAC-07; pre moved onsets: about one in five of them.
 
 <details><summary>Tests, derived sizes and examined numbers</summary>
 
@@ -2757,7 +2810,6 @@ Numbers the requirements name, examined:
 
 - **100 decisions rated by the owner** (R-VL-05): 135 are taken: 100 support a tolerance of 0.12.
 - **200 catches; 100 reactions on game 1; 100 cases** (R-CO-01, R-CO-02, R-CO-03): 125 each, marked twice. The limit of these rows is the label, not the count: 80 ms is 2.4 frames at 30 fps. "Game 1" is one of the two replays; the labels sit on the three core games, where GS-VIS-08 holds the first marks. The source-tier replay gets them only if GS-VIS-08 is extended to it (OQ-GL-4).
-- **50 hand-measured court-line crossings** (R-PL-23): Kept (49 by the plan). A run between two painted lines is the only distance truth one camera gives.
 
 Tests:
 
@@ -2767,7 +2819,6 @@ Tests:
 | catch to first action | R-CO-01 | share of touches whose stored latency is within 80 ms of the hand timing (target 0.80), the hand timing being the mean of two marks of each frame; the spread of the two marks beside it Result reads: gated only if the two marks agree within 1 frame on 90 % of items; else reported with the label spread. | `share_gate` | catch to action |
 | defensive reaction onset | R-CO-02 | share of reactions whose stored onset is within 0.10 s of the mean of the two marks (target 0.80) | `share_gate` | reaction onsets |
 | anticipation | R-CO-03 | share of reactions he keyed as moved-before-release that the system stores with a negative latency (target 0.80), with its exact interval Result reads: about 25 such cases support a tolerance of 0.24. | `reported` | pre moved onsets |
-| metres covered | R-PL-23 | relative error of the stored distance over the run against the painted distance, tested as the share within 5 % at or above one half; the mean with a bootstrap interval | `percentile_gate` | line crossings |
 
 </details>
 
@@ -2779,14 +2830,13 @@ Tests:
 
 **Pre-label.** Not allowed. By: nobody. The first marks are hidden when he makes the second; the tool draws the items. Why: a second mark that sees the first is not a second mark, and a rating that sees the model's value is not a rating. Pilot: none for ratings or onsets. A pilot of 30 rated touches opens with the set; the session rates every touch blind as the second rater. Never shown: the first mark of any frame; the stored decision value or its sign; the stored latency.
 
-**Time.** 2.72 h of active time; mean 22.52 s per label (mean over the work items; calc: 9,775 s over 434 labels).
+**Time.** 2.38 h of active time; mean 22.52 s per label (mean over the work items; calc: 9,775 s over 434 labels).
 
 | Work item | Items | Seconds each | What he does | Why this time | Evidence |
 |---|---|---|---|---|---|
 | rated decisions | 135 | 30 | one touch, one rating, one pick | he must look at all five attackers | assumed: near his turnover item, 27.5 s (measured) |
 | catch and first-action marks | 125 | 16 | two stepped frames | two stepped marks | assumed: a stepped mark is put at 8 s in GS-VIS-08 |
 | onset marks | 125 | 20 | one stepped frame and one key | as the first onset mark | assumed: GS-TAC-07 |
-| line crossings | 49 | 25 | a run found in a break, two stepped frames, one pick | two stepped marks and the finding | assumed: timed on the first 10 |
 
 **Quality.** Agreement: time: share of first and second marks of one frame within 2 frames, per frame type (catch, first action, onset, crossing) (at least 0.9); class: Cohen's kappa of the better-option rating on 60 re-shown touches; owner against the session beside it (at least 0.75). Re-shown blind: 0.714 of the items (the 250 second marks are themselves the re-show of the two timing types; 60 rated decisions are shown again blind). Consistency checks: CC-03 numbers on the roster, CC-09 event order, CC-12 live main camera only.
 
@@ -2796,7 +2846,7 @@ Tests:
 
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
-| items | derived | None | - | 0 | items are touches of GS-VIS-08, pass reactions of GS-TAC-07 and runs of GS-TAC-09 |
+| items | derived | None | - | 0 | items are touches of GS-VIS-08 and pass reactions of GS-TAC-07 |
 
 **Unlocks.** R-CO-01, R-CO-02: latency rows that can be gated at all; R-VL-05: the first check of the decision-quality sign.
 
@@ -2810,7 +2860,7 @@ Tests:
 
 ### GS-TAC-14 Coach reactions, conduct gestures, bench counts
 
-Gate or phase P5; unit clip; order 33; minimum schedule: no; labeller: owner. Serves: R-CC-04, R-CC-10, R-CC-11.
+Gate or phase P5; unit clip; order 32; minimum schedule: no; labeller: owner. Serves: R-CC-04, R-CC-10, R-CC-11.
 
 **One label.** Three kinds of clip. A coach clip is a few seconds in which the broadcast shows a head coach; he keys what the coach does (seated, standing, gesturing, talking to an official). A conduct clip is a dead-ball window after a whistle or a basket; he keys the gesture of a player if there is one (complaint to an official, standing over an opponent, pointing, calling to the crowd, celebration), who makes it and at whom. A bench still is one wide view of a bench; he counts the people by role. The coach is known by where he stands and the player by his number; no face is used, stored or matched.
 
@@ -2838,7 +2888,7 @@ Tests:
 |---|---|---|---|---|
 | sideline reactions | R-CC-04 | share of coach clips with the right reaction class (target 0.80) | `share_gate` | coach clips |
 | conduct gestures | R-CC-11 | share of conduct clips with the right gesture or none (target 0.80); because most clips hold none, kappa and the agreement on clips with a gesture are printed beside it | `share_gate` | conduct clips |
-| technical fouls linked | R-CC-11 | every play-by-play technical foul on a player has a gesture row or the key not visible. Passes only with 0 missing | `zero_gate` | player technicals |
+| technical fouls linked | R-CC-11 | every play-by-play technical foul on a player has a gesture row or the key not visible; the count missing is printed Result reads: the row names a share (80 %), not a zero, so this is no zero rule (core statistics.decision_rules.zero_gate): it is a completeness count of the labels, reported. | `reported` | player technicals |
 | bench counts | R-CC-10 | share of team-games whose video count per role is within 1 of his count, with its exact interval Result reads: 12 team-games support a tolerance of 0.30. | `reported` | bench counts |
 
 </details>

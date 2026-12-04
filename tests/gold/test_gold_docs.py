@@ -100,7 +100,7 @@ def test_first_hours_follow_the_order_and_stop_at_ten():
     ids = re.findall(r"\*\*(GS-[A-Z]{3}-\d\d) ", block)
     order = [s["id"] for s in D["budget"]["sets"]]
     assert ids == order[:len(ids)] and len(ids) >= 2
-    done = [s for s in D["budget"]["sets"] if s["clock_hours_to_here"] <= 10.0]
+    done = [s for s in D["budget"]["sets"] if not s["dropped"] and s["clock_hours_to_here"] <= 10.0]
     assert len(ids) == len(done) + 1 and "% done" in block
 
 
@@ -124,7 +124,8 @@ def test_traceability_table_has_a_line_for_every_served_row_and_test():
     text = gen_doc.traceability(D)
     for r in SETS.values():
         for t in r["statistic"]["tests"]:
-            for i in t["serves"]:
+            assert t.get("serves") or t.get("build_layer"), (r["id"], t["name"])
+            for i in t.get("serves") or []:
                 assert f"| {i} | {r['id']} | {gen_doc.esc(t['name'])} |" in text
 
 
@@ -179,7 +180,8 @@ def test_guide_uses_no_face_and_no_health_labels():
     text = PAGES["guide"][0]
     assert "No face is used, cropped or stored" in text and "No label describes health, injury or race" in text
     card = text[text.index("(GS-VIS-06)"):]
-    assert "No protective equipment of any kind is labelled" in card[:card.index("## Chapter", 10)]
+    end = card.index("## Chapter", 10) if "## Chapter" in card[10:] else len(card)   # the dropped set is the last chapter
+    assert "No protective equipment of any kind is labelled" in card[:end]
 
 
 # -------------------------------------------------------------------------------------------------- lint of the guide
@@ -231,9 +233,13 @@ def test_follow_up_lint_catches_bad_ids_kinds_and_questions():
 
 def test_every_author_question_has_an_id_a_question_and_an_answer():
     qs = gllib.author_questions()
-    assert sum(1 for q in qs if q.startswith("OQ-V")) == 6 and sum(1 for q in qs if q.startswith("OQ-S")) == 7
+    # OQ-V7 and OQ-V8 were opened by the review of 4 Dec 2026
+    assert sum(1 for q in qs if q.startswith("OQ-V")) == 8 and sum(1 for q in qs if q.startswith("OQ-S")) == 7
     assert sum(1 for q in qs if q.startswith("OQ-T")) == 12
-    assert all(q["status"] == "open" and q["recommended"] for q in CORE["open_questions"])
+    assert all(q["status"] in gllib.QUESTION_STATES and q["recommended"] for q in CORE["open_questions"])
+    # the 19 questions of 2 Dec are answered (the owner's yes of 3 Dec); only questions opened on 4 Dec are open
+    assert all(q["status"] != "open" and q["answered"] == "2026-12-03" for q in CORE["open_questions"][:19])
+    assert all(q["status"] == "open" and q["opened"] == "2026-12-04" for q in CORE["open_questions"][19:])
 
 
 # ------------------------------------------------------------------------------------------------------------ hygiene

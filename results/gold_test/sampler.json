@@ -91,6 +91,101 @@
     "role": "source_tier",
     "clock_map": false,
     "clock_availability_band": null
+   },
+   "G18": {
+    "role": "interim",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G19": {
+    "role": "interim",
+    "clock_map": false,
+    "clock_availability_band": null
+   },
+   "G20": {
+    "role": "interim",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G21": {
+    "role": "interim",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G22": {
+    "role": "interim",
+    "clock_map": true,
+    "clock_availability_band": "below_0.70"
+   },
+   "G23": {
+    "role": "interim",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G24": {
+    "role": "interim",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G25": {
+    "role": "development",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G26": {
+    "role": "development",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G27": {
+    "role": "development",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G28": {
+    "role": "development",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G29": {
+    "role": "development",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G30": {
+    "role": "development",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G31": {
+    "role": "development",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G32": {
+    "role": "development",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G33": {
+    "role": "development",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G34": {
+    "role": "development",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
+   },
+   "G35": {
+    "role": "development",
+    "clock_map": true,
+    "clock_availability_band": "below_0.70"
+   },
+   "G36": {
+    "role": "development",
+    "clock_map": true,
+    "clock_availability_band": "0.70_or_more"
    }
   },
   "counts": {
@@ -98,8 +193,12 @@
    "hold": 1,
    "extra": 3,
    "light": 9,
-   "source_tier": 1
+   "source_tier": 1,
+   "interim": 7,
+   "development": 12
   },
+  "held_out": 24,
+  "single_item_only": 0,
   "held_out_unlabelled": 0,
   "checks": {
    "core_triples_meeting_the_rule": 39,
@@ -121,17 +220,54 @@
    "d19_register": {
     "2025-26": {
      "footage": 33,
-     "registered": 7,
+     "registered": 22,
      "held_out_unlabelled": 0,
-     "share": 0.212
+     "coded": 16,
+     "interim": 6,
+     "development": 11,
+     "share": 0.667
     },
     "2026-27": {
      "footage": 3,
-     "registered": 1,
+     "registered": 2,
      "held_out_unlabelled": 0,
-     "share": 0.333
+     "coded": 1,
+     "interim": 1,
+     "development": 1,
+     "share": 0.667
     }
-   }
+   },
+   "development_sites": [
+    "away",
+    "away",
+    "away",
+    "away",
+    "away",
+    "home",
+    "home",
+    "home",
+    "home",
+    "home",
+    "home",
+    "neutral"
+   ],
+   "development_training": 7,
+   "development_holdout": 5,
+   "development_holdout_sites": [
+    "away",
+    "home",
+    "home",
+    "home",
+    "neutral"
+   ],
+   "development_holdout_venues_distinct": 3,
+   "recordings_held_out": 24,
+   "coded_gold_games": 17,
+   "interim_games": 7,
+   "gold_v0_games": 11,
+   "gold_v0_games_with_a_gold_v1_role": 4,
+   "gold_v0_games_in_the_development_pool": 0,
+   "recordings_with_single_gold_items_only": 0
   }
  },
  "waits_for_pipeline_state": [
@@ -167,23 +303,33 @@
     "after_bug_return": 0.06
    },
    "share_in_the_draw": {
-    "running_whole_seconds": 0.3858,
-    "stopped": 0.2194,
-    "start_stop_window": 0.2053,
-    "last_minute_tenths": 0.0646,
-    "after_bug_return": 0.125
+    "running_whole_seconds": 0.3936,
+    "stopped": 0.2657,
+    "start_stop_window": 0.1987,
+    "last_minute_tenths": 0.0426,
+    "after_bug_return": 0.0993
    },
-   "weighting_design_effect_of_the_draw": 1.183,
    "weighting_design_effect_of_the_planned_shares": 1.299,
-   "effective_instants_of_the_draw": 2042,
-   "weighting_design_effect_in_the_record": 1.184,
+   "weighting_design_effect_of_the_situation_shares_in_the_draw": 1.103,
+   "weighting_design_effect_of_the_draw": 1.779,
+   "what_the_weights_are": "1 / inclusion probability of each instant: it stands for the seconds of its run and for the runs of its game and situation that were not drawn. The gate number is a share of seconds, so an instant of a long run weighs more than one of a short run",
+   "seconds_per_cluster_of_a_drawn_instant": {
+    "median": 8,
+    "p90": 72,
+    "max": 227
+   },
+   "design_effect_of_several_instants_in_one_run": 1.266,
+   "effective_instants_of_the_draw": 1072,
+   "effective_instants_formula": "power.effective_n_weighted(weights, runs, icc_same_clock_run): sum(w) ** 2 / (sum(w ** 2) + icc x sum over runs of (sum(w) ** 2 - sum(w ** 2)))",
+   "tolerance_the_draw_supports_at_0.995": 0.007,
+   "weighting_design_effect_in_the_record": 2.348,
    "lone_readings_left_out": 8
   },
   "clock runs against the visible instants asked": {
    "runs_on_the_clock_games": 1354,
    "instants_asked": 2416,
    "instants_filled": 2416,
-   "second_instants_of_a_run": 141,
+   "second_instants_of_a_run": 228,
    "last_minute_runs": 89
   },
   "clock runs": {
@@ -306,9 +452,26 @@
    "unit": "per game",
    "assumed_in_the_records": null
   },
+  "crossings that lie in fully labelled possessions": {
+   "crossings": 198,
+   "in_fully_labelled_possessions": 98
+  },
   "shared order": {
    "chain-pass chances inside the chance-start chances inside the drive scan": true,
    "fully labelled control-state possessions that are also chance-start chances": 67
+  },
+  "play-by-play shot rows with a coordinate on the five tactics games": {
+   "shots": 594,
+   "with_coordinate": 477,
+   "three_point_tries_with_coordinate": 204
+  },
+  "MSU jump shots on the six identity games, per shooter": {
+   "games": 6,
+   "shooters": 18,
+   "jump_shots": 221,
+   "shooters_with_at_least_10": 6,
+   "shooters_with_at_least_20": 5,
+   "shooters_with_at_least_30": 3
   },
   "turnover rows": {
    "median": 19,
@@ -317,6 +480,13 @@
    "games": 3,
    "unit": "per game",
    "assumed_in_the_records": 22
+  },
+  "turnover rows with a steal row at the same clock (proxy for live-ball turnovers)": {
+   "core_games": 32,
+   "core_and_extra_games": 67,
+   "core_extra_and_light_games": 164,
+   "games_in_the_widest_count": 15,
+   "turnover_rows_in_the_widest_count": 293
   },
   "share of the running game clock inside the frame of the still draws": {
    "median": 0.959,
@@ -333,6 +503,17 @@
    "games": 6,
    "unit": "per game",
    "assumed_in_the_records": 76.5
+  },
+  "split by game": {
+   "recordings": 36,
+   "held_out_with_a_gold_item": 24,
+   "coded_gold_v1_games": 17,
+   "interim_gold_v0_games": 7,
+   "gold_v0_games": 11,
+   "development": 12,
+   "development_games_that_hold_a_manifest_item": 0,
+   "development_games_that_hold_a_gold_v0_item": 0,
+   "single_item_recordings": 0
   }
  },
  "parts": [
@@ -344,31 +525,37 @@
    "target": 2416,
    "filled": 2416,
    "short": 0,
+   "weighting_design_effect": 1.779,
    "strata": {
     "running_whole_seconds": {
-     "target": 852,
+     "target": 951,
      "available": 978,
-     "filled": 852
+     "filled": 951,
+     "second_instants": 77
     },
     "stopped": {
-     "target": 484,
+     "target": 642,
      "available": 505,
-     "filled": 484
+     "filled": 642,
+     "second_instants": 137
     },
     "start_stop_window": {
      "target": 480,
      "available": 1529,
-     "filled": 480
+     "filled": 480,
+     "second_instants": 0
     },
     "last_minute_tenths": {
-     "target": 360,
+     "target": 103,
      "available": 89,
-     "filled": 156
+     "filled": 103,
+     "second_instants": 14
     },
     "after_bug_return": {
      "target": 240,
      "available": 1230,
-     "filled": 240
+     "filled": 240,
+     "second_instants": 0
     }
    },
    "per_game": {
@@ -385,7 +572,7 @@
     "G15": 201,
     "G16": 201
    },
-   "note": "one instant per clock run, stop, start-or-stop window and bug return; a second instant of a run at least 10 s away where a game is short; what a stratum still lacks is handed to the strata that lower the weighting most, one per unused run: {'running_whole_seconds': 80, 'stopped': 46, 'after_bug_return': 62, 'start_stop_window': 16}"
+   "note": "two stages per game and situation: a simple random sample of the clock runs, stops, start-or-stop windows and bug returns, then one second of each at random; where a game has fewer of them than its count, a simple random sample of those that span 20 s or more gives a second instant at least 10 s from the first (228 in all); what a situation still cannot hold is handed to the situations whose labels carry the largest weight: {'stopped': 158, 'running_whole_seconds': 99}. Every instant stores the probability this procedure gives it"
   },
   {
    "set": "GS-STA-01",
@@ -395,6 +582,7 @@
    "target": 188,
    "filled": 188,
    "short": 0,
+   "weighting_design_effect": 1.015,
    "strata": {
     "all": {
      "target": 188,
@@ -416,6 +604,7 @@
    "target": 507,
    "filled": 507,
    "short": 0,
+   "weighting_design_effect": 1.001,
    "strata": {
     "all": {
      "target": 507,
@@ -438,6 +627,7 @@
    "target": 423,
    "filled": 423,
    "short": 0,
+   "weighting_design_effect": 1.179,
    "strata": {
     "age_6_10_s": {
      "target": 141,
@@ -456,18 +646,18 @@
     }
    },
    "per_game": {
-    "G08": 116,
-    "G12": 21,
-    "G03": 27,
-    "G15": 22,
-    "G10": 18,
-    "G11": 46,
-    "G09": 25,
-    "G14": 21,
-    "G13": 42,
-    "G16": 31,
-    "G02": 33,
-    "G01": 21
+    "G14": 25,
+    "G03": 24,
+    "G01": 22,
+    "G10": 17,
+    "G08": 118,
+    "G15": 18,
+    "G16": 35,
+    "G12": 19,
+    "G11": 56,
+    "G09": 18,
+    "G13": 38,
+    "G02": 33
    }
   },
   {
@@ -478,6 +668,7 @@
    "target": 558,
    "filled": 558,
    "short": 0,
+   "weighting_design_effect": 1.005,
    "strata": {
     "made_field_goal": {
      "target": 97,
@@ -538,6 +729,7 @@
    "target": 65,
    "filled": 62,
    "short": 3,
+   "weighting_design_effect": 1.0,
    "strata": {
     "all": {
      "target": 65,
@@ -554,6 +746,7 @@
    "target": 41,
    "filled": 41,
    "short": 0,
+   "weighting_design_effect": 1.006,
    "strata": {
     "all": {
      "target": 41,
@@ -576,6 +769,7 @@
    "target": 41,
    "filled": 41,
    "short": 0,
+   "weighting_design_effect": 1.008,
    "strata": {
     "all": {
      "target": 41,
@@ -598,6 +792,7 @@
    "target": 43,
    "filled": 43,
    "short": 0,
+   "weighting_design_effect": 1.005,
    "strata": {
     "all": {
      "target": 43,
@@ -620,6 +815,7 @@
    "target": 43,
    "filled": 43,
    "short": 0,
+   "weighting_design_effect": 1.025,
    "strata": {
     "all": {
      "target": 43,
@@ -642,6 +838,7 @@
    "target": 65,
    "filled": 65,
    "short": 0,
+   "weighting_design_effect": 1.006,
    "strata": {
     "all": {
      "target": 65,
@@ -664,6 +861,7 @@
    "target": 59,
    "filled": 59,
    "short": 0,
+   "weighting_design_effect": 1.0,
    "strata": {
     "all": {
      "target": 59,
@@ -696,6 +894,7 @@
    "target": 86,
    "filled": 86,
    "short": 0,
+   "weighting_design_effect": 1.016,
    "note": "a seeded subsample of the calls of GS-STA-06, so every call of this set is a call item of that one"
   },
   {
@@ -706,6 +905,7 @@
    "target": 125,
    "filled": 105,
    "short": 20,
+   "weighting_design_effect": 1.016,
    "strata": {
     "personal_foul_no_shots": {
      "target": 51,
@@ -743,6 +943,7 @@
    "target": 250,
    "filled": 244,
    "short": 6,
+   "weighting_design_effect": 1.0,
    "strata": {
     "all": {
      "target": 250,
@@ -775,6 +976,7 @@
    "target": 65,
    "filled": 65,
    "short": 0,
+   "weighting_design_effect": 1.0,
    "strata": {
     "all": {
      "target": 65,
@@ -791,6 +993,7 @@
    "target": 113,
    "filled": 113,
    "short": 0,
+   "weighting_design_effect": 1.142,
    "strata": {
     "plain|msu": {
      "target": 33,
@@ -825,22 +1028,23 @@
    "part": "crossings",
    "unit": "possessions",
    "status": "drawn",
-   "target": 188,
-   "filled": 188,
+   "target": 198,
+   "filled": 198,
    "short": 0,
+   "weighting_design_effect": 1.011,
    "strata": {
     "all": {
-     "target": 188,
+     "target": 198,
      "available": 365,
-     "filled": 188
+     "filled": 198
     }
    },
    "per_game": {
-    "G01": 63,
-    "G02": 63,
-    "G03": 62
+    "G01": 66,
+    "G02": 66,
+    "G03": 66
    },
-   "note": "frame: possessions that start after a make, a defensive rebound, a steal or a period start (proxy for control in the backcourt); fully labelled possessions come first"
+   "note": "frame: possessions that start after a make, a defensive rebound, a steal or a period start (proxy for control in the backcourt). A simple random sample per game: no possession is forced in, so every crossing has one weight"
   },
   {
    "set": "GS-STA-04",
@@ -850,6 +1054,7 @@
    "target": 188,
    "filled": 188,
    "short": 0,
+   "weighting_design_effect": 1.024,
    "strata": {
     "after_score": {
      "target": 95,
@@ -877,6 +1082,7 @@
    "target": 240,
    "filled": 240,
    "short": 0,
+   "weighting_design_effect": 1.32,
    "strata": {
     "msu|live": {
      "target": 85,
@@ -940,36 +1146,50 @@
    "target": 60,
    "filled": 60,
    "short": 0,
+   "weighting_design_effect": 1.13,
+   "forced_share": 0.6,
    "strata": {
     "msu|live": {
      "target": 20,
      "available": 196,
-     "filled": 20
+     "filled": 20,
+     "forced": 12,
+     "forced_available": 34
     },
     "msu|trans": {
      "target": 5,
      "available": 86,
-     "filled": 5
+     "filled": 5,
+     "forced": 3,
+     "forced_available": 10
     },
     "msu|dead_ball_restart": {
      "target": 5,
      "available": 53,
-     "filled": 5
+     "filled": 5,
+     "forced": 3,
+     "forced_available": 13
     },
     "opponent|live": {
      "target": 20,
      "available": 244,
-     "filled": 20
+     "filled": 20,
+     "forced": 12,
+     "forced_available": 38
     },
     "opponent|trans": {
      "target": 5,
      "available": 48,
-     "filled": 5
+     "filled": 5,
+     "forced": 3,
+     "forced_available": 10
     },
     "opponent|dead_ball_restart": {
      "target": 5,
      "available": 44,
-     "filled": 5
+     "filled": 5,
+     "forced": 3,
+     "forced_available": 8
     }
    },
    "per_game": {
@@ -988,36 +1208,50 @@
    "target": 115,
    "filled": 115,
    "short": 0,
+   "weighting_design_effect": 1.364,
+   "forced_share": 0.583,
    "strata": {
     "msu|live": {
      "target": 40,
      "available": 196,
-     "filled": 40
+     "filled": 40,
+     "forced": 24,
+     "forced_available": 34
     },
     "msu|trans": {
      "target": 5,
      "available": 86,
-     "filled": 5
+     "filled": 5,
+     "forced": 3,
+     "forced_available": 10
     },
     "msu|dead_ball_restart": {
      "target": 15,
      "available": 53,
-     "filled": 15
+     "filled": 15,
+     "forced": 7,
+     "forced_available": 13
     },
     "opponent|live": {
      "target": 40,
      "available": 244,
-     "filled": 40
+     "filled": 40,
+     "forced": 24,
+     "forced_available": 38
     },
     "opponent|trans": {
      "target": 5,
      "available": 48,
-     "filled": 5
+     "filled": 5,
+     "forced": 3,
+     "forced_available": 10
     },
     "opponent|dead_ball_restart": {
      "target": 10,
      "available": 44,
-     "filled": 10
+     "filled": 10,
+     "forced": 6,
+     "forced_available": 8
     }
    },
    "per_game": {
@@ -1036,36 +1270,50 @@
    "target": 144,
    "filled": 144,
    "short": 0,
+   "weighting_design_effect": 1.383,
+   "forced_share": 0.569,
    "strata": {
     "msu|live": {
      "target": 50,
      "available": 196,
-     "filled": 50
+     "filled": 50,
+     "forced": 28,
+     "forced_available": 34
     },
     "msu|trans": {
      "target": 9,
      "available": 86,
-     "filled": 9
+     "filled": 9,
+     "forced": 6,
+     "forced_available": 10
     },
     "msu|dead_ball_restart": {
      "target": 15,
      "available": 53,
-     "filled": 15
+     "filled": 15,
+     "forced": 7,
+     "forced_available": 13
     },
     "opponent|live": {
      "target": 50,
      "available": 244,
-     "filled": 50
+     "filled": 50,
+     "forced": 30,
+     "forced_available": 38
     },
     "opponent|trans": {
      "target": 5,
      "available": 48,
-     "filled": 5
+     "filled": 5,
+     "forced": 3,
+     "forced_available": 10
     },
     "opponent|dead_ball_restart": {
      "target": 15,
      "available": 44,
-     "filled": 15
+     "filled": 15,
+     "forced": 8,
+     "forced_available": 8
     }
    },
    "per_game": {
@@ -1084,36 +1332,50 @@
    "target": 167,
    "filled": 167,
    "short": 0,
+   "weighting_design_effect": 1.167,
+   "forced_share": 0.509,
    "strata": {
     "msu|live": {
      "target": 60,
      "available": 196,
-     "filled": 60
+     "filled": 60,
+     "forced": 60,
+     "forced_available": 85
     },
     "msu|trans": {
      "target": 10,
      "available": 86,
-     "filled": 10
+     "filled": 10,
+     "forced": 10,
+     "forced_available": 10
     },
     "msu|dead_ball_restart": {
      "target": 15,
      "available": 53,
-     "filled": 15
+     "filled": 15,
+     "forced": 15,
+     "forced_available": 25
     },
     "opponent|live": {
      "target": 57,
      "available": 244,
-     "filled": 57
+     "filled": 57,
+     "forced": 0,
+     "forced_available": 0
     },
     "opponent|trans": {
      "target": 10,
      "available": 48,
-     "filled": 10
+     "filled": 10,
+     "forced": 0,
+     "forced_available": 0
     },
     "opponent|dead_ball_restart": {
      "target": 15,
      "available": 44,
-     "filled": 15
+     "filled": 15,
+     "forced": 0,
+     "forced_available": 0
     }
    },
    "per_game": {
@@ -1132,21 +1394,29 @@
    "target": 125,
    "filled": 125,
    "short": 0,
+   "weighting_design_effect": 1.098,
+   "forced_share": 0.84,
    "strata": {
     "live": {
      "target": 90,
      "available": 196,
-     "filled": 90
+     "filled": 90,
+     "forced": 85,
+     "forced_available": 85
     },
     "after_timeout": {
      "target": 10,
      "available": 28,
-     "filled": 10
+     "filled": 10,
+     "forced": 7,
+     "forced_available": 12
     },
     "dead_ball_restart": {
      "target": 25,
      "available": 25,
-     "filled": 25
+     "filled": 25,
+     "forced": 13,
+     "forced_available": 13
     }
    },
    "per_game": {
@@ -1165,6 +1435,7 @@
    "target": 75,
    "filled": 75,
    "short": 0,
+   "weighting_design_effect": 1.027,
    "strata": {
     "msu": {
      "target": 40,
@@ -1194,6 +1465,7 @@
    "target": 86,
    "filled": 86,
    "short": 0,
+   "weighting_design_effect": 1.384,
    "strata": {
     "defensive_rebound|msu": {
      "target": 25,
@@ -1243,6 +1515,7 @@
    "target": 86,
    "filled": 78,
    "short": 8,
+   "weighting_design_effect": 1.227,
    "strata": {
     "defensive_rebound|msu": {
      "target": 30,
@@ -1281,6 +1554,7 @@
    "target": 294,
    "filled": 294,
    "short": 0,
+   "weighting_design_effect": 1.006,
    "strata": {
     "all": {
      "target": 294,
@@ -1313,6 +1587,7 @@
    "target": 106,
    "filled": 106,
    "short": 0,
+   "weighting_design_effect": 1.009,
    "strata": {
     "all": {
      "target": 106,
@@ -1338,6 +1613,7 @@
    "target": 270,
    "filled": 270,
    "short": 0,
+   "weighting_design_effect": 1.184,
    "strata": {
     "jump_shot|made": {
      "target": 60,
@@ -1370,6 +1646,36 @@
    "note": "the same items carry the contest keys (GS-TAC-05), the rim defender and landing flag (GS-TAC-07) and the spot key (GS-TAC-12)"
   },
   {
+   "set": "GS-TAC-12",
+   "part": "shot_spots",
+   "unit": "events",
+   "status": "drawn",
+   "target": 86,
+   "filled": 86,
+   "short": 0,
+   "weighting_design_effect": 1.239,
+   "strata": {
+    "three_pointer": {
+     "target": 56,
+     "available": 204,
+     "filled": 56
+    },
+    "other": {
+     "target": 30,
+     "available": 273,
+     "filled": 30
+    }
+   },
+   "per_game": {
+    "G01": 0,
+    "G02": 22,
+    "G03": 22,
+    "G05": 21,
+    "G06": 21
+   },
+   "note": "play-by-play shot rows that carry a coordinate, opened directly (not through the shot items of GS-TAC-04). Three-point tries are over-drawn so that twelve corner threes are among them; the coordinate itself is never shown and is not read by the draw"
+  },
+  {
    "set": "GS-VIS-08",
    "part": "shots",
    "unit": "events",
@@ -1377,6 +1683,7 @@
    "target": 294,
    "filled": 294,
    "short": 0,
+   "weighting_design_effect": 1.007,
    "strata": {
     "made": {
      "target": 132,
@@ -1396,6 +1703,17 @@
    }
   },
   {
+   "set": "GS-VIS-08",
+   "part": "jump_shot_key_moments",
+   "unit": "events",
+   "status": "derived",
+   "target": 86,
+   "filled": 86,
+   "short": 0,
+   "weighting_design_effect": 1.008,
+   "note": "the first 86 jump shots, in seeded order, among the 294 shot items of this set (197 of them are jump shots); the first 30 of these also get the body points at the release"
+  },
+  {
    "set": "GS-TAC-05",
    "part": "rebound_items",
    "unit": "events",
@@ -1403,6 +1721,7 @@
    "target": 106,
    "filled": 106,
    "short": 0,
+   "weighting_design_effect": 1.032,
    "strata": {
     "jump_shot": {
      "target": 75,
@@ -1446,6 +1765,7 @@
    "target": 735,
    "filled": 735,
    "short": 0,
+   "weighting_design_effect": 1.003,
    "strata": {
     "first_half_early": {
      "target": 174,
@@ -1488,6 +1808,7 @@
    "target": 294,
    "filled": 294,
    "short": 0,
+   "weighting_design_effect": 1.003,
    "per_game": {
     "G02": 101,
     "G01": 92,
@@ -1503,6 +1824,7 @@
    "target": 392,
    "filled": 392,
    "short": 0,
+   "weighting_design_effect": 1.003,
    "per_game": {
     "G02": 139,
     "G01": 124,
@@ -1515,15 +1837,16 @@
    "part": "gold_frames_prefix",
    "unit": "stills",
    "status": "derived",
-   "target": 735,
-   "filled": 735,
+   "target": 367,
+   "filled": 367,
    "short": 0,
+   "weighting_design_effect": 1.003,
    "per_game": {
-    "G02": 245,
-    "G01": 245,
-    "G03": 245
+    "G02": 130,
+    "G01": 116,
+    "G03": 121
    },
-   "note": "the first 735 stills of the gold-frame list"
+   "note": "the first 367 stills of the gold-frame list"
   },
   {
    "set": "GS-VIS-11",
@@ -1551,6 +1874,7 @@
    "target": 287,
    "filled": 287,
    "short": 0,
+   "weighting_design_effect": 1.023,
    "strata": {
     "first_half_early": {
      "target": 72,
@@ -1587,6 +1911,7 @@
    "target": 99,
    "filled": 99,
    "short": 0,
+   "weighting_design_effect": 1.0,
    "note": "the replay has no clock map yet: anchors are drawn over the whole recording, twice the count, and a still outside a period is rejected with one key"
   },
   {
@@ -1594,24 +1919,24 @@
    "part": "dense_blocks",
    "unit": "blocks of 5 live minutes",
    "status": "drawn",
-   "target": 24,
-   "filled": 24,
+   "target": 30,
+   "filled": 30,
    "short": 0,
    "per_game": {
-    "G01": 4,
-    "G02": 4,
-    "G03": 4,
-    "G05": 4,
-    "G06": 4,
-    "G07": 4
+    "G01": 5,
+    "G02": 5,
+    "G03": 5,
+    "G05": 5,
+    "G06": 5,
+    "G07": 5
    },
-   "note": "substitution windows inside the four blocks per game: min 17 (5 are asked). Crossings (32 per game) are counted after P1 detections; a game below 32 takes the next block combination of the same seeded order"
+   "note": "substitution windows inside the 5 blocks per game: min 24 (5 are asked). Crossings (33 per game) are counted once detections exist; a game below 33 takes the next block combination of the same seeded order. Only the main-camera minutes of a block count as exposure, and they are measured when the tracks are verified"
   },
   {
    "set": "GS-VIS-04",
    "part": "crossings_per_block",
    "unit": "items",
-   "status": "after_p1",
+   "status": "after_detections",
    "target": null,
    "note": "the tracker's crossing detector counts box overlaps of two players per block; the count decides whether the seeded combination stands"
   },
@@ -1619,7 +1944,7 @@
    "set": "GS-VIS-04",
    "part": "orientation_slices",
    "unit": "items",
-   "status": "after_p1",
+   "status": "after_detections",
    "target": null,
    "note": "the slice of a player-frame is his key on the gold frames (GS-VIS-02); the balanced draw of 266 per slice is made on pose estimates of the dense blocks"
   },
@@ -1627,7 +1952,7 @@
    "set": "GS-VIS-04",
    "part": "encounter_and_chain_boundary_windows",
    "unit": "items",
-   "status": "after_p1",
+   "status": "after_detections",
    "target": null,
    "note": "the frames within 1 s of cuts, chain boundaries and encounters come from the tracker's own chains; truth stays on the hand-verified tracks"
   },
@@ -1635,9 +1960,9 @@
    "set": "GS-VIS-02",
    "part": "event_window_top_up",
    "unit": "items",
-   "status": "after_p1",
+   "status": "after_detections",
    "target": 2835,
-   "note": "rare slices (airborne, on the floor, bent over) are topped up from 1 to 2 s windows around play-by-play shots, rebounds, blocks, fouls and turnovers; which still holds which slice is his key, or a pose estimate once P1 runs. The windows themselves are the events of the core games in this manifest"
+   "note": "rare slices (airborne, on the floor, bent over) are topped up from 1 to 2 s windows around play-by-play shots, rebounds, blocks, fouls and turnovers; which still holds which slice is his key, or a pose estimate of a model that is not the system under test. The windows themselves are the events of the core games in this manifest"
   },
   {
    "set": "GS-VIS-10",
@@ -1647,29 +1972,53 @@
    "target": 25,
    "filled": 25,
    "short": 0,
+   "weighting_design_effect": 1.42,
    "strata": {
     "half_court_set": {
      "target": 10,
-     "available": 137,
+     "available": 176,
      "filled": 10
     },
     "transition": {
      "target": 8,
-     "available": 32,
+     "available": 44,
      "filled": 8
     },
     "crowded_paint": {
      "target": 7,
-     "available": 21,
+     "available": 26,
      "filled": 7
     }
    },
    "per_game": {
-    "G01": 8,
     "G02": 13,
-    "G03": 4
+    "G01": 6,
+    "G03": 6
    },
-   "note": "clip starts inside the dense blocks of GS-VIS-04 on the core games, at least 30 s apart"
+   "note": "clip starts inside the seeded dense blocks on the core games, at least 30 s apart. The clips carry their own hand-verified tracks; the dense identity set, if it is labelled, reuses them"
+  },
+  {
+   "set": "GS-VIS-10",
+   "part": "line_crossings",
+   "unit": "runs",
+   "status": "drawn",
+   "target": 49,
+   "filled": 49,
+   "short": 0,
+   "weighting_design_effect": 1.096,
+   "strata": {
+    "all": {
+     "target": 49,
+     "available": 86,
+     "filled": 49
+    }
+   },
+   "per_game": {
+    "G01": 17,
+    "G02": 16,
+    "G03": 16
+   },
+   "note": "break-like possessions of the core games (first action within 8 s of game clock): one run of one player between two painted lines per possession, picked by him; a possession with no such run in frame is rejected with one key and the next of the seeded order takes its place"
   },
   {
    "set": "GS-VIS-03",
@@ -1685,7 +2034,7 @@
    "unit": "items",
    "status": "derived",
    "target": null,
-   "note": "waits for the official box score (players with at least 2 minutes); 50 player-games by seeded draw"
+   "note": "dropped by the owner on 3 Dec 2026 (OQ-V4); the record is kept until the requirement row is removed"
   },
   {
    "set": "GS-TAC-06",
@@ -1701,7 +2050,7 @@
    "unit": "items",
    "status": "derived",
    "target": null,
-   "note": "shot spots are 86 of the shot items of GS-TAC-04; drive responses are its 86 drives"
+   "note": "drive responses ride on the 86 drives of GS-TAC-04; the shot spots are drawn above"
   },
   {
    "set": "GS-TAC-13",
@@ -1709,7 +2058,7 @@
    "unit": "items",
    "status": "derived",
    "target": null,
-   "note": "items are touches of GS-VIS-08, pass reactions of GS-TAC-07 and runs of GS-TAC-09"
+   "note": "items are touches of GS-VIS-08 and pass reactions of GS-TAC-07"
   },
   {
    "set": "GS-TAC-14",
@@ -1718,41 +2067,87 @@
    "status": "derived",
    "target": null,
    "note": "coach clips come from the instants GS-VIS-11 keys as bench or coach view; conduct clips from the dead-ball windows of GS-STA-05"
+  },
+  {
+   "set": "GS-STA-04",
+   "part": "basket_attacked",
+   "unit": "halves",
+   "status": "census",
+   "target": 30,
+   "filled": 30,
+   "short": 0,
+   "per_game": {
+    "min": 2,
+    "median": 2,
+    "max": 2
+   },
+   "note": "one item per half of the coded gold games that can give it: 30 exist; no development game gives one"
+  },
+  {
+   "set": "GS-STA-07",
+   "part": "opening_tips",
+   "unit": "tips",
+   "status": "census",
+   "target": 16,
+   "filled": 16,
+   "short": 0,
+   "per_game": {
+    "min": 1,
+    "median": 1.0,
+    "max": 1
+   },
+   "note": "one item per recording of the coded gold games that can give it: 16 exist; no development game gives one"
+  },
+  {
+   "set": "GS-VIS-03",
+   "part": "kit_labels",
+   "unit": "recordings",
+   "status": "census",
+   "target": 16,
+   "filled": 16,
+   "short": 0,
+   "per_game": {
+    "min": 1,
+    "median": 1.0,
+    "max": 1
+   },
+   "note": "one item per recording of the coded gold games that can give it: 16 exist; no development game gives one"
   }
  ],
  "totals": {
-  "parts": 58,
-  "drawn_or_census": 44,
+  "parts": 64,
+  "drawn_or_census": 49,
   "short": 8,
   "after_p1": 4,
-  "derived": 9
+  "derived": 10
  },
  "manifest_sha256": {
-  "GS-STA-01": "26c42e4af3ef0d465003a4460836a63bcd389c5706ace69c69358408150b5055",
-  "GS-STA-02": "067fecb86feb0b1b40e894b8df7a839d639e163af6107595f5684970b6295dca",
+  "GS-STA-01": "ee98628eb44bf580200c334f0d10c7a623002ae896eac209bc312b4bb0024280",
+  "GS-STA-02": "8c807053d4cfd7bcb0ea56b99c96265d9fdbad7d523156053fc2abea7a593da9",
   "GS-STA-03": "2aeb7dcac35f0e16f20e3187ddc7c0266d472721fbaeca8f2b6fd3e404c74f53",
-  "GS-STA-04": "f6f0c17d899c3b426130d12637cdb0f6712a643aa5380ab0d9130ea613a8c7fe",
+  "GS-STA-04": "cd7045c5641f1c6b173a15c4716396b2c413881e35c6fc41a59af6f8e7cfac79",
   "GS-STA-05": "97dc83f7ebe114aa19b110288548359036a8932335bf70cc9424d8e213bc8b89",
   "GS-STA-06": "d75fad2a067ecc7c79ab39c5b9ab0e77a269c51add4bc0c4bd144620c63d7532",
   "GS-STA-07": "1bd5b92f8d5938d564615e2e55969e9f4798ca2c502a4151941f8366393c341c",
   "GS-STA-08": "55bd937f06c0621ab476dae0e4dacbe9eeab17f7e94eb26eff06e07551f0fb79",
   "GS-TAC-01": "1057e8366123b7cb769a3b134ed8132bd48eff51baf5b0ba6e6e826bec32ef9c",
   "GS-TAC-02": "948d50be94de64b70797f1e476ae0fd11daed249c003bc743fc9cf1d519eb156",
-  "GS-TAC-03": "6bb419176270c79d5aea0d3530d58f079d0de26fba54021b7c052da36d585ee9",
-  "GS-TAC-04": "1832a4916ede6b221944f2afc18a12a1bd574cf4dce08b0aa79cdc212c10f863",
+  "GS-TAC-03": "a3a8ffd56ea12b4e96aa42ac1df0385a03bd5fee17e4fa6903dd87f8a0859abf",
+  "GS-TAC-04": "bab3c4f373e3d98d300fd500f660747bf8d53d7d93d07b6d50fd989208cd37e6",
   "GS-TAC-05": "dc40447e74284d073176caa6a906fbb3951f8477e5b02582c69e021122d0c0bd",
   "GS-TAC-07": "adf648ea487b92b3971fc44dd309fe8d66adb520d96c99991d260734cff7550d",
   "GS-TAC-08": "c24446f601aadbd3bbaf84516ed08555adad76af4e287c29d3bd34e87ca18567",
   "GS-TAC-09": "b47e7191096b466e8f98e325e3c6bde9aa8d567a5084d45424ec3db6e308c481",
-  "GS-TAC-10": "05f7fa8b2545f1484d01250accf600d77c7ddb260c7da51183d8e3c6a38f0142",
-  "GS-TAC-11": "3865474ea9cf9465757a68827c85e136ad39aacb4e50785e8955cefdfcd721ce",
-  "GS-VIS-04": "1d409f733fd4d9507122b606ec5b73e55fc5f314700559669d76514373d1d06d",
+  "GS-TAC-10": "827fa900c6af0f41303298a1f974246ea83365ecbf4c6a08552c6d2b0e4f6983",
+  "GS-TAC-11": "0479d7b593a98ffc239ebfb51297c04aa604ba55d9e567066c43f9d761d5dea6",
+  "GS-TAC-12": "fc9ea3a970ee749834b92041e0ea300114f0ea1699aa444ee91e12063179bd51",
+  "GS-VIS-04": "a2b1d97e9016f7ab5c36f9ced8d489617188a3fdf44aafe9498ae75d16b10a24",
   "GS-VIS-05": "9223801d8a5cc0e93a6adb1b4ea056ad3a81339af683159190a1eb47807ea7cf",
-  "GS-VIS-08": "3d9addbcd0f636b947d19077c886748fb16e4db0907e3dc688a2d8dd27d332df",
-  "GS-VIS-10": "93202eac9d5d53a1f566b280ac5941472dbdb0257ebcf30bca5b779b56e5d724",
+  "GS-VIS-08": "d117cc9d7edb039219abbe27873272a0b751eedc49655487abb4abb37f154ff1",
+  "GS-VIS-10": "2be643c2419a4326ffb5bea159589e08fc079454c80fe4f176c5a4ffeb68f689",
   "GS-VIS-11": "cfc34f52d51b5aa3a657f984ae0443584da4d472fa994760ca9e3fac5a18e29c",
   "gold_frames": "f4e06ce6cea1a65229ef1ecbd91a0c7e50ac48e28ad435017a4f4e31af8887ce"
  },
- "reproducibility_hash": "7a6f1f33b91196656b5a4869a523074f0e1d9f327b638aaa16cb3b318f47aef8",
- "synthetic_reproducibility_hash": "cc927a4e6b2a3a460102350ec07ad5320d1bab9db9e9c04e922ee8b6f454e82b"
+ "reproducibility_hash": "b5d3057a5537b4188c603b5a42c76733a908a177d48e8b07ada4d3071d493e40",
+ "synthetic_reproducibility_hash": "7f7c509984741df0f5467296dbe616fe98a12b5de34efc236e4a931cc208bde6"
 }

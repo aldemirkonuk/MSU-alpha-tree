@@ -3,11 +3,16 @@
 
 What it does
   1. Picks the gold games from the pool by core game_pool.selection_rule (3 core, 1 hold, 1 source tier,
-     3 extra, 9 light) and checks the D19 register share.
+     3 extra, 9 light). A recording that carries items of the frozen gold v0 (R-VA-17) and got none of
+     those roles is an interim game: held out like a coded game, and no part of gold-v1 draws from it.
+     Every recording left is a development game: the development pool of docs/build/ARCHITECTURE.md
+     section 4.1, split once, by game, into training games and holdout games. A development game
+     carries no gold item of any version, not even a single one; the coded games and the interim games
+     are the held-out register (D19).
   2. Builds, for every set whose strata need no vision, the list of items to label: clock instants from
      the 1 fps clock map, events from the play-by-play, possessions from the play-by-play cut, stills and
-     time windows for the vision sets. Strata that need detections are marked "after_p1" and say how
-     they are filled.
+     time windows for the vision sets. Strata that need detections are marked "after_detections" and say
+     how they are filled.
   3. Writes the manifests (with real game keys and video times) to the PRIVATE folder and an aggregate
      report (targets against filled per stratum, counts per game code, seed, hashes) to the repo.
 
@@ -20,8 +25,10 @@ Inputs are plain dicts (see normalise_* and synthetic_pool); the private loader 
 touches the private folder. Nothing here decodes video or calls a network.
 
 CLI
-  sampler.py --build        private pool -> private manifests + results/gold_test/sampler.json
-  sampler.py --synthetic    build on the synthetic pool and print its reproducibility hash
+  sampler.py --build              private pool -> private manifests + results/gold_test/sampler.json
+  sampler.py --synthetic          build on the synthetic pool and print its reproducibility hash
+  sampler.py --leak-check FILE    read a private clip, training or bake-off manifest (any text file that names
+                                  recordings) and print, by code only, every held-out game it names; exit 1 if any
 """
 from __future__ import annotations
 
@@ -46,6 +53,7 @@ POOL_FILE = PRIVATE / "work" / "gold_2026-11-11" / "research" / "pool_private.cs
 STATE_DIR = PRIVATE / "work" / "review_tool" / "msu" / "state"
 POSSESSIONS_FILE = PRIVATE / "work" / "review_tool" / "screens" / "data.js"
 SCREEN_TAGS_FILE = PRIVATE / "work" / "review_tool" / "screens" / "state" / "msu_screen_tags_2026-10-24.json"
+GOLD_V0_FILE = PRIVATE / "work" / "review_tool" / "msu" / "gold_v0_msu_turnovers_2026-10-24.csv"   # column game
 CBBD_DIR = PRIVATE / "data" / "licensed" / "cbbd"
 MANIFEST_DIR = PRIVATE / "work" / "gold_2026-11-11" / "evidence" / "manifests"
 RESULT_FILE = REPO / "results" / "gold_test" / "sampler.json"
@@ -58,7 +66,10 @@ TIME_BLOCKS = {"first_half_early": (0, 600), "first_half_late": (600, 1200),
                "second_half_early": (1200, 2100), "last_five_minutes": (2100, 2400)}
 LAYOUT = {"fox": "fox", "fs1": "fox", "fs2": "fox", "btn": "btn", "peacock": "nbc", "nbc": "nbc", "cbs": "cbs",
           "espn": "espn", "espn2": "espn", "b1g+": "b1g_plus"}
-AFTER_P1 = "after_p1"
+AFTER_P1 = "after_detections"   # strata that need detections of a detector that is not the system under test
+DENSE_BLOCK_LIVE_S = 300        # one dense identity block: 5 live minutes
+DENSE_BLOCKS = {"first_half_early": (0, 600), "first_half_late": (600, 1200), "second_half_early": (1200, 1650),
+                "second_half_middle": (1650, 2100), "last_five_minutes": (2100, 2400)}
 
 
 # ----------------------------------------------------------------------------------------------------- seeded primitives
@@ -92,6 +103,11 @@ def allocate(total, shares):
 
 def cross(total, *dims):
     """Targets for crossed strata: allocate(total) over the product of the share tables. Keys are tuples."""
+    return cross_strata(total, *dims)
+
+
+def cross_strata(total, *dims):
+    """Targets for crossed strata: allocate(total) over the product of the share tables. Keys are tuples."""
     shares = {(): 1.0}
     for d in dims:
         shares = {k + (name,): v * w for k, v in shares.items() for name, w in d.items()}
@@ -99,42 +115,208 @@ def cross(total, *dims):
 
 
 def draw(items, seed, scope, targets, stratum=lambda it: "all", cluster=None, per_cluster=1, gap=None, first=None,
-         key=_key):
+         key=_key, first_p=None):
     """Stratified draw without replacement in the seeded order of the scope.
 
-    targets {stratum: n}; cluster(it) limits picks per cluster; gap = (group_fn, value_fn, min_distance);
-    first(it) puts items in front of the order (labels that already exist, shared passes).
+    targets {stratum: n}; gap = (group_fn, value_fn, min_distance); first(it) marks items that are taken before
+    any other (labels that already exist, shared passes); cluster(it) makes the draw a two-stage one.
     -> (picked items, each a copy with stratum, rank and inclusion_probability; report per stratum).
-    The probability is filled / available units of the stratum (units = clusters when a cluster is given).
+
+    The inclusion probability that is stored is the one the procedure gives:
+      plain     filled / available items of the stratum (a simple random sample; with a gap rule this is the mean
+                over the items of the stratum, not exact for each one).
+      first     the forced items are a certainty stratum inside their stratum: probability 1 (target / forced when
+                the target is smaller than their number); the other items are a simple random sample of the rest,
+                q = (filled - forced taken) / (available - forced). The report carries forced and forced_available.
+                That is the probability GIVEN which items are forced. When the forced items are themselves a
+                probability sample (an earlier draw), first_p(it) gives every item its probability p1 of having been
+                in that earlier draw, and the stored value is the probability over both draws: p1 + (1 - p1) x q
+                (p1 x forced taken / forced when the target is smaller than the forced items).
+      cluster   stage 1 is a simple random sample of the clusters of the stratum (a seeded order of the clusters,
+                so a long cluster is no likelier than a short one); stage 2 takes per_cluster items of the cluster
+                at random. Probability = clusters filled / clusters available x items taken / items of the cluster.
+                targets and the report count clusters. A cluster belongs to one stratum (the pair is the unit).
     """
+    if cluster is not None:
+        if first is not None:
+            raise ValueError("a clustered draw takes no forced items")
+        return _draw_two_stage(items, seed, scope, targets, stratum, cluster, per_cluster, gap, key)
     order = seeded_order(items, seed, scope, key)
     if first:
         order = [i for i in order if first(i)] + [i for i in order if not first(i)]
-    avail = {}
+    avail, forced_avail = {}, {}
     for it in order:
-        avail.setdefault(stratum(it), set()).add(cluster(it) if cluster else key(it))
+        s = stratum(it)
+        avail.setdefault(s, set()).add(key(it))
+        if first and first(it):
+            forced_avail[s] = forced_avail.get(s, 0) + 1
     taken = {s: 0 for s in targets}
-    used, kept, picked = {}, {}, []
+    forced_taken = {s: 0 for s in targets}
+    kept, picked = {}, []
     for it in order:
         s = stratum(it)
         if s not in taken or taken[s] >= targets[s]:
-            continue
-        c = cluster(it) if cluster else key(it)
-        if used.get(c, 0) >= per_cluster:
             continue
         if gap:
             g, v = gap[0](it), gap[1](it)
             if any(abs(v - w) < gap[2] for w in kept.get(g, ())):
                 continue
             kept.setdefault(g, []).append(v)
-        used[c] = used.get(c, 0) + 1
         taken[s] += 1
-        picked.append(dict(it, stratum=_name(s), rank=len(picked) + 1))
+        row = dict(it, stratum=_name(s), rank=len(picked) + 1)
+        if first:
+            row["forced"] = bool(first(it))
+            forced_taken[s] += row["forced"]
+        picked.append(row)
     report = {_name(s): {"target": targets[s], "available": len(avail.get(s, ())), "filled": taken[s]} for s in targets}
+    if first:
+        for s in targets:
+            report[_name(s)].update(forced=forced_taken[s], forced_available=forced_avail.get(s, 0))
     for it in picked:
         r = report[it["stratum"]]
-        it["inclusion_probability"] = round(r["filled"] / r["available"], 6) if r["available"] else 0.0
+        if not r["available"]:
+            p = 0.0
+        elif first:
+            all_forced = r["forced"] == r["forced_available"]
+            q = (r["filled"] - r["forced"]) / (r["available"] - r["forced_available"]) \
+                if all_forced and r["available"] > r["forced_available"] else 0.0
+            share = r["forced"] / r["forced_available"] if r["forced_available"] else 0.0
+            if first_p is not None:
+                p1 = first_p(it)
+                p = p1 + (1 - p1) * q if all_forced else p1 * share
+            else:
+                p = share if it["forced"] else q
+        else:
+            p = r["filled"] / r["available"]
+        it["inclusion_probability"] = round(p, 6)
     return picked, report
+
+
+def _draw_two_stage(items, seed, scope, targets, stratum, cluster, per_cluster, gap, key):
+    units = {}
+    for it in items:
+        units.setdefault((stratum(it), cluster(it)), []).append(it)
+    picked, report, kept = [], {}, {}
+    for s in targets:
+        cs = sorted((c for (x, c) in units if x == s), key=lambda c: (u(seed, scope, "cluster", _name(s), c), str(c)))
+        chosen = []
+        for c in cs:
+            if len(chosen) >= targets[s]:
+                break
+            take = []
+            for it in seeded_order(units[(s, c)], seed, scope, key):
+                if len(take) >= per_cluster:
+                    break
+                if gap:
+                    g, v = gap[0](it), gap[1](it)
+                    if any(abs(v - w) < gap[2] for w in kept.get(g, ())):
+                        continue
+                    kept.setdefault(g, []).append(v)
+                take.append(it)
+            if take:
+                chosen.append((take, len(units[(s, c)])))
+        report[_name(s)] = {"target": targets[s], "available": len(cs), "filled": len(chosen)}
+        for take, size in chosen:
+            for it in take:
+                picked.append(dict(it, stratum=_name(s), rank=len(picked) + 1, cluster_items=size,
+                                   inclusion_probability=round(len(chosen) / len(cs) * len(take) / size, 6)))
+    return picked, report
+
+
+def _instants_a_cluster_can_hold(seconds, min_gap):
+    """1 + span // (2 x min_gap): however the earlier instants fall, a further second at least min_gap away is left."""
+    ts = [x["t"] for x in seconds]
+    return 1 + (max(ts) - min(ts)) // (2 * min_gap)
+
+
+def clock_capacity(secs, min_gap=10):
+    """Per clock situation: (clusters, further instants its clusters can hold at least min_gap s apart)."""
+    units = {}
+    for x in secs:
+        units.setdefault((x["situation"], x["cluster"]), []).append(x)
+    out = {}
+    for (sit, _), its in units.items():
+        n, e = out.get(sit, (0, 0))
+        out[sit] = (n + 1, e + _instants_a_cluster_can_hold(its, min_gap) - 1)
+    return out
+
+
+def hand_over(targets, capacity, population):
+    """Targets a game can fill. What a stratum cannot hold (its clusters plus its second instants) goes, one instant
+    at a time, to the stratum whose labels then carry the largest weight (population share over labels)."""
+    cap = {s: sum(capacity.get(s, (0, 0))) for s in targets}
+    out = {s: min(n, cap[s]) for s, n in targets.items()}
+    moved = {}
+    for _ in range(sum(targets.values()) - sum(out.values())):
+        room = [s for s in out if out[s] < cap[s]]
+        if not room:
+            break
+        best = max(room, key=lambda s: (population.get(s, 0.0) / max(1, out[s]), s))
+        out[best] += 1
+        moved[best] = moved.get(best, 0) + 1
+    return out, moved
+
+
+def draw_clock_instants(secs, seed, scope, targets, min_gap=10, key=_key):
+    """The clock instants of one game: two stages per situation, with the probability the procedure gives.
+
+    A cluster is a clock run, a stop, a start-or-stop window or a bug return. With a target n and N clusters:
+      n <= N  stage 1 is a simple random sample of n clusters (a seeded order of the clusters, so a long run is no
+              likelier than a short one); stage 2 is one second of the cluster at random.
+              Probability of a second of a cluster with L seconds: (n / N) / L.
+      n > N   every cluster gives one second. The n - N further instants go to the longest clusters: each goes to
+              the cluster with the largest L x L / (m x (m + 1)), m being the instants it holds so far, which is the
+              step that lowers the variance of a share of seconds most. A cluster holds at most
+              1 + span // (2 x min_gap) instants, at least min_gap s apart. Which cluster gets how many follows from
+              the lengths alone, so the probability of a second is m / L (the mean over the seconds of the cluster).
+    -> (picked, report {situation: {target, available, filled, second_instants}}).
+    """
+    units = {}
+    for x in secs:
+        units.setdefault((x["situation"], x["cluster"]), []).append(x)
+    picked, report = [], {}
+    for sit, n in targets.items():
+        cs = sorted((c for (x, c) in units if x == sit), key=lambda c: (u(seed, scope, "cluster", sit, c), str(c)))
+        N = len(cs)
+        n1 = min(n, N)
+        m = {c: 1 for c in cs[:n1]}
+        size = {c: len(units[(sit, c)]) for c in cs}
+        hold = {c: _instants_a_cluster_can_hold(units[(sit, c)], min_gap) for c in cs}
+        extra = 0
+        for _ in range(max(0, n - N)):
+            room = [c for c in cs if m[c] < hold[c]]
+            if not room:
+                break
+            best = max(room, key=lambda c: (size[c] ** 2 / (m[c] * (m[c] + 1)), -cs.index(c)))
+            m[best] += 1
+            extra += 1
+        for c in cs[:n1]:
+            its = seeded_order(units[(sit, c)], seed, scope, key)
+            got = []
+            for x in its:
+                if len(got) >= m[c]:
+                    break
+                if all(abs(x["t"] - g["t"]) >= min_gap for g in got):
+                    got.append(x)
+            p = round(min(1.0, n1 / N * m[c] / size[c]), 6)
+            for j, x in enumerate(got):
+                row = dict(x, stratum=sit, rank=len(picked) + 1, cluster_items=size[c], inclusion_probability=p)
+                if j:
+                    row["second_instant_of_its_run"] = True
+                picked.append(row)
+        report[sit] = {"target": n, "available": N, "filled": n1 + extra, "second_instants": extra}
+    return picked, report
+
+
+def weight_report(picked):
+    """Kish design effect of the stored weights (1 / inclusion probability) of a part, and its forced share."""
+    ps = [x.get("inclusion_probability") for x in picked]
+    if not ps or any(p is None or p <= 0 for p in ps):
+        return {}
+    out = {"weighting_design_effect": round(gllib.power.kish_design_effect([1.0 / p for p in ps]), 3)}
+    if any("forced" in x for x in picked):
+        out["forced_share"] = round(sum(1 for x in picked if x.get("forced")) / len(picked), 3)
+    return out
 
 
 def _name(s):
@@ -172,6 +354,9 @@ def draw_games(pools, seed, scope, targets, stratum=lambda it: "all", **kw):
             o = merged.setdefault(name, {"target": 0, "available": 0, "filled": 0})
             o["available"] += r["available"]
             o["filled"] += r["filled"]
+            for f in ("forced", "forced_available"):
+                if f in r:
+                    o[f] = o.get(f, 0) + r[f]
     return picked, merged, per
 
 
@@ -189,12 +374,21 @@ def layout_of(network):
     return LAYOUT.get(tok, tok or "unknown")
 
 
-def select_games(games, seed, low=LOW_AVAILABILITY):
+def select_games(games, seed, low=LOW_AVAILABILITY, n_holdout=5):
     """core game_pool.selection_rule on a list of pool rows -> {roles, codes, checks}.
+
+    A recording that holds items of the frozen gold v0 (gold_v0_items above 0) and got no role of gold-v1 is an
+    interim game: it is held out and registered like a coded game, it is coded after them, and no part of gold-v1
+    draws from it. Every recording left after that is a development game and carries no gold item of any version.
+    The development games are split once, by game: n_holdout holdout games (in the seeded order: the first home,
+    the first away and the first neutral game, then games of a venue not yet among them until three venues are in,
+    then the order as it comes) and the training games (the rest). Bake-off pass marks are judged on the holdout
+    games.
 
     A pool row: key, group (b1g_plus_2025_26 | b1g_plus_2026_27 | exhibition_2026_27 | tournament_replays_2025_26),
     season, season_index (place by date inside its group), site, venue, network, clock_availability (None = no clock
-    map), possessions_cut, screen_tags, jersey_pairing (None = not recorded).
+    map), possessions_cut, screen_tags, jersey_pairing (None = not recorded), gold_v0_items (items of the frozen
+    gold v0 that lie on the recording; 0 or absent = none).
     """
     by_key = {g["key"]: g for g in games}
     g25 = [g for g in games if g["group"] == "b1g_plus_2025_26"]
@@ -276,25 +470,55 @@ def select_games(games, seed, low=LOW_AVAILABILITY):
         light.append(g)
         chosen.add(g["key"])
 
-    roles = {"core": core, "hold": hold, "extra": extra, "light": light, "source_tier": source_tier}
+    # gold v0 (R-VA-17) is frozen gold: a recording that holds any of its items is never a development game
+    with_v0 = [g for g in games if (g.get("gold_v0_items") or 0) > 0]
+    interim = seeded_order([g for g in with_v0 if g["key"] not in chosen], seed, "interim", key=lambda g: g["key"])
+    chosen |= {g["key"] for g in interim}
+
+    dev_pool = seeded_order([g for g in games if g["key"] not in chosen], seed, "development",
+                            key=lambda g: g["key"])
+    dev_holdout = []
+    for site in ("home", "away", "neutral"):
+        g = next((g for g in dev_pool if g["site"] == site and g not in dev_holdout), None)
+        if g is not None and len(dev_holdout) < n_holdout:
+            dev_holdout.append(g)
+    for g in dev_pool:
+        if len(dev_holdout) >= n_holdout or len({h["venue"] for h in dev_holdout}) >= 3:
+            break
+        if g not in dev_holdout and g["venue"] not in {h["venue"] for h in dev_holdout}:
+            dev_holdout.append(g)
+    dev_holdout += [g for g in dev_pool if g not in dev_holdout][:max(0, n_holdout - len(dev_holdout))]
+    development = dev_holdout + [g for g in dev_pool if g not in dev_holdout]
+    dev_keys = {g["key"] for g in development}
+
+    roles = {"core": core, "hold": hold, "extra": extra, "light": light, "source_tier": source_tier,
+             "interim": interim, "development": development}
     codes, n = {}, 0
-    for role in ("core", "hold", "extra", "light", "source_tier"):
+    for role in ("core", "hold", "extra", "light", "source_tier", "interim", "development"):
         for g in roles[role]:
             n += 1
             codes[g["key"]] = f"G{n:02d}"
 
-    # D19: per season, registered gold games against the games with footage
-    registered = core + hold + source_tier + extra
+    # D19: per season, registered gold games against the games with footage. The register is every recording that
+    # carries a gold item of any version: the coded games of gold-v1 (the single-item parts draw from them only)
+    # and the interim games of gold v0.
+    single_item = []
+    coded = core + hold + source_tier + extra + light
+    registered = coded + interim
     d19, held_out = {}, []
     for season in sorted({g["season"] for g in games}):
         footage = [g for g in games if g["season"] == season]
         reg = [g for g in registered if g["season"] == season]
-        spare = seeded_order([g for g in footage if g["key"] not in chosen], seed, "d19", key=lambda g: g["key"])
+        spare = seeded_order([g for g in footage if g["key"] not in chosen and g["key"] not in dev_keys
+                              and g not in registered], seed, "d19", key=lambda g: g["key"])
         added = 0
         while reg and (len(reg) + added) / len(footage) < 0.20 and added < len(spare):
             held_out.append(spare[added])
             added += 1
         d19[season] = {"footage": len(footage), "registered": len(reg), "held_out_unlabelled": added,
+                       "coded": sum(g["season"] == season for g in coded),
+                       "interim": sum(g["season"] == season for g in interim),
+                       "development": sum(g["season"] == season for g in development),
                        "share": round((len(reg) + added) / len(footage), 3)}
     five = core + extra[:2]
     checks = {
@@ -313,9 +537,25 @@ def select_games(games, seed, low=LOW_AVAILABILITY):
         "screen_tag_game_is_first_extra": bool(tagged and extra and extra[0] is tagged),
         "home_games_among_the_five_tactics_games": sum(g["site"] == "home" for g in five),
         "d19_register": d19,
+        "development_sites": sorted(g["site"] for g in development),
+        "development_training": len(development) - len(dev_holdout),
+        "development_holdout": len(dev_holdout),
+        "development_holdout_sites": sorted(g["site"] for g in dev_holdout),
+        "development_holdout_venues_distinct": len({g["venue"] for g in dev_holdout}),
+        "recordings_held_out": len(registered),
+        "coded_gold_games": len(coded),
+        "interim_games": len(interim),
+        "gold_v0_games": len(with_v0),
+        "gold_v0_games_with_a_gold_v1_role": len(with_v0) - len(interim),
+        "gold_v0_games_in_the_development_pool": sum(g["key"] in dev_keys for g in with_v0),
+        "recordings_with_single_gold_items_only": len(single_item),
     }
     return {"roles": {r: [g["key"] for g in gs] for r, gs in roles.items()}, "codes": codes,
+            "development_holdout": [g["key"] for g in dev_holdout],
+            "development_training": [g["key"] for g in development if g not in dev_holdout],
             "held_out_unlabelled": [g["key"] for g in held_out], "checks": checks,
+            "single_item": [g["key"] for g in single_item], "held_out": [g["key"] for g in registered],
+            "coded": [g["key"] for g in coded], "gold_v0": [g["key"] for g in with_v0],
             "by_key": {k: by_key[k] for k in codes}}
 
 
@@ -448,8 +688,12 @@ def normalise_plays(plays, msu_is_home):
         if not msu_is_home:
             e["margin"] = -e["margin"]
         if pt in SHOT_TYPES:
+            si = p.get("shotInfo") or {}
+            loc = si.get("location") or {}
             e.update(type="made_field_goal" if p.get("scoringPlay") else "missed_field_goal", shot=SHOT_TYPES[pt],
-                     points=p.get("scoreValue") or 0)
+                     points=p.get("scoreValue") or 0, range=si.get("range"),
+                     located=loc.get("x") is not None and loc.get("y") is not None,
+                     shooter=(si.get("shooter") or {}).get("id"))
         elif pt == "MadeFreeThrow":
             e.update(type="free_throw", made=bool(p.get("scoringPlay")))
         elif pt in EVENT_TYPES:
@@ -606,6 +850,7 @@ def _add(report, set_id, part, target, picked=None, strata=None, per_game=None, 
     if picked is not None:
         row["filled"] = len(picked)
         row["short"] = max(0, (target or 0) - len(picked))
+        row.update(weight_report(picked))
     if census is not None:
         row.update(filled=sum(census), short=max(0, (target or 0) - sum(census)),
                    per_game={"min": min(census), "median": statistics.median(census), "max": max(census)} if census else {})
@@ -631,15 +876,19 @@ def _merge(reports):
     for rep in reports:
         for s, r in rep.items():
             o = out.setdefault(s, {"target": 0, "available": 0, "filled": 0})
-            for k in o:
+            for k in ("target", "available", "filled"):
                 o[k] += r[k]
+            for k in ("second_instants", "forced", "forced_available"):
+                if k in r:
+                    o[k] = o.get(k, 0) + r[k]
     return out
 
 
 def _slim(it, code, keys=()):
     out = {"game": it.get("game"), "code": code, "id": it["id"], "stratum": it.get("stratum"),
            "inclusion_probability": it.get("inclusion_probability"), "rank": it.get("rank")}
-    for k in ("t", "t0", "t1", "period", "sec", "rem", "G", "start_v", "end_v", "bug_read", *keys):
+    for k in ("t", "t0", "t1", "period", "sec", "rem", "G", "start_v", "end_v", "bug_read", "forced", "cluster_items",
+              "second_instant_of_its_run", *keys):
         if it.get(k) is not None:
             out[k] = it[k]
     return out
@@ -651,7 +900,7 @@ def build(pool, detail, core, sets, seed=None):
     -> {selection, manifests {set id: {part: [items]}}, report [rows], measured {name: aggregate}}.
     """
     seed = seed or core["game_pool"]["selection_rule"]["seed"]["value"]
-    sel = select_games(pool, seed)
+    sel = select_games(pool, seed, n_holdout=core["game_pool"]["roles"]["development"]["holdout"])
     code = sel["codes"]
     role = sel["roles"]
     N = plan_numbers(sets)
@@ -705,68 +954,62 @@ def build(pool, detail, core, sets, seed=None):
             seen[s["situation"]] = seen.get(s["situation"], 0) + 1
     tot = sum(v for s, v in seen.items() if s in sit_shares)
     pop_share = {s: seen.get(s, 0) / max(1, tot) for s in sit_shares}
+    min_gap = 10   # seconds between two instants of one run (the record: "at least 10 s apart")
     for k in clock_games:
-        secs = [dict(s, game=k) for s in det(k)["cs"]["seconds"]]
-        tg = allocate(per_game[k], sit_shares)
-        got, rep = draw(secs, seed, f"clock|{k}", tg, stratum=lambda s: s["situation"], cluster=lambda s: s["cluster"])
-        short = {s: tg[s] - rep[s]["filled"] for s in tg if rep[s]["filled"] < tg[s]}
-        if short:   # the record: a game with fewer runs gives a second instant from its runs, at least 10 s apart
-            have = {g["id"] for g in got}
-            more, _ = draw([s for s in secs if s["id"] not in have], seed, f"clock2|{k}", short,
-                           stratum=lambda s: s["situation"], cluster=lambda s: s["cluster"],
-                           gap=(lambda s: s["cluster"], lambda s: s["t"], 10))
-            for m in more:
-                rep[m["stratum"]]["filled"] += 1
-                m["second_instant_of_its_run"] = True
-            got += more
-        still_short = per_game[k] - len(got)
-        if still_short > 0:   # what a rare stratum cannot give goes where it lowers the weighting most, one per unused run
-            used_c = {g["cluster"] for g in got}
-            spare = {x: len({s["cluster"] for s in secs if s["situation"] == x} - used_c) for x in tg}
-            have_n = {x: rep[x]["filled"] for x in tg}
-            give = {x: 0 for x in tg}
-            for _ in range(still_short):
-                open_ = [x for x in tg if spare[x] > give[x]]
-                if not open_:
-                    break
-                best = max(open_, key=lambda x: (pop_share[x] / max(1, have_n[x] + give[x]), x))
-                give[best] += 1
-            extra_i, _ = draw([s for s in secs if s["cluster"] not in used_c], seed, f"clock3|{k}",
-                              {x: n for x, n in give.items() if n}, stratum=lambda s: s["situation"],
-                              cluster=lambda s: s["cluster"])
-            for m in extra_i:
-                m["handed_over_from_a_short_stratum"] = True
-                handed[m["stratum"]] = handed.get(m["stratum"], 0) + 1
-            got += extra_i
+        secs = [dict(s, game=k) for s in det(k)["cs"]["seconds"] if s["situation"] in sit_shares]
+        tg, moved = hand_over(allocate(per_game[k], sit_shares), clock_capacity(secs, min_gap), pop_share)
+        for x, n in moved.items():
+            handed[x] = handed.get(x, 0) + n
+        got, rep = draw_clock_instants(secs, seed, f"clock|{k}", tg, min_gap)
         picked_all += got
         reps.append(rep)
         pg[code[k]] = len(got)
     put("GS-STA-01", "visible_instants", picked_all)
+    second = sum(1 for x in picked_all if x.get("second_instant_of_its_run"))
     _add(report, "GS-STA-01", "visible_instants", part("game_clock_scorebug", "visible_instants"), picked_all,
          _merge(reps), pg, unit="instants",
-         note=f"one instant per clock run, stop, start-or-stop window and bug return; a second instant of a run at least "
-              f"10 s away where a game is short; what a stratum still lacks is handed to the strata that lower the weighting "
-              f"most, one per unused run: {handed}")
+         note=f"two stages per game and situation: a simple random sample of the clock runs, stops, start-or-stop windows "
+              f"and bug returns, then one second of each at random; where a game has fewer of them than its count, a "
+              f"simple random sample of those that span 20 s or more gives a second instant at least {min_gap} s from the "
+              f"first ({second} in all); what a situation still cannot hold is handed to the situations whose labels "
+              f"carry the largest weight: {handed}. Every instant stores the probability this procedure gives it")
     pop = {s: round(v, 4) for s, v in pop_share.items()}
     assumed = (sets["game_clock_scorebug"]["statistic"].get("weighting") or {})
     drawn = {}
     for x in picked_all:
         drawn[x["situation"]] = drawn.get(x["situation"], 0) + 1
+    n_all = max(1, len(picked_all))
+    w_strata = sum(pop[s] ** 2 / (drawn.get(s, 0) / n_all) for s in sit_shares if drawn.get(s))
+    w_all = gllib.power.kish_design_effect([1.0 / x["inclusion_probability"] for x in picked_all]) if picked_all else 1.0
+    icc_run = sets["game_clock_scorebug"]["statistic"]["icc"]["value"]
+    n_eff = gllib.power.effective_n_weighted([1.0 / x["inclusion_probability"] for x in picked_all],
+                                             [(x["game"], x["situation"], x["cluster"]) for x in picked_all], icc_run) \
+        if picked_all else 0.0
+    d_run = len(picked_all) / (w_all * n_eff) if n_eff else 1.0
+    lens = sorted(x["cluster_items"] for x in picked_all)
     measured["clock situations of the visible in-period seconds"] = {
         "measured_share": pop, "assumed_share": assumed.get("population"),
-        "share_in_the_draw": {s: round(drawn.get(s, 0) / max(1, len(picked_all)), 4) for s in sit_shares},
-        "weighting_design_effect_of_the_draw": round(sum(pop[s] ** 2 / (drawn.get(s, 0) / max(1, len(picked_all)))
-                                                         for s in sit_shares if drawn.get(s)), 3),
+        "share_in_the_draw": {s: round(drawn.get(s, 0) / n_all, 4) for s in sit_shares},
         "weighting_design_effect_of_the_planned_shares": round(sum(pop[s] ** 2 / sit_shares[s] for s in sit_shares), 3),
-        "effective_instants_of_the_draw": int(len(picked_all) / sum(pop[s] ** 2 / (drawn.get(s, 0) / max(1, len(picked_all)))
-                                                                    for s in sit_shares if drawn.get(s))),
+        "weighting_design_effect_of_the_situation_shares_in_the_draw": round(w_strata, 3),
+        "weighting_design_effect_of_the_draw": round(w_all, 3),
+        "what_the_weights_are": "1 / inclusion probability of each instant: it stands for the seconds of its run and for "
+                                "the runs of its game and situation that were not drawn. The gate number is a share of "
+                                "seconds, so an instant of a long run weighs more than one of a short run",
+        "seconds_per_cluster_of_a_drawn_instant": {"median": lens[len(lens) // 2] if lens else None,
+                                                   "p90": lens[int(0.9 * (len(lens) - 1))] if lens else None,
+                                                   "max": lens[-1] if lens else None},
+        "design_effect_of_several_instants_in_one_run": round(d_run, 3),
+        "effective_instants_of_the_draw": int(n_eff),
+        "effective_instants_formula": "power.effective_n_weighted(weights, runs, icc_same_clock_run): sum(w) ** 2 / "
+                                      "(sum(w ** 2) + icc x sum over runs of (sum(w) ** 2 - sum(w ** 2)))",
+        "tolerance_the_draw_supports_at_0.995": gllib.power.tolerance_supported(int(n_eff), 0.995) if n_eff >= 1 else None,
         "weighting_design_effect_in_the_record": assumed.get("design_effect"),
         "lone_readings_left_out": seen.get("isolated", 0)}
     runs_total = sum(det(k)["cs"]["runs"] for k in clock_games)
     measured["clock runs against the visible instants asked"] = {
         "runs_on_the_clock_games": runs_total, "instants_asked": part("game_clock_scorebug", "visible_instants"),
-        "instants_filled": len(picked_all), "second_instants_of_a_run": sum(1 for x in picked_all
-                                                                           if x.get("second_instant_of_its_run")),
+        "instants_filled": len(picked_all), "second_instants_of_a_run": second,
         "last_minute_runs": len({(x["game"], x["cluster"]) for k in clock_games for x in
                                  [dict(s, game=k) for s in det(k)["cs"]["seconds"]] if x["situation"] == "last_minute_tenths"})}
     med("clock runs", [det(k)["cs"]["runs"] for k in clock_games], 200)
@@ -985,11 +1228,16 @@ def build(pool, detail, core, sets, seed=None):
     team2 = {"msu": 0.5, "opponent": 0.5}
     chosen = {}
 
+    phase1 = {}   # (set, part) -> {(game, stratum name): inclusion probability} of an earlier draw, for first_p
+
     def poss_draw(set_id, name, keys, total, stratum, targets_of, pool_of=lambda k: P[k], first=None, unit="possessions",
-                  note=None, keys_out=("offense", "start", "start_after", "tempo", "kind", "clutch", "after_timeout")):
+                  note=None, keys_out=("offense", "start", "start_after", "tempo", "kind", "clutch", "after_timeout"),
+                  first_p=None):
         tg = _per_game(total, keys)
         want = {k: targets_of(tg[k]) for k in keys}
-        got, rep, per = draw_games({k: pool_of(k) for k in keys}, seed, "possessions", want, stratum=stratum, first=first)
+        got, rep, per = draw_games({k: pool_of(k) for k in keys}, seed, "possessions", want, stratum=stratum, first=first,
+                                   first_p=first_p)
+        phase1[(set_id, name)] = ({(g["game"], g["stratum"]): g["inclusion_probability"] for g in got}, stratum)
         _planned(rep, want)
         put(set_id, name, got, keys_out)
         chosen[(set_id, name)] = {g["id"] for g in got}
@@ -1000,13 +1248,22 @@ def build(pool, detail, core, sets, seed=None):
     n_full = work("control_state", "full possessions")
     kind2 = strata("control_state", "possession_kind")
     poss_draw("GS-STA-04", "full_possessions", core_p, n_full, lambda p: (p["kind"], p["offense"]),
-              lambda n: cross(n, kind2, team2), note="scramble = offensive rebound, block, steal or jump ball in the rows")
+              lambda n: cross_strata(n, kind2, team2), note="scramble = offensive rebound, block, steal or jump ball in the rows")
     full = chosen[("GS-STA-04", "full_possessions")]
+
+    def p_of(draw_key, only=lambda p: True):
+        """Probability with which a possession was in an earlier draw (0 where that draw held nothing of its stratum)."""
+        table, strat = phase1[draw_key]
+        return lambda p: table.get((p["game"], _name(strat(p))), 0.0) if only(p) else 0.0
+    p_full = p_of(("GS-STA-04", "full_possessions"))
     back = lambda p: p["start_after"] in ("make", "miss", "live_turnover", "period_start")  # noqa: E731
-    poss_draw("GS-STA-04", "crossings", core_p, part("control_state", "crossings"), lambda p: "all",
-              lambda n: {"all": n}, pool_of=lambda k: [p for p in P[k] if back(p)], first=lambda p: p["id"] in full,
-              note="frame: possessions that start after a make, a defensive rebound, a steal or a period start (proxy for "
-                   "control in the backcourt); fully labelled possessions come first")
+    cross = poss_draw("GS-STA-04", "crossings", core_p, part("control_state", "crossings"), lambda p: "all",
+                      lambda n: {"all": n}, pool_of=lambda k: [p for p in P[k] if back(p)],
+                      note="frame: possessions that start after a make, a defensive rebound, a steal or a period start "
+                           "(proxy for control in the backcourt). A simple random sample per game: no possession is "
+                           "forced in, so every crossing has one weight")
+    measured["crossings that lie in fully labelled possessions"] = {
+        "crossings": len(cross), "in_fully_labelled_possessions": sum(1 for c in cross if c["id"] in full)}
     n_inb = part("control_state", "inbounds")
     place = strata("control_state", "inbound_place")
     after_score = place.pop("backcourt_end_line_after_score")
@@ -1024,12 +1281,12 @@ def build(pool, detail, core, sets, seed=None):
          note="frame: the play-by-play rows after which the ball is thrown in (made field goals; fouls without shots, "
               "violations, timeouts and held balls). Sideline against frontcourt baseline is not in the feed: he keys it. "
               "Inbounds inside the fully labelled possessions are taken first when the item is opened")
-    n_scr = work("screens", "tagging pass")
+    n_scr = work("screens", "tagging pass") + sets["screens"]["existing_tags_kept"]["value"]
     per_poss = sets["screens"]["n"]["per_stratum"].get("possessions", "")
     spp = core["budget"]["params"]["screens_per_possession"]["value"]
     per_game_scr = round(n_scr / spp / max(1, len(five)))
     n_scr_poss = per_game_scr * len(five_p)
-    poss_draw("GS-TAC-02", "possessions_to_tag", five_p, n_scr_poss, by_team_start, lambda n: cross(n, team2, start3),
+    poss_draw("GS-TAC-02", "possessions_to_tag", five_p, n_scr_poss, by_team_start, lambda n: cross_strata(n, team2, start3),
               note=f"{per_game_scr} possessions per game (the record: {per_poss}); he tags until 60 ball screens and 40 off-ball "
                    f"screens per game, {n_scr} tags in all. blob and slob are one stratum here: he keys which")
     tagged = chosen[("GS-TAC-02", "possessions_to_tag")]
@@ -1043,7 +1300,8 @@ def build(pool, detail, core, sets, seed=None):
     in_full = lambda p: p["id"] in full  # noqa: E731
     for set_id, name, total in (("GS-TAC-04", "chain_pass_chances", n_chain), ("GS-TAC-11", "chance_starts", n_starts),
                                 ("GS-TAC-04", "drive_scan_chances", n_scan)):
-        poss_draw(set_id, name, five_p, total, by_team_start, lambda n: cross(n, team2, start3), first=in_full)
+        poss_draw(set_id, name, five_p, total, by_team_start, lambda n: cross_strata(n, team2, start3), first=in_full,
+                  first_p=p_full)
     nested = chosen[("GS-TAC-04", "chain_pass_chances")] <= chosen[("GS-TAC-11", "chance_starts")] \
         <= chosen[("GS-TAC-04", "drive_scan_chances")]
     measured["shared order"] = {
@@ -1051,14 +1309,16 @@ def build(pool, detail, core, sets, seed=None):
         "fully labelled control-state possessions that are also chance-start chances":
             len(full & chosen[("GS-TAC-11", "chance_starts")])}
     n_focal = work("cuts_primitives", "focal players")
-    poss_draw("GS-TAC-03", "focal_possessions", five_p, n_focal, by_team_start, lambda n: cross(n, team2, start3),
-              first=lambda p: p["id"] in tagged and p["offense"] == "msu")
+    p_tagged = p_of(("GS-TAC-02", "possessions_to_tag"))
+    poss_draw("GS-TAC-03", "focal_possessions", five_p, n_focal, by_team_start, lambda n: cross_strata(n, team2, start3),
+              first=lambda p: p["id"] in tagged and p["offense"] == "msu",
+              first_p=p_of(("GS-TAC-02", "possessions_to_tag"), only=lambda p: p["offense"] == "msu"))
     set_start = lambda p: "after_timeout" if p["after_timeout"] else "dead_ball_restart" \
         if p["start"] == "dead_ball_restart" else "live"  # noqa: E731
     poss_draw("GS-TAC-10", "set_chances", five_p, part("sets_compositions", "set_chances"), set_start,
               lambda n: allocate(n, {"live": 0.7, "after_timeout": 0.1, "dead_ball_restart": 0.2}),
               pool_of=lambda k: [p for p in P[k] if p["offense"] == "msu" and p["tempo"] == "half_court_proxy"],
-              first=lambda p: p["id"] in tagged)
+              first=lambda p: p["id"] in tagged, first_p=p_tagged)
     n_def = next(p["clusters"] for p in sets["defense_matchups"]["n"]["parts"] if p["name"] == "defender_instants")
     poss_draw("GS-TAC-07", "defender_instant_possessions", five_p, n_def, lambda p: p["offense"],
               lambda n: allocate(n, team2), pool_of=lambda k: [p for p in P[k] if p["tempo"] == "half_court_proxy"],
@@ -1072,12 +1332,12 @@ def build(pool, detail, core, sets, seed=None):
                                                               and p["first_G"] - p["start_G"] <= TRANSITION_PROXY_S)  # noqa: E731
     st = strata("transition", "start_type")
     poss_draw("GS-TAC-09", "changes_break_like", five_p, half, lambda p: (gain(p), p["offense"]),
-              lambda n: cross(n, st, team2),
+              lambda n: cross_strata(n, st, team2),
               pool_of=lambda k: [p for p in P[k] if is_break(p) and p["start_after"] in ("miss", "live_turnover", "make")],
               note=f"strata shares of the record: {brk}; break-like = first action within 8 s of game clock")
     st2 = {k: v for k, v in st.items() if k != "made_basket_quick_inbound"}
     poss_draw("GS-TAC-09", "changes_other", five_p, half, lambda p: (gain(p), p["offense"]),
-              lambda n: cross(n, st2, team2),
+              lambda n: cross_strata(n, st2, team2),
               pool_of=lambda k: [p for p in P[k] if not is_break(p) and p["start_after"] in ("miss", "live_turnover")])
     touches = poss_draw("GS-VIS-08", "touch_possessions", core_p, part("ball_event_times", "touches"), lambda p: "all",
                         lambda n: {"all": n}, unit="possessions",
@@ -1113,7 +1373,7 @@ def build(pool, detail, core, sets, seed=None):
     five_e = with_state(five, "events")
     n_shots = work("ball_actions", "shot items")
     tg = _per_game(n_shots, five_e)
-    want = {k: cross(tg[k], strata("ball_actions", "shot_kind"), strata("ball_actions", "shot_result")) for k in five_e}
+    want = {k: cross_strata(tg[k], strata("ball_actions", "shot_kind"), strata("ball_actions", "shot_result")) for k in five_e}
     got, rep, per = draw_games({k: [e for e in det(k)["events"] if is_shot(e)] for k in five_e}, seed, "shots", want,
                                stratum=lambda e: (shot_k(e), res_k(e)))
     _planned(rep, want)
@@ -1121,6 +1381,23 @@ def build(pool, detail, core, sets, seed=None):
     _add(report, "GS-TAC-04", "shot_items", n_shots, got, rep, {code[k]: n for k, n in per.items()}, unit="events",
          note="the same items carry the contest keys (GS-TAC-05), the rim defender and landing flag (GS-TAC-07) "
               "and the spot key (GS-TAC-12)")
+    n_spots = part("named_spot_calibration", "shot_spots")
+    rng = strata("named_spot_calibration", "shot_range")
+    located = {k: [e for e in det(k)["events"] if is_shot(e) and e.get("located")] for k in five_e}
+    tg = _per_game(n_spots, five_e)
+    want = {k: allocate(tg[k], rng) for k in five_e}
+    got, rep, per = draw_games(located, seed, "shot-spots", want,
+                               stratum=lambda e: "three_pointer" if e.get("range") == "three_pointer" else "other")
+    _planned(rep, want)
+    put("GS-TAC-12", "shot_spots", got, ("type", "team"))
+    _add(report, "GS-TAC-12", "shot_spots", n_spots, got, rep, {code[k]: n for k, n in per.items()}, unit="events",
+         note="play-by-play shot rows that carry a coordinate, opened directly (not through the shot items of GS-TAC-04). "
+              "Three-point tries are over-drawn so that twelve corner threes are among them; the coordinate itself is "
+              "never shown and is not read by the draw")
+    shots_all = [e for k in five_e for e in det(k)["events"] if is_shot(e)]
+    measured["play-by-play shot rows with a coordinate on the five tactics games"] = {
+        "shots": len(shots_all), "with_coordinate": sum(1 for e in shots_all if e.get("located")),
+        "three_point_tries_with_coordinate": sum(1 for e in shots_all if e.get("located") and e.get("range") == "three_pointer")}
     n_vs = part("ball_event_times", "shots")
     tg = _per_game(n_vs, core_e)
     sr = strata("ball_event_times", "shot_result")
@@ -1133,6 +1410,24 @@ def build(pool, detail, core, sets, seed=None):
         pg[code[k]] = len(g)
     put("GS-VIS-08", "shots", got, ("shot", "type"))
     _add(report, "GS-VIS-08", "shots", n_vs, got, _merge(reps), pg, unit="events")
+    n_key = part("ball_event_times", "jump_shot_key_moments")
+    jumpers = seeded_order([e for e in got if e["shot"] == "jump_shot"], seed, "key-moments")
+    put("GS-VIS-08", "jump_shot_key_moments", jumpers[:n_key], ("shot", "type"))
+    _add(report, "GS-VIS-08", "jump_shot_key_moments", n_key, jumpers[:n_key], None, None, status="derived", unit="events",
+         note=f"the first {n_key} jump shots, in seeded order, among the {len(got)} shot items of this set "
+              f"({len(jumpers)} of them are jump shots); the first "
+              f"{part('ball_event_times', 'release_body_points') // 12} of these also get the body points at the release")
+    id_e = with_state(six, "events")
+    per_shooter = {}
+    for k in id_e:
+        for e in det(k)["events"]:
+            if is_shot(e) and e["shot"] == "jump_shot" and e["team"] == "msu" and e.get("shooter") is not None:
+                per_shooter[e["shooter"]] = per_shooter.get(e["shooter"], 0) + 1
+    measured["MSU jump shots on the six identity games, per shooter"] = {
+        "games": len(id_e), "shooters": len(per_shooter), "jump_shots": sum(per_shooter.values()),
+        "shooters_with_at_least_10": sum(v >= 10 for v in per_shooter.values()),
+        "shooters_with_at_least_20": sum(v >= 20 for v in per_shooter.values()),
+        "shooters_with_at_least_30": sum(v >= 30 for v in per_shooter.values())}
     n_reb = part("footwork_contact_hustle", "rebound_items")
     tg = _per_game(n_reb, five_e)
     mk = strata("footwork_contact_hustle", "miss_kind")
@@ -1152,8 +1447,17 @@ def build(pool, detail, core, sets, seed=None):
                                               "candidates are added when the census opens")
     med("turnover rows", [len(v) for v in tos.values()], 22)
 
+    def live_rows(k):
+        st = {(e["period"], e["sec"]) for e in det(k)["events"] if e["type"] == "steal"}
+        return sum(1 for e in det(k)["events"] if e["type"] == "turnover" and (e["period"], e["sec"]) in st)
+    census_games = with_state(core_k + extra_k + light_k, "events")
+    measured["turnover rows with a steal row at the same clock (proxy for live-ball turnovers)"] = {
+        "core_games": sum(live_rows(k) for k in core_e), "core_and_extra_games": sum(live_rows(k) for k in with_state(six, "events")),
+        "core_extra_and_light_games": sum(live_rows(k) for k in census_games), "games_in_the_widest_count": len(census_games),
+        "turnover_rows_in_the_widest_count": sum(sum(e["type"] == "turnover" for e in det(k)["events"]) for k in census_games)}
+
     # ------------------------------------------------------------------ vision: stills and windows
-    gf_total = sets["person_boxes"]["n"]["clusters"]
+    gf_total = core["budget"]["passes"]["shared"]["PASS-01"]["list_size"]["value"]
     core_c = with_state(core_k, "cs")
     tgt = _per_game(gf_total, core_c)
     blocks = {b: (hi - lo) / 2400 for b, (lo, hi) in TIME_BLOCKS.items()}
@@ -1193,7 +1497,8 @@ def build(pool, detail, core, sets, seed=None):
     med("share of the running game clock inside the frame of the still draws", [round(x, 3) for x in live_frame],
         unit="share per core game; the rest is hidden stretches the bug does not pin")
     n_fp, n_ball = sets["floor_points"]["n"]["clusters"], sets["ball_frames"]["n"]["clusters"]
-    for set_id, n_first in (("GS-VIS-09", n_fp), ("GS-VIS-07", n_ball), ("GS-VIS-01", gf_total)):
+    n_box = next(q["clusters"] for q in sets["person_boxes"]["n"]["parts"] if q["name"] == "designated_team_boxes")
+    for set_id, n_first in (("GS-VIS-09", n_fp), ("GS-VIS-07", n_ball), ("GS-VIS-01", n_box)):
         firsts = got[:n_first]
         pgf = {}
         for s in firsts:
@@ -1247,7 +1552,13 @@ def build(pool, detail, core, sets, seed=None):
          status="drawn_over_the_recording" if got else "waits_for_the_recording", unit="windows",
          note="the replay has no clock map yet: anchors are drawn over the whole recording, twice the count, and a still "
               "outside a period is rejected with one key")
-    # identity: four dense blocks of 5 live minutes per game
+    # identity: dense blocks of 5 live minutes; the record gives the live minutes per game (its exposure plan)
+    dense = next(q for q in sets["identity_player_frames"]["n"]["parts"] if q["name"] == "dense_truth")
+    n_blocks = int(round(dense["basis"]["args"]["round_exposure_to"] * 60 / DENSE_BLOCK_LIVE_S))
+    if n_blocks > len(DENSE_BLOCKS):
+        raise ValueError(f"the identity record asks {n_blocks} dense blocks per game; the sampler places {len(DENSE_BLOCKS)}")
+    block_names = list(DENSE_BLOCKS)[:n_blocks] if n_blocks < len(DENSE_BLOCKS) else list(DENSE_BLOCKS)
+    crossings_per_game = next(x["per_game"] for x in sets["identity_player_frames"]["n"]["derived"] if x["name"] == "crossings")
     id_games = [k for k in six if det(k).get("possessions") and det(k).get("events")]
     blocks_out, subs_in = [], []
     for k in id_games:
@@ -1256,13 +1567,14 @@ def build(pool, detail, core, sets, seed=None):
         best = None
         for attempt in range(200):
             combo, count = [], 0
-            for b, (lo, hi) in TIME_BLOCKS.items():
-                cands = [p for p in poss if p["aligned"] and (lo <= p["start_G"] <= max(lo, hi - 300)
+            for b in block_names:
+                lo, hi = DENSE_BLOCKS[b]
+                cands = [p for p in poss if p["aligned"] and (lo <= p["start_G"] <= max(lo, hi - DENSE_BLOCK_LIVE_S)
                                                               or p["start_G"] < lo < p["end_G"])]
                 if not cands:
                     continue
                 p0 = seeded_order(cands, seed, f"id-block|{k}|{b}|{attempt}")[0]
-                end = next((p for p in poss if p["n"] >= p0["n"] and p["end_G"] - p0["start_G"] >= 300), poss[-1])
+                end = next((p for p in poss if p["n"] >= p0["n"] and p["end_G"] - p0["start_G"] >= DENSE_BLOCK_LIVE_S), poss[-1])
                 combo.append({"id": f"{k}|{b}", "game": k, "block": b, "G0": p0["start_G"], "G1": end["end_G"],
                               "start_v": p0["start_v"], "end_v": end["end_v"], "possessions": end["n"] - p0["n"] + 1})
                 count += sum(1 for g in sw if p0["start_G"] - 1 <= g <= end["end_G"] + 1)
@@ -1273,11 +1585,12 @@ def build(pool, detail, core, sets, seed=None):
         blocks_out += best[0]
         subs_in.append(best[1])
     put("GS-VIS-04", "dense_blocks", blocks_out, ("block", "G0", "G1", "possessions"))
-    _add(report, "GS-VIS-04", "dense_blocks", 4 * len(six), blocks_out, None,
+    _add(report, "GS-VIS-04", "dense_blocks", n_blocks * len(six), blocks_out, None,
          {code[k]: sum(1 for b in blocks_out if b["game"] == k) for k in id_games}, unit="blocks of 5 live minutes",
-         note=f"substitution windows inside the four blocks per game: min {min(subs_in) if subs_in else 0} (5 are asked). "
-              "Crossings (32 per game) are counted after P1 detections; a game below 32 takes the next block combination "
-              "of the same seeded order")
+         note=f"substitution windows inside the {n_blocks} blocks per game: min {min(subs_in) if subs_in else 0} (5 are asked). "
+              f"Crossings ({crossings_per_game} per game) are counted once detections exist; a game below "
+              f"{crossings_per_game} takes the next block combination of the same seeded order. Only the main-camera "
+              "minutes of a block count as exposure, and they are measured when the tracks are verified")
     for name, why in (("crossings_per_block", "the tracker's crossing detector counts box overlaps of two players per "
                        "block; the count decides whether the seeded combination stands"),
                       ("orientation_slices", "the slice of a player-frame is his key on the gold frames (GS-VIS-02); "
@@ -1288,7 +1601,8 @@ def build(pool, detail, core, sets, seed=None):
     _add(report, "GS-VIS-02", "event_window_top_up", part("pose_orientation", "slice_sample"), status=AFTER_P1,
          note="rare slices (airborne, on the floor, bent over) are topped up from 1 to 2 s windows around play-by-play "
               "shots, rebounds, blocks, fouls and turnovers; which still holds which slice is his key, or a pose "
-              "estimate once P1 runs. The windows themselves are the events of the core games in this manifest")
+              "estimate of a model that is not the system under test. The windows themselves are the events of the "
+              "core games in this manifest")
     clip_kinds = strata("full_tracks", "clip_kind")
     core_blocks = [b for b in blocks_out if b["game"] in core_k]
     cands = []
@@ -1308,20 +1622,66 @@ def build(pool, detail, core, sets, seed=None):
     for g in got:
         pg[code[g["game"]]] = pg.get(code[g["game"]], 0) + 1
     _add(report, "GS-VIS-10", "track_clips", n_clips, got, rep, pg, unit="clips",
-         note="clip starts inside the dense blocks of GS-VIS-04 on the core games, at least 30 s apart")
+         note="clip starts inside the seeded dense blocks on the core games, at least 30 s apart. The clips carry their "
+              "own hand-verified tracks; the dense identity set, if it is labelled, reuses them")
+    n_runs = part("full_tracks", "line_crossings")
+    tg = _per_game(n_runs, core_p, {k: sum(1 for p in P[k] if is_break(p)) for k in core_p})
+    got, reps, pg = [], [], {}
+    for k in core_p:
+        g, rep = draw([p for p in P[k] if is_break(p)], seed, f"runs|{k}", {"all": tg[k]})
+        got += g
+        reps.append(rep)
+        pg[code[k]] = len(g)
+    put("GS-VIS-10", "line_crossings", got, ("offense", "start_after"))
+    _add(report, "GS-VIS-10", "line_crossings", n_runs, got, _merge(reps), pg, unit="runs",
+         note="break-like possessions of the core games (first action within 8 s of game clock): one run of one player "
+              "between two painted lines per possession, picked by him; a possession with no such run in frame is "
+              "rejected with one key and the next of the seeded order takes its place")
 
     # sets with no draw of their own, and what waits
     derived = {
         "GS-VIS-03": "team labels ride on the boxes of GS-VIS-01; referee boxes on gold frames 1-158; kit labels: all recordings",
-        "GS-VIS-06": "waits for the official box score (players with at least 2 minutes); 50 player-games by seeded draw",
+        "GS-VIS-06": "dropped by the owner on 3 Dec 2026 (OQ-V4); the record is kept until the requirement row is removed",
         "GS-TAC-06": "no draw: every possession with the post flag of the census (GS-TAC-08)",
-        "GS-TAC-12": "shot spots are 86 of the shot items of GS-TAC-04; drive responses are its 86 drives",
-        "GS-TAC-13": "items are touches of GS-VIS-08, pass reactions of GS-TAC-07 and runs of GS-TAC-09",
+        "GS-TAC-12": "drive responses ride on the 86 drives of GS-TAC-04; the shot spots are drawn above",
+        "GS-TAC-13": "items are touches of GS-VIS-08 and pass reactions of GS-TAC-07",
         "GS-TAC-14": "coach clips come from the instants GS-VIS-11 keys as bench or coach view; conduct clips from the "
                      "dead-ball windows of GS-STA-05",
     }
     for sid, why in derived.items():
         _add(report, sid, "items", None, status="derived", note=why)
+    dev_k = role.get("development", [])
+    interim_k = role.get("interim", [])
+    gold_only = [k for k in sel["coded"] if k not in set(role["hold"])]   # the hold game is labelled after the freeze
+    by_key = {g["key"]: g for g in pool}
+    with_map = [k for k in gold_only if by_key[k].get("clock_availability") is not None]
+    with_rows = [k for k in gold_only if (by_key[k].get("possessions_cut") or 0) > 0 or det(k).get("events")]
+    for sid, name, target, games_in, per, unit in (
+            ("GS-STA-04", "basket_attacked", part("control_state", "basket_attacked"), with_map, 2, "halves"),
+            ("GS-STA-07", "opening_tips", part("restarts", "opening_tips"), with_rows, 1, "tips"),
+            ("GS-VIS-03", "kit_labels", part("team_labels", "kit_labels"), gold_only, 1, "recordings")):
+        have = per * len(games_in)
+        _add(report, sid, name, target, census=[per] * min(len(games_in), -(-target // per)) if games_in else [0],
+             status="census", unit=unit,
+             note=f"one item per {'half' if per == 2 else 'recording'} of the coded gold games that can give it: "
+                  f"{have} exist; no development game gives one")
+    used = {it["game"] for parts in manifests.values() for items in parts.values() for it in items if it.get("game")}
+    leaks = sorted(code.get(k, k) for k in used & set(dev_k))
+    if leaks:
+        raise ValueError(f"gold items drawn on development games: {leaks}")
+    strays = sorted(code.get(k, k) for k in used - set(sel["coded"]))
+    if strays:
+        raise ValueError(f"gold-v1 items drawn on games without a gold-v1 role: {strays}")
+    v0_in_dev = sorted(code.get(k, k) for k in set(sel["gold_v0"]) & set(dev_k))
+    if v0_in_dev or not set(sel["gold_v0"]) <= set(sel["held_out"]):
+        raise ValueError(f"gold v0 games in the development pool or outside the register: {v0_in_dev}")
+    measured["split by game"] = {
+        "recordings": len(pool), "held_out_with_a_gold_item": len(sel["held_out"]),
+        "coded_gold_v1_games": len(sel["coded"]), "interim_gold_v0_games": len(interim_k),
+        "gold_v0_games": len(sel["gold_v0"]), "development": len(dev_k),
+        "development_games_that_hold_a_manifest_item": len(leaks),
+        "development_games_that_hold_a_gold_v0_item": len(v0_in_dev),
+        "single_item_recordings": len(sel["single_item"])}
     waits = []
     for k in tier_k + hold_k:
         d = det(k)
@@ -1350,6 +1710,7 @@ def public_summary(result, pool):
         "pool": {"recordings": len(pool), "with_clock_map": sum(g.get("clock_availability") is not None for g in pool),
                  "with_possession_cut": sum((g.get("possessions_cut") or 0) > 0 for g in pool)},
         "games": {"per_code": per_code, "counts": {r: len(ks) for r, ks in sel["roles"].items()},
+                  "held_out": len(sel["held_out"]), "single_item_only": len(sel["single_item"]),
                   "held_out_unlabelled": len(sel["held_out_unlabelled"]), "checks": sel["checks"]},
         "waits_for_pipeline_state": result["waits"],
         "measured_counts": result["measured"],
@@ -1366,7 +1727,10 @@ def public_summary(result, pool):
 
 # ----------------------------------------------------------------------------------------------------- synthetic pool
 def synthetic_pool(seed=7, games=24):
-    """A made-up pool with the shape of the real one. -> (pool rows, detail function). Used by the tests and --synthetic."""
+    """A made-up pool with the shape of the real one. -> (pool rows, detail function). Used by the tests and --synthetic.
+
+    Every fifth 2025-26 recording holds gold v0 items, the screen-tag game among them: as in the real pool, some of
+    those recordings get a gold-v1 role and the others become interim games."""
     nets = ["Fox", "BTN", "Peacock", "CBS", "FS1", "ESPN"]
     rows = []
     for i in range(games):
@@ -1375,7 +1739,7 @@ def synthetic_pool(seed=7, games=24):
                      "site": site, "venue": "Home Arena" if site == "home" else f"Arena {i}", "network": nets[i % len(nets)],
                      "clock_availability": 0.55 if i in (3, 9, 14, 20) else round(0.72 + 0.2 * u(seed, "av", i), 3),
                      "possessions_cut": 120 + i, "screen_tags": 50 if i == 5 else 0, "jersey_pairing": None,
-                     "duration_s": 4300.0 + 40 * i})
+                     "gold_v0_items": 18 if i and i % 5 == 0 else 0, "duration_s": 4300.0 + 40 * i})
     for i in range(2):
         rows.append({"key": f"N{i}", "group": "b1g_plus_2026_27", "season": "2026-27", "season_index": i, "site": "home",
                      "venue": "Home Arena", "network": "BTN", "clock_availability": 0.84, "possessions_cut": 140,
@@ -1415,8 +1779,14 @@ def synthetic_pool(seed=7, games=24):
             base = {"period": per, "secondsRemaining": int(sec(end)), "isHomeTeam": msu, "homeScore": total // 2,
                     "awayScore": total - total // 2}
             pt = {"2": "LayUpShot", "3": "JumpShot", "miss": "JumpShot", "TO": "Lost Ball Turnover", "FT": "MadeFreeThrow"}[result]
-            events.append(dict(base, playType=pt, scoringPlay=result in ("2", "3", "FT"),
-                               scoreValue={"2": 2, "3": 3}.get(result, 1 if result == "FT" else 0)))
+            ev0 = dict(base, playType=pt, scoringPlay=result in ("2", "3", "FT"),
+                       scoreValue={"2": 2, "3": 3}.get(result, 1 if result == "FT" else 0))
+            if result in ("2", "3", "miss"):
+                three = result == "3" or (result == "miss" and u(seed, key, "rng", n) < 0.4)
+                ev0["shotInfo"] = {"range": "three_pointer" if three else "rim" if result == "2" else "jumper",
+                                   "location": {"x": 1.0, "y": 1.0} if u(seed, key, "loc", n) < 0.8 else {},
+                                   "shooter": {"id": int(u(seed, key, "who", n) * 8)}}
+            events.append(ev0)
             if result == "miss":
                 events.append(dict(base, playType="Defensive Rebound", isHomeTeam=not msu, scoringPlay=False, scoreValue=0))
             if result == "FT":
@@ -1454,9 +1824,23 @@ def private_data_present():
     return POOL_FILE.exists() and STATE_DIR.exists() and POSSESSIONS_FILE.exists()
 
 
+def load_gold_v0_games(path=None):
+    """-> {recording key: items} of the frozen gold v0 list (its column game). Private: counts leave, keys never do."""
+    path = Path(path) if path else GOLD_V0_FILE
+    out = {}
+    if path.exists():
+        with path.open(newline="") as f:
+            for r in csv.DictReader(f):
+                k = (r.get("game") or "").strip()
+                if k:
+                    out[k] = out.get(k, 0) + 1
+    return out
+
+
 def load_private_pool():
     """-> (pool rows, detail function) from the private pipeline state. Reads metadata, clock maps and play-by-play only."""
     raw = list(csv.DictReader(POOL_FILE.open()))
+    v0 = load_gold_v0_games()
     text = POSSESSIONS_FILE.read_text()
     cut = {g["meta"]["key"]: g for g in json.loads(text[text.index("{"):text.rindex("}") + 1])["games"]}
     tags = {}
@@ -1474,9 +1858,12 @@ def load_private_pool():
                      "site": r["site"], "venue": r["venue"] or f"venue of {key}", "network": r["broadcast"] or "B1G+",
                      "clock_availability": float(r["clock_availability"]) if r["clock_availability"] else None,
                      "possessions_cut": int(r["possessions_cut"] or 0) if key in cut else 0,
-                     "screen_tags": tags.get(key, 0), "jersey_pairing": None,
+                     "screen_tags": tags.get(key, 0), "jersey_pairing": None, "gold_v0_items": v0.get(key, 0),
                      "duration_s": float(r["duration_s"]) if r["duration_s"] else None})
     by_key = {r["key"]: r for r in rows}
+    lost = sorted(set(v0) - set(by_key))
+    if lost:   # a gold v0 game the pool file does not hold could be recorded again and slip into the development pool
+        raise ValueError(f"{len(lost)} game(s) of the gold v0 file are not in the pool file: the register would miss them")
 
     def find_plays(row):
         st = STATE_DIR / row["key"] / "state.json"
@@ -1517,6 +1904,9 @@ def write_private(result):
     sel = result["selection"]
     (MANIFEST_DIR / "games.json").write_text(json.dumps(
         {"seed": result["seed"], "codes": sel["codes"], "roles": sel["roles"],
+         "held_out": sel["held_out"], "coded": sel["coded"], "gold_v0": sel["gold_v0"],
+         "single_item": sel["single_item"],
+         "development_holdout": sel["development_holdout"], "development_training": sel["development_training"],
          "held_out_unlabelled": sel["held_out_unlabelled"], "checks": sel["checks"],
          "strata": {k: {f: g.get(f) for f in ("site", "venue", "network", "season", "clock_availability", "date")}
                     for k, g in sel["by_key"].items()}}, indent=1))
@@ -1525,11 +1915,51 @@ def write_private(result):
             {"set": sid, "seed": result["seed"], "sha256": manifest_hash(parts), "parts": parts}, indent=0))
 
 
+def leak_check(text, register):
+    """Which games a clip, training or bake-off manifest names, by class. Game level: a clip of a held-out game is a
+    leak wherever it lies in the game (the build rule: games are split once, by game).
+
+    text: the manifest as text (any format that writes the recording names). register: the private games.json
+    ({codes, roles, held_out, gold_v0, development_holdout}). Keys are never returned: every game is named by its
+    code. held_out = gold games the manifest names (a leak for any use): the coded games of gold-v1 and the interim
+    games, which hold the frozen gold v0; development_holdout = holdout games of the development pool (allowed for
+    judging a pass mark, a leak for training or tuning); development_training = free.
+
+    A game is held out when the register says so in any of three ways (its role, the held_out list, the gold_v0
+    list), so a register in which a gold game was filed under development still reports the leak.
+    """
+    role_of = {k: r for r, ks in register["roles"].items() for k in ks}
+    dev_hold = set(register.get("development_holdout", []))
+    gold = set(register.get("held_out", [])) | set(register.get("gold_v0", [])) \
+        | {k for k, r in role_of.items() if r != "development"}
+    out = {"held_out": [], "development_holdout": [], "development_training": []}
+    for k in sorted(gold | set(role_of), key=lambda k: register["codes"].get(k, "zz" + k)):
+        if k not in text:
+            continue
+        c = register["codes"].get(k)
+        if k in gold:
+            role = role_of.get(k, "held_out")
+            out["held_out"].append({"code": c, "role": "interim" if role == "development" else role})
+        else:
+            out["development_holdout" if k in dev_hold else "development_training"].append(c)
+    out["leak"] = bool(out["held_out"])
+    return out
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--build", action="store_true", help="private pool -> private manifests and the public summary")
     ap.add_argument("--synthetic", action="store_true", help="build on the synthetic pool and print its hash")
+    ap.add_argument("--leak-check", metavar="FILE", help="a private manifest that names recordings; prints codes only")
     a = ap.parse_args(argv)
+    if a.leak_check:
+        reg = MANIFEST_DIR / "games.json"
+        if not reg.exists():
+            print("the private register is not on this machine: run --build first")
+            return 2
+        res = leak_check(Path(a.leak_check).read_text(errors="ignore"), json.loads(reg.read_text()))
+        print(json.dumps(res))
+        return 1 if res["leak"] else 0
     core, sets = gllib.load_core(), gllib.load_sets()
     if a.synthetic or not a.build:
         pool, detail = synthetic_pool()

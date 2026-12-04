@@ -82,8 +82,11 @@ def test_counts_of_principle_one_are_the_counts_of_the_index():
     text = CORE["principles"]["P1"]["exact"]
     assert len(CORE["set_index"]["sets"]) == 33 and "33 sets" in text
     assert len(CORE["traceability"]["merged_rows"]) == 9 and "9 merged rows" in text
-    assert len(CORE["out_of_scope"]) == 7 and "7 rows out of scope" in text
-    assert len(served) + 9 + 7 == 237 and "237 label-needing rows" in text
+    # three of the seven rows that were out of scope are served in part since 0.1.1 (film can label one part of each)
+    assert len(CORE["out_of_scope"]) == 4 and "4 rows out of scope" in text
+    assert set(CORE["traceability"]["partly_served"]) == {"R-DT-08", "R-PL-19", "R-PL-07"} and "3 rows served in part" in text
+    assert set(CORE["traceability"]["partly_served"]) <= set(served)
+    assert len(served) + 9 + 4 == 237 and "237 label-needing rows" in text
 
 
 @needs_research
@@ -163,19 +166,31 @@ def test_worked_identity_record_reconciles_the_two_sample_definitions():
     n = SETS["identity_player_frames"]["n"]
     parts = {p["name"]: p for p in n["parts"]}
     dense = power.run_basis(**{"fn": parts["dense_truth"]["basis"]["fn"], "args": parts["dense_truth"]["basis"]["args"]})
-    assert dense["clusters"] == 6 and dense["exposure"] == 120 and n["labels"] == dense["labels"] == 144000
+    # 6 x 25 clock minutes: only the main-camera minutes that are not excluded count, and those must reach 119.8
+    assert dense["clusters"] == 6 and dense["exposure"] == 150 and n["labels"] == dense["labels"] == 145350
+    assert dense["exposure_counted"] >= power.zero_event_exposure(0.025) > 0.8075 * 120
+    assert dense["upper_bound_at_exposure"] * 40 < 1.0 < power.zero_event_upper(0.85 * 120) * 40   # 6 x 20 clock min read 1.18
     assert power.zero_event_upper(120) * 40 < 1.0 < power.zero_event_upper(100) * 40     # 6 x 20 min, not 5 x 20
     assert parts["slice_sample"]["labels"] == 7 * 266 and parts["slice_sample"]["inside"] == "dense_truth"
     assert n["derived"][0]["needs"] == 188 > 6 * 20                                       # 20 crossings a game are too few
+    assert n["derived"][0]["available_n"] == 198 >= gllib.needed_with_exclusions(188, CORE)
 
 
 def test_worked_clock_record_weights_its_strata_back():
     rec = SETS["game_clock_scorebug"]
     w = rec["statistic"]["weighting"]
-    deff = power.weighting_design_effect(w["population"], rec["strata"]["clock_situation"])
-    assert deff == pytest.approx(w["design_effect"], abs=0.001) and deff > 1.1
+    # the design effect is the one the stored weights of the draw have, not the 1.184 the situation shares alone give
+    assert w["kind"] == "measured_on_the_draw"
+    assert power.weighting_design_effect(w["population"], rec["strata"]["clock_situation"]) < w["measured"]["value"] <= w["design_effect"]
     parts = {p["name"]: p for p in rec["n"]["parts"]}
-    assert parts["visible_instants"]["labels"] == 2416 == power.plan(0.995, 0.005, 0.5, 1, weight_deff=1.184)["labels"]
+    args = parts["visible_instants"]["basis"]["args"]
+    assert args["tolerance"] == 0.0075 and args["weight_deff"] == w["design_effect"]
+    # 2.348 is the largest design effect at which 2,416 instants still give the plan its effective n (to one label, as the lint reads it)
+    assert parts["visible_instants"]["labels"] == 2416
+    assert abs(power.plan(0.995, 0.0075, 0.5, 1, weight_deff=w["design_effect"])["labels"] - 2416) <= 1
+    # what the draw is worth supports the tolerance the record claims and not the policy one
+    n_eff = 2416 / w["measured"]["value"]
+    assert power.n_for_lower_bound(0.995, 0.0075) <= n_eff < power.n_for_lower_bound(0.995, 0.005)
     assert rec["n"]["labels"] == 2416 + 188 + 507 + 423
     assert rec["pre_label"]["allowed"] is True
 
@@ -185,9 +200,11 @@ def test_worked_screens_record_keeps_k04_and_refuses_ai_prefill():
     assert rec["pre_label"]["allowed"] is False and "17 of 41" in rec["pre_label"]["pilot"]
     parts = {p["name"]: p for p in rec["n"]["parts"]}
     assert parts["ball_screens"]["labels"] == 300 and parts["ball_screens"]["at_least"]["needs"] == 162
-    assert rec["n"]["labels"] == 500 and rec["hours"] == pytest.approx(500 * 106 / 3600 + 200 * 30 / 3600, abs=0.01)
+    # 500 tags are asked; the 50 that exist are kept, so 450 are new work
+    assert rec["n"]["labels"] == 500 == rec["work"][0]["items"] + rec["existing_tags_kept"]["value"]
+    assert rec["hours"] == pytest.approx(450 * 106 / 3600 + 200 * 30 / 3600, abs=0.01)
     fields = rec["schema"]["fields"]
-    assert {"fam", "scr", "usr", "read", "action", "cov"} <= set(fields)
+    assert {"fam", "scr", "usr", "read", "action", "cov", "on_ball_route", "on_ball_pre", "combination"} <= set(fields)
 
 
 @pytest.mark.parametrize("key", sorted(WORKED))
@@ -203,7 +220,8 @@ def test_lint_catches_an_n_that_power_does_not_reproduce():
     bad = _one("game_clock_scorebug")
     bad["game_clock_scorebug"]["n"]["parts"][0]["labels"] = 2000
     out = _problems(sets=bad, require_all=False)
-    assert any("gives 2416 labels, the record says 2000" in p for p in out)
+    want = power.run_basis(**SETS["game_clock_scorebug"]["n"]["parts"][0]["basis"])["labels"]
+    assert abs(want - 2416) <= 1 and any(f"gives {want} labels, the record says 2000" in p for p in out)
     assert any("is not the sum of its parts" in p for p in out)
 
 
@@ -298,14 +316,23 @@ def test_lint_catches_wrong_hours_and_a_wrong_design_effect():
     bad["game_clock_scorebug"]["strata"]["clock_situation"] = {"running_whole_seconds": 0.2, "stopped": 0.2,
                                                                 "start_stop_window": 0.2, "last_minute_tenths": 0.2,
                                                                 "after_bug_return": 0.2}
-    assert any("weight_deff 1.184 is not the" in p for p in _problems(sets=bad, require_all=False))
+    # the clock weights are measured on the draw: a measured design effect above the one the plan carries is a problem
+    assert not any("weight_deff" in p for p in _problems(sets=bad, require_all=False))
+    bad = _one("game_clock_scorebug")
+    bad["game_clock_scorebug"]["statistic"]["weighting"]["measured"]["value"] = 2.5
+    assert any("is above the 2.348 the plan can carry" in p for p in _problems(sets=bad, require_all=False))
+    # a weighting that is planned from its strata is still held to them
+    bad = _one("game_clock_scorebug")
+    del bad["game_clock_scorebug"]["statistic"]["weighting"]["kind"]
+    assert any("weight_deff 2.348 is not the" in p for p in _problems(sets=bad, require_all=False))
 
 
 def test_lint_catches_a_tolerance_off_the_policy():
     bad = _one("game_clock_scorebug")
     part = bad["game_clock_scorebug"]["n"]["parts"][0]
     part["basis"]["args"]["tolerance"] = 0.01
-    part["labels"] = power.plan(0.995, 0.01, 0.5, 1, weight_deff=1.184)["labels"]
+    del part["tolerance_why"]
+    part["labels"] = power.plan(0.995, 0.01, 0.5, 1, weight_deff=2.348)["labels"]
     bad["game_clock_scorebug"]["n"]["labels"] += part["labels"] - 2416
     out = _problems(sets=bad, require_all=False)
     assert any("tolerance 0.01 is not the policy value 0.005 of tier gate" in p for p in out)

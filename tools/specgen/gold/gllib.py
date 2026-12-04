@@ -37,6 +37,7 @@ import csv
 import hashlib
 import json
 import os
+import math
 import re
 import sys
 from pathlib import Path
@@ -293,6 +294,12 @@ def tolerance_for(tier, target, core):
     return None
 
 
+def needed_with_exclusions(n, core):
+    """Items to draw so that the allowed excluded share (quality_control.params.excluded_share_max) still leaves n."""
+    share = core["quality_control"]["params"]["excluded_share_max"]["value"]
+    return int(math.ceil(n / (1 - share) - 1e-9))
+
+
 def _close(a, b, tol):
     try:
         return abs(float(a) - float(b)) <= tol
@@ -443,7 +450,8 @@ def _validate_core(core, problems, research):
             problems.append(f"core game_pool.groups.{gname}: sites do not add up to its recordings")
     codes = []
     for role, r in gp["roles"].items():
-        if role == "interim":
+        if not isinstance(r, dict):
+            problems.append(f"core game_pool.roles.{role}: a role is a mapping with games and codes")
             continue
         if role not in core["enums"]["game_role"]["values"]:
             problems.append(f"core game_pool.roles: {role} is not a game_role")
@@ -626,12 +634,45 @@ def _validate_trace(core, problems, research):
 
 
 # ------------------------------------------------------------------------------------------------------------- budget
-def work_hours(rec, names=None):
-    """Active hours of a record's work items (all of them, or the named ones). Unknown names raise KeyError."""
+def work_hours(rec, names=None, scheduled=False, minimum=False):
+    """Active hours of a record's work items (all of them, or the named ones). Unknown names raise KeyError.
+
+    scheduled=True leaves out the work items marked stage 2 or later: they wait for a trigger and no schedule counts them.
+    minimum=True also leaves out the work items marked in_minimum: false (a later step of a set whose first step is
+    in the minimum schedule).
+    """
     rows = {w["name"]: w for w in rec.get("work") or []}
     if names is None:
         names = list(rows)
-    return sum(rows[n]["items"] * rows[n]["seconds"]["value"] for n in names) / 3600.0
+    return sum(rows[n]["items"] * rows[n]["seconds"]["value"] for n in names
+               if not (scheduled and rows[n].get("stage", 1) > 1)
+               and not (minimum and rows[n].get("in_minimum") is False)) / 3600.0
+
+
+def stage2_hours(rec):
+    return work_hours(rec) - work_hours(rec, scheduled=True)
+
+
+def scheduled_labels(rec):
+    """Labels of a record less the parts whose name ends in _stage_2 (they wait for a trigger)."""
+    return rec["n"]["labels"] - sum(p.get("labels") or 0 for p in rec["n"].get("parts") or []
+                                    if str(p.get("name", "")).endswith("_stage_2") and not p.get("inside"))
+
+
+def hold_game_schedule(core, sets):
+    """Hours of the hold-game labels: per set, the gate-part hours of its scheduled work times the share of one game."""
+    hg = core["budget"]["schedules"].get("hold_game") or {}
+    by_id = {e["id"]: k for k, e in core["set_index"]["sets"].items()}
+    over = core["budget"]["params"]["overhead_share"]["value"]
+    rows, total = [], 0.0
+    for sid, row in (hg.get("sets") or {}).items():
+        rec = sets[by_id[sid]]
+        gate = core["set_index"]["sets"][by_id[sid]]["gate"]
+        base = min(gate_part_hours(rec, gate), work_hours(rec, scheduled=True)) - float(row.get("less_h", 0.0))
+        h = base / row["games"]
+        rows.append({"id": sid, "games": row["games"], "hours": round(h, 2)})
+        total += h
+    return {"sets": rows, "hours": round(total, 2), "clock_hours": round(total * (1 + over), 1)}
 
 
 def gate_part_hours(rec, gate):
@@ -647,13 +688,40 @@ def gate_part_hours(rec, gate):
 
 
 def reshow(rec, core):
-    """Blind re-show of a set: max(5 %, 60 items, or all if fewer) at the mean seconds per item. -> (items, hours)."""
+    """Blind re-show of a set: max(5 %, 60 items, or all if fewer) at the mean seconds per item. -> (items, hours).
+    Counted on the scheduled work items (stage 1); stage 2 brings its own re-show when it is triggered."""
     rs = core["quality_control"]["reshow"]
-    items = sum(w["items"] for w in rec.get("work") or [])
+    items = sum(w["items"] for w in rec.get("work") or [] if w.get("stage", 1) == 1)
     if not items:
         return 0, 0.0
     n = max(rs["share"]["value"] * items, min(rs["min_items"]["value"], items))
-    return int(round(n)), n * (work_hours(rec) * 3600.0 / items) / 3600.0
+    return int(round(n)), n * (work_hours(rec, scheduled=True) * 3600.0 / items) / 3600.0
+
+
+TIERS = {"must_be_right": 0.99, "hard": 0.95}
+
+
+def build_rule_table(core, sets=None):
+    """Per set of the index: the accuracy tier of docs/build/MISSION.md it serves and what that tier needs when games are
+    the sampling unit (power.acceptance_rows at the icc of the set: icc_game, or icc_game_judgement for a judgement set)."""
+    par = core["statistics"]["params"]
+    out = []
+    for key, e in sorted(core["set_index"]["sets"].items(), key=lambda kv: kv[1]["order"]):
+        tier = e.get("tier")
+        if tier not in TIERS:
+            out.append({"id": e["id"], "order": e["order"], "tier": tier})
+            continue
+        icc = par["icc_game_judgement" if e.get("judgement") else "icc_game"]["value"]
+        target = TIERS[tier]
+        row = power.acceptance_rows(target, icc, tolerance_for("gate", target, core), par["power"]["value"], par["conf"]["value"],
+                                    games_in_gold=e.get("games", 3))
+        out.append({"id": e["id"], "order": e["order"], "tier": tier, "target": target, "icc_game": icc,
+                    "games_in_gold": e.get("games", 3), "strict_n_eff": row["strict_n_eff"], "strict_games": row["strict_games"],
+                    "policy_n_eff": row["policy_n_eff"], "policy_games": row["policy_games"],
+                    "ceiling_n_eff": row["ceiling_n_eff"],
+                    "verdict": "not shown" if e.get("games", 3) < row["strict_games"] else
+                               "a perfect system can be shown" if e.get("games", 3) < row["policy_games"] else "can be shown"})
+    return out
 
 
 def rows_lost(rec, parts=None):
@@ -680,13 +748,19 @@ def budget(core=None, sets=None):
     for key, e in sorted(idx.items(), key=lambda kv: kv[1]["order"]):
         rec = sets[key]
         n, rh = reshow(rec, core)
-        h = work_hours(rec)
+        h = work_hours(rec, scheduled=True)
         rows.append({"order": e["order"], "id": e["id"], "set": key, "gate": e["gate"], "in_minimum": e["in_minimum"],
-                     "labels": rec["n"]["labels"], "work_items": sum(w["items"] for w in rec.get("work") or []),
-                     "hours": round(h, 2), "gate_part_hours": round(gate_part_hours(rec, e["gate"]), 2),
-                     "reshow_items": n, "reshow_hours": round(rh, 2), "unlocks": list(rec["unlocks"])[:2]})
+                     "dropped": bool(e.get("dropped")), "tier": e.get("tier"),
+                     "labels": scheduled_labels(rec), "work_items": sum(w["items"] for w in rec.get("work") or [] if w.get("stage", 1) == 1),
+                     "hours": round(h, 2), "stage2_hours": round(stage2_hours(rec), 2),
+                     "gate_part_hours": round(min(gate_part_hours(rec, e["gate"]), h), 2),
+                     "reshow_items": n, "reshow_hours": round(rh, 2), "reshow_hours_exact": rh,
+                     "unlocks": list(rec["unlocks"])[:2]})
     cum = 0.0
     for r in rows:
+        if r["dropped"]:
+            r["clock_hours_to_here"], r["week_to_here"] = None, None
+            continue
         cum += r["hours"] * (1 + over) + r["reshow_hours"]
         r["clock_hours_to_here"] = round(cum, 1)
         r["week_to_here"] = {k: round(cum / v, 1) for k, v in rates.items()}
@@ -713,15 +787,16 @@ def budget(core=None, sets=None):
                         "hours": round(work_hours(rec, names), 2)})
     credits = (b.get("passes") or {}).get("overlap_credits") or []
 
-    def schedule(pick):
-        chosen = [r for r in rows if pick(r)]
+    def schedule(pick, minimum=False):
+        chosen = [r for r in rows if pick(r) and not r["dropped"]]
         ids = {r["id"] for r in chosen}
         credit = sum(c["hours"]["value"] for c in credits if set(c["sets"]) <= ids)
-        active = sum(work_hours(sets[r["set"]]) for r in chosen) - credit
-        rsh = sum(reshow(sets[r["set"]], core)[1] for r in chosen)
-        gate = sum(gate_part_hours(sets[r["set"]], r["gate"]) for r in chosen) - credit
-        gate_rs = sum(reshow(sets[r["set"]], core)[1] * gate_part_hours(sets[r["set"]], r["gate"])
-                      / max(1e-9, work_hours(sets[r["set"]])) for r in chosen)
+        active = sum(work_hours(sets[r["set"]], scheduled=True, minimum=minimum) for r in chosen) - credit
+        rsh = sum(r["reshow_hours_exact"] * work_hours(sets[r["set"]], scheduled=True, minimum=minimum)
+                  / max(1e-9, work_hours(sets[r["set"]], scheduled=True)) for r in chosen)
+        gate = sum(min(gate_part_hours(sets[r["set"]], r["gate"]), work_hours(sets[r["set"]], scheduled=True)) for r in chosen) - credit
+        gate_rs = sum(r["reshow_hours_exact"] * min(gate_part_hours(sets[r["set"]], r["gate"]), work_hours(sets[r["set"]], scheduled=True))
+                      / max(1e-9, work_hours(sets[r["set"]], scheduled=True)) for r in chosen)
         clock = active * (1 + over) + rsh
         gclock = gate * (1 + over) + gate_rs
         return {"sets": len(chosen), "labels": sum(r["labels"] for r in chosen), "hours": round(active, 2),
@@ -738,12 +813,16 @@ def budget(core=None, sets=None):
                      "saves_h": round(work_hours(rec) if whole else work_hours(rec, c["work"]), 2),
                      "loses": rows_lost(rec, None if whole else c["parts"]),
                      "in_minimum": idx[by_id[c["set"]]]["in_minimum"]})
+    schedules = {"minimum": schedule(lambda r: r["in_minimum"], minimum=True), "full": schedule(lambda r: True)}
     areas = {}
     for r in rows:
+        r.pop("reshow_hours_exact")
+        if r["dropped"]:
+            continue
         a = areas.setdefault(idx[r["set"]]["area"], {"sets": 0, "labels": 0, "hours": 0.0})
         a["sets"] += 1
         a["labels"] += r["labels"]
-        a["hours"] = round(a["hours"] + work_hours(sets[r["set"]]), 2)
+        a["hours"] = round(a["hours"] + work_hours(sets[r["set"]], scheduled=True), 2)
     return {"pack": core["pack"], "version": core["version"], "date": core["date"],
             "params": {"overhead_share": over, "reshow_share": core["quality_control"]["reshow"]["share"]["value"],
                        "reshow_min_items": core["quality_control"]["reshow"]["min_items"]["value"], "weekly_hours": rates},
@@ -752,7 +831,11 @@ def budget(core=None, sets=None):
                        "hours_shared": round(sum(p["hours"] for p in passes), 2),
                        "hours_own": round(sum(p["hours"] for p in own), 2),
                        "overlap_credits": [{"id": c["id"], "sets": c["sets"], "hours": c["hours"]["value"]} for c in credits]},
-            "schedules": {"minimum": schedule(lambda r: r["in_minimum"]), "full": schedule(lambda r: True)},
+            "schedules": {"minimum": schedules["minimum"], "full": schedules["full"],
+                          "stage_2": {"hours": round(sum(r["stage2_hours"] for r in rows), 2),
+                                      "sets": [r["id"] for r in rows if r["stage2_hours"]]},
+                          "hold_game": hold_game_schedule(core, sets)},
+            "build_rule": build_rule_table(core, sets),
             "cut_list": {"cuts": cuts, "reductions": (b.get("cut_list") or {}).get("reductions") or []}}
 
 
@@ -793,6 +876,15 @@ def _validate_budget(core, sets, problems):
     except KeyError as e:
         problems.append(f"core budget: cannot be computed ({e})")
         return
+    hg_have, hg_want = b["schedules"].get("hold_game") or {}, got["schedules"]["hold_game"]
+    if not hg_have.get("sets"):
+        problems.append("core budget.schedules.hold_game: the hold-game labels the owner accepted (OQ-V6, OQ-S7) need their sets and hours")
+    else:
+        for k, tol in (("hours", 0.05), ("clock_hours", 0.1)):
+            if not _close(hg_have.get(k), hg_want[k], tol):
+                problems.append(f"core budget.schedules.hold_game.{k}: {hg_have.get(k)} is not the {hg_want[k]} of the records")
+    if not _close((b["schedules"].get("stage_2") or {}).get("hours"), got["schedules"]["stage_2"]["hours"], 0.05):
+        problems.append(f"core budget.schedules.stage_2.hours: is not the {got['schedules']['stage_2']['hours']} of the stage-2 work items")
     for name in ("minimum", "full"):
         want, have = got["schedules"][name], b["schedules"][name]
         for k in ("sets", "labels"):
@@ -842,10 +934,22 @@ def _check_part(where, part, core, stat, problems, rec_strata=None):
     except Exception as e:  # noqa: BLE001
         problems.append(f"{where}: power.{basis['fn']} failed: {e}")
         return
+    if part.get("allow_for_exclusions"):
+        # the part is sized so that the allowed excluded share still leaves what the plan needs
+        ratio = got["clusters"] / got["labels"] if got["labels"] else 1.0
+        got = dict(got, labels=needed_with_exclusions(got["labels"], core))
+        got["clusters"] = int(math.ceil(got["labels"] * ratio - 1e-9))
     if abs(got["labels"] - part["labels"]) > 1:
         problems.append(f"{where}: power.{basis['fn']} gives {got['labels']} labels, the record says {part['labels']}")
     if "clusters" in part and abs(got["clusters"] - part["clusters"]) > 1:
         problems.append(f"{where}: power.{basis['fn']} gives {got['clusters']} clusters, the record says {part['clusters']}")
+    if basis["fn"] == "zero_event_plan":
+        ex = stat.get("exposure") or {}
+        mc = (ex.get("main_camera_share") or {}).get("value")
+        want = None if mc is None else round(mc * (1 - core["quality_control"]["params"]["excluded_share_max"]["value"]), 4)
+        if want is None or not _close(ex.get("exposure_share"), want, 1e-4) or not _close(args.get("exposure_share"), want, 1e-4):
+            problems.append(f"{where}: a zero-event plan counts only the exposure that carries truth: statistic.exposure "
+                            f"needs main_camera_share, and exposure_share (record and basis) must be {want}")
     # tolerance and icc follow the pack
     if basis["fn"] == "plan":
         tier = part.get("tier")
@@ -862,7 +966,15 @@ def _check_part(where, part, core, stat, problems, rec_strata=None):
     if "icc" in args and args["icc"] != 0:
         if not _close(args["icc"], stat.get("icc", {}).get("value"), 1e-9) and not part.get("icc_why"):
             problems.append(f"{where}: icc {args['icc']} is not the icc of the record's statistic (give icc_why)")
-    if args.get("weight_deff", 1.0) != 1.0:
+    if args.get("weight_deff", 1.0) != 1.0 and (stat.get("weighting") or {}).get("kind") == "measured_on_the_draw":
+        # the weights are those the draw stored; the plan holds the largest design effect it can carry
+        w = stat["weighting"]
+        if not is_param(w.get("measured")) or not _close(w.get("design_effect"), args["weight_deff"], 0.0005):
+            problems.append(f"{where}: measured weighting needs a measured param, and design_effect equal to weight_deff")
+        elif w["measured"]["value"] > args["weight_deff"] + 1e-9:
+            problems.append(f"{where}: the measured design effect {w['measured']['value']} is above the {args['weight_deff']} "
+                            f"the plan can carry: the sample cannot show its threshold")
+    elif args.get("weight_deff", 1.0) != 1.0:
         w = stat.get("weighting") or {}
         dim = w.get("dimension")
         sample = (rec_strata or {}).get(dim)
@@ -960,9 +1072,23 @@ def _validate_record(key, rec, core, problems):
     covered = set()
     part_names = {p.get("name") for p in rec["n"].get("parts") or []}
     for i, t in enumerate(stat.get("tests") or []):
-        for k in ("name", "serves", "computes", "decision_rule", "interval_method"):
+        for k in ("name", "computes", "decision_rule", "interval_method"):
             if not t.get(k):
                 problems.append(f"{where} statistic.tests[{i}]: no {k}")
+        if not t.get("serves"):
+            # truth the build asks and no requirement row names yet: the test names its layer (core build.layers)
+            layer = (core.get("build") or {}).get("layers", {}).get(t.get("build_layer")) or {}
+            parts_of = (layer.get("sets") or {}).get(idx["id"]) or []
+            if not layer.get("row_pending") or t.get("part") not in parts_of:
+                problems.append(f"{where} statistic.tests[{i}]: no serves (or a build_layer whose core build.layers "
+                                f"entry lists this part and has row_pending)")
+        if t.get("decision_rule") == "zero_gate" and not t.get("row_is_literal_zero") and not t.get("owner_decision"):
+            problems.append(f"{where} statistic.tests[{i}]: a zero_gate needs row_is_literal_zero, the words of the row "
+                            f"that say 0, never or 100 %; a row that names a share below 1 is a share_gate (or "
+                            f"owner_decision, the answered question by which the owner accepted the zero rule)")
+        if t.get("owner_decision") and (t.get("decision_rule") != "zero_gate" or t.get("row_is_literal_zero")):
+            problems.append(f"{where} statistic.tests[{i}]: owner_decision is only for a zero_gate on a row that does "
+                            f"not say zero, and stands in place of row_is_literal_zero")
         if t.get("decision_rule") not in rules:
             problems.append(f"{where} statistic.tests[{i}]: decision rule {t.get('decision_rule')!r} is not in core")
         if t.get("interval_method") not in methods:
@@ -1018,6 +1144,11 @@ def _validate_record(key, rec, core, problems):
             got = power.run_basis(row["basis"]["fn"], row["basis"].get("args") or {})["labels"]
             if abs(got - row["needs"]) > 1:
                 problems.append(f"{where} n.derived[{i}]: power.py gives {got}, the record says {row['needs']}")
+            if "available_n" in row and not row.get("top_up") and not row.get("short_why"):
+                floor = needed_with_exclusions(row["needs"], core)
+                if row["available_n"] < floor:
+                    problems.append(f"{where} n.derived[{i}]: available_n {row['available_n']} is below the {floor} that "
+                                    f"leave {row['needs']} after the allowed excluded share (give top_up or short_why)")
         except Exception as e:  # noqa: BLE001
             problems.append(f"{where} n.derived[{i}]: {e}")
 
@@ -1203,6 +1334,165 @@ def _validate_follow_ups(core, problems):
             problems.append(f"{where}: question {q!r} is not an open question of the pack")
 
 
+QUESTION_STATES = ("answered", "answered_to_do", "open")
+
+
+def _validate_review1(core, sets, problems):
+    """Rules added by review loop 1 (pack 0.1.1): the build rule, the split by game, pilots, questions and to-dos, tools."""
+    st, par = core["statistics"], core["statistics"]["params"]
+    icc = par["icc_game"]["value"]
+    # the across-games floor follows from the measured icc, and the build-rule anchors are recomputed
+    want = power.games_needed(135, icc)
+    if par["min_games_across"]["value"] != want:
+        problems.append(f"core statistics.params.min_games_across: {par['min_games_across']['value']} is not "
+                        f"power.games_needed(135, icc_game {icc}) = {want}")
+    for a in (st.get("build_rule") or {}).get("anchors") or []:
+        got = power.acceptance_rows(a["target"], icc, a["tolerance"], par["power"]["value"], par["conf"]["value"])
+        for k, v in a["expect"].items():
+            if got[k] != v:
+                problems.append(f"core statistics.build_rule.anchors: target {a['target']} {k} is {got[k]}, the pack says {v}")
+    if not (st.get("build_rule") or {}).get("anchors"):
+        problems.append("core statistics.build_rule: missing (the acceptance rule of docs/build/MISSION.md beside the within-gold rule)")
+    # tiers
+    for key, e in core["set_index"]["sets"].items():
+        if e.get("tier") not in tuple(TIERS) + ("no_share",):
+            problems.append(f"index {key}: tier must be must_be_right, hard or no_share (the accuracy tier of the build it serves)")
+    # pilots: a pre-label opens only on enough items and enough right
+    pol = core["protocol"]["pre_label_policy"]
+    n_min, acc = pol["params"]["prelabel_min_pilot_items"]["value"], pol["params"]["prelabel_min_accuracy"]["value"]
+    for row in pol.get("measured") or []:
+        if "pilot_items" not in row or "right" not in row or "opens" not in row:
+            problems.append(f"core protocol.pre_label_policy.measured {row.get('label_type')!r}: needs pilot_items, right and opens")
+            continue
+        ok = row["pilot_items"] >= n_min and row["right"] / max(1, row["pilot_items"]) >= acc
+        if bool(row["opens"]) != ok:
+            problems.append(f"core protocol.pre_label_policy.measured {row.get('label_type')!r}: opens {row['opens']} against "
+                            f"{row['right']} of {row['pilot_items']} (floor {n_min} items, {acc} right)")
+    # questions: a state each; a to-do for every yes that cannot close its question
+    todos = {t.get("id"): t for t in (core.get("to_dos") or {}).get("rows") or []}
+    if list(todos) != [f"TD-{i:02d}" for i in range(1, len(todos) + 1)]:
+        problems.append("core to_dos: ids are not TD-01.. in order")
+    for t in todos.values():
+        for k in ("who", "what", "waits_for", "question"):
+            if not t.get(k):
+                problems.append(f"core to_dos.{t.get('id')}: no {k}")
+        if t.get("who") not in ("owner", "session"):
+            problems.append(f"core to_dos.{t.get('id')}: who must be owner or session")
+    qs = [(q, "core") for q in core["open_questions"]]
+    for stem in SET_FILES:
+        pth = _set_path(stem)
+        if pth.exists():
+            qs += [(q, stem) for q in (load_yaml_strict(pth) or {}).get("open_questions_proposed") or []]
+    cited = set()
+    for q, where in qs:
+        state = q.get("status")
+        if state not in QUESTION_STATES:
+            problems.append(f"{where} question {q.get('id')}: status must be one of {list(QUESTION_STATES)}")
+        if state in ("answered", "answered_to_do") and not (q.get("answered") and q.get("applied")):
+            problems.append(f"{where} question {q.get('id')}: an answered question needs answered (date) and applied (what changed)")
+        if state == "answered_to_do":
+            if q.get("to_do") not in todos:
+                problems.append(f"{where} question {q.get('id')}: to_do {q.get('to_do')!r} is not in core to_dos")
+            cited.add(q.get("to_do"))
+        if state == "open" and not q.get("opened"):
+            problems.append(f"{where} question {q.get('id')}: an open question needs opened (date)")
+    known_q = {q.get("id") for q, _ in qs}
+    for t in todos.values():
+        if t.get("question") not in known_q:
+            problems.append(f"core to_dos.{t.get('id')}: question {t.get('question')!r} is not a question of the pack")
+    # the split by game
+    gp = core["game_pool"]
+    dev = gp["roles"]["development"]
+    if dev.get("games") != len(dev.get("codes") or []) or dev.get("training", 0) + dev.get("holdout", 0) != dev.get("games"):
+        problems.append("core game_pool.roles.development: games, codes, training and holdout do not add up")
+    if list(dev.get("holdout_codes") or []) != list(dev.get("codes") or [])[:dev.get("holdout", 0)]:
+        problems.append("core game_pool.roles.development: holdout_codes are not the first codes of the role")
+    # gold v0 is frozen gold (R-VA-17): its games are held out, so the role interim exists and the roles fill the pool
+    interim = gp["roles"].get("interim")
+    if not isinstance(interim, dict) or not interim.get("codes"):
+        problems.append("core game_pool.roles.interim: missing (the recordings that hold gold v0 items and have no "
+                        "gold-v1 role are held-out games with codes of their own)")
+    else:
+        roles = {r: v for r, v in gp["roles"].items() if isinstance(v, dict)}
+        coded = sum(v.get("games", 0) for r, v in roles.items() if r not in ("interim", "development"))
+        if sum(v.get("games", 0) for v in roles.values()) != gp["pool"]["recordings"]["value"]:
+            problems.append("core game_pool.roles: the roles do not add up to the recordings of the pool")
+        res = gp["selection_rule"]["result"]
+        if res["recordings_held_out"]["value"] != coded + interim["games"]:
+            problems.append(f"core game_pool.selection_rule.result.recordings_held_out: "
+                            f"{res['recordings_held_out']['value']} is not the {coded} coded games plus the "
+                            f"{interim['games']} interim games")
+        with_role = interim.get("gold_v0_games_with_a_gold_v1_role") or []
+        gold_codes = {c for r, v in roles.items() if r not in ("interim", "development") for c in v.get("codes") or []}
+        if set(with_role) - gold_codes:
+            problems.append("core game_pool.roles.interim.gold_v0_games_with_a_gold_v1_role: a code that has no gold-v1 role")
+        if interim.get("gold_v0_games") != interim["games"] + len(with_role) \
+                or (res.get("gold_v0_games") or {}).get("value") != interim.get("gold_v0_games"):
+            problems.append("core game_pool.roles.interim: gold_v0_games is not the interim games plus the gold v0 "
+                            "games with a gold-v1 role (and selection_rule.result.gold_v0_games must say the same)")
+        if res["development_games_with_a_gold_item"]["value"] != 0:
+            problems.append("core game_pool.selection_rule.result: a development game holds a gold item")
+    # a zero rule on a row that does not say zero stands only on an answered question of the owner
+    states = {q.get("id"): q.get("status") for q, _ in qs}
+    for key, rec in (sets or {}).items():
+        for i, t in enumerate((rec.get("statistic") or {}).get("tests") or []):
+            od = t.get("owner_decision")
+            if od and states.get(od) not in ("answered", "answered_to_do"):
+                problems.append(f"set {key} statistic.tests[{i}]: owner_decision {od!r} is not an answered question of the pack")
+    # tools: a set with a pixel field or a stepped frame mark on a player cannot use a page that takes keys only
+    tools = core["protocol"]["tools"]
+    for key, rec in (sets or {}).items():
+        e = core["set_index"]["sets"].get(key) or {}
+        fields = (rec.get("schema") or {}).get("fields") or {}
+        pixel = [f for f, v in fields.items() if isinstance(v, dict) and v.get("unit") == "pixel"]
+        choice = ((tools.get("by_set") or {}).get(e.get("id")) or tools["by_unit"].get(e.get("unit")) or {}).get("choice")
+        if pixel and choice != "cvat":
+            problems.append(f"set {key}: fields {pixel} are pixel clicks but its tool is {choice!r} "
+                            f"(core protocol.tools.by_set must send it to cvat)")
+    # the build: every layer names sets and parts that exist; the truth of the first milestones is labelled first
+    b = core.get("build") or {}
+    by_id = {e["id"]: k for k, e in core["set_index"]["sets"].items()}
+    for L in [f"L{i}" for i in range(9)]:
+        row = (b.get("layers") or {}).get(L)
+        if not row:
+            problems.append(f"core build.layers: {L} is missing")
+            continue
+        for sid, parts in (row.get("sets") or {}).items():
+            if sid not in by_id:
+                problems.append(f"core build.layers.{L}: set {sid} is not in the index")
+            elif sets and by_id[sid] in sets:
+                have = {p.get("name") for p in sets[by_id[sid]]["n"].get("parts") or []}
+                for pn in parts:
+                    if pn not in have:
+                        problems.append(f"core build.layers.{L}: {sid} has no part {pn!r}")
+    ms = b.get("milestones") or {}
+    order = {e["id"]: e["order"] for e in core["set_index"]["sets"].values()}
+    for m, row in ms.items():
+        # truth a milestone needs whose place in the order the owner has decided otherwise: it stays where he put it
+        # and is named here with the open question that asks him again. Once he has answered, the entry must go.
+        for pend in (row or {}).get("pending") or []:
+            sid, q = pend.get("set"), pend.get("pending_question")
+            if sid not in by_id or not pend.get("why"):
+                problems.append(f"core build.milestones.{m}.pending: needs a set of the index and a why")
+            if sid in ((row or {}).get("sets") or []):
+                problems.append(f"core build.milestones.{m}: {sid} is both in sets and pending")
+            if states.get(q) != "open":
+                problems.append(f"core build.milestones.{m}.pending: {sid} waits for {q!r}, which is not an open question: "
+                                f"move the set into sets (and into the early orders) or drop the entry")
+    early = [sid for m in ("M0", "M1") for sid in (ms.get(m) or {}).get("sets") or []]
+    if not early:
+        problems.append("core build.milestones: M0 and M1 need their sets")
+    elif sorted(order.get(sid, 99) for sid in early) != list(range(1, len(early) + 1)):
+        problems.append(f"core build.milestones: the sets of M0 and M1 ({early}) must be orders 1 to {len(early)}")
+    for sid in early:
+        k = by_id.get(sid)
+        if k and not core["set_index"]["sets"][k].get("in_minimum"):
+            problems.append(f"core build.milestones: {sid} is truth of M0 or M1 and must be in the minimum schedule")
+    for key, e in core["set_index"]["sets"].items():
+        if e.get("dropped") and e.get("in_minimum"):
+            problems.append(f"index {key}: a dropped set cannot be in the minimum schedule")
+
+
 def _hygiene(problems, research, files=None):
     paths = [CORE, GUIDE] + [_set_path(s) for s in (files or SET_FILES)]
     for p in paths:
@@ -1252,6 +1542,7 @@ def validate(core=None, sets=None, require_all=None, research="auto", hygiene=Tr
         else:
             validate_guide(core, guide, problems)
     _validate_follow_ups(core, problems)
+    _validate_review1(core, sets, problems)
     if hygiene:
         _hygiene(problems, research)
     return problems

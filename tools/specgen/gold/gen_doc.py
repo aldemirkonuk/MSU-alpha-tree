@@ -134,8 +134,16 @@ def one_screen(d):
             rows.append(["Minimum, only the parts a gate reads", s["sets"], "-", hrs(s["gate_parts_hours"]), "-",
                          s["gate_parts_clock_hours"], s["gate_parts_weeks"]["2h"], s["gate_parts_weeks"]["5h"],
                          s["gate_parts_weeks"]["10h"]])
+    w2, w5, w10 = (core["budget"]["params"][k]["value"] for k in ("weekly_budget_h", "weekly_budget_mid_h", "weekly_budget_high_h"))
+    hg, s2 = sch["hold_game"], sch["stage_2"]
+    rows.append(["The hold game G04, after the freeze of gold-v1.0 (in neither schedule)", len(hg["sets"]), "-", hrs(hg["hours"]), "-",
+                 hg["clock_hours"], num(round(hg["clock_hours"] / w2, 1)), num(round(hg["clock_hours"] / w5, 1)),
+                 num(round(hg["clock_hours"] / w10, 1))])
+    rows.append(["Stage 2, only on its trigger (in neither schedule)", len(s2["sets"]), "-", hrs(s2["hours"]), "-", "-", "-", "-", "-"])
     out = [table(["Schedule", "Sets", "Labels", "Active hours", "Re-show hours", "Clock hours", "Weeks at 2 h",
                   "at 5 h", "at 10 h"], rows)]
+    status = core["budget"]["schedules"]["status"]
+    out.append(status[0].upper() + status[1:])
     p = core["budget"]["params"]
     dense = next((q["labels"] for q in d["sets"]["identity_player_frames"]["n"]["parts"] if q["name"] == "dense_truth"), 0)
     full = sch["full"]["labels"]
@@ -177,15 +185,60 @@ def first_hours(d, limit=10.0):
     return head + "\n\n" + numbered(lines) + "\n\nWhy these come first:\n\n" + bullets(tail)
 
 
+TIER_NAMES = {"must_be_right": "99 %", "hard": "95 %", "no_share": "-"}
+
+
 def order_table(d):
     rows = []
     for s in d["budget"]["sets"]:
+        if s.get("dropped"):
+            rows.append([s["order"], f"{s['id']} {set_name(d, s['id'])}", s["gate"], "dropped", "-", "-", "-", "-", "-", "-", "-",
+                         "dropped by the owner on 3 Dec 2026; the record is kept until its row is removed"])
+            continue
         rows.append([s["order"], f"{s['id']} {set_name(d, s['id'])}", s["gate"], "yes" if s["in_minimum"] else "",
-                     num(s["labels"]), hrs(s["hours"]), s["clock_hours_to_here"], s["week_to_here"]["2h"],
-                     s["week_to_here"]["5h"], s["week_to_here"]["10h"], "; ".join(s["unlocks"])])
-    out = table(["Order", "Set", "Gate or phase", "Minimum", "Labels", "Active h", "Clock h so far",
+                     TIER_NAMES.get(s.get("tier"), "-"), num(s["labels"]), hrs(s["hours"]), s["clock_hours_to_here"],
+                     s["week_to_here"]["2h"], s["week_to_here"]["5h"], s["week_to_here"]["10h"], "; ".join(s["unlocks"])])
+    out = table(["Order", "Set", "Gate or phase", "Minimum", "Tier", "Labels", "Active h", "Clock h so far",
                  "Week at 2 h", "at 5 h", "at 10 h", "Unlocks"], rows)
     return d["core"]["budget"]["order_rule"] + "\n\n" + out
+
+
+def build_section(d):
+    """The build of docs/build/MISSION.md: the truth of every layer, the milestones, the tiers and the build rule."""
+    core, b = d["core"], d["core"]["build"]
+    st = core["statistics"]["build_rule"]
+    out = [b["rule"]]
+    out.append("**Layers.**\n\n" + table(["Layer", "Gives", "Scoreboard number", "Hand truth (set: parts)", "Needs no label", "Row still to write"], [
+        [k, v["gives"], v["scoreboard"],
+         "; ".join(f"{sid}: {', '.join(x.replace('_', ' ') for x in parts)}" for sid, parts in (v.get("sets") or {}).items()) or "none",
+         v.get("no_label", ""),
+         (f"{v['row_pending']['what']} ({v['row_pending']['follow_up']})" if v.get("row_pending") else "")]
+        for k, v in b["layers"].items()]))
+    out.append("**Milestones.**\n\n" + table(["Milestone", "Exit test", "Sets that hold its truth"], [
+        [k, v["exit"], (", ".join(v["sets"]) or "no hand label")
+         + "".join(f". Waits for the owner ({x['pending_question']}): {x['set']}. {x['why'][0].upper()}{x['why'][1:]}"
+                   for x in v.get("pending") or [])]
+        for k, v in b["milestones"].items()]))
+    out.append("**The build rule against the within-gold rule.** " + st["what"] + " " + st["how_it_differs"] + " " + st["reading"]
+               + "\n\n" + table(["Target", "Tolerance of this pack", "Effective labels, no error at all", "Games for that",
+                                  "Effective labels at the policy", "Games for that"], [
+                   [a["target"], a["tolerance"], num(a["expect"]["strict_n_eff"]), a["expect"]["strict_games"],
+                    num(a["expect"]["policy_n_eff"]), a["expect"]["policy_games"]] for a in st["anchors"]])
+               + "\n\n" + st["verdict"])
+    tiers = core["set_index"]["tiers"]
+    out.append("**Two accuracy tiers.**\n\n" + bullets([f"**99 % tier (must be right).** {tiers['must_be_right']}",
+                                                         f"**95 % tier (hard).** {tiers['hard']}", tiers["reading"]]))
+    out.append("**Per set: the tier it serves and what that tier needs** (`results/gold_test/budget.json`, build_rule).\n\n" + table(
+        ["Order", "Set", "Tier", "Gold games", "icc between games", "Most effective labels those games give",
+         "Games for a system with no error", "Games at the policy", "Build-rule verdict"],
+        [[r["order"], f"{r['id']} {set_name(d, r['id'])}", TIER_NAMES.get(r["tier"], "-"), r.get("games_in_gold", "-"),
+          r.get("icc_game", "-"), num(r["ceiling_n_eff"]) if "ceiling_n_eff" in r else "-", r.get("strict_games", "-"),
+          r.get("policy_games", "-"), r.get("verdict", "dropped")] for r in d["budget"]["build_rule"]]))
+    pb, vp = b["play_by_play"], b["video_pool"]
+    out.append("**Play-by-play as truth.** " + pb["what"] + "\n\n" + params_table({k: pb[k] for k in ("games_held", "with_video_held_out")})
+               + "\n\n" + bullets(pb["re_sized"]) + "\n\n" + pb["cannot"])
+    out.append("**New recordings.** " + vp["role"] + "\n\n" + params_table({"new_recordings": vp["new_recordings"]}))
+    return "\n\n".join(out)
 
 
 # -------------------------------------------------------------------------------------------------------- plan: games
@@ -194,8 +247,7 @@ def games(d):
     gp = core["game_pool"]
     out = [gp["what"]]
     out.append("**Roles.**\n\n" + table(["Role", "Games", "Codes", "What it is for"], [
-        [k, r["games"], ", ".join(r["codes"]) or "-", r["what"]] for k, r in gp["roles"].items() if isinstance(r, dict)])
-        + f"\n\nInterim: {gp['roles']['interim']}")
+        [k, r["games"], ", ".join(r["codes"]) or "-", r["what"]] for k, r in gp["roles"].items() if isinstance(r, dict)]))
     out.append("**The draw, by code** (`results/gold_test/sampler.json`; the code to game mapping is private).\n\n" + table(
         ["Code", "Role", "Clock map", "Clock availability"],
         [[c, g["role"], "yes" if g["clock_map"] else "no", (g["clock_availability_band"] or "not measured").replace("_", " ")]
@@ -214,7 +266,7 @@ def games(d):
         + f"\n\nNot recorded anywhere: {gp['pool']['not_recorded']}")
     sr = gp["split_rules"]
     names = {"never_trained_on": "Never trained on", "d19": "Decision D19 (held-out register)", "seasons": "Seasons",
-             "tuning": "Tuning", "hold_game": "Hold game", "single_items": "Single items from other games",
+             "tuning": "Tuning", "hold_game": "Hold game", "development": "Development pool", "single_items": "Single items from other games",
              "queue": "The review queue"}
     out.append("**Split rules.**\n\n" + bullets(f"**{names.get(k, k)}.** {v}" for k, v in sr.items()))
     waits = sm.get("waits_for_pipeline_state") or []
@@ -307,7 +359,7 @@ def traceability(d):
                 continue
             parts = {q["name"]: q for q in r["n"]["parts"]}
             for t in r["statistic"]["tests"]:
-                if i not in t["serves"]:
+                if i not in (t.get("serves") or []):
                     continue
                 q = parts.get(t["part"], {})
                 rows.append([i, r["id"], t["name"], f"`{t['decision_rule']}`", t["interval_method"].replace("_", " "),
@@ -422,7 +474,7 @@ def set_block(d, key, r):
         det.append("Numbers the requirements name, examined:\n\n" + bullets(
             f"**{x['named']}** ({x['source']}): {x['verdict']}" for x in n["named_n"]))
     det.append("Tests:\n\n" + table(["Test", "Rows", "What it computes", "Rule", "Part"], [
-        [t["name"], ", ".join(t["serves"]), t["computes"] + (f" Result reads: {t['result_reads']}." if t.get("result_reads") else ""),
+        [t["name"], ", ".join(t.get("serves") or [f"build layer {t.get('build_layer')} (no requirement row yet)"]), t["computes"] + (f" Result reads: {t['result_reads']}." if t.get("result_reads") else ""),
          f"`{t['decision_rule']}`", t["part"].replace("_", " ")] for t in st["tests"]]))
     out.append("<details><summary>Tests, derived sizes and examined numbers</summary>\n\n" + "\n\n".join(det) + "\n\n</details>")
     out.append(f"**Strata.** {_strata(r['strata'])}.\n\n**Sampling.** {r['sampling']}\n\n**Left out.** " + "; ".join(r["exclusions"]) + ".")
@@ -563,16 +615,22 @@ def budget(d):
     rows = []
     for pid, p in bd["passes"]["shared"].items():
         fills = "; ".join(f"{s}: {', '.join(w)}" for s, w in p["fills"].items())
-        rows.append([pid, p["name"], f"{num(p['visits']['value'])} {p['visits']['unit']}", p["visits"]["why"], fills,
+        why = p["visits"]["why"]
+        if "list_size" in p:
+            why += f". `list_size`: {num(p['list_size']['value'])} {p['list_size']['unit']} ({p['list_size']['why']})"
+        rows.append([pid, p["name"], f"{num(p['visits']['value'])} {p['visits']['unit']}", why, fills,
                      hrs(shared[pid]["hours"])])
     out.append(f"**Passes.** {bd['passes']['rule']}\n\n" + table(["Pass", "Name", "Visits", "What one visit gives", "Fills", "Hours"], rows)
-               + f"\n\nThe ten shared passes hold {hrs(b['passes']['hours_shared'])} h; {len(b['passes']['own'])} passes of single sets hold "
+               + f"\n\nThe {len(b['passes']['shared'])} shared passes hold {hrs(b['passes']['hours_shared'])} h; {len(b['passes']['own'])} passes of single sets hold "
                f"{hrs(b['passes']['hours_own'])} h. Work items in two passes: {len(b['passes']['work_rows_in_two_passes'])}.")
     for oc in bd["passes"]["overlap_credits"]:
         out.append(f"**Overlap credit {oc['id']}** ({', '.join(oc['sets'])}), `hours`: {num(oc['hours']['value'])} h. {oc['hours']['why']}. Applies {oc['applies']}")
     sc = bd["schedules"]
     out.append(f"**Schedules.** {sc['status']}\n\n" + bullets(
-        f"**{k}.** {sc[k]['what']}. Rule: {sc[k]['rule']}." for k in ("minimum", "full")))
+        f"**{k.replace('_', ' ')}.** {sc[k]['what']}." + (f" Rule: {sc[k]['rule']}." if sc[k].get("rule") else "")
+        + (f" {hrs(b['schedules'][k]['hours'])} h." if k in ("stage_2", "hold_game") else "")
+        for k in ("minimum", "full", "stage_2", "hold_game"))
+        + "\n\nThe hold game, per set: " + "; ".join(f"{r['id']} {hrs(r['hours'])} h" for r in b["schedules"]["hold_game"]["sets"]) + ".")
     return "\n\n".join(out)
 
 
@@ -619,19 +677,34 @@ def acceptance(d):
 
 
 def _qlist(qs):
-    return "\n\n".join(f"**{q['id']}.** {q['question']}\n\n- Recommended: {q['recommended']}" for q in qs)
+    out = []
+    for q in qs:
+        if q["status"] == "open":
+            state = f"- Status: **open** since {q['opened']}."
+        else:
+            state = (f"- Status: answered yes on {q['answered']}" + (f", with to-do {q['to_do']}" if q.get("to_do") else "")
+                     + f". Applied: {q['applied']}")
+        out.append(f"**{q['id']}.** {q['question']}\n\n- Recommended: {q['recommended']}\n{state}")
+    return "\n\n".join(out)
 
 
 def questions(d):
     core = d["core"]
     n_extra = sum(len(d["extras"][s].get("open_questions_proposed") or []) for s in gllib.SET_FILES)
-    out = [f"{len(core['open_questions'])} questions of the pack and {n_extra} of the three set files. Each has a recommended answer; "
-           "\"yes to all\" is a valid reply. Decisions of 11 Nov 2026 that already bind the plan:\n\n"
-           + bullets(f"{o['id']}: {o['text']}" for o in core["requirement"]["owner_decisions"]),
-           ]
     allq = {q["id"]: q for q in core["open_questions"]}
     for stem in gllib.SET_FILES:
         allq.update({q["id"]: q for q in d["extras"][stem].get("open_questions_proposed") or []})
+    n_open = sum(q["status"] == "open" for q in allq.values())
+    n_todo = sum(q["status"] == "answered_to_do" for q in allq.values())
+    out = [f"{len(core['open_questions'])} questions of the pack and {n_extra} of the three set files. Aldemir answered the questions of "
+           f"2 Dec with \"yes to all recommended\" on 3 Dec 2026: {len(allq) - n_open} are answered, {n_todo} of them with a to-do that "
+           f"a yes could not close, and {n_open} are open (asked by the review of 4 Dec). Decisions that bind the plan:\n\n"
+           + bullets(f"{o['id']} ({o['date']}): {o['text']}" for o in core["requirement"]["owner_decisions"]),
+           ]
+    td = core["to_dos"]
+    out.append("### To-dos\n\n" + td["rule"] + "\n\n" + table(["Id", "Who", "Question", "What", "Waits for", "When"], [
+        [t["id"], "Aldemir" if t["who"] == "owner" else "session", t["question"], t["what"], t["waits_for"], t.get("due", "")]
+        for t in td["rows"]]))
     first = core["questions_first"]
     out.append("### Start here\n\n" + first["why"] + "\n\n" + table(["Question", "In short", "Recommended"], [
         [r["id"], r["short"], r["answer"]] for r in first["rows"]]))
@@ -675,7 +748,7 @@ def build_plan(d):
         "TERMS": bullets(f"**{k.capitalize()}.** {v}" for k, v in core["conventions"]["terms"].items()),
         "EVIDENCE_TAGS": bullets(f"`{k}`: {v}" for k, v in core["conventions"]["evidence_tags"]["tags"].items()),
         "ONE_SCREEN": one_screen(d), "FIRST_HOURS": first_hours(d), "ORDER": order_table(d), "GAMES": games(d),
-        "PRINCIPLES": principles(d), "STATISTICS": statistics(d), "TRACEABILITY": traceability(d), "SETS": sets_section(d),
+        "BUILD": build_section(d), "PRINCIPLES": principles(d), "STATISTICS": statistics(d), "TRACEABILITY": traceability(d), "SETS": sets_section(d),
         "QUALITY": quality(d), "PROTOCOL": protocol(d), "FREEZE": freeze(d), "TRUTH": truth(d), "BUDGET": budget(d),
         "CUTS": cuts(d), "EVIDENCE": evidence(d), "ACCEPTANCE": acceptance(d), "QUESTIONS": questions(d),
         "FOLLOW_UPS": follow_ups(d), "JOURNAL": journal(d)}
@@ -802,6 +875,7 @@ def checks_plan(text, d):
     need += list(core["out_of_scope"]) + list(core["traceability"]["merged_rows"])
     for stem in gllib.SET_FILES:
         need += [q["id"] for q in d["extras"][stem].get("open_questions_proposed") or []]
+    need += [t["id"] for t in core["to_dos"]["rows"]] + list(core["build"]["layers"]) + list(core["build"]["milestones"])
     for r in d["sets"].values():
         need += r["serves"]
     for i in need:

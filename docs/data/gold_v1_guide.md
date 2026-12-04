@@ -1,6 +1,6 @@
 # Gold-v1 labelling guide (draft)
 
-Date: 2026-12-02. Pack version 0.1.0, guide version draft-1. Status: draft for the owner's review (phase gate P0.9, labelling guide). No chapter counts until he has read it and it has a version without "draft" (R-HR-15).
+Date: 2026-12-04. Pack version 0.1.1, guide version draft-2. Status: draft for the owner's review (phase gate P0.9, labelling guide). No chapter counts until he has read it and it has a version without "draft" (R-HR-15).
 
 This page is generated from `config/gold_v1/guide.yaml` and the set records `config/gold_v1/sets_*.yaml` by `tools/specgen/gold/gen_doc.py` (prose from `tools/specgen/gold/guide_template.md`). Do not edit it by hand: correct the YAML and run the script. The plan behind it (how many labels, why, in which order) is `docs/data/gold_v1_plan.md`.
 
@@ -20,7 +20,7 @@ These are your own rules from the turnover review, made general. Each chapter ci
 
 | Id | Rule | What it says | From | Applies to |
 |---|---|---|---|---|
-| GP-01 | Control first | Decide who controls the ball before anything else. A ball nobody has controlled yet (a rebound in the air, a fumble, a tipped pass) cannot be lost and cannot be passed. Every event label hangs on this. | his rule 1 | every event, state and possession label |
+| GP-01 | Control first | Decide who controls the ball before anything else. A ball no team has controlled yet (a jump ball, a rebound in the air, a rebound that is tapped) cannot be lost and cannot be passed. A fumble, a tipped pass and a muffed catch are different: the team that had the ball still has team control until an opponent secures it or the ball is dead (NCAA rule 4-9), so that ball can be lost. Every event label hangs on this. | his rule 1 | every event, state and possession label |
 | GP-02 | Offense and defense for every sequence | Set the team with the ball first and read every other field from it. A foul, a screen or a cut on the wrong team is a wrong label however good the rest is. | his rule 2 | every label that names a team or a role |
 | GP-03 | What was seen and what is credited are two fields | Store what happened on the film (who touched the ball first, who ended with it) apart from what the official rule credits. Never fold the two into one field. | his rules 3 and 9 | turnovers, rebounds, assists, calls |
 | GP-04 | The actor apart from the charge | Who did it and who is charged with it are separate fields. An offensive foul has a fouler. The turnover it causes has a charged player. They are often the same and are still stored twice. | his rule 4 | turnovers, calls |
@@ -33,7 +33,7 @@ These are your own rules from the turnover review, made general. Each chapter ci
 | GP-11 | The official record is not labelled again | What the box score and the play-by-play record (that a basket was made, who is charged a foul) is taken from them. A label adds only what the record does not hold, such as the frame, the place and what was seen. Where the film and the record differ, both are stored and the rule that decided is named. | core principle P7 | every label beside an official row |
 | GP-12 | Players by number, never by face | A player is named by team and jersey number, picked from the roster list of that game. No face is used, cropped or stored. No label describes health, injury or race. | owner decision OD-GL-5; his rule 11 (names are picked, not typed) | every label that names a person |
 | GP-13 | Not visible is not a guess | A field whose answer is not on the picture is keyed not visible (or unseen, unread, as the field says). It is never filled from what usually happens. | the records' exclusions | every field |
-| GP-14 | Nothing shown that could pull the label | The tool shows a proposal only for label types on which the session was measured against him and passed. For every other field he labels first, and the session's guess is used afterwards as a list of items to look at again. | owner decision OD-GL-1; the blind pilots of 11 Nov 2026 | every label |
+| GP-14 | Nothing shown that could pull the label | The tool shows a proposal only for label types on which the session was measured against him, blind, on at least 30 items and passed. For every other field he labels first, and the session's guess is used afterwards as a list of items to look at again. This holds for old items too: the session-resolved items of gold v0 are shown without the session's resolution. | owner decision OD-GL-1; the blind pilots of 11 Nov 2026 | every label |
 
 ## 2. How to mark
 
@@ -80,7 +80,7 @@ Every time label is one of these frames. Mark this frame, not the one on which t
 | Event | The frame that is marked | Source |
 |---|---|---|
 | make | the first frame on which the centre of the ball is below the ring plane | decision K07; set GS-STA-03 |
-| release | the last frame on which a hand is on the ball (shot, pass, free throw, throw-in) | set GS-VIS-08 |
+| release | the first frame on which the ball is separated from the hands (shot, pass, free throw, throw-in): t_rel of config/named_spots.yaml, one anchor for every pack. Draft 1 said the last frame a hand is on the ball, one frame earlier | set GS-VIS-08 |
 | catch | the first frame on which the receiver controls the ball | set GS-VIS-08 |
 | rebound | the first frame of control by the rebounder | set GS-STA-02 |
 | whistle | the onset of the sound on the sound picture, to 0.01 s | set GS-STA-05 |
@@ -94,13 +94,13 @@ Every time label is one of these frames. Mark this frame, not the one on which t
 | movement onset | the frame on which the player starts to go (the first frame of the push-off) | sets GS-TAC-03 and GS-TAC-07 |
 | drive start | the frame of the first dribble of the drive | set GS-TAC-04 |
 | line crossing | the first frame on which a foot is on or past the line | set GS-TAC-13 |
-| screen moment | the frame on which the screener is set and the defender of the user reaches him or goes round him | set GS-TAC-02, attribute pass (to confirm) |
+| screen moment | the frame on which the user passes closest to the screener while the user's defender is at the screen (the grammar's t_s). An unused screen: the first frame on which the user's defender makes contact with the standing screener. A hand-off: the frame on which the giver is nearest the receiver's defender. A slip or a ghost: the frame on which the screener is nearest the user's defender before he leaves | set GS-TAC-02, attribute pass; config/movement_grammar/screens.yaml screen_window (to confirm) |
 
 ## 4. What is stored with a label, and what happens to it
 
 Stored with every label: `set_id`, `set_version`, `item_id`, `game_code`, `labeller`, `labelled_at`, `tool_version`, `guide_version`, `model_version`, `source`, `confirmed_by`, `confirmed_at`, `status`, `inclusion_probability`, `stratum`, `seconds_spent`.
 
-A label has a source (owner, session_prelabel_owner_confirmed, session_prelabel_owner_corrected) and a status (draft, confirmed, quarantined, unsure, excluded, frozen). Only a label you made or confirmed is gold.
+A label has a source (owner, session_prelabel_owner_confirmed, session_prelabel_owner_corrected, session_unconfirmed) and a status (draft, confirmed, quarantined, unsure, excluded, frozen). Only a label you made or confirmed is gold.
 
 **When a label fails a check.**
 
@@ -137,125 +137,45 @@ A label has a source (owner, session_prelabel_owner_confirmed, session_prelabel_
 
 | Chapter | Set | Label | Order | Tool | Hours | Points to confirm |
 |---|---|---|---|---|---|---|
-| 1 | GS-TAC-01 | Turnovers (gold v0 into v1) | 1 | review tool | 1.40 | 2 |
-| 2 | GS-VIS-09 | Floor points and court mapping error | 2 | cvat | 3.29 | 1 |
-| 3 | GS-STA-01 | Game clock and scorebug | 3 | review tool | 7.44 | 1 |
-| 4 | GS-VIS-05 | Jersey numbers and the readable share | 4 | cvat | 6.29 | 1 |
-| 5 | GS-STA-08 | Substitution times and lineups from video | 5 | review tool | 2.03 | 1 |
-| 6 | GS-VIS-01 | Person boxes and non-player exclusion | 6 | cvat | 9.52 | 1 |
-| 7 | GS-VIS-02 | Orientation slices and torso facing | 7 | cvat | 4.36 | 1 |
-| 8 | GS-VIS-03 | Team labels by jersey pairing | 8 | cvat | 1.52 | 0 |
-| 9 | GS-VIS-04 | Identity player-frames | 9 | cvat | 6.62 | 1 |
-| 10 | GS-VIS-07 | Ball on sampled frames | 10 | review tool | 1.31 | 0 |
-| 11 | GS-VIS-08 | Ball event times, touches and rim contact | 11 | review tool | 4.18 | 0 |
-| 12 | GS-STA-03 | Make frames | 12 | review tool | 0.95 | 1 |
-| 13 | GS-STA-02 | Timing instants, play-by-play alignment and scorebug lag | 13 | review tool | 2.28 | 1 |
-| 14 | GS-STA-04 | Ball-control state, possessions and frontcourt status | 14 | review tool | 3.16 | 1 |
-| 15 | GS-STA-05 | Whistles, call latency and audio events | 15 | review tool | 3.57 | 1 |
-| 16 | GS-VIS-10 | Track clips for tracking scores | 16 | review tool | 0.91 | 0 |
+| 1 | GS-VIS-09 | Floor points and court mapping error | 1 | cvat | 3.56 | 1 |
+| 2 | GS-VIS-01 | Person boxes and non-player exclusion | 2 | cvat | 9.52 | 1 |
+| 3 | GS-VIS-10 | Track clips for tracking scores | 3 | review tool | 1.77 | 0 |
+| 4 | GS-TAC-12 | Named-spot checks on film | 4 | review tool | 1.24 | 1 |
+| 5 | GS-TAC-01 | Turnovers (gold v0 into v1) | 5 | review tool | 1.40 | 2 |
+| 6 | GS-VIS-05 | Jersey numbers and the readable share | 6 | cvat | 6.29 | 1 |
+| 7 | GS-STA-08 | Substitution times and lineups from video | 7 | review tool | 2.03 | 1 |
+| 8 | GS-VIS-02 | Orientation slices and torso facing | 8 | cvat | 4.36 | 1 |
+| 9 | GS-VIS-03 | Team labels by jersey pairing | 9 | cvat | 1.18 | 0 |
+| 10 | GS-VIS-04 | Identity player-frames | 10 | cvat | 7.89 | 1 |
+| 11 | GS-VIS-07 | Ball on sampled frames | 11 | review tool | 1.31 | 0 |
+| 12 | GS-VIS-08 | Ball event times, touches and rim contact | 12 | review tool | 5.11 | 0 |
+| 13 | GS-STA-01 | Game clock and scorebug | 13 | review tool | 7.44 | 1 |
+| 14 | GS-STA-03 | Make frames | 14 | review tool | 0.95 | 1 |
+| 15 | GS-STA-02 | Timing instants, play-by-play alignment and scorebug lag | 15 | review tool | 2.28 | 1 |
+| 16 | GS-STA-04 | Ball-control state, possessions and frontcourt status | 16 | review tool | 3.13 | 1 |
 | 17 | GS-VIS-11 | Camera shot type, replays and stat graphics | 17 | review tool | 5.73 | 1 |
-| 18 | GS-TAC-02 | Screens (atomic tags) | 18 | review tool | 16.39 | 3 |
-| 19 | GS-TAC-08 | Scheme state per possession (the possession census) | 19 | review tool | 3.62 | 2 |
-| 20 | GS-STA-07 | Restarts, free throws, throw-ins and out-of-bounds plays | 20 | review tool | 4.19 | 1 |
-| 21 | GS-STA-06 | Officials, signals and calls | 21 | review tool | 3.64 | 1 |
-| 22 | GS-TAC-04 | Ball actions (passes, drives, shots, dribble moves) | 22 | review tool | 3.87 | 1 |
-| 23 | GS-TAC-03 | Cuts and movement primitives | 23 | review tool | 6.56 | 1 |
-| 24 | GS-TAC-09 | Transition phases, numbers and roles | 24 | review tool | 4.19 | 1 |
-| 25 | GS-TAC-07 | Matchups, help, switches and closeouts | 25 | review tool | 3.83 | 1 |
-| 26 | GS-TAC-06 | Post touches, seals and post defense | 26 | review tool | 0.86 | 0 |
-| 27 | GS-TAC-10 | Sets, alignments and systems | 27 | review tool | 2.76 | 1 |
-| 28 | GS-TAC-11 | How a chance starts (advance, first pass, first action, matchups) | 28 | review tool | 2.70 | 1 |
-| 29 | GS-TAC-05 | Footwork, contests, rebounds and hustle | 29 | review tool | 3.09 | 1 |
-| 30 | GS-TAC-12 | Named-spot checks on film | 30 | review tool | 1.08 | 1 |
-| 31 | GS-VIS-06 | Appearance card items | 31 | review tool | 0.21 | 1 |
-| 32 | GS-TAC-13 | Rated decisions and doubled timing marks | 32 | review tool | 2.72 | 1 |
-| 33 | GS-TAC-14 | Coach reactions, conduct gestures, bench counts | 33 | review tool | 0.98 | 1 |
+| 18 | GS-STA-05 | Whistles, call latency and audio events | 18 | review tool | 3.57 | 1 |
+| 19 | GS-TAC-02 | Screens (atomic tags) | 19 | review tool | 14.92 | 3 |
+| 20 | GS-TAC-08 | Scheme state per possession (the possession census) | 20 | review tool | 3.62 | 2 |
+| 21 | GS-STA-07 | Restarts, free throws, throw-ins and out-of-bounds plays | 21 | review tool | 4.13 | 1 |
+| 22 | GS-STA-06 | Officials, signals and calls | 22 | review tool | 3.64 | 1 |
+| 23 | GS-TAC-04 | Ball actions (passes, drives, shots, dribble moves) | 23 | review tool | 3.87 | 1 |
+| 24 | GS-TAC-03 | Cuts and movement primitives | 24 | review tool | 6.56 | 1 |
+| 25 | GS-TAC-09 | Transition phases, numbers and roles | 25 | review tool | 4.19 | 1 |
+| 26 | GS-TAC-07 | Matchups, help, switches and closeouts | 26 | review tool | 3.83 | 1 |
+| 27 | GS-TAC-06 | Post touches, seals and post defense | 27 | review tool | 0.86 | 0 |
+| 28 | GS-TAC-10 | Sets, alignments and systems | 28 | review tool | 2.76 | 1 |
+| 29 | GS-TAC-11 | How a chance starts (advance, first pass, first action, matchups) | 29 | review tool | 2.70 | 1 |
+| 30 | GS-TAC-05 | Footwork, contests, rebounds and hustle | 30 | review tool | 3.09 | 1 |
+| 31 | GS-TAC-13 | Rated decisions and doubled timing marks | 31 | review tool | 2.38 | 1 |
+| 32 | GS-TAC-14 | Coach reactions, conduct gestures, bench counts | 32 | review tool | 0.98 | 1 |
+| 33 | GS-VIS-06 | Appearance card items | 33 | review tool | 0.21 | 1 |
 
-## Chapter 1. Turnovers (gold v0 into v1) (GS-TAC-01)
+## Chapter 1. Floor points and court mapping error (GS-VIS-09)
 
-Order 1 of 33. Guide version draft-1. Tool: review tool. 131 work items, 1.40 h in all.
+Order 1 of 33. Guide version draft-2. Tool: cvat. 1,365 work items, 3.56 h in all.
 
-**What one label is.** One item is one turnover candidate: a play-by-play turnover row, a caption hit, or an event the session found and he accepted. The label says what kind it is (live ball with a steal, live ball without a steal, dead ball, not a turnover), who is charged, who gets the steal, and apart from that who touched the ball first (deflector), who ended with it (recoverer) and who committed an offensive foul. It follows the official statistics rule and the final ruling. Gold v0 holds 202 such items on 11 games. For v1 the 40 items the session resolved alone are confirmed by him, the 25 exhibition items are redone in full, 137 stay as they are, and every turnover of the three core games is added (about 66). That turnovers and steals happened and to whom they are credited is the official record; no label repeats it.
-
-**Rule and grammar references.** NCAA statisticians' manual sections 4 (turnovers) and 6 (steals); config/movement_grammar/ball_actions.yaml (item ba_turnover_rules); config/vocab/violations_turnovers.yaml; requirement R-EV-30.
-
-**What you do.**
-
-| Step | Items | About (s) | What |
-|---|---|---|---|
-| confirm session-resolved items | 40 | 42.7 | one item with the session's resolution and its frames beside it |
-| redo the exhibition items | 25 | 60 | one caption-only item, with questions to him (his rule 10) |
-| census of the core games | 66 | 27.5 | one new item |
-
-**Rules.**
-
-1. Set the team with the ball first (GP-02). Then ask whether that team had control, or was entitled to the ball, before it lost it (GP-01).
-2. A turnover is charged when a team that had control does not get a try off before the other team gains control, becomes entitled to the ball or scores. No control before the loss means not_a_turnover.
-3. Where control was possible but not certain, the statistics rule assumes control. Key the kind by that rule and write "control in doubt" in the note.
-4. live_steal means the other team takes the ball and play goes on, through a defender's own action on the ball. live_no_steal means play goes on but no defender's action took the ball (a pass thrown straight to an opponent). dead_ball means a whistle ends the possession (violation, out of bounds, offensive foul).
-5. The steal credit follows the official rule. When one defender tips the ball and a teammate only collects it, the tipper gets the steal. The collector gets it only when his own effort won the ball (an interception, a fought-for loose ball). Deflector and recoverer are stored in every case (GP-03).
-6. A turnover by offensive foul is charged to the player who fouled, on or off the ball. He is stored again in offensive_foul_by (GP-04).
-7. Live and dead ball are our words. The statistics manual has one turnover statistic and one steal statistic.
-
-**Edge cases.**
-
-- Time runs out before a try can be released. No turnover is charged.
-- A throw-in pass is intercepted. Turnover on the thrower, steal to the interceptor, kind live_steal.
-- A held ball after the offense had player control. With the arrow to the defense, turnover on the player tied up and steal to the defender who got a hand on the ball. With the arrow to the offense, not_a_turnover.
-- A held ball on a rebound nobody controlled. Not a turnover.
-- Play is stopped (injury, a wet floor) after the defense has secured the ball. The turnover and the steal stand.
-- The clip shows a review and the call is reversed. Label the final ruling (GP-06). If the final ruling leaves no loss of the ball, not_a_turnover.
-- Two items show the same loss of the ball. One is kept and the other is merged_duplicate (GP-07).
-
-**Examples, in words.**
-
-- A pass to the wing is tipped by one defender and caught by a second defender who did nothing but catch it. Kind live_steal, steal credit to the tipper, deflector the tipper, recoverer the second defender.
-- A rebounder lands with the ball in both hands and it is ripped out. He had control, so live_steal. A rebounder gets only his fingertips on the ball and an opponent takes it. No control, so not_a_turnover.
-- A screener moves into a defender while his teammate dribbles. Dead_ball, charged to the screener, offensive_foul_by the screener, no steal.
-- The clip opens on the scorer's table and a slow-motion angle. Returned as misaligned (kind replay_not_event). The live event before it is its own item.
-
-**Skip.**
-
-- replay and review-centre footage: a clip that shows only a replay is returned as misaligned (his rule 5)
-- the hold game G04
-- the 535 items of the session's first pass on 23 more games: never gold, they order the queue only
-- items marked unsure stay in the list and are read by no test
-
-**What the tool shows.** Shown to you: the session, for the kind only, and only at its own confidence of 85 or more. The play-by-play gives the type and the two teams' lineups as pick lists. Condition: every flagged item is shown, with or without a proposal: the four misses were the items a proposal would have hidden. Never shown: not a turnover: the session missed all four, so it never proposes it and never drops an item; charged player, steal credit, deflector, recoverer, offensive foul: no pilot measured them; any kind at confidence below 85.
-
-**Fields.**
-
-| Field | Type | Values | Note |
-|---|---|---|---|
-| `item_id` | id |  | v0 items keep their v0 id; census items get a new one |
-| `period` | int |  |  |
-| `clock_s` | float (s) |  | game clock of the play-by-play row; the clock map places the clip |
-| `video_s` | float (s) |  | second of the event in the clip; changed by him only when the clip is misaligned |
-| `source` | code | pbp_row, caption, session_found |  |
-| `pbp_type` | enum | 21 values (`config/vocab/violations_turnovers.yaml`, turnover_types) | from the play-by-play row; empty for caption items |
-| `offense_team` | enum | home, away (`config/state_machine.yaml`, dimensions.team_control.values) | decided first, before anything else (his rule 2) |
-| `kind` | code | live_steal, live_no_steal, dead_ball, not_a_turnover, merged_duplicate, replay_not_event, unsure | the seven kinds of gold v0. No list of them exists in the repo (asked of core.enums: turnover_kind) |
-| `charged_player` | jersey number |  | the player charged, or team; on the roster and on the court (CC-03) |
-| `steal_credit` | jersey number |  | or none; by the official steal rule, not by who touched first |
-| `deflector` | jersey number |  | first touch by the gaining team, or none (his rule 3) |
-| `recoverer` | jersey number |  | the player who ends with the ball, or none |
-| `offensive_foul_by` | jersey number |  | who fouled, apart from who is charged the turnover (his rule 4) |
-| `rule` | code | TO-C1, TO-C2, TO-D1, TO-E1, TO-S1 and the other ids of ba_turnover_rules | only on items where his label and the play-by-play differ: the rule that decided it (config/movement_grammar/ball_actions.yaml item ba_turnover_rules) |
-| `note` | text |  |  |
-| `decided_by` | code | first_pass_agrees, accepted_proposal, second_pass, session_resolution (v0 history); owner for every v1 item |  |
-
-**How the label is checked.** Agreement: class: Cohen's kappa of the kind on re-shown items, with raw agreement and the confusion table; owner against the session beside it (at least 0.75); identity: share of re-shown items with the same charged player and the same steal credit (at least 1). Checks that send an item back: CC-03 (numbers on the roster), CC-09 (event order), CC-10 (official counts), CC-11 (no duplicates), CC-12 (live main camera only).
-
-**For you to confirm.**
-
-- The seven kinds of gold v0 are kept as they are. Confirm the wording of live_no_steal, which you did not use in the first pass.
-- The steal rule above (tipper by default) is the NCAA reading. Other rule books always credit the first deflector. Confirm that the NCAA reading is the one gold follows.
-
-## Chapter 2. Floor points and court mapping error (GS-VIS-09)
-
-Order 2 of 33. Guide version draft-1. Tool: cvat. 1,071 work items, 3.29 h in all.
-
-**What one label is.** Clicked points on a still. First, six painted court landmarks, each with its name: their true place on the court is known from the court file, so they give the mapping error of that frame with no further truth. Second, the ground point of every on-court player: mapped through the six landmarks it is the player's true floor position, to about 0.1 m. The frames are the first 294 gold frames. Three small parts serve single rows: which feet are on the floor, the head coach's ground point, and a hand estimate of where each secondary camera stands.
+**What one label is.** Clicked points on a still. First, six painted court landmarks, each with its name: their true place on the court is known from the court file, so they give the mapping error of that frame with no further truth. Second, the ground point of every on-court player: mapped through the six landmarks it is the player's true floor position, to about 0.1 m. The frames are the first 294 gold frames. On the same stills the two edges of every rim in view are clicked: the build scores the rim as a detection class and nothing else in gold marks it in the image. Three small parts serve single rows: which feet are on the floor, the head coach's ground point, and a hand estimate of where each secondary camera stands.
 
 **Rule and grammar references.** config/named_spots.yaml (court lines and regions); docs/data/court_constants_check.md; requirements R-CG-03 and R-CG-04.
 
@@ -266,6 +186,7 @@ Order 2 of 33. Guide version draft-1. Tool: cvat. 1,071 work items, 3.29 h in al
 | landmark frames | 294 | 18 | six named clicks per frame |
 | ground points | 294 | 10.5 | ten clicks per frame with the airborne key where needed |
 | grounded feet | 226 | 1.5 | one key per foot |
+| rim marks | 294 | 3.3 | the count of rims in view, then two clicks per rim: its left and its right edge |
 | coach points | 156 | 3 | one click and a team key |
 | coach clips | 86 | 10 | one key after a 5 s clip |
 | secondary cameras | 15 | 120 | mark the camera on the venue plan from three stills |
@@ -304,7 +225,10 @@ Order 2 of 33. Guide version draft-1. Tool: cvat. 1,071 work items, 3.29 h in al
 | Field | Type | Values | Note |
 |---|---|---|---|
 | `frame` | int (frame) |  |  |
-| `point_kind` | class | landmark, player_ground_point, coach_ground_point, camera_centre |  |
+| `point_kind` | class | landmark, player_ground_point, coach_ground_point, camera_centre, rim_edge |  |
+| `rim_in_view` | int |  | how many rims the still shows: 0, 1 or 2; keyed before the clicks |
+| `rim_left_edge` | two numbers (pixel) |  | the leftmost point of the ring in the image; with the right edge it gives the centre and the width of the rim |
+| `rim_right_edge` | two numbers (pixel) |  |  |
 | `image_point` | two numbers (pixel) |  |  |
 | `landmark` | class | baseline_sideline_corner, lane_baseline_corner, lane_free_throw_corner, free_throw_line_centre, three_point_baseline_junction, three_point_top, centre_circle_sideline_side, centre_line_sideline_junction, restricted_area_end, rim_ground_point | with the side (near, far) and the court end; court coordinates in metres are computed from config/court_ncaa_men.yaml |
 | `court_xy_m` | two numbers (m) |  | derived: the landmark's coordinates, or the ground point mapped through the frame's six landmarks |
@@ -323,9 +247,740 @@ Order 2 of 33. Guide version draft-1. Tool: cvat. 1,071 work items, 3.29 h in al
 
 - The ten landmark names of the tool (court_landmark list). Say if a painted mark you use on film is missing.
 
-## Chapter 3. Game clock and scorebug (GS-STA-01)
+## Chapter 2. Person boxes and non-player exclusion (GS-VIS-01)
 
-Order 3 of 33. Guide version draft-1. Tool: review tool. 3,534 work items, 7.44 h in all.
+Order 2 of 33. Guide version draft-2. Tool: cvat. 5,592 work items, 9.52 h in all.
+
+**What one label is.** Where the on-court players are on a still, and what must never be taken for one. On each gold frame of the set (stage 1: the first 367 of the list; stage 2: the other 368) the sampler names one team (home or away, in turn). The owner draws a box around each on-court player of that team, by four extreme clicks, and clicks the ground point of each on-court player of the other team, so that every player of the frame is known. Two small parts add the cases the gate rows name: people who are not players but stand on the floor during a dead ball (mascot, cheer, band, staff, trainer), and broadcast graphics that show a person. One label is one box, one ground point or one graphic rectangle.
+
+**Rule and grammar references.** requirements R-DT-01, R-DT-02 and R-DT-17; config/state_machine.yaml (dimension camera_shot_type).
+
+**What you do.**
+
+| Step | Items | About (s) | What |
+|---|---|---|---|
+| boxes of the designated team | 1,833 | 7 | stage 1, frames 1-367: four extreme clicks per box |
+| boxes of the designated team, stage 2 | 1,840 | 7 | frames 368-735: four extreme clicks per box |
+| ground points of the other team | 73 | 6 | stage 1: five clicks on each of frames 295-367 |
+| ground points of the other team, stage 2 | 368 | 6 | five clicks on each of frames 368-735 |
+| count and phase keys | 367 | 3 | stage 1: players in view and frame kind, once per frame |
+| count and phase keys, stage 2 | 368 | 3 | players in view and frame kind, once per frame |
+| dead-ball boxes | 270 | 7 | boxes of non-players on the floor |
+| graphic rectangles | 149 | 7 | one rectangle per graphic |
+| dead-ball and graphic stills opened | 194 | 3 | 45 dead-ball stills and 149 graphic stills |
+| rejected draws | 65 | 1.5 | stage 1: stills of the list that are not main-camera play, on frames 1-367 |
+| rejected draws, stage 2 | 65 | 1.5 | stills of the list that are not main-camera play, on frames 368-735 |
+
+**Rules.**
+
+1. Before any mark, key how many on-court players you see in the still. The count is the check on the marks that follow.
+2. Draw a box round every on-court player of the team the tool names, by four clicks on his outermost points. Click the ground point of every on-court player of the other team.
+3. A box holds every visible part of the player, including a raised arm, and no guess at a hidden part.
+4. On the dead-ball stills box the people on the floor who are not players (mascot, cheer, band, staff, trainer) and give each a class. On the graphic stills draw one rectangle round each graphic that shows a person.
+
+**Edge cases.**
+
+- A still that is a replay, a close-up or any picture other than the main camera. Reject it with the one key.
+- A player is cut by the edge of the picture. Box what is in the picture.
+- Two players overlap. Each gets his own box over what can be seen of him; the boxes may overlap.
+- A player stands out of bounds waiting to throw the ball in. He is an on-court player.
+- A player on the bench side steps one foot onto the floor during play. He is a bench player; no box on a live-play still.
+
+**Examples, in words.**
+
+- A half-court set with all ten in view and the tool names the home team. Key ten, draw five boxes, click five ground points.
+- A timeout with a mascot at centre court and two staff wiping the floor. Three boxes with their classes; none is a player.
+
+**Skip.**
+
+- replay, slow-motion and non-main-camera stills: rejected at the draw with one key
+- timeouts and intermissions, except for the dead-ball part
+- the crowd and the bench outside the playing surface: no box; a detection there is a non-player by the matching rule
+- the hold game G04
+
+**What the tool shows.** Shown to you: session: proposes the stills, the candidate dead-ball stretches and the candidate graphics. Boxes may be proposed by a public person detector, by inference only, once it has passed the pilot (OQ-V2, accepted 3 Dec 2026; the build freeze that forbade running a detector was lifted the same day). Condition: a blind pilot on at least 30 frames of stage 1: 0 missed players and at least 0.90 of the proposed boxes at intersection over union 0.7 against his (protocol.pre_label_policy). Until then he draws every box. The count key (players_in_view) is always made before any box is shown. Never shown: a box from the system under test, or from a detector that shares its weights or was chosen by a bake-off on these games; a box shown before he has keyed how many players he sees.
+
+**Fields.**
+
+| Field | Type | Values | Note |
+|---|---|---|---|
+| `frame` | int (frame) |  | frame index of the file; video time is stored beside it |
+| `frame_kind` | class | live_play, restart_set_up, dead_ball_floor, graphic_overlay |  |
+| `mark_kind` | class | box, ground_point, graphic_region |  |
+| `box` | four numbers (pixel) |  | left, top, right, bottom. The box holds every visible part of the person; a hidden part is not guessed |
+| `ground_point` | two numbers (pixel) |  | the point on the floor between the feet, or under the body when airborne |
+| `person_class` | class | on_court_player, referee, bench_player, coach, other | R-DT-02 names the five classes |
+| `team` | enum | home, away (`config/state_machine.yaml`, dimensions.team_control.values) |  |
+| `designated_team` | enum | home, away (`config/state_machine.yaml`, dimensions.team_control.values) | the team the sampler named for boxes on this frame |
+| `players_in_view` | int |  | on-court players he counts in the frame, keyed before any mark is made; the marks must add up to it |
+| `graphic_has_person_image` | bool |  | graphic rectangles only. The rectangle is stored, never a crop of it (OD-GL-5) |
+| `camera_shot_type` | enum | main_wide (`config/state_machine.yaml`, dimensions.camera_shot_type.values) |  |
+
+**How the label is checked.** Agreement: box: share of re-shown boxes with intersection over union at or above 0.7 against the first box (at least 0.95); count: share of re-shown frames with the same number of on-court players (at least 0.95). Checks that send an item back: CC-01 (five per team), CC-03 (numbers on the roster), CC-12 (live main camera only).
+
+**For you to confirm.**
+
+- A raised arm is inside the box. Confirm; the published tracking sets differ on this.
+
+## Chapter 3. Track clips for tracking scores (GS-VIS-10)
+
+Order 3 of 33. Guide version draft-2. Tool: review tool. 787 work items, 1.77 h in all.
+
+**What one label is.** A clip is 30 s of main-camera play in which every on-court player has a hand-verified track: a box on each frame and one id from entry to exit, checked through every encounter. Tracking scores are means over such clips, and they are the only L3 truth of the build (track purity, breaks per minute). The 25 clips carry their own tracks: this set does not wait for the dense identity set. They lie inside the dense blocks of the three core games, so that GS-VIS-04, if it is labelled, takes these tracks as they are. Three things are added: a check of box tightness, court landmarks once a second on five clips, for the score that also asks where a player stands, and 49 runs of one player between two painted lines with both crossing frames. A run over a known distance in a marked time is the only speed and distance truth one camera gives.
+
+**Rule and grammar references.** requirements R-DT-04 and R-VA-04; config/identity_pack.yaml (gold_sample).
+
+**What you do.**
+
+| Step | Items | About (s) | What |
+|---|---|---|---|
+| track starts | 250 | 4 | the ten players at the start of each of the 25 clips: one roster pick per track |
+| track encounter checks | 150 | 6 | one look per encounter that the two tracks did not trade places: 12.5 minutes x 12 per live minute |
+| box audit | 188 | 3 | look at a key-frame box and redraw it if loose |
+| landmark frames of the game-state clips | 150 | 18 | six named landmarks once a second on five clips of 30 s |
+| line crossings | 49 | 25 | a run found in a break, two stepped frames, one pick of the two lines |
+
+**Rules.**
+
+1. The tracks are those of the identity chapter. Here each audited key-frame box is looked at once and redrawn if it is loose.
+2. A box is loose when a visible part of the player is outside it, or when one of its four edges lies more than about a hand outside the outermost visible point of the player on that side. Empty corners are normal: a box drawn from the four outermost points of a shooter with his arm up has them.
+3. On the five game-state clips click the six landmarks once a second, as in the floor-point chapter.
+
+**Edge cases.**
+
+- A clip is cut by a camera change before 10 s. It is dropped.
+- A player half hidden behind another. The box holds what can be seen.
+
+**Examples, in words.**
+
+- A key-frame box cuts off a shooting arm. Redraw it to the fingertips.
+
+**Skip.**
+
+- clips cut short by a camera cut before 10 s
+- referees and bench: players only, as the published basketball tracking sets
+- runs on which a line is hidden or out of frame at the crossing
+- the hold game G04
+
+**What the tool shows.** Shown to you: session: boxes and tracks of the 25 clips, proposed from key frames it has stepped through; the roster pick of a track start prefilled from the play-by-play lineup. He verifies every track. No crossing frame of a run is proposed. Condition: a blind pilot of at least 30 track starts against his own picks at or above 0.90 (protocol.pre_label_policy); until it passes, track starts are shown without a guess. The box audit of this set: at least 0.95 of 188 audited boxes kept as they are; below that every key-frame box of the 25 clips is checked. Never shown: a track or a box from the tracker under test; an identity taken from a chain of the system under test; any face cue.
+
+**Fields.**
+
+| Field | Type | Values | Note |
+|---|---|---|---|
+| `clip_start_frame` | int (frame) |  |  |
+| `clip_length_s` | number (s) |  | 30 s, or to the next camera cut if that comes first (at least 10 s) |
+| `clip_kind` | class | half_court_set, transition, crowded_paint |  |
+| `track` | id |  | a hand-verified track: one person from entry to exit of the clip, checked through every encounter |
+| `box` | four numbers (pixel) |  | on key frames; between them interpolated on the verified track |
+| `truth_kind` | enum | key_frame, interpolated_on_verified_track (pack list truth_kind) |  |
+| `player` | roster slot |  | team and jersey number from the roster of that game, picked at the start of the track; names stay private |
+| `team` | enum | home, away (`config/state_machine.yaml`, dimensions.team_control.values) |  |
+| `box_audit` | class | kept, redrawn | on the audited key-frame boxes |
+| `landmarks` | list of named points |  | game-state clips only: six landmarks once a second, as in GS-VIS-09 |
+| `run_player` | jersey number |  | runs: the player whose run is timed |
+| `run_lines` | code | two of: baseline, free_throw_line_extended, three_point_top, division_line | runs: the two painted lines; their distance comes from config/court_ncaa_men.yaml, never from a click |
+| `cross_a_frame` | int (frame) |  | runs: the first frame on which a foot is on or past the first line (the line_crossing anchor of the guide) |
+| `cross_b_frame` | int (frame) |  | runs: the same for the second line |
+| `camera_shot_type` | enum | main_wide (`config/state_machine.yaml`, dimensions.camera_shot_type.values) |  |
+
+**How the label is checked.** Agreement: box: share of audited boxes with intersection over union at or above 0.7 between the stored box and his (at least 0.95); identity: share of re-shown track starts and encounter checks with the same players (at least 1); time: share of re-marked crossing frames within 2 frames (at least 0.95). Checks that send an item back: CC-01 (five per team), CC-03 (numbers on the roster), CC-04 (one place per player), CC-09 (event order), CC-12 (live main camera only).
+
+## Chapter 4. Named-spot checks on film (GS-TAC-12)
+
+Order 4 of 33. Guide version draft-2. Tool: review tool. 172 work items, 1.24 h in all.
+
+**What one label is.** Three checks of the named-spot dictionary against film. (1) On 86 shots: the court region of the shooter's last floor contact before the release and the side, as he sees it. The play-by-play coordinate of the same shot must land in the same region. (2) Twelve of those shots are corner threes, three for each team in each half: their side on film against the sign of the provider's x. (3) On the 86 drives of GS-TAC-04: every lift, drift, shake and fill by another attacker and the low man's rotation, each with the frame it starts, so that the timing windows of the dictionary can be compared with what players do. Capture radii and band edges are fitted to tracked positions, not to labels, and are not in this set.
+
+**Rule and grammar references.** config/named_spots.yaml; docs/data/named_spots.md (section 12); requirement R-PC-23.
+
+**What you do.**
+
+| Step | Items | About (s) | What |
+|---|---|---|---|
+| shot spots | 86 | 12 | one shot opened from its play-by-play row: watch it once, two keys (region, side) |
+| drives watched for responses | 86 | 40 | one drive, about 2.4 responses with two frames each |
+
+**Rules.**
+
+1. On a shot item key the court region of the shooter's last floor contact before the release and the side, as the offense sees it facing its basket. That is the rule of the three-point try (NCAA rule 5-1 Art. 5) and what the play-by-play records. The play-by-play coordinate is hidden.
+2. A fading jumper that takes off with a toe on the arc and is behind the line in the air at the release. The region is the two-point region he took off from.
+3. Key near boundary when his feet are within about 0.5 m of a region edge.
+4. On a drive tag every lift, drift, shake and fill by another attacker, and the low man's rotation, each with the frame it starts and the frame he arrives.
+
+**Edge cases.**
+
+- A shooter with one foot on each side of an edge. The region of the foot nearer the basket, and near boundary set.
+- A relocation that starts before the drive. Tag it; the timing may be negative.
+- A player who only shifts his weight has not relocated. A relocation changes his spot.
+
+**Examples, in words.**
+
+- A three from the left corner as the offense sees it. Region corner three, side left, whatever side of the picture it is on.
+
+**Skip.**
+
+- capture radii, wing band edges, the dunker box: fitted to the density of tracked positions, not labelled
+- zone and press anchors: fitted to tracked positions
+- the grounded-foot classifier and the floor-position error: GS-VIS-09
+- the shot-clock display convention: GS-STA-01
+- NBA and Synergy coordinates: not held
+- the hold game G04
+
+**What the tool shows.** Shown to you: nobody. The session opens the shot item and hides the play-by-play coordinate; it opens each drive with the pick list of the four other attackers. Never shown: the play-by-play coordinate or its region beside the shot; a relocation word from the session.
+
+**Not labelled yet.**
+
+- Whether MSU staff use the spot words (slot, nail, dunker, short corner, lift, shake) the way the dictionary defines them. Staff are excluded for now. The words follow public coaching use; the check with staff stays open and no gold label depends on it.
+- The transition thresholds of section 12 of the named-spots page (handler speed, set dwell). They are fitted on development breaks labelled by the chapter of GS-TAC-09, not on gold.
+
+**Fields.**
+
+| Field | Type | Values | Note |
+|---|---|---|---|
+| `item_kind` | code | shot_spot, drive_response |  |
+| `shot_ref` | id |  | a shot item of GS-TAC-04 |
+| `court_region` | enum | corner_three, wing_three, slot_three, top_three, long_mid_baseline, long_mid_wing, long_mid_top, short_mid, paint_non_ra, restricted_area, backcourt (`config/named_spots.yaml`, entries) | where the shooter last touched the floor before the release, by eye: the rule of the three-point try (NCAA rule 5-1 Art. 5) and rule_airborne_freeze of config/named_spots.yaml. A fading jumper that takes off with a toe on the arc is a two wherever he is at the release |
+| `side` | code | left, middle, right | as the offense sees it, facing the basket it attacks |
+| `near_boundary` | bool |  | he judges the feet within about 0.5 m of a region edge; such shots are counted apart |
+| `coordinate_provider` | code | cbbd, espn | the two providers whose coordinates the repo holds |
+| `drive_ref` | id |  | a drive item of GS-TAC-04; its start frame is the trigger |
+| `response_player` | jersey number |  |  |
+| `response_word` | enum | lift, drift, shake, fill (`config/movement_grammar/cuts.yaml`, items) | or low_man_rotation for the defense |
+| `response_start_frame` | int (frame) |  |  |
+| `response_end_frame` | int (frame) |  | the frame he arrives |
+
+**How the label is checked.** Agreement: class: Cohen's kappa of the region and of the response word on re-shown items (at least 0.75); time: share of re-marked response frames within 2 frames (at least 0.9). Checks that send an item back: CC-03 (numbers on the roster), CC-08 (named-spot membership), CC-09 (event order), CC-12 (live main camera only).
+
+**For you to confirm.**
+
+- The spot words follow public coaching use. Whether MSU staff use them the same way cannot be checked for now.
+
+## Chapter 5. Turnovers (gold v0 into v1) (GS-TAC-01)
+
+Order 5 of 33. Guide version draft-2. Tool: review tool. 131 work items, 1.40 h in all.
+
+**What one label is.** One item is one turnover candidate: a play-by-play turnover row, a caption hit, or an event the session found and he accepted. The label says what kind it is (live ball with a steal, live ball without a steal, dead ball, not a turnover), who is charged, who gets the steal, and apart from that who touched the ball first (deflector), who ended with it (recoverer) and who committed an offensive foul. It follows the official statistics rule and the final ruling. Gold v0 holds 202 such items on 11 games. For v1 the 40 items the session resolved alone are confirmed by him, the 25 exhibition items are redone in full, 137 stay as they are, and every turnover of the three core games is added (about 66). That turnovers and steals happened and to whom they are credited is the official record; no label repeats it.
+
+**Rule and grammar references.** NCAA statisticians' manual sections 4 (turnovers) and 6 (steals); config/movement_grammar/ball_actions.yaml (item ba_turnover_rules); config/vocab/violations_turnovers.yaml; requirement R-EV-30.
+
+**What you do.**
+
+| Step | Items | About (s) | What |
+|---|---|---|---|
+| label session-resolved items blind | 40 | 42.7 | one item of gold v0 that the session resolved alone, shown like a new item: the clip and the pick lists, no resolution. After he has keyed it, a difference from the session's resolution is shown once as "look again" |
+| redo the exhibition items | 25 | 60 | one caption-only item, with questions to him (his rule 10) |
+| census of the core games | 66 | 27.5 | one new item |
+
+**Rules.**
+
+1. Set the team with the ball first (GP-02). Then ask whether that team had control, or was entitled to the ball, before it lost it (GP-01).
+2. A turnover is charged when a team that had control does not get a try off before the other team gains control, becomes entitled to the ball or scores. No control before the loss means not_a_turnover.
+3. Where control was possible but not certain, the statistics rule assumes control. Key the kind by that rule and write "control in doubt" in the note.
+4. live_steal means the other team takes the ball and play goes on, and a steal is credited. live_no_steal means play goes on and no steal is credited. dead_ball means a whistle ends the possession (violation, out of bounds, offensive foul). A steal is credited by default (owner decision of 25 Oct 2026, OD-3): live_no_steal is keyed only when it is clearly an errant pass straight to a defender who did not move to it, or a clearly unforced fumble, with no player of the gaining team near the loss (within about 2.5 m).
+5. The steal credit follows the official rule (TO-S1 of the grammar). A strip: the taker. An interception: the interceptor, when he moved to the ball. A clean deflection that a teammate collects: the deflector. A slight tip, after which the ball keeps its flight and a second defender intercepts it: the second defender (the recoverer). In doubt between the two: the deflector. A ball knocked loose: the defender who knocked it. Deflector and recoverer are stored in every case (GP-03).
+6. A muffed pass that could have been caught is charged to the receiver, not the passer (owner decision of 25 Oct 2026, OD-4). The passer is noted beside it.
+7. A turnover by offensive foul is charged to the player who fouled, on or off the ball. He is stored again in offensive_foul_by (GP-04).
+8. Live and dead ball are our words. The statistics manual has one turnover statistic and one steal statistic.
+
+**Edge cases.**
+
+- The period or game clock runs out before a try can be released. No turnover is charged (TO-E1).
+- The shot clock runs out. That is a violation: a dead-ball turnover charged to the team, no steal.
+- A throw-in pass is intercepted. Turnover on the thrower, steal to the interceptor, kind live_steal.
+- A held ball after the offense had player control. With the arrow to the defense, turnover on the player tied up and steal to the defender who got a hand on the ball. With the arrow to the offense, not_a_turnover.
+- A held ball on a rebound nobody controlled. Not a turnover.
+- Play is stopped (injury, a wet floor) after the defense has secured the ball. The turnover and the steal stand.
+- The clip shows a review and the call is reversed. Label the final ruling (GP-06). If the final ruling leaves no loss of the ball, not_a_turnover.
+- Two items show the same loss of the ball. One is kept and the other is merged_duplicate (GP-07).
+
+**Examples, in words.**
+
+- A pass to the wing is knocked off its line by one defender (a clean deflection) and picked up by a second defender who did nothing but collect it. Kind live_steal, steal credit to the deflector, deflector the first defender, recoverer the second.
+- A pass to the wing is barely touched by one defender, keeps its flight, and a second defender steps in and intercepts it. Kind live_steal, steal credit to the second defender (the slight-tip case), deflector the first defender, recoverer the second.
+- A lob thrown to nobody lands with a defender who takes one step to it. A steal is credited by default (OD-3): live_steal, credit to him. Only a ball that hits a defender who stood still, with no teammate of his near, is live_no_steal.
+- A rebounder lands with the ball in both hands and it is ripped out. He had control, so live_steal. A rebounder gets only his fingertips on the ball and an opponent takes it. No control, so not_a_turnover.
+- A screener moves into a defender while his teammate dribbles. Dead_ball, charged to the screener, offensive_foul_by the screener, no steal.
+- The clip opens on the scorer's table and a slow-motion angle. Returned as misaligned (kind replay_not_event). The live event before it is its own item.
+
+**Skip.**
+
+- replay and review-centre footage: a clip that shows only a replay is returned as misaligned (his rule 5)
+- the hold game G04
+- the 535 items of the session's first pass on 23 more games: never gold, they order the queue only
+- items marked unsure stay in the list and are read by no test
+
+**What the tool shows.** Shown to you: nobody yet. Every item is shown blind: the play-by-play gives the type and the two teams' lineups as pick lists, and no kind is proposed. The session rates every item blind beside him; when 30 items it rated 85 or more have been keyed by him and at least 27 of them agree, the kind may be proposed at 85 or more, never "not a turnover" (core protocol.pre_label_policy). Condition: every flagged item is shown, with or without a proposal: the four misses were the items a proposal would have hidden. Never shown: not a turnover: the session missed all four, so it never proposes it and never drops an item; charged player, steal credit, deflector, recoverer, offensive foul: no pilot measured them; any kind at confidence below 85; the session's resolution of a gold v0 item before he has keyed it: 30 of the 40 session-resolved items outside the exhibition were resolved at confidence 75 to 82, the band in which the pilot was right on 6 of 9.
+
+**Fields.**
+
+| Field | Type | Values | Note |
+|---|---|---|---|
+| `item_id` | id |  | v0 items keep their v0 id; census items get a new one |
+| `period` | int |  |  |
+| `clock_s` | float (s) |  | game clock of the play-by-play row; the clock map places the clip |
+| `video_s` | float (s) |  | second of the event in the clip; changed by him only when the clip is misaligned |
+| `source` | code | pbp_row, caption, session_found |  |
+| `pbp_type` | enum | 21 values (`config/vocab/violations_turnovers.yaml`, turnover_types) | from the play-by-play row; empty for caption items |
+| `offense_team` | enum | home, away (`config/state_machine.yaml`, dimensions.team_control.values) | decided first, before anything else (his rule 2) |
+| `kind` | code | live_steal, live_no_steal, dead_ball, not_a_turnover, merged_duplicate, replay_not_event, unsure | the seven kinds of gold v0. No list of them exists in the repo (asked of core.enums: turnover_kind) |
+| `charged_player` | jersey number |  | the player charged, or team; on the roster and on the court (CC-03) |
+| `steal_credit` | jersey number |  | or none; by the official steal rule, not by who touched first |
+| `deflector` | jersey number |  | first touch by the gaining team, or none (his rule 3) |
+| `recoverer` | jersey number |  | the player who ends with the ball, or none |
+| `offensive_foul_by` | jersey number |  | who fouled, apart from who is charged the turnover (his rule 4) |
+| `rule` | code | TO-C1, TO-C2, TO-D1, TO-E1, TO-S1 and the other ids of ba_turnover_rules | only on items where his label and the play-by-play differ: the rule that decided it (config/movement_grammar/ball_actions.yaml item ba_turnover_rules) |
+| `note` | text |  |  |
+| `decided_by` | code | first_pass_agrees, accepted_proposal, second_pass, session_resolution (v0 history); owner for every v1 item |  |
+
+**How the label is checked.** Agreement: class: Cohen's kappa of the kind on re-shown items, with raw agreement and the confusion table; owner against the session beside it (at least 0.75); identity: share of re-shown items with the same charged player and the same steal credit (at least 1). Checks that send an item back: CC-03 (numbers on the roster), CC-09 (event order), CC-10 (official counts), CC-11 (no duplicates), CC-12 (live main camera only).
+
+**For you to confirm.**
+
+- The seven kinds of gold v0 are kept as they are. Confirm the wording of live_no_steal, which you did not use in the first pass.
+- The steal rule above (tipper by default) is the NCAA reading. Other rule books always credit the first deflector. Confirm that the NCAA reading is the one gold follows.
+
+## Chapter 6. Jersey numbers and the readable share (GS-VIS-05)
+
+Order 6 of 33. Guide version draft-2. Tool: cvat. 755 work items, 6.29 h in all.
+
+**What one label is.** One player followed by eye through one 6 s window of main-camera play. The label is his true number, the stretches of the window in which a person can read that number on the single frame (each marked full or partial, front or back), and his height in pixels. No system is needed to get the first answer: the share of frames with a readable number, the readable stretches per visible second and the share of 6 s windows with none come from the labels alone. They are the first of the three identity inputs that must be measured before any tuning, and they decide whether the dense identity set is worth its cost on the recordings we have.
+
+**Rule and grammar references.** config/identity_pack.yaml (open question OQ-3, cue jersey number); docs/research/identity_unique_lock.md; requirements R-ID-04 and R-ID-05.
+
+**What you do.**
+
+| Step | Items | About (s) | What |
+|---|---|---|---|
+| windows | 755 | 30 | one followed player per window |
+
+**Rules.**
+
+1. Follow the one player the tool marks through the 6 s window. First say who he is, by team and number from the pick list.
+2. Then play the window at half speed and hold the key down for as long as every digit can be read on the single frame in front of you, without using what you already know.
+3. Key each held stretch as full (every digit) or partial (at least one digit, not all), and as front or back.
+4. Click the top of his head and his ground point once, on the first still, for his height in the picture.
+
+**Edge cases.**
+
+- You know who he is from his shoes or his place on the floor, but no frame shows the number. The stretches stay empty and the true number is still stored.
+- A two-digit number with one digit behind an arm. Partial.
+- You cannot say who the player is even after scrubbing the whole window. Key cannot identify; the window is counted and not labelled.
+- The window cuts to a close-up. The close-up frames do not count as readable.
+
+**Examples, in words.**
+
+- A guard brings the ball up with his back to the camera for two seconds, then turns. One stretch full and back for the two seconds, then nothing.
+- A centre stands side-on in the lane for the whole window. No stretch. That window is one of the windows with no read, which the test needs to know about.
+
+**Skip.**
+
+- close-ups and replays: a number read there is not a read on a tracked chain
+- windows in which he cannot say who the player is even after scrubbing: counted per stratum, not labelled
+- the hold game G04
+
+**What the tool shows.** Shown to you: session: cuts the windows and offers the ten numbers on the court from the play-by-play lineup as a pick list. Condition: no value is pre-filled. A number guess may be shown only after this set has measured the readable share and a blind pilot of at least 30 windows reaches 0.90 (protocol.pre_label_policy). Never shown: a number from the reader under test; any face cue.
+
+**Fields.**
+
+| Field | Type | Values | Note |
+|---|---|---|---|
+| `window_start_frame` | int (frame) |  | the anchor still; the window runs 6 s forward |
+| `anchor_rank` | int |  | the sampler's draw: the k-th on-court player from the left of the anchor still |
+| `player` | roster slot |  | team and number from the roster of that game; names stay private; no face crop is stored (OD-GL-5) |
+| `true_number` | text |  | as on the roster, one or two digits |
+| `legible_runs` | list of frame intervals |  | held key while every digit can be read on the single frame, at half speed |
+| `run_legibility` | class | full, partial | partial: at least one digit can be read, not all |
+| `run_side` | class | front, back, both, none |  |
+| `player_height_px` | number (pixel) |  | two clicks at the anchor still: top of the head, ground point |
+| `kit_font` | text |  | team, season and kit: the font registry key of R-DT-18 |
+| `resolution` | class | 720p30, 1080p29_97 |  |
+| `camera_shot_type` | enum | main_wide (`config/state_machine.yaml`, dimensions.camera_shot_type.values) |  |
+
+**How the label is checked.** Agreement: reading: share of re-shown windows with the same number (at least 0.995); class: Cohen's kappa of "the window has a readable stretch" between the two passes; the difference in readable frames is printed (at least 0.8). Checks that send an item back: CC-03 (numbers on the roster), CC-12 (live main camera only).
+
+**For you to confirm.**
+
+- Readable means you could read it cold on that one frame. Confirm this strict reading; a looser one would overstate what a reader can do.
+
+## Chapter 7. Substitution times and lineups from video (GS-STA-08)
+
+Order 7 of 33. Guide version draft-2. Tool: review tool. 259 work items, 2.03 h in all.
+
+**What one label is.** One label is one substitution window: a dead ball in which the play-by-play logs at least one substitution. He marks the frame on which the first new player steps onto the court, reads the numbers of who came in and who went off, and keys whether the play-by-play rows are right. If the change is not shown (a replay or a cut break covers it), he reads the numbers of the new players at the first live picture after it. At the start of each half he confirms all ten players once. From then on the lineup of every possession is known by video, and the gap between the play-by-play time and the step-on frame is the lag the identity pack waits for.
+
+**The truth of this label.** Who is on the court, by jersey number on the picture. The play-by-play is the claim that is checked.
+
+**Rule and grammar references.** docs/research/identity_unique_lock.md (substitution timing); config/identity_pack.yaml; requirement R-SY-16.
+
+**What you do.**
+
+| Step | Items | About (s) | What |
+|---|---|---|---|
+| windows shown | 196 | 32 | watch the dead ball at double speed (15 s), mark the step-on (5 s), read the numbers in and off (10 s), one key |
+| windows not shown | 49 | 14 | jump to the first live picture, read the new numbers |
+| period starts | 14 | 25 | read ten numbers |
+
+**Rules.**
+
+1. One item is one dead ball in which the play-by-play logs a substitution. Mark the frame on which the first new player crosses the boundary line.
+2. Read the numbers of the players who come in and of those who go off from the picture. The play-by-play rows are shown as the claim; key whether they are right.
+3. If the change is not shown, jump to the first live picture after it and read the numbers of the new players there.
+4. At the start of each half confirm all ten players once.
+
+**Edge cases.**
+
+- A player waits at the scorer's table and enters two dead balls later than the row says. The step-on frame is the frame he really enters; key the row as wrong_dead_ball.
+- Two players enter together. The step-on frame is the first of them.
+- A number cannot be read during the whole stint. Key the player unread; the stint leaves the lineup test.
+- The recording cut the break out. Key not_shown; the item gives no lag.
+
+**Examples, in words.**
+
+- A whistle for a foul, two players jog on from the table while the free-throw shooter walks to the line. Step-on at the first foot over the sideline, two numbers in, two numbers off, row check right.
+
+**Skip.**
+
+- changes made during a break that the recording cut out: the window keeps visibility not_shown and gives no lag
+- a number that cannot be read at all in the stint: the player is marked unread and the stint leaves the lineup test
+- the hold game G04
+
+**What the tool shows.** Shown to you: official record only: the play-by-play rows of the window (who in, who off, the clock second) are shown as the claim to check. Condition: no frame is proposed and no row is accepted without a number read. The session proposes nothing of its own. Never shown: the play-by-play time as the time of the change; a lineup from the tracker under test.
+
+**Fields.**
+
+| Field | Type | Values | Note |
+|---|---|---|---|
+| `window_ref` | int |  | the dead ball, by period and clock second; private |
+| `period` | int | 0 to 9 |  |
+| `stoppage` | enum | challenge, foul, held_ball, injury, intermission, none, period_end, review, timeout_media, timeout_team, violation (`config/state_machine.yaml`, dimensions.stoppage.values) | from the play-by-play |
+| `visibility` | class | seen_on_main_camera, seen_on_other_shot, not_shown |  |
+| `step_on_frame` | int (frame) |  | first new player crosses the boundary line; good to 0.5 s |
+| `players_in` | list of int |  | jersey numbers with team |
+| `players_off` | list of int |  |  |
+| `row_check` | class | row_right, wrong_player, missing_row, extra_row, wrong_dead_ball |  |
+| `first_seen_frame` | int (frame) |  | not-shown windows: first live frame on which a new player's number is read |
+| `lineup_home` | list of int |  | period starts only: five numbers |
+| `lineup_away` | list of int |  |  |
+
+**How the label is checked.** Agreement: identity: share of re-shown windows with the same players in and off (at least 1); time: share of re-shown step-on marks within 0.5 s (15 frames): the lag is read in seconds, so the 2-frame rule of the pack does not fit (at least 0.95). Checks that send an item back: CC-01 (five per team), CC-03 (numbers on the roster), CC-04 (one place per player), CC-10 (official counts), CC-12 (live main camera only).
+
+**For you to confirm.**
+
+- Step-on is the boundary line, not the moment he takes his defensive position. Confirm.
+
+## Chapter 8. Orientation slices and torso facing (GS-VIS-02)
+
+Order 8 of 33. Guide version draft-2. Tool: cvat. 3,757 work items, 4.36 h in all.
+
+**What one label is.** One on-court player on one still, with his box and three things about his body: the orientation slice (one of the seven of R-ID-02), where his chest points (an arrow on the floor plane), and his stance. The slice part is a balanced sample, 405 player-frames per slice, because every slice needs its own verdict. Common slices come from the boxes of GS-VIS-01. Rare slices (bent over, airborne, on the floor) are topped up from play-by-play windows where they happen.
+
+**Rule and grammar references.** requirements R-ID-02 (the seven slices) and R-DT-10.
+
+**What you do.**
+
+| Step | Items | About (s) | What |
+|---|---|---|---|
+| slice keys on gold frames | 1,101 | 2 | stage 1: three random boxes per boxed gold frame, frames 1-367 |
+| slice keys on gold frames, stage 2 | 1,104 | 2 | three random boxes per gold frame on frames 368-735, once stage 2 of GS-VIS-01 has boxed them |
+| top-up stills found | 331 | 10 | stepping inside an event window to a still that shows the slice, two players per still |
+| top-up boxes | 661 | 7 | 251 bent over, 350 airborne and the about 60 on the floor that three games are expected to show |
+| facing arrows with stance keys | 560 | 6 | one dragged arrow, one stance key, one hands-up key |
+
+**Rules.**
+
+1. Key the slice of the marked player by what the camera sees of his torso. Facing the camera, back turned, side left, side right, bent over, airborne, on the floor.
+2. Bent over, airborne and on the floor win over the four facing slices when they apply.
+3. For the facing part drag the arrow on the floor in the direction his chest points, then key the stance and whether a hand is up.
+
+**Edge cases.**
+
+- Between two facing slices (three-quarter view). Take the slice that shows more of the chest or the back; the arrow carries the exact direction.
+- Less than half of the body is in the picture. Skip the player.
+- Airborne or on the floor. No facing arrow.
+- A crouch in a defensive stance is not bent over. Bent over means the torso is near level, as on a loose ball or a box-out.
+
+**Examples, in words.**
+
+- A defender slides with his back to the camera and knees bent. Slice back turned, stance defensive crouch, arrow away from the camera.
+- A player dives on a loose ball. Slice on the floor, no arrow.
+
+**Skip.**
+
+- replay, slow-motion and non-main-camera stills
+- players with less than half of the body in the frame
+- the facing arrow of airborne and on-the-floor players: no floor direction can be read
+- the hold game G04
+
+**What the tool shows.** Shown to you: session: proposes the top-up windows from the play-by-play. The slice is proposed only after the pilot. Condition: a blind pilot of at least 30 player-frames per slice guess at or above 0.90 (protocol.pre_label_policy); until then every slice is keyed without a guess. The facing arrow is never pre-filled. Never shown: a facing angle from the pose model under test.
+
+**Fields.**
+
+| Field | Type | Values | Note |
+|---|---|---|---|
+| `frame` | int (frame) |  |  |
+| `box` | four numbers (pixel) |  | the box of GS-VIS-01, or a new box on a top-up still |
+| `orientation` | enum | facing_camera, back_turned, side_left, side_right, bent_over, airborne, on_the_floor (pack list orientation_slice) |  |
+| `torso_facing_deg` | number (degrees) |  | direction of the chest on the floor plane, from an arrow he drags at the feet; converted with the frame's court mapping. Not asked for airborne and on_the_floor |
+| `stance` | class | upright, defensive_crouch, post_seal, box_out, running, shooting, on_the_floor |  |
+| `hands_up` | bool |  |  |
+| `airborne` | bool |  | both feet off the floor |
+| `source` | class | gold_frame, event_window_top_up |  |
+| `camera_shot_type` | enum | main_wide (`config/state_machine.yaml`, dimensions.camera_shot_type.values) |  |
+
+**How the label is checked.** Agreement: class: Cohen's kappa of the orientation slice between the first key and the blind re-show, with the confusion table (at least 0.8); class: Cohen's kappa of the facing sector (eight sectors of 45 degrees) between the two arrows; the median difference in degrees is printed beside it (at least 0.8). Checks that send an item back: CC-01 (five per team), CC-12 (live main camera only).
+
+**For you to confirm.**
+
+- The seven stance words of the list (upright, defensive crouch, post seal, box out, running, shooting, on the floor).
+
+## Chapter 9. Team labels by jersey pairing (GS-VIS-03)
+
+Order 9 of 33. Guide version draft-2. Tool: cvat. 488 work items, 1.18 h in all.
+
+**What one label is.** The team of every box. For the players this is no new mark: a box of GS-VIS-01 was drawn for the team the sampler named, so it carries home or away. New here are the referees, boxed on the first 158 gold frames, and one label per recording of the pool: the kit colours of both teams, which is the jersey pairing nobody has written down.
+
+**Rule and grammar references.** requirements R-DT-03 and R-ID-08.
+
+**What you do.**
+
+| Step | Items | About (s) | What |
+|---|---|---|---|
+| referee boxes | 472 | 7 | four extreme clicks per box |
+| kit colours per recording | 16 | 60 | one look at the opening minutes of each coded gold game other than the hold game |
+
+**Rules.**
+
+1. A player box carries the team the tool named when it was drawn. Nothing is keyed again.
+2. Box each referee in the picture on the stills the tool opens for it.
+3. Once per recording, look at the opening minutes and key the kit of each team as main colour, trim colour and number colour.
+
+**Edge cases.**
+
+- A referee is half hidden. Box what can be seen.
+- A team wears an alternate kit. Key what is worn in this game, not the usual colours.
+- Both teams are light or both are dark. Key the true colours; the pairing is what the test needs to know.
+
+**Examples, in words.**
+
+- A home team in white with green trim and green numbers, a visitor in dark blue with gold trim and white numbers. Two kit labels; the jersey pairing follows.
+
+**Skip.**
+
+- coaches, bench and crowd: no box. Which non-players leak through the filter is an error audit after each model run, not a label
+- replay, slow-motion and non-main-camera stills
+- the hold game G04
+
+**What the tool shows.** Shown to you: session: the team of a player box is set by the sampler's named team, not guessed. Referee boxes are proposed only after the box pilot of GS-VIS-01. Condition: the box pilot of GS-VIS-01 (at least 30 frames, 0.90 at intersection over union 0.7); until then he draws the referee boxes. Never shown: a team guessed from colour by a model.
+
+**Fields.**
+
+| Field | Type | Values | Note |
+|---|---|---|---|
+| `frame` | int (frame) |  |  |
+| `box` | four numbers (pixel) |  |  |
+| `person_class` | class | on_court_player, referee |  |
+| `team` | enum | home, away, none (`config/state_machine.yaml`, dimensions.team_control.values) | none for a referee |
+| `kit_home` | text |  | per recording: main colour, trim colour, number colour |
+| `kit_away` | text |  | per recording |
+| `jersey_pairing` | text |  | derived: the ordered pair of main colours |
+
+**How the label is checked.** Agreement: class: Cohen's kappa of the class (home, away, referee) on re-shown boxes (at least 0.8); box: share of re-shown referee boxes at intersection over union 0.7 (at least 0.95). Checks that send an item back: CC-01 (five per team), CC-03 (numbers on the roster), CC-04 (one place per player).
+
+## Chapter 10. Identity player-frames (GS-VIS-04)
+
+Order 10 of 33. Guide version draft-2. Tool: cvat. 6,662 work items, 7.89 h in all.
+
+**What one label is.** Who each on-court player is, on hand-verified tracks. Two parts with two jobs. The DENSE part is the identity pack's gold sample: stretches of live play in which every player has a hand-verified track, with truth on every frame near cuts, chain boundaries and encounters and at 2 Hz elsewhere. It is the exposure in which a swap can be seen, so it carries the zero. The SLICE part is the 2,000 player-frames of the gold-v1 definition, re-sized: a balanced sample over the seven body orientations, drawn from inside the dense part, which adds one label (the orientation) and carries the coverage figure per slice.
+
+**Rule and grammar references.** config/identity_pack.yaml (gold_sample, acceptance ACC-1); docs/data/identity_pack.md; requirement R-ID-01.
+
+**What you do.**
+
+| Step | Items | About (s) | What |
+|---|---|---|---|
+| stretch starts | 3,000 | 4 | the ten players at the start of each main-camera stretch: 6 games x 50 stretches x 10 |
+| encounter checks | 1,800 | 6 | one look per encounter that the two tracks did not trade places: 6 games x 25 min x 12 per live minute |
+| orientation slices | 1,862 | 3 | confirm the slice of each sampled player-frame |
+
+**Rules.**
+
+1. At the start of each main-camera stretch name the ten players, each by team and number from the pick list (GP-12).
+2. At each encounter the tool shows, look once and say whether the two tracks came out with the players they went in with.
+3. A track is one person from the frame he enters to the frame he leaves. If a track changes person, cut it; never rename it part-way.
+4. For the slice part confirm the orientation slice of the marked player-frame.
+
+**Edge cases.**
+
+- Two teammates of like build cross and no number shows for some seconds. If you cannot say who is who from the film, mark the encounter unsure. An unsure encounter ends both tracks as truth.
+- A player leaves the picture and comes back. That is a new track with the same player.
+- A substitution inside the stretch. The new player starts a new track from the frame he steps on.
+- A referee or a coach walks through. They carry no identity; their class comes from the box set.
+
+**Examples, in words.**
+
+- A ball screen at the top with a switch. Screener and user and both defenders pass through one encounter group; one look confirms that four tracks came out right.
+
+**Skip.**
+
+- replay, slow-motion and non-main-camera frames (GS-VIS-11 gives the segments)
+- players out of view: they are listed as missing, not labelled
+- referees, bench and staff: person class of GS-VIS-01
+- dead-ball time outside the five substitution windows of a game
+
+**What the tool shows.** Shown to you: session: boxes and tracks proposed from key frames it has stepped through; the roster pick of a stretch start prefilled from the stretch before and the play-by-play lineup. Condition: a blind pilot of at least 30 stretch starts against his own picks at or above 0.90 (protocol.pre_label_policy); until it passes, stretch starts are shown without a guess. Never shown: an identity taken from a chain of the system under test; any face cue or headshot; a jersey number guess shown before GS-VIS-05 has measured the read rate.
+
+**Fields.**
+
+| Field | Type | Values | Note |
+|---|---|---|---|
+| `frame` | int (frame) |  | frame index of the file; video time is stored beside it |
+| `track` | id |  | a hand-verified track: one person from entry to exit, checked through every encounter |
+| `player` | roster slot |  | team and jersey number from the roster of that game. Names stay in the private roster. No face crop and no headshot is stored or shown (OD-GL-5) |
+| `team` | enum | home, away (`config/state_machine.yaml`, dimensions.team_control.values) |  |
+| `in_view` | bool |  |  |
+| `truth_kind` | enum | key_frame, interpolated_on_verified_track (pack list truth_kind) |  |
+| `context` | enum | open_floor, encounter, crossing, camera_cut_window, chain_boundary, substitution_window, frame_entry (pack list identity_context) |  |
+| `orientation` | enum | facing_camera, back_turned, side_left, side_right, bent_over, airborne, on_the_floor (pack list orientation_slice) | slice part only |
+| `camera_shot_type` | enum | main_wide (`config/state_machine.yaml`, dimensions.camera_shot_type.values) | only main-camera frames carry identity truth |
+
+**How the label is checked.** Agreement: identity: share of re-shown stretch starts and encounter checks with the same player (at least 1). Checks that send an item back: CC-01 (five per team), CC-03 (numbers on the roster), CC-04 (one place per player), CC-09 (event order), CC-12 (live main camera only).
+
+**For you to confirm.**
+
+- Whether this set is labelled at all on the recordings we have (open question OQ-GL-1). The jersey-number and substitution chapters come first and decide it.
+
+## Chapter 11. Ball on sampled frames (GS-VIS-07)
+
+Order 11 of 33. Guide version draft-2. Tool: review tool. 392 work items, 1.31 h in all.
+
+**What one label is.** The ball on one still: whether it can be seen, where its centre is, who holds it and what state it is in. The stills are the first 392 gold frames, so each one already has its players marked. He looks at a strip of 2 s around the still, because a state (passed, loose) cannot be read from one frame.
+
+**Rule and grammar references.** requirements R-BL-01, R-BL-02 and R-BL-03; config/state_machine.yaml (dimension ball_status).
+
+**What you do.**
+
+| Step | Items | About (s) | What |
+|---|---|---|---|
+| ball stills | 392 | 12 | visibility, centre, state and holder on one still |
+
+**Rules.**
+
+1. Watch the 2 s strip round the still, then label the still.
+2. Key whether the ball is visible, hidden by a player or out of the frame. If visible, click its centre.
+3. Key the state on that frame (held, dribbled, passed, shot, loose, out of bounds, dead) and click the holder if a player controls it.
+
+**Edge cases.**
+
+- The ball is a blur. Click the middle of the blur and keep it visible.
+- The ball is between the hand and the floor on a dribble. State dribbled, holder the dribbler.
+- A pass is in the air. State passed and no holder.
+- Two players have hands on the ball. State loose until one controls it (GP-01).
+- A second ball lies at the edge of the picture (a ball boy). Only the game ball is labelled.
+
+**Examples, in words.**
+
+- A post player holds the ball over his head with a defender at his back. Visible, centre clicked, held, holder clicked.
+- A shot is at the top of its arc above the picture. Out of the frame, state shot, no holder.
+
+**Skip.**
+
+- replay, slow-motion and non-main-camera stills
+- timeouts and intermissions
+- the hold game G04
+
+**What the tool shows.** Shown to you: session: none until the pilot; the still and its 2 s strip are prepared. Condition: a blind pilot of at least 30 stills with the state right on 0.90 (protocol.pre_label_policy); the ball centre is never pre-filled. Never shown: a ball position from the detector under test.
+
+**Fields.**
+
+| Field | Type | Values | Note |
+|---|---|---|---|
+| `frame` | int (frame) |  |  |
+| `ball_visibility` | class | visible, hidden_by_player, out_of_frame |  |
+| `ball_centre` | two numbers (pixel) |  | one click; only when visible |
+| `ball_state` | class | held, dribbled, passed, shot, loose, out_of_bounds, dead | R-BL-03 names the seven states |
+| `ball_status` | enum | live, dead (`config/state_machine.yaml`, dimensions.ball_status.values) |  |
+| `holder_point` | two numbers (pixel) |  | a click on the holder's body; empty when nobody controls the ball |
+| `holder_team` | enum | home, away, none (`config/state_machine.yaml`, dimensions.team_control.values) |  |
+
+**How the label is checked.** Agreement: class: Cohen's kappa of the ball state between the first label and the blind re-show (at least 0.8); point: median distance between the two ball clicks, in metres at the ball (at most 0.1). Checks that send an item back: CC-02 (one ball), CC-07 (legal transitions), CC-12 (live main camera only).
+
+## Chapter 12. Ball event times, touches and rim contact (GS-VIS-08)
+
+Order 12 of 33. Guide version draft-2. Tool: review tool. 748 work items, 5.11 h in all.
+
+**What one label is.** Two kinds of item, each marked by stepping frames. A touch item is one player's touch of the ball: the frame the pass to him leaves the passer, the frame he catches it, how many times he dribbles, with which hand, and the frame the ball leaves him again (pass, shot or turnover). A shot item is one field-goal try: the release frame and, for a miss, what the ball hit. One touch item gives a pass start, a catch, a touch time and a dribble count at once. On 86 of the shot items that are jump shots four more frames are marked, the key moments the movement fingerprint reads: the dip, the set point, the take-off and the landing. On 30 of those the twelve joints of the shooter are clicked at the release, so that the error of the pose model can be stated.
+
+**Rule and grammar references.** requirements R-BL-04, R-BL-06 and R-EV-04; decision K07.
+
+**What you do.**
+
+| Step | Items | About (s) | What |
+|---|---|---|---|
+| touch items | 294 | 37 | watch 6 s; three frame marks at 8 s; dribble count 4 s; hand, kind and player 3 s |
+| next catches | 44 | 8 | one more frame mark |
+| shot items | 294 | 13 | watch 4 s; release mark 8 s; contact key on misses |
+| jump-shot key moments | 86 | 32 | on a jump shot that is already open: step to the dip, the set point, the take-off and the landing |
+| body points at the release | 30 | 20 | twelve joints clicked on the release frame, or keyed not visible |
+
+**Rules.**
+
+1. A touch item is one player's touch. Mark the frame the pass to him leaves the passer, the frame he controls it, and the frame it leaves him. Count the bounces and key the hand.
+2. A shot item is one field-goal try. Mark the release frame. For a miss key what the ball hit.
+3. Every mark uses the anchor table. The release is the last frame a hand is on the ball; the catch is the first frame of control.
+
+**Edge cases.**
+
+- A bobbled catch. The catch frame is the frame control begins, not the first touch.
+- A touch that starts with a rebound, a steal or a hand-off has no pass start. Leave it empty and key the start kind (hand_off for a ball given hand to hand).
+- A catch-and-shoot in one motion. Catch and release are still two frames.
+- A tip that nobody controls is not a touch. It belongs to the loose-ball part of the hustle chapter.
+- Hands hidden by a body at the release. Mark the first frame the ball is clearly free and key hidden.
+
+**Examples, in words.**
+
+- A guard catches on the wing, takes two dribbles with his right hand and passes to the corner. Pass start, catch, two dribbles, right, release, kind pass.
+- A jump shot hits the back of the ring and bounces out. Release frame, rim contact back rim.
+
+**Skip.**
+
+- free throws: no pass, no dribble, a fixed release spot
+- events seen only in a replay
+- tips and deflections that nobody controls: they are loose-ball events of GS-TAC-05
+- jumps that are not shots (rebounds, blocks): not marked
+- any point of the head or the face
+- the hold game G04
+
+**What the tool shows.** Shown to you: session: cuts the clip from the play-by-play row and the clock map (a machine reading); no frame is proposed. Condition: no frame is pre-filled. Frame proposals open only after a blind pilot of at least 30 events with 0.90 within 1 frame of his. Never shown: an event time from the tracker under test.
+
+**Fields.**
+
+| Field | Type | Values | Note |
+|---|---|---|---|
+| `item_kind` | class | touch, shot |  |
+| `touch_start` | class | pass, hand_off, rebound, steal, throw_in | hand_off: the ball is given hand to hand; such a touch has no pass start |
+| `pass_start_frame` | int (frame) |  | the release anchor of the guide: the first frame on which the ball is separated from the passer's hands; empty when the touch does not begin with a pass |
+| `catch_frame` | int (frame) |  | first frame the receiver controls the ball |
+| `dribble_count` | int |  | bounces between catch and release |
+| `hand` | class | left, right, both, unknown |  |
+| `release_frame` | int (frame) |  | the first frame on which the ball is separated from the hands (t_rel of config/named_spots.yaml); one anchor for shots, passes, free throws and throw-ins. For a hand-off: the first frame on which only the receiver holds the ball |
+| `release_kind` | class | pass, hand_off, shot, turnover, whistle |  |
+| `dip_frame` | int (frame) |  | key moments: the frame on which the ball is lowest between the catch (or the last dribble) and the release |
+| `set_point_frame` | int (frame) |  | key moments: the last frame before the ball starts forward and up toward the basket (the top of the lift) |
+| `take_off_frame` | int (frame) |  | key moments: the first frame on which neither foot touches the floor; empty for a set shot |
+| `landing_frame` | int (frame) |  | key moments: the first frame on which a foot touches the floor again |
+| `body_points` | list of named points (pixel) |  | on 30 jump shots, at the release frame: the twelve joints of core.enums.body_point, each a click or not visible. No point of the head or the face (OD-GL-5) |
+| `next_catch_frame` | int (frame) |  | the catch of the outgoing pass, on 44 touch items only |
+| `rim_contact` | class | front_rim, back_rim, side_rim, backboard_only, airball, blocked | missed shots only |
+| `try_state` | enum | in_flight, ring_contact (`config/state_machine.yaml`, dimensions.try_in_flight.values) | derived from the release frame and the rim contact |
+| `player_point` | two numbers (pixel) |  | a click on the player at the catch or release frame |
+| `fps` | number (frames per second) |  | 30.0 on the core files; stored per file (K07) |
+
+**How the label is checked.** Agreement: time: share of re-shown marks within 2 frames of the first mark; the share within 1 frame beside it (at least 0.95); count: share of re-shown touches with the same dribble count (at least 0.95); class: Cohen's kappa of the rim contact class (at least 0.8). Checks that send an item back: CC-09 (event order), CC-10 (official counts), CC-11 (no duplicates), CC-12 (live main camera only).
+
+## Chapter 13. Game clock and scorebug (GS-STA-01)
+
+Order 13 of 33. Guide version draft-2. Tool: review tool. 3,534 work items, 7.44 h in all.
 
 **What one label is.** The clock the scorebug shows, to the frame. R-SR-01 asks the clock state on every frame, right within 0.1 s on 99.5 % of them. One game has about 132,000 frames in period, and above 1:00 the bug shows whole seconds, so truth cannot be a label per frame. Truth is a sample of INSTANTS: one video frame, the reading on it, and the two tick frames (the frames on which the digit changes) that bracket it. Between two ticks the clock is known to one frame. The same items carry the shot clock, the running flag and the period. Three smaller parts add the clock starts with their trigger, the shot-clock resets with their cause, and instants inside hidden stretches whose clock is pinned by the readings on both sides.
 
@@ -402,508 +1057,9 @@ Order 3 of 33. Guide version draft-1. Tool: review tool. 3,534 work items, 7.44 
 
 - Whether the first 100 instants take you 4 s or less each. That decides the size of this set (open question OQ-GL-11).
 
-## Chapter 4. Jersey numbers and the readable share (GS-VIS-05)
+## Chapter 14. Make frames (GS-STA-03)
 
-Order 4 of 33. Guide version draft-1. Tool: cvat. 755 work items, 6.29 h in all.
-
-**What one label is.** One player followed by eye through one 6 s window of main-camera play. The label is his true number, the stretches of the window in which a person can read that number on the single frame (each marked full or partial, front or back), and his height in pixels. No system is needed to get the first answer: the share of frames with a readable number, the readable stretches per visible second and the share of 6 s windows with none come from the labels alone. They are the first of the three identity inputs that must be measured before any tuning, and they decide whether the dense identity set is worth its cost on the recordings we have.
-
-**Rule and grammar references.** config/identity_pack.yaml (open question OQ-3, cue jersey number); docs/research/identity_unique_lock.md; requirements R-ID-04 and R-ID-05.
-
-**What you do.**
-
-| Step | Items | About (s) | What |
-|---|---|---|---|
-| windows | 755 | 30 | one followed player per window |
-
-**Rules.**
-
-1. Follow the one player the tool marks through the 6 s window. First say who he is, by team and number from the pick list.
-2. Then play the window at half speed and hold the key down for as long as every digit can be read on the single frame in front of you, without using what you already know.
-3. Key each held stretch as full (every digit) or partial (at least one digit, not all), and as front or back.
-4. Click the top of his head and his ground point once, on the first still, for his height in the picture.
-
-**Edge cases.**
-
-- You know who he is from his shoes or his place on the floor, but no frame shows the number. The stretches stay empty and the true number is still stored.
-- A two-digit number with one digit behind an arm. Partial.
-- You cannot say who the player is even after scrubbing the whole window. Key cannot identify; the window is counted and not labelled.
-- The window cuts to a close-up. The close-up frames do not count as readable.
-
-**Examples, in words.**
-
-- A guard brings the ball up with his back to the camera for two seconds, then turns. One stretch full and back for the two seconds, then nothing.
-- A centre stands side-on in the lane for the whole window. No stretch. That window is one of the windows with no read, which the test needs to know about.
-
-**Skip.**
-
-- close-ups and replays: a number read there is not a read on a tracked chain
-- windows in which he cannot say who the player is even after scrubbing: counted per stratum, not labelled
-- the hold game G04
-
-**What the tool shows.** Shown to you: session: cuts the windows and offers the ten numbers on the court from the play-by-play lineup as a pick list. Condition: no value is pre-filled. A number guess may be shown only after this set has measured the readable share and a blind pilot of at least 30 windows reaches 0.90 (protocol.pre_label_policy). Never shown: a number from the reader under test; any face cue.
-
-**Fields.**
-
-| Field | Type | Values | Note |
-|---|---|---|---|
-| `window_start_frame` | int (frame) |  | the anchor still; the window runs 6 s forward |
-| `anchor_rank` | int |  | the sampler's draw: the k-th on-court player from the left of the anchor still |
-| `player` | roster slot |  | team and number from the roster of that game; names stay private; no face crop is stored (OD-GL-5) |
-| `true_number` | text |  | as on the roster, one or two digits |
-| `legible_runs` | list of frame intervals |  | held key while every digit can be read on the single frame, at half speed |
-| `run_legibility` | class | full, partial | partial: at least one digit can be read, not all |
-| `run_side` | class | front, back, both, none |  |
-| `player_height_px` | number (pixel) |  | two clicks at the anchor still: top of the head, ground point |
-| `kit_font` | text |  | team, season and kit: the font registry key of R-DT-18 |
-| `resolution` | class | 720p30, 1080p29_97 |  |
-| `camera_shot_type` | enum | main_wide (`config/state_machine.yaml`, dimensions.camera_shot_type.values) |  |
-
-**How the label is checked.** Agreement: reading: share of re-shown windows with the same number (at least 0.995); class: Cohen's kappa of "the window has a readable stretch" between the two passes; the difference in readable frames is printed (at least 0.8). Checks that send an item back: CC-03 (numbers on the roster), CC-12 (live main camera only).
-
-**For you to confirm.**
-
-- Readable means you could read it cold on that one frame. Confirm this strict reading; a looser one would overstate what a reader can do.
-
-## Chapter 5. Substitution times and lineups from video (GS-STA-08)
-
-Order 5 of 33. Guide version draft-1. Tool: review tool. 259 work items, 2.03 h in all.
-
-**What one label is.** One label is one substitution window: a dead ball in which the play-by-play logs at least one substitution. He marks the frame on which the first new player steps onto the court, reads the numbers of who came in and who went off, and keys whether the play-by-play rows are right. If the change is not shown (a replay or a cut break covers it), he reads the numbers of the new players at the first live picture after it. At the start of each half he confirms all ten players once. From then on the lineup of every possession is known by video, and the gap between the play-by-play time and the step-on frame is the lag the identity pack waits for.
-
-**The truth of this label.** Who is on the court, by jersey number on the picture. The play-by-play is the claim that is checked.
-
-**Rule and grammar references.** docs/research/identity_unique_lock.md (substitution timing); config/identity_pack.yaml; requirement R-SY-16.
-
-**What you do.**
-
-| Step | Items | About (s) | What |
-|---|---|---|---|
-| windows shown | 196 | 32 | watch the dead ball at double speed (15 s), mark the step-on (5 s), read the numbers in and off (10 s), one key |
-| windows not shown | 49 | 14 | jump to the first live picture, read the new numbers |
-| period starts | 14 | 25 | read ten numbers |
-
-**Rules.**
-
-1. One item is one dead ball in which the play-by-play logs a substitution. Mark the frame on which the first new player crosses the boundary line.
-2. Read the numbers of the players who come in and of those who go off from the picture. The play-by-play rows are shown as the claim; key whether they are right.
-3. If the change is not shown, jump to the first live picture after it and read the numbers of the new players there.
-4. At the start of each half confirm all ten players once.
-
-**Edge cases.**
-
-- A player waits at the scorer's table and enters two dead balls later than the row says. The step-on frame is the frame he really enters; key the row as wrong_dead_ball.
-- Two players enter together. The step-on frame is the first of them.
-- A number cannot be read during the whole stint. Key the player unread; the stint leaves the lineup test.
-- The recording cut the break out. Key not_shown; the item gives no lag.
-
-**Examples, in words.**
-
-- A whistle for a foul, two players jog on from the table while the free-throw shooter walks to the line. Step-on at the first foot over the sideline, two numbers in, two numbers off, row check right.
-
-**Skip.**
-
-- changes made during a break that the recording cut out: the window keeps visibility not_shown and gives no lag
-- a number that cannot be read at all in the stint: the player is marked unread and the stint leaves the lineup test
-- the hold game G04
-
-**What the tool shows.** Shown to you: official record only: the play-by-play rows of the window (who in, who off, the clock second) are shown as the claim to check. Condition: no frame is proposed and no row is accepted without a number read. The session proposes nothing of its own. Never shown: the play-by-play time as the time of the change; a lineup from the tracker under test.
-
-**Fields.**
-
-| Field | Type | Values | Note |
-|---|---|---|---|
-| `window_ref` | int |  | the dead ball, by period and clock second; private |
-| `period` | int | 0 to 9 |  |
-| `stoppage` | enum | challenge, foul, held_ball, injury, intermission, none, period_end, review, timeout_media, timeout_team, violation (`config/state_machine.yaml`, dimensions.stoppage.values) | from the play-by-play |
-| `visibility` | class | seen_on_main_camera, seen_on_other_shot, not_shown |  |
-| `step_on_frame` | int (frame) |  | first new player crosses the boundary line; good to 0.5 s |
-| `players_in` | list of int |  | jersey numbers with team |
-| `players_off` | list of int |  |  |
-| `row_check` | class | row_right, wrong_player, missing_row, extra_row, wrong_dead_ball |  |
-| `first_seen_frame` | int (frame) |  | not-shown windows: first live frame on which a new player's number is read |
-| `lineup_home` | list of int |  | period starts only: five numbers |
-| `lineup_away` | list of int |  |  |
-
-**How the label is checked.** Agreement: identity: share of re-shown windows with the same players in and off (at least 1); time: share of re-shown step-on marks within 0.5 s (15 frames): the lag is read in seconds, so the 2-frame rule of the pack does not fit (at least 0.95). Checks that send an item back: CC-01 (five per team), CC-03 (numbers on the roster), CC-04 (one place per player), CC-10 (official counts), CC-12 (live main camera only).
-
-**For you to confirm.**
-
-- Step-on is the boundary line, not the moment he takes his defensive position. Confirm.
-
-## Chapter 6. Person boxes and non-player exclusion (GS-VIS-01)
-
-Order 6 of 33. Guide version draft-1. Tool: cvat. 5,591 work items, 9.52 h in all.
-
-**What one label is.** Where the on-court players are on a still, and what must never be taken for one. On each of the 735 gold frames the sampler names one team (home or away, in turn). The owner draws a box around each on-court player of that team, by four extreme clicks, and clicks the ground point of each on-court player of the other team, so that every player of the frame is known. Two small parts add the cases the gate rows name: people who are not players but stand on the floor during a dead ball (mascot, cheer, band, staff, trainer), and broadcast graphics that show a person. One label is one box, one ground point or one graphic rectangle.
-
-**Rule and grammar references.** requirements R-DT-01, R-DT-02 and R-DT-17; config/state_machine.yaml (dimension camera_shot_type).
-
-**What you do.**
-
-| Step | Items | About (s) | What |
-|---|---|---|---|
-| boxes of the designated team | 3,672 | 7 | four extreme clicks per box |
-| ground points of the other team | 441 | 6 | five clicks on each of 441 frames |
-| count and phase keys | 735 | 3 | players in view and frame kind, once per frame |
-| dead-ball boxes | 270 | 7 | boxes of non-players on the floor |
-| graphic rectangles | 149 | 7 | one rectangle per graphic |
-| dead-ball and graphic stills opened | 194 | 3 | 45 dead-ball stills and 149 graphic stills |
-| rejected draws | 130 | 1.5 | stills of the list that are not main-camera play, on frames 1-735 |
-
-**Rules.**
-
-1. Before any mark, key how many on-court players you see in the still. The count is the check on the marks that follow.
-2. Draw a box round every on-court player of the team the tool names, by four clicks on his outermost points. Click the ground point of every on-court player of the other team.
-3. A box holds every visible part of the player, including a raised arm, and no guess at a hidden part.
-4. On the dead-ball stills box the people on the floor who are not players (mascot, cheer, band, staff, trainer) and give each a class. On the graphic stills draw one rectangle round each graphic that shows a person.
-
-**Edge cases.**
-
-- A still that is a replay, a close-up or any picture other than the main camera. Reject it with the one key.
-- A player is cut by the edge of the picture. Box what is in the picture.
-- Two players overlap. Each gets his own box over what can be seen of him; the boxes may overlap.
-- A player stands out of bounds waiting to throw the ball in. He is an on-court player.
-- A player on the bench side steps one foot onto the floor during play. He is a bench player; no box on a live-play still.
-
-**Examples, in words.**
-
-- A half-court set with all ten in view and the tool names the home team. Key ten, draw five boxes, click five ground points.
-- A timeout with a mascot at centre court and two staff wiping the floor. Three boxes with their classes; none is a player.
-
-**Skip.**
-
-- replay, slow-motion and non-main-camera stills: rejected at the draw with one key
-- timeouts and intermissions, except for the dead-ball part
-- the crowd and the bench outside the playing surface: no box; a detection there is a non-player by the matching rule
-- the hold game G04
-
-**What the tool shows.** Shown to you: session: proposes the stills, the candidate dead-ball stretches and the candidate graphics. Boxes are proposed only after the pilot. Condition: a blind pilot on at least 30 frames: 0 missed players and at least 0.90 of the session's boxes at intersection over union 0.7 against his (protocol.pre_label_policy). Until then he draws every box. The count key (players_in_view) is always made before any box is shown. Never shown: a box from the system under test; a box shown before he has keyed how many players he sees.
-
-**Fields.**
-
-| Field | Type | Values | Note |
-|---|---|---|---|
-| `frame` | int (frame) |  | frame index of the file; video time is stored beside it |
-| `frame_kind` | class | live_play, restart_set_up, dead_ball_floor, graphic_overlay |  |
-| `mark_kind` | class | box, ground_point, graphic_region |  |
-| `box` | four numbers (pixel) |  | left, top, right, bottom. The box holds every visible part of the person; a hidden part is not guessed |
-| `ground_point` | two numbers (pixel) |  | the point on the floor between the feet, or under the body when airborne |
-| `person_class` | class | on_court_player, referee, bench_player, coach, other | R-DT-02 names the five classes |
-| `team` | enum | home, away (`config/state_machine.yaml`, dimensions.team_control.values) |  |
-| `designated_team` | enum | home, away (`config/state_machine.yaml`, dimensions.team_control.values) | the team the sampler named for boxes on this frame |
-| `players_in_view` | int |  | on-court players he counts in the frame, keyed before any mark is made; the marks must add up to it |
-| `graphic_has_person_image` | bool |  | graphic rectangles only. The rectangle is stored, never a crop of it (OD-GL-5) |
-| `camera_shot_type` | enum | main_wide (`config/state_machine.yaml`, dimensions.camera_shot_type.values) |  |
-
-**How the label is checked.** Agreement: box: share of re-shown boxes with intersection over union at or above 0.7 against the first box (at least 0.95); count: share of re-shown frames with the same number of on-court players (at least 0.95). Checks that send an item back: CC-01 (five per team), CC-03 (numbers on the roster), CC-12 (live main camera only).
-
-**For you to confirm.**
-
-- A raised arm is inside the box. Confirm; the published tracking sets differ on this.
-
-## Chapter 7. Orientation slices and torso facing (GS-VIS-02)
-
-Order 7 of 33. Guide version draft-1. Tool: cvat. 3,757 work items, 4.36 h in all.
-
-**What one label is.** One on-court player on one still, with his box and three things about his body: the orientation slice (one of the seven of R-ID-02), where his chest points (an arrow on the floor plane), and his stance. The slice part is a balanced sample, 405 player-frames per slice, because every slice needs its own verdict. Common slices come from the boxes of GS-VIS-01. Rare slices (bent over, airborne, on the floor) are topped up from play-by-play windows where they happen.
-
-**Rule and grammar references.** requirements R-ID-02 (the seven slices) and R-DT-10.
-
-**What you do.**
-
-| Step | Items | About (s) | What |
-|---|---|---|---|
-| slice keys on gold frames | 2,205 | 2 | three random boxes per gold frame |
-| top-up stills found | 331 | 10 | stepping inside an event window to a still that shows the slice, two players per still |
-| top-up boxes | 661 | 7 | 251 bent over, 350 airborne and the about 60 on the floor that three games are expected to show |
-| facing arrows with stance keys | 560 | 6 | one dragged arrow, one stance key, one hands-up key |
-
-**Rules.**
-
-1. Key the slice of the marked player by what the camera sees of his torso. Facing the camera, back turned, side left, side right, bent over, airborne, on the floor.
-2. Bent over, airborne and on the floor win over the four facing slices when they apply.
-3. For the facing part drag the arrow on the floor in the direction his chest points, then key the stance and whether a hand is up.
-
-**Edge cases.**
-
-- Between two facing slices (three-quarter view). Take the slice that shows more of the chest or the back; the arrow carries the exact direction.
-- Less than half of the body is in the picture. Skip the player.
-- Airborne or on the floor. No facing arrow.
-- A crouch in a defensive stance is not bent over. Bent over means the torso is near level, as on a loose ball or a box-out.
-
-**Examples, in words.**
-
-- A defender slides with his back to the camera and knees bent. Slice back turned, stance defensive crouch, arrow away from the camera.
-- A player dives on a loose ball. Slice on the floor, no arrow.
-
-**Skip.**
-
-- replay, slow-motion and non-main-camera stills
-- players with less than half of the body in the frame
-- the facing arrow of airborne and on-the-floor players: no floor direction can be read
-- the hold game G04
-
-**What the tool shows.** Shown to you: session: proposes the top-up windows from the play-by-play. The slice is proposed only after the pilot. Condition: a blind pilot of at least 30 player-frames per slice guess at or above 0.90 (protocol.pre_label_policy); until then every slice is keyed without a guess. The facing arrow is never pre-filled. Never shown: a facing angle from the pose model under test.
-
-**Fields.**
-
-| Field | Type | Values | Note |
-|---|---|---|---|
-| `frame` | int (frame) |  |  |
-| `box` | four numbers (pixel) |  | the box of GS-VIS-01, or a new box on a top-up still |
-| `orientation` | enum | facing_camera, back_turned, side_left, side_right, bent_over, airborne, on_the_floor (pack list orientation_slice) |  |
-| `torso_facing_deg` | number (degrees) |  | direction of the chest on the floor plane, from an arrow he drags at the feet; converted with the frame's court mapping. Not asked for airborne and on_the_floor |
-| `stance` | class | upright, defensive_crouch, post_seal, box_out, running, shooting, on_the_floor |  |
-| `hands_up` | bool |  |  |
-| `airborne` | bool |  | both feet off the floor |
-| `source` | class | gold_frame, event_window_top_up |  |
-| `camera_shot_type` | enum | main_wide (`config/state_machine.yaml`, dimensions.camera_shot_type.values) |  |
-
-**How the label is checked.** Agreement: class: Cohen's kappa of the orientation slice between the first key and the blind re-show, with the confusion table (at least 0.8); class: Cohen's kappa of the facing sector (eight sectors of 45 degrees) between the two arrows; the median difference in degrees is printed beside it (at least 0.8). Checks that send an item back: CC-01 (five per team), CC-12 (live main camera only).
-
-**For you to confirm.**
-
-- The seven stance words of the list (upright, defensive crouch, post seal, box out, running, shooting, on the floor).
-
-## Chapter 8. Team labels by jersey pairing (GS-VIS-03)
-
-Order 8 of 33. Guide version draft-1. Tool: cvat. 508 work items, 1.52 h in all.
-
-**What one label is.** The team of every box. For the players this is no new mark: a box of GS-VIS-01 was drawn for the team the sampler named, so it carries home or away. New here are the referees, boxed on the first 158 gold frames, and one label per recording of the pool: the kit colours of both teams, which is the jersey pairing nobody has written down.
-
-**Rule and grammar references.** requirements R-DT-03 and R-ID-08.
-
-**What you do.**
-
-| Step | Items | About (s) | What |
-|---|---|---|---|
-| referee boxes | 472 | 7 | four extreme clicks per box |
-| kit colours per recording | 36 | 60 | one look at the opening minutes of each recording |
-
-**Rules.**
-
-1. A player box carries the team the tool named when it was drawn. Nothing is keyed again.
-2. Box each referee in the picture on the stills the tool opens for it.
-3. Once per recording, look at the opening minutes and key the kit of each team as main colour, trim colour and number colour.
-
-**Edge cases.**
-
-- A referee is half hidden. Box what can be seen.
-- A team wears an alternate kit. Key what is worn in this game, not the usual colours.
-- Both teams are light or both are dark. Key the true colours; the pairing is what the test needs to know.
-
-**Examples, in words.**
-
-- A home team in white with green trim and green numbers, a visitor in dark blue with gold trim and white numbers. Two kit labels; the jersey pairing follows.
-
-**Skip.**
-
-- coaches, bench and crowd: no box. Which non-players leak through the filter is an error audit after each model run, not a label
-- replay, slow-motion and non-main-camera stills
-- the hold game G04
-
-**What the tool shows.** Shown to you: session: the team of a player box is set by the sampler's named team, not guessed. Referee boxes are proposed only after the box pilot of GS-VIS-01. Condition: the box pilot of GS-VIS-01 (at least 30 frames, 0.90 at intersection over union 0.7); until then he draws the referee boxes. Never shown: a team guessed from colour by a model.
-
-**Fields.**
-
-| Field | Type | Values | Note |
-|---|---|---|---|
-| `frame` | int (frame) |  |  |
-| `box` | four numbers (pixel) |  |  |
-| `person_class` | class | on_court_player, referee |  |
-| `team` | enum | home, away, none (`config/state_machine.yaml`, dimensions.team_control.values) | none for a referee |
-| `kit_home` | text |  | per recording: main colour, trim colour, number colour |
-| `kit_away` | text |  | per recording |
-| `jersey_pairing` | text |  | derived: the ordered pair of main colours |
-
-**How the label is checked.** Agreement: class: Cohen's kappa of the class (home, away, referee) on re-shown boxes (at least 0.8); box: share of re-shown referee boxes at intersection over union 0.7 (at least 0.95). Checks that send an item back: CC-01 (five per team), CC-03 (numbers on the roster), CC-04 (one place per player).
-
-## Chapter 9. Identity player-frames (GS-VIS-04)
-
-Order 9 of 33. Guide version draft-1. Tool: cvat. 5,702 work items, 6.62 h in all.
-
-**What one label is.** Who each on-court player is, on hand-verified tracks. Two parts with two jobs. The DENSE part is the identity pack's gold sample: stretches of live play in which every player has a hand-verified track, with truth on every frame near cuts, chain boundaries and encounters and at 2 Hz elsewhere. It is the exposure in which a swap can be seen, so it carries the zero. The SLICE part is the 2,000 player-frames of the gold-v1 definition, re-sized: a balanced sample over the seven body orientations, drawn from inside the dense part, which adds one label (the orientation) and carries the coverage figure per slice.
-
-**Rule and grammar references.** config/identity_pack.yaml (gold_sample, acceptance ACC-1); docs/data/identity_pack.md; requirement R-ID-01.
-
-**What you do.**
-
-| Step | Items | About (s) | What |
-|---|---|---|---|
-| stretch starts | 2,400 | 4 | the ten players at the start of each main-camera stretch: 6 games x 40 stretches x 10 |
-| encounter checks | 1,440 | 6 | one look per encounter that the two tracks did not trade places: 6 games x 20 min x 12 per live minute |
-| orientation slices | 1,862 | 3 | confirm the slice of each sampled player-frame |
-
-**Rules.**
-
-1. At the start of each main-camera stretch name the ten players, each by team and number from the pick list (GP-12).
-2. At each encounter the tool shows, look once and say whether the two tracks came out with the players they went in with.
-3. A track is one person from the frame he enters to the frame he leaves. If a track changes person, cut it; never rename it part-way.
-4. For the slice part confirm the orientation slice of the marked player-frame.
-
-**Edge cases.**
-
-- Two teammates of like build cross and no number shows for some seconds. If you cannot say who is who from the film, mark the encounter unsure. An unsure encounter ends both tracks as truth.
-- A player leaves the picture and comes back. That is a new track with the same player.
-- A substitution inside the stretch. The new player starts a new track from the frame he steps on.
-- A referee or a coach walks through. They carry no identity; their class comes from the box set.
-
-**Examples, in words.**
-
-- A ball screen at the top with a switch. Screener and user and both defenders pass through one encounter group; one look confirms that four tracks came out right.
-
-**Skip.**
-
-- replay, slow-motion and non-main-camera frames (GS-VIS-11 gives the segments)
-- players out of view: they are listed as missing, not labelled
-- referees, bench and staff: person class of GS-VIS-01
-- dead-ball time outside the five substitution windows of a game
-
-**What the tool shows.** Shown to you: session: boxes and tracks proposed from key frames it has stepped through; the roster pick of a stretch start prefilled from the stretch before and the play-by-play lineup. Condition: a blind pilot of at least 30 stretch starts against his own picks at or above 0.90 (protocol.pre_label_policy); until it passes, stretch starts are shown without a guess. Never shown: an identity taken from a chain of the system under test; any face cue or headshot; a jersey number guess shown before GS-VIS-05 has measured the read rate.
-
-**Fields.**
-
-| Field | Type | Values | Note |
-|---|---|---|---|
-| `frame` | int (frame) |  | frame index of the file; video time is stored beside it |
-| `track` | id |  | a hand-verified track: one person from entry to exit, checked through every encounter |
-| `player` | roster slot |  | team and jersey number from the roster of that game. Names stay in the private roster. No face crop and no headshot is stored or shown (OD-GL-5) |
-| `team` | enum | home, away (`config/state_machine.yaml`, dimensions.team_control.values) |  |
-| `in_view` | bool |  |  |
-| `truth_kind` | enum | key_frame, interpolated_on_verified_track (pack list truth_kind) |  |
-| `context` | enum | open_floor, encounter, crossing, camera_cut_window, chain_boundary, substitution_window, frame_entry (pack list identity_context) |  |
-| `orientation` | enum | facing_camera, back_turned, side_left, side_right, bent_over, airborne, on_the_floor (pack list orientation_slice) | slice part only |
-| `camera_shot_type` | enum | main_wide (`config/state_machine.yaml`, dimensions.camera_shot_type.values) | only main-camera frames carry identity truth |
-
-**How the label is checked.** Agreement: identity: share of re-shown stretch starts and encounter checks with the same player (at least 1). Checks that send an item back: CC-01 (five per team), CC-03 (numbers on the roster), CC-04 (one place per player), CC-09 (event order), CC-12 (live main camera only).
-
-**For you to confirm.**
-
-- Whether this set is labelled at all on the recordings we have (open question OQ-GL-1). The jersey-number and substitution chapters come first and decide it.
-
-## Chapter 10. Ball on sampled frames (GS-VIS-07)
-
-Order 10 of 33. Guide version draft-1. Tool: review tool. 392 work items, 1.31 h in all.
-
-**What one label is.** The ball on one still: whether it can be seen, where its centre is, who holds it and what state it is in. The stills are the first 392 gold frames, so each one already has its players marked. He looks at a strip of 2 s around the still, because a state (passed, loose) cannot be read from one frame.
-
-**Rule and grammar references.** requirements R-BL-01, R-BL-02 and R-BL-03; config/state_machine.yaml (dimension ball_status).
-
-**What you do.**
-
-| Step | Items | About (s) | What |
-|---|---|---|---|
-| ball stills | 392 | 12 | visibility, centre, state and holder on one still |
-
-**Rules.**
-
-1. Watch the 2 s strip round the still, then label the still.
-2. Key whether the ball is visible, hidden by a player or out of the frame. If visible, click its centre.
-3. Key the state on that frame (held, dribbled, passed, shot, loose, out of bounds, dead) and click the holder if a player controls it.
-
-**Edge cases.**
-
-- The ball is a blur. Click the middle of the blur and keep it visible.
-- The ball is between the hand and the floor on a dribble. State dribbled, holder the dribbler.
-- A pass is in the air. State passed and no holder.
-- Two players have hands on the ball. State loose until one controls it (GP-01).
-- A second ball lies at the edge of the picture (a ball boy). Only the game ball is labelled.
-
-**Examples, in words.**
-
-- A post player holds the ball over his head with a defender at his back. Visible, centre clicked, held, holder clicked.
-- A shot is at the top of its arc above the picture. Out of the frame, state shot, no holder.
-
-**Skip.**
-
-- replay, slow-motion and non-main-camera stills
-- timeouts and intermissions
-- the hold game G04
-
-**What the tool shows.** Shown to you: session: none until the pilot; the still and its 2 s strip are prepared. Condition: a blind pilot of at least 30 stills with the state right on 0.90 (protocol.pre_label_policy); the ball centre is never pre-filled. Never shown: a ball position from the detector under test.
-
-**Fields.**
-
-| Field | Type | Values | Note |
-|---|---|---|---|
-| `frame` | int (frame) |  |  |
-| `ball_visibility` | class | visible, hidden_by_player, out_of_frame |  |
-| `ball_centre` | two numbers (pixel) |  | one click; only when visible |
-| `ball_state` | class | held, dribbled, passed, shot, loose, out_of_bounds, dead | R-BL-03 names the seven states |
-| `ball_status` | enum | live, dead (`config/state_machine.yaml`, dimensions.ball_status.values) |  |
-| `holder_point` | two numbers (pixel) |  | a click on the holder's body; empty when nobody controls the ball |
-| `holder_team` | enum | home, away, none (`config/state_machine.yaml`, dimensions.team_control.values) |  |
-
-**How the label is checked.** Agreement: class: Cohen's kappa of the ball state between the first label and the blind re-show (at least 0.8); point: median distance between the two ball clicks, in metres at the ball (at most 0.1). Checks that send an item back: CC-02 (one ball), CC-07 (legal transitions), CC-12 (live main camera only).
-
-## Chapter 11. Ball event times, touches and rim contact (GS-VIS-08)
-
-Order 11 of 33. Guide version draft-1. Tool: review tool. 632 work items, 4.18 h in all.
-
-**What one label is.** Two kinds of item, each marked by stepping frames. A touch item is one player's touch of the ball: the frame the pass to him leaves the passer, the frame he catches it, how many times he dribbles, with which hand, and the frame the ball leaves him again (pass, shot or turnover). A shot item is one field-goal try: the release frame and, for a miss, what the ball hit. One touch item gives a pass start, a catch, a touch time and a dribble count at once.
-
-**Rule and grammar references.** requirements R-BL-04, R-BL-06 and R-EV-04; decision K07.
-
-**What you do.**
-
-| Step | Items | About (s) | What |
-|---|---|---|---|
-| touch items | 294 | 37 | watch 6 s; three frame marks at 8 s; dribble count 4 s; hand, kind and player 3 s |
-| next catches | 44 | 8 | one more frame mark |
-| shot items | 294 | 13 | watch 4 s; release mark 8 s; contact key on misses |
-
-**Rules.**
-
-1. A touch item is one player's touch. Mark the frame the pass to him leaves the passer, the frame he controls it, and the frame it leaves him. Count the bounces and key the hand.
-2. A shot item is one field-goal try. Mark the release frame. For a miss key what the ball hit.
-3. Every mark uses the anchor table. The release is the last frame a hand is on the ball; the catch is the first frame of control.
-
-**Edge cases.**
-
-- A bobbled catch. The catch frame is the frame control begins, not the first touch.
-- A touch that starts with a rebound or a steal has no pass start. Leave it empty and key the start kind.
-- A catch-and-shoot in one motion. Catch and release are still two frames.
-- A tip that nobody controls is not a touch. It belongs to the loose-ball part of the hustle chapter.
-- Hands hidden by a body at the release. Mark the first frame the ball is clearly free and key hidden.
-
-**Examples, in words.**
-
-- A guard catches on the wing, takes two dribbles with his right hand and passes to the corner. Pass start, catch, two dribbles, right, release, kind pass.
-- A jump shot hits the back of the ring and bounces out. Release frame, rim contact back rim.
-
-**Skip.**
-
-- free throws: no pass, no dribble, a fixed release spot
-- events seen only in a replay
-- tips and deflections that nobody controls: they are loose-ball events of GS-TAC-05
-- the hold game G04
-
-**What the tool shows.** Shown to you: session: cuts the clip from the play-by-play row and the clock map (a machine reading); no frame is proposed. Condition: no frame is pre-filled. Frame proposals open only after a blind pilot of at least 30 events with 0.90 within 1 frame of his. Never shown: an event time from the tracker under test.
-
-**Fields.**
-
-| Field | Type | Values | Note |
-|---|---|---|---|
-| `item_kind` | class | touch, shot |  |
-| `touch_start` | class | pass, rebound, steal, throw_in |  |
-| `pass_start_frame` | int (frame) |  | last frame the passer's hand is on the ball; empty when the touch does not begin with a pass |
-| `catch_frame` | int (frame) |  | first frame the receiver controls the ball |
-| `dribble_count` | int |  | bounces between catch and release |
-| `hand` | class | left, right, both, unknown |  |
-| `release_frame` | int (frame) |  | last frame a hand is on the ball |
-| `release_kind` | class | pass, shot, turnover, whistle |  |
-| `next_catch_frame` | int (frame) |  | the catch of the outgoing pass, on 44 touch items only |
-| `rim_contact` | class | front_rim, back_rim, side_rim, backboard_only, airball, blocked | missed shots only |
-| `try_state` | enum | in_flight, ring_contact (`config/state_machine.yaml`, dimensions.try_in_flight.values) | derived from the release frame and the rim contact |
-| `player_point` | two numbers (pixel) |  | a click on the player at the catch or release frame |
-| `fps` | number (frames per second) |  | 30.0 on the core files; stored per file (K07) |
-
-**How the label is checked.** Agreement: time: share of re-shown marks within 2 frames of the first mark; the share within 1 frame beside it (at least 0.95); count: share of re-shown touches with the same dribble count (at least 0.95); class: Cohen's kappa of the rim contact class (at least 0.8). Checks that send an item back: CC-09 (event order), CC-10 (official counts), CC-11 (no duplicates), CC-12 (live main camera only).
-
-## Chapter 12. Make frames (GS-STA-03)
-
-Order 12 of 33. Guide version draft-1. Tool: review tool. 273 work items, 0.95 h in all.
+Order 14 of 33. Guide version draft-2. Tool: review tool. 273 work items, 0.95 h in all.
 
 **What one label is.** One label is the make frame of one made basket: the first frame on which the centre of the ball is below the ring plane, found by stepping frames on a zoomed view of the rim, good to 1 frame. With it he keys what could be seen: the ball through the net, the net moving, both or neither, and whether the make was shown live on the main camera. That a basket was made, by whom and for how many points is the play-by-play; nobody labels it. Every made field goal of the four timing games is marked, and a sample of made free throws.
 
@@ -964,13 +1120,13 @@ Order 12 of 33. Guide version draft-1. Tool: review tool. 273 work items, 0.95 h
 
 - The ring plane is judged by eye on the zoomed view. Confirm that one frame either way is what you can do.
 
-## Chapter 13. Timing instants, play-by-play alignment and scorebug lag (GS-STA-02)
+## Chapter 15. Timing instants, play-by-play alignment and scorebug lag (GS-STA-02)
 
-Order 13 of 33. Guide version draft-1. Tool: review tool. 861 work items, 2.28 h in all.
+Order 15 of 33. Guide version draft-2. Tool: review tool. 861 work items, 2.28 h in all.
 
 **What one label is.** One label is one video frame of an event whose true time is seen or heard: a rebound is secured, a free throw leaves the hand, a whistle starts, the ball is lost. Four tests read these frames. R-SY-02: the video time the system gives each play-by-play event. R-SY-14: how far each scorebug field runs behind the true event; here the label is the frame on which the bug field changes, found by a pixel difference and confirmed by him, paired with the true frame. R-PS-11: the shot clock at the release of a shot, a reading with its two tick frames as in GS-STA-01. R-VI-02: every jump of the game clock across a cut of the recording. R-VA-10 asks that this timing gold exists and that every latency figure cites it. A frame that another set marks is taken from that set and never marked twice.
 
-**The truth of this label.** The frame on which the event is seen or heard, to 1 frame. The anchor of each event type is fixed in the guide: make = ball centre below the ring (GS-STA-03); miss = release (GS-VIS-08); free throw = release; rebound = first frame of control; foul, violation and timeout = whistle onset; live turnover = the frame the ball is lost.
+**The truth of this label.** The frame on which the event is seen or heard, to 1 frame. The anchor of each event type is fixed in the guide: make = ball centre below the ring (GS-STA-03); miss = release (GS-VIS-08); free throw = release; rebound = first frame of control; foul, violation and timeout = whistle onset. The anchor of a live turnover is not settled: the guide proposes the frame the ball is lost and the grammar times the event at the first control frame of the gaining team (config/movement_grammar/ball_actions.yaml, live_ball_turnover t0), which on an intercepted pass is about 15 frames later. Until the owner has confirmed one (guide, chapter timing instants), both frames are marked on a live turnover and the detector is scored on the frame its own definition names.
 
 **Rule and grammar references.** requirements R-SY-02, R-SY-14 and R-VA-10; decision K07.
 
@@ -1023,7 +1179,8 @@ Order 13 of 33. Guide version draft-1. Tool: review tool. 861 work items, 2.28 h
 | `pbp_event_type` | class | made_field_goal, missed_field_goal, free_throw, rebound, foul, turnover, timeout |  |
 | `pbp_row` | int |  | order index of the play-by-play row; private |
 | `period` | int | 0 to 9 |  |
-| `event_frame` | int (frame) |  | the anchor frame of the event; +-1 frame (K07) |
+| `event_frame` | int (frame) |  | the anchor frame of the event; +-1 frame (K07). For a live turnover: the loss frame, until the anchor is confirmed |
+| `gain_frame` | int (frame) |  | live turnovers only: the first frame on which a player of the gaining team touches the ball to control it (the deflector's touch when a teammate then secures it). Stored beside the loss frame because the anchor is not settled |
 | `event_frame_from` | text |  | this set, or the set the mark is taken from (GS-STA-03, GS-VIS-08, GS-STA-01) |
 | `visible` | bool |  | false when the event is not on the live main camera: the item is kept and counted, not marked |
 | `camera_shot_type` | enum | bench, close_up, commercial, crowd, graphic, main_wide, replay, slow_motion, studio (`config/state_machine.yaml`, dimensions.camera_shot_type.values) |  |
@@ -1044,15 +1201,15 @@ Order 13 of 33. Guide version draft-1. Tool: review tool. 861 work items, 2.28 h
 
 **For you to confirm.**
 
-- The anchor of a live turnover is the frame the ball is lost (the last frame of control). Confirm, or name the frame you would rather mark.
+- The anchor of a live turnover is not settled. The guide proposes the frame the ball is lost (the last frame of control by the losing team); the grammar times the event at the first control frame of the gaining team, which on an intercepted pass is about 15 frames later. Until you confirm one, both frames are marked. Confirm one, or keep both.
 
-## Chapter 14. Ball-control state, possessions and frontcourt status (GS-STA-04)
+## Chapter 16. Ball-control state, possessions and frontcourt status (GS-STA-04)
 
-Order 14 of 33. Guide version draft-1. Tool: review tool. 555 work items, 3.16 h in all.
+Order 16 of 33. Guide version draft-2. Tool: review tool. 536 work items, 3.13 h in all.
 
-**What one label is.** R-MD-02 asks the ball-control state on every frame. Nobody labels 400,000 frames, and inside one possession the frames stand or fall together. Truth is a list of CHANGES: the frame on which the state changes and the new state (one of six: one team's ball, the other team's ball, contested, in flight, inbound pending, dead). Between two changes every frame is known. 113 possessions of the core games are labelled in full this way, about five changes each. Four smaller parts ride on the same clips or on a still: the attributes of an inbound (side, court half, team), the frame a team gains frontcourt status with the clause that gave it, the basket a team attacks in a half, and the closely-guarded count of a hold.
+**What one label is.** R-MD-02 asks the ball-control state on every frame. Nobody labels 400,000 frames, and inside one possession the frames stand or fall together. Truth is a list of CHANGES: the frame on which the state changes and the new state (one of six: one team's ball, the other team's ball, contested, in flight, inbound pending, dead). Contested means no team control by rule 4-9 Art. 4: a jump ball, and a rebound that is tapped or batted until a player secures it. A ball that is loose after control (a fumble, a deflected or muffed pass) is still the ball of the team that had it; the change carries the key loose_after_control. Between two changes every frame is known. 113 possessions of the core games are labelled in full this way, about five changes each. Four smaller parts ride on the same clips or on a still: the attributes of an inbound (side, court half, team), the frame a team gains frontcourt status with the clause that gave it, the basket a team attacks in a half, and the closely-guarded count of a hold.
 
-**The truth of this label.** Team control by the rules (4-9): it lasts through a pass and ends with a try, a loose ball or a dead ball. "In flight" is a try in the air, not a pass. A change mark is good to 2 frames; the row allows 0.2 s (6 frames).
+**The truth of this label.** Team control by NCAA rule 4-9. A team is in control while a player holds or dribbles the ball, while it is passed between teammates (also when the pass is muffed), and during an interrupted dribble or any loose ball (Art. 2; rule 4-24 lists the fumble and the deflected pass as loose balls "even though there is still team control"). It continues until the ball is in flight on a try, an opponent secures control or the ball becomes dead (Art. 3). There is no team control during a jump ball, the tapping of a rebound, a try in flight, and the batting that follows any of these until a player secures control (Art. 4). "In flight" is a try in the air, not a pass. A change mark is good to 2 frames; the row allows 0.2 s (6 frames). Pack 0.1.0 said control "ends with a try, a loose ball or a dead ball": that was wrong for the loose ball.
 
 **Rule and grammar references.** NCAA rule 4-9 (control); config/state_machine.yaml (dimensions team_control, ball_status, try_in_flight, restart_pending); config/vocab/actions_extra.yaml (frontcourt basis); requirements R-MD-02, R-CG-06 and R-MD-26.
 
@@ -1061,19 +1218,20 @@ Order 14 of 33. Guide version draft-1. Tool: review tool. 555 work items, 3.16 h
 | Step | Items | About (s) | What |
 |---|---|---|---|
 | full possessions | 113 | 56 | watch the possession once (about 20 s), set five change marks at 5 s each, key the tempo, key side, half and team of the inbound |
-| crossings inside full possessions | 80 | 8 | one more mark and the clause key |
-| other crossings | 108 | 14 | a clip from the possession start to 2 s after the centre line: two marks and the clause |
+| crossings inside full possessions | 98 | 8 | one more mark and the clause key |
+| other crossings | 100 | 14 | a clip from the possession start to 2 s after the centre line: two marks and the clause |
 | added inbounds | 109 | 8 | a still of the throw-in: three keys |
-| basket attacked | 59 | 5 | one still per half, one key |
+| basket attacked | 30 | 5 | one still per half, one key |
 | closely-guarded holds | 86 | 20 | find the hold, two marks |
 
 **Rules.**
 
 1. Watch the possession once. Then set a mark on the first frame of every new state and pick the state (one team's ball, the other team's ball, contested, in flight, inbound pending, dead).
-2. Team control lasts through a pass. It ends with a try, a loose ball or a dead ball. In flight means a try in the air, never a pass.
-3. Contested means nobody controls a live ball, as on a rebound in the air, a loose ball or a tipped pass (GP-01).
-4. For a crossing mark the first frame of team control in the backcourt and the first frame with frontcourt status, and pick the clause that gave it.
-5. Key the basket a team attacks once per half from the main camera.
+2. Team control follows NCAA rule 4-9. It lasts through a pass, an interrupted dribble and any loose ball after control (a fumble, a deflected or muffed pass). It ends when the ball is in flight on a try, when an opponent secures control or when the ball is dead. In flight means a try in the air, never a pass.
+3. Contested means no team has control (rule 4-9 Art. 4): a jump ball, a rebound that is tapped or batted, and the batting that follows a try, until a player secures the ball. A ball that is loose after control is not contested: the state stays that team's ball and the stretch gets the key loose after control (GP-01).
+4. Example. A dribbler fumbles, the ball rolls for ten frames and an opponent picks it up. The state is the dribbler's team with loose after control until the pick-up, then the other team. The event is a turnover.
+5. For a crossing mark the first frame of team control in the backcourt and the first frame with frontcourt status, and pick the clause that gave it.
+6. Key the basket a team attacks once per half from the main camera.
 
 **Edge cases.**
 
@@ -1103,6 +1261,7 @@ Order 14 of 33. Guide version draft-1. Tool: review tool. 555 work items, 3.16 h
 | `possession_ref` | int |  | number of the play-by-play possession cut; private |
 | `period` | int | 0 to 9 |  |
 | `change_frame` | int (frame) |  | first frame of the new state; +-2 frames |
+| `loose_after_control` | bool |  | set on a stretch in which the ball is loose after a team had control (fumble, deflected or muffed pass, interrupted dribble). The control state stays that team's ball until an opponent secures the ball or it is dead (rule 4-9 Art. 2d and 3) |
 | `control_state` | enum | msu_ball, opponent_ball, contested, in_flight, inbound_pending, dead (`schema/global_metadata.yaml`, fields.ball_control_state.values) | stored as home / away once the platform change is adopted |
 | `team_control` | enum | home, away, none (`config/state_machine.yaml`, dimensions.team_control.values) |  |
 | `ball_status` | enum | live, dead (`config/state_machine.yaml`, dimensions.ball_status.values) |  |
@@ -1128,9 +1287,72 @@ Order 14 of 33. Guide version draft-1. Tool: review tool. 555 work items, 3.16 h
 
 - 113 sampled possessions instead of all 402 of the core games (question OQ-S1 of the state sets).
 
-## Chapter 15. Whistles, call latency and audio events (GS-STA-05)
+## Chapter 17. Camera shot type, replays and stat graphics (GS-VIS-11)
 
-Order 15 of 33. Guide version draft-1. Tool: review tool. 1,404 work items, 3.57 h in all.
+Order 17 of 33. Guide version draft-2. Tool: review tool. 3,702 work items, 5.73 h in all.
+
+**What one label is.** Three kinds of label about what the broadcast shows. A frame label: the shot type of one sampled instant (nine classes), and for an instant that is not the main camera, the camera view. A replay segment: its first and last frame, found as a census on six games, because a missed replay is the costly error (a replayed basket must never score twice). A stat graphic: its text, typed out. No census of every camera cut is asked: the other vision sets reject a non-main still at the draw, with one key.
+
+**Rule and grammar references.** config/state_machine.yaml (dimension camera_shot_type); requirements R-VI-03, R-VI-04 and R-SR-10; config/live_state/core.yaml (replay guard).
+
+**What you do.**
+
+| Step | Items | About (s) | What |
+|---|---|---|---|
+| shot type of sampled instants | 2,315 | 4 | one key on a 2 s strip |
+| camera view of non-main instants | 1,042 | 2 | a second key |
+| replay segments | 300 | 20 | confirm the candidate and step to its first and last frame |
+| scan of dead-ball time | 3 | 540 | one pass at four times speed over the dead-ball time of each core game |
+| stat graphics | 42 | 40 | type the text of one graphic |
+
+**Rules.**
+
+1. For a sampled instant watch the 2 s strip and key the shot type from the nine of the list. If it is not the main wide camera, key the camera view as well.
+2. For a replay step to its first and its last frame. The first frame is the first that shows replayed action, after the wipe or the cut.
+3. For a stat graphic type its text as shown, line by line.
+
+**Edge cases.**
+
+- A wipe or a logo flies across the picture. The frames of the wipe belong to neither side; the replay starts after it.
+- A replay shown in a small window beside the live picture. It is a replay segment and the live picture stays live.
+- The main camera zooms in tight during live play. It is still the main camera; the tight zoom is keyed as its pose.
+- A second replay follows the first from another angle. Two segments.
+
+**Examples, in words.**
+
+- After a dunk the picture cuts to a baseline angle in slow motion for four seconds and wipes back. One replay segment from the first slow-motion frame to the last frame before the wipe.
+
+**Skip.**
+
+- commercial breaks cut out of the recording: nothing to label
+- the hold game G04
+- replay segments of the light games
+
+**What the tool shows.** Shown to you: session: a candidate list of replay segments. No shot type and no boundary frame is filled in. Condition: the candidate list is shown; the class of a frame is shown only after a blind pilot of at least 30 instants at 0.90 (protocol.pre_label_policy). The list is trusted on the extra games only if his scan of the core games finds no replay it missed. Never shown: a shot type from the classifier under test.
+
+**Fields.**
+
+| Field | Type | Values | Note |
+|---|---|---|---|
+| `label_kind` | class | frame, replay_segment, stat_graphic |  |
+| `start_frame` | int (frame) |  | a frame label has start = end |
+| `end_frame` | int (frame) |  |  |
+| `shot_type` | enum | bench, close_up, commercial, crowd, graphic, main_wide, replay, slow_motion, studio (`config/state_machine.yaml`, dimensions.camera_shot_type.values) |  |
+| `camera_view` | enum | backboard_cam, baseline_low, bench, crowd, end_high, graphic, handheld_iso, main_high_side, rail_low, reverse_angle, skycam, studio, unresolved (`config/vocab/actions_extra.yaml`, camera_views.values) | only when the shot type is not main_wide |
+| `scorebug_visible` | bool |  |  |
+| `graphic_kind` | class | player_stat_line, team_stat_comparison, lineup, score_summary, other |  |
+| `graphic_text` | text |  | typed as shown, line by line; stays private |
+| `found_by` | class | session_candidate, owner_scan | replay segments: who found it first |
+
+**How the label is checked.** Agreement: class: Cohen's kappa of the shot type between the first key and the blind re-show, with the confusion table (at least 0.8); time: share of re-stepped replay starts within 2 frames (at least 0.95); reading: share of re-typed graphic lines that are identical (at least 0.98). Checks that send an item back: CC-09 (event order), CC-11 (no duplicates).
+
+**For you to confirm.**
+
+- The replay part alone first (about 2 h), the rest after the gate sets (open question OQ-GL-12).
+
+## Chapter 18. Whistles, call latency and audio events (GS-STA-05)
+
+Order 18 of 33. Guide version draft-2. Tool: review tool. 1,404 work items, 3.57 h in all.
 
 **What one label is.** One label is the onset of one referee whistle, marked on a sound picture (spectrogram) of a dead-ball window with the sound playing, good to 0.03 s. A dead-ball window runs from 3 s before the game clock stops to the moment it starts again. Every window of the four timing games is looked at, so the list of whistles is complete inside them: that is what recall and precision need. The same look gives horn onsets with their kind and a flag for arena music. Three smaller parts: the contact frame and the signal frame of 86 calls (whistle latency), 125 single seconds keyed for crowd reaction, and 58 short commentary utterances typed out by hand.
 
@@ -1202,130 +1424,11 @@ Order 15 of 33. Guide version draft-1. Tool: review tool. 1,404 work items, 3.57
 
 - Searching only the stopped-clock windows (question OQ-S4 of the state sets).
 
-## Chapter 16. Track clips for tracking scores (GS-VIS-10)
+## Chapter 19. Screens (atomic tags) (GS-TAC-02)
 
-Order 16 of 33. Guide version draft-1. Tool: review tool. 338 work items, 0.91 h in all.
+Order 19 of 33. Guide version draft-2. Tool: review tool. 650 work items, 14.92 h in all.
 
-**What one label is.** A clip is 30 s of main-camera play in which every on-court player has a hand-verified track: a box on each frame and one id from entry to exit, checked through every encounter. Tracking scores are means over such clips. The 25 clips are cut out of the dense stretches of GS-VIS-04 on the three core games, so the tracks are not made twice. Two things are added here: a check of box tightness, which the identity set does not need and the scores do, and court landmarks once a second on five clips, for the score that also asks where a player stands.
-
-**Rule and grammar references.** requirements R-DT-04 and R-VA-04; config/identity_pack.yaml (gold_sample).
-
-**What you do.**
-
-| Step | Items | About (s) | What |
-|---|---|---|---|
-| box audit | 188 | 3 | look at a key-frame box and redraw it if loose |
-| landmark frames of the game-state clips | 150 | 18 | six named landmarks once a second on five clips of 30 s |
-
-**Rules.**
-
-1. The tracks are those of the identity chapter. Here each audited key-frame box is looked at once and redrawn if it is loose.
-2. A box is loose when a visible part of the player is outside it or when the gap to the body is wider than about a hand anywhere.
-3. On the five game-state clips click the six landmarks once a second, as in the floor-point chapter.
-
-**Edge cases.**
-
-- A clip is cut by a camera change before 10 s. It is dropped.
-- A player half hidden behind another. The box holds what can be seen.
-
-**Examples, in words.**
-
-- A key-frame box cuts off a shooting arm. Redraw it to the fingertips.
-
-**Skip.**
-
-- clips cut short by a camera cut before 10 s
-- referees and bench: players only, as the published basketball tracking sets
-- the hold game G04
-
-**What the tool shows.** Shown to you: session: the tracks are those of GS-VIS-04 (boxes proposed from key frames, every track verified by him). Condition: the conditions of GS-VIS-04, and the box audit of this set: at least 0.95 of 188 audited boxes kept as they are. Below that every key-frame box of the 25 clips is checked. Never shown: a track or a box from the tracker under test.
-
-**Fields.**
-
-| Field | Type | Values | Note |
-|---|---|---|---|
-| `clip_start_frame` | int (frame) |  |  |
-| `clip_length_s` | number (s) |  | 30 s, or to the next camera cut if that comes first (at least 10 s) |
-| `clip_kind` | class | half_court_set, transition, crowded_paint |  |
-| `track` | id |  | a hand-verified track of GS-VIS-04 |
-| `box` | four numbers (pixel) |  | on key frames; between them interpolated on the verified track |
-| `truth_kind` | enum | key_frame, interpolated_on_verified_track (pack list truth_kind) |  |
-| `player` | roster slot |  | from GS-VIS-04; names stay private |
-| `team` | enum | home, away (`config/state_machine.yaml`, dimensions.team_control.values) |  |
-| `box_audit` | class | kept, redrawn | on the audited key-frame boxes |
-| `landmarks` | list of named points |  | game-state clips only: six landmarks once a second, as in GS-VIS-09 |
-| `camera_shot_type` | enum | main_wide (`config/state_machine.yaml`, dimensions.camera_shot_type.values) |  |
-
-**How the label is checked.** Agreement: box: share of audited boxes with intersection over union at or above 0.7 between the stored box and his (at least 0.95); identity: share of re-shown encounter checks with the same two players (at least 1). Checks that send an item back: CC-01 (five per team), CC-04 (one place per player), CC-12 (live main camera only).
-
-## Chapter 17. Camera shot type, replays and stat graphics (GS-VIS-11)
-
-Order 17 of 33. Guide version draft-1. Tool: review tool. 3,701 work items, 5.73 h in all.
-
-**What one label is.** Three kinds of label about what the broadcast shows. A frame label: the shot type of one sampled instant (nine classes), and for an instant that is not the main camera, the camera view. A replay segment: its first and last frame, found as a census on six games, because a missed replay is the costly error (a replayed basket must never score twice). A stat graphic: its text, typed out. No census of every camera cut is asked: the other vision sets reject a non-main still at the draw, with one key.
-
-**Rule and grammar references.** config/state_machine.yaml (dimension camera_shot_type); requirements R-VI-03, R-VI-04 and R-SR-10; config/live_state/core.yaml (replay guard).
-
-**What you do.**
-
-| Step | Items | About (s) | What |
-|---|---|---|---|
-| shot type of sampled instants | 2,315 | 4 | one key on a 2 s strip |
-| camera view of non-main instants | 1,042 | 2 | a second key |
-| replay segments | 299 | 20 | confirm the candidate and step to its first and last frame |
-| scan of dead-ball time | 3 | 540 | one pass at four times speed over the dead-ball time of each core game |
-| stat graphics | 42 | 40 | type the text of one graphic |
-
-**Rules.**
-
-1. For a sampled instant watch the 2 s strip and key the shot type from the nine of the list. If it is not the main wide camera, key the camera view as well.
-2. For a replay step to its first and its last frame. The first frame is the first that shows replayed action, after the wipe or the cut.
-3. For a stat graphic type its text as shown, line by line.
-
-**Edge cases.**
-
-- A wipe or a logo flies across the picture. The frames of the wipe belong to neither side; the replay starts after it.
-- A replay shown in a small window beside the live picture. It is a replay segment and the live picture stays live.
-- The main camera zooms in tight during live play. It is still the main camera; the tight zoom is keyed as its pose.
-- A second replay follows the first from another angle. Two segments.
-
-**Examples, in words.**
-
-- After a dunk the picture cuts to a baseline angle in slow motion for four seconds and wipes back. One replay segment from the first slow-motion frame to the last frame before the wipe.
-
-**Skip.**
-
-- commercial breaks cut out of the recording: nothing to label
-- the hold game G04
-- replay segments of the light games
-
-**What the tool shows.** Shown to you: session: a candidate list of replay segments. No shot type and no boundary frame is filled in. Condition: the candidate list is shown; the class of a frame is shown only after a blind pilot of at least 30 instants at 0.90 (protocol.pre_label_policy). The list is trusted on the extra games only if his scan of the core games finds no replay it missed. Never shown: a shot type from the classifier under test.
-
-**Fields.**
-
-| Field | Type | Values | Note |
-|---|---|---|---|
-| `label_kind` | class | frame, replay_segment, stat_graphic |  |
-| `start_frame` | int (frame) |  | a frame label has start = end |
-| `end_frame` | int (frame) |  |  |
-| `shot_type` | enum | bench, close_up, commercial, crowd, graphic, main_wide, replay, slow_motion, studio (`config/state_machine.yaml`, dimensions.camera_shot_type.values) |  |
-| `camera_view` | enum | backboard_cam, baseline_low, bench, crowd, end_high, graphic, handheld_iso, main_high_side, rail_low, reverse_angle, skycam, studio, unresolved (`config/vocab/actions_extra.yaml`, camera_views.values) | only when the shot type is not main_wide |
-| `scorebug_visible` | bool |  |  |
-| `graphic_kind` | class | player_stat_line, team_stat_comparison, lineup, score_summary, other |  |
-| `graphic_text` | text |  | typed as shown, line by line; stays private |
-| `found_by` | class | session_candidate, owner_scan | replay segments: who found it first |
-
-**How the label is checked.** Agreement: class: Cohen's kappa of the shot type between the first key and the blind re-show, with the confusion table (at least 0.8); time: share of re-stepped replay starts within 2 frames (at least 0.95); reading: share of re-typed graphic lines that are identical (at least 0.98). Checks that send an item back: CC-09 (event order), CC-11 (no duplicates).
-
-**For you to confirm.**
-
-- The replay part alone first (about 2 h), the rest after the gate sets (open question OQ-GL-12).
-
-## Chapter 18. Screens (atomic tags) (GS-TAC-02)
-
-Order 18 of 33. Guide version draft-1. Tool: review tool. 700 work items, 16.39 h in all.
-
-**What one label is.** Every screen of a sampled possession as one atomic tag, in the owner's own tool and schema: family, type, screener, user, time, the user's read, the screener's action, the exit, the coverage. A combination (Spain, Ram, screen the screener as a set) is derived from its atomic tags and is never tagged. The sampling unit is the possession and every screen in it is tagged, so a detector hit with no tag is a false positive and a possession marked "none" counts. A second pass adds a few attribute fields on 200 ball screens.
+**What one label is.** Every screen of a sampled possession as one atomic tag, in the owner's own tool and schema: family, type, screener, user, time, the user's read, the screener's action, the exit, the coverage. A combination (Spain, Ram, screen the screener as a set, a stagger, an elevator, a double or double drag) is derived from its atomic tags and is never the type of a tag: each of its screens gets its own single-screen type and the field combination names what it belongs to. The sampling unit is the possession and every screen in it is tagged, so a detector hit with no tag is a false positive and a possession marked "none" counts. A second pass adds a few attribute fields on 200 ball screens.
 
 **Rule and grammar references.** config/movement_grammar/screens.yaml; decision K04; requirements R-ST-02 and R-DF-16; the owner's tagging tool (tag schema msu_screen_tags_v1).
 
@@ -1333,22 +1436,22 @@ Order 18 of 33. Guide version draft-1. Tool: review tool. 700 work items, 16.39 
 
 | Step | Items | About (s) | What |
 |---|---|---|---|
-| tagging pass | 500 | 106 | one atomic tag |
+| tagging pass | 450 | 106 | one atomic tag. 500 tags are asked and the 50 he made on G05 are kept, so 450 are new |
 | attribute pass | 200 | 30 | six attribute fields and two frame marks on one ball screen he has already tagged |
 
 **Rules.**
 
 1. Tag every screen of the possession as its own tag. A screen is a player who sets his body in the path of a teammate's defender. It counts whether or not it makes contact.
-2. A combination (Spain, Ram, screen the screener as a set, stagger as a pair) is never one tag. Tag each screen in it; the tool derives the combination.
+2. A combination (Spain, Ram, screen the screener as a set, a stagger, an elevator, a double or double drag) is never one tag. Tag each screen in it with its own single-screen type and set the field combination; the tool derives the rest. Seven values of the tool's type lists are never the type of a gold tag: stagger, elevator, stsb, stsa, double, ddrag and horns. Horns is an alignment, not a screen.
 3. Pick the family first (on-ball, hand-off, off-ball), then the type, the screener, the user and the time.
 4. Then the user's read, the screener's action and, for an off-ball screen, the exit.
-5. The coverage field says what the screener's defender did. How the on-ball defender went past the screen (over, under) is his route.
+5. The coverage field says what the screener's defender did: drop, hedge, switch, blitz or none. How the on-ball defender went past the screen (over, under) is his route. Where he stood before the screen is its own field: ice when he stood between the ball and the screen to send the ball away from it. On an iced screen the coverage is still read from the big: ice with the big up at the level is a hedge.
 6. A possession with no screen is marked none after the whole possession has been watched.
 
 **Edge cases.**
 
-- A slip. The screener leaves before the screen is set. It is a tag with the action slip.
-- A ghost screen. He runs at the ball as if to screen and goes straight on. A tag with the action ghost.
+- A slip. The screener leaves before the screen is set. It is a tag with the action slip. Its time is the frame on which the screener is nearest the user's defender before he leaves.
+- A ghost screen. He runs at the ball as if to screen and goes straight on. A tag with the action ghost. Its time is the frame on which he is nearest the user's defender.
 - A rejected screen. The user goes away from it. A tag with the read reject.
 - A re-screen. Two tags if the screener sets it twice.
 - A screen set while the ball is out of bounds. Tagged and reported apart.
@@ -1358,7 +1461,7 @@ Order 18 of 33. Guide version draft-1. Tool: review tool. 700 work items, 16.39 
 **Examples, in words.**
 
 - Spain pick and roll. A high ball screen for the handler, then a back screen on the screener's defender by a third player. Two tags, one on-ball of type high and one off-ball of type back. Nothing is typed for the combination.
-- A stagger for a shooter. Two off-ball tags a moment apart with the same user and two screeners.
+- A stagger for a shooter. Two off-ball tags a moment apart with the same user and two screeners. Each tag gets the type of its own screen (down, flare, back or cross, as seen) and both get the combination stagger.
 
 **Skip.**
 
@@ -1378,16 +1481,19 @@ Order 18 of 33. Guide version draft-1. Tool: review tool. 700 work items, 16.39 
 | `start` | enum | live, trans, blob, slob (pack list possession_start) |  |
 | `none` | bool |  | true = he looked at the whole possession and it holds no screen |
 | `fam` | enum | on, ho, off (pack list screen_family) |  |
-| `type_on_ball` | enum | high, slot, side, stepup, drag, ddrag, double, horns, pistol, flip, empty, logo, gortat (pack list screen_type_on_ball) | when fam is on |
+| `type_on_ball` | enum | high, slot, side, stepup, drag, ddrag, double, horns, pistol, flip, empty, logo, gortat (pack list screen_type_on_ball) | when fam is on. In gold never ddrag, double or horns: those are combinations or an alignment (core enums.screen_type_combination) |
 | `type_hand_off` | enum | dho, keep, zoom (pack list screen_type_hand_off) | when fam is ho |
-| `type_off_ball` | enum | 19 values (pack list screen_type_off_ball) | when fam is off |
+| `type_off_ball` | enum | 19 values (pack list screen_type_off_ball) | when fam is off. In gold never stagger, elevator, stsb or stsa: each screen of such a combination gets its own type (core enums.maps.screen_combination_tags) |
+| `combination` | enum | stagger, elevator, stsb, stsa, double, ddrag, horns (pack list screen_type_combination) | empty for a single screen; else the combination this screen is one part of |
 | `scr` | jersey number |  | the screener; on the roster and on the court (CC-03) |
 | `usr` | jersey number |  | the user of the screen |
 | `t` | float (s) |  | time in the clip; with it the video time and the game clock |
 | `read` | enum | use, reject, refuse, split, snake (pack list screen_read) |  |
 | `action` | enum | roll, short, pop, slip, ghost, rescreen (pack list screener_action) |  |
 | `exit` | enum | curl, fade, straight, reject (pack list screen_exit) | off-ball screens only |
-| `cov` | enum | drop, hedge, switch, blitz, ice, under, over, nocov (pack list coverage_tool) | see notes: two of its eight values are routes, not coverages |
+| `cov` | enum | drop, hedge, switch, blitz, ice, under, over, nocov (pack list coverage_tool) | what the screener's defender did: drop, hedge, switch, blitz or nocov. The tool's other three values describe the on-ball defender and go to the two fields below (OQ-GL-6, accepted 3 Dec 2026) |
+| `on_ball_route` | enum | over, under, none (pack list on_ball_route) | how the on-ball defender went past the screen: over, under or none |
+| `on_ball_pre` | enum | ice, none (pack list on_ball_pre_position) | ice when the on-ball defender stood between the ball and the screen before it was set (config/movement_grammar/defense.yaml item ice); the coverage of such a screen is still read from the big |
 | `coverage_coarse` | enum | contain_drop, show_hedge, two_on_ball, switch (pack list coverage_coarse) | derived by enums.maps.coverage_tool_to_coarse; not typed |
 | `screen_frame` | int (frame) |  | attribute pass: the frame of the screen moment, +-1 frame |
 | `attributes` | record |  | attribute pass on 200 ball screens: arrival code (R-ST-29), spacing tags of the off-ball attackers (R-ST-30), screen direction (R-PS-15), targeted defender or none (R-ST-33), defensive call gesture seen or not (R-CO-09), the frame of the user's first move (R-CH-03, R-CH-04). Their value lists are fixed in the guide chapter before the pass starts |
@@ -1400,9 +1506,9 @@ Order 18 of 33. Guide version draft-1. Tool: review tool. 700 work items, 16.39 
 - Eleven of the tool's 35 types have no item of that name in the grammar. Keep the tool's list as it is.
 - Half of the sampled possessions are opponent possessions (open question OQ-GL-8).
 
-## Chapter 19. Scheme state per possession (the possession census) (GS-TAC-08)
+## Chapter 20. Scheme state per possession (the possession census) (GS-TAC-08)
 
-Order 19 of 33. Guide version draft-1. Tool: review tool. 990 work items, 3.62 h in all.
+Order 20 of 33. Guide version draft-2. Tool: review tool. 990 work items, 3.62 h in all.
 
 **What one label is.** Every possession of five games gets one quick look and a few keys: the defense it faces (man, zone with its shape, press with its depth and shape, a junk defense), and whether the scheme changes inside the possession. Between two labelled changes the scheme of every second is known, so this is the scheme state per second without anybody labelling seconds. A press possession also gets the frames the press starts and ends, contain or trap, and what it falls back into. Smaller parts ride on it: the pick-up point class on 106 possessions and its clicked point on 43, and four MSU defensive principles on 106 MSU defensive possessions. Three more keys are set in the same look and cost nothing: break-like, post action seen, lob seen. They are not labels of a test; they tell GS-TAC-09, GS-TAC-06 and GS-TAC-04 where to look.
 
@@ -1490,9 +1596,9 @@ Order 19 of 33. Guide version draft-1. Tool: review tool. 990 work items, 3.62 h
 - Public shape names only, the pick list frozen after the first 40 possessions (question OQ-T6 of the tactics sets).
 - The four MSU principles are written into this chapter from public coaching material before that part opens.
 
-## Chapter 20. Restarts, free throws, throw-ins and out-of-bounds plays (GS-STA-07)
+## Chapter 21. Restarts, free throws, throw-ins and out-of-bounds plays (GS-STA-07)
 
-Order 20 of 33. Guide version draft-1. Tool: review tool. 662 work items, 4.19 h in all.
+Order 21 of 33. Guide version draft-2. Tool: review tool. 643 work items, 4.13 h in all.
 
 **What one label is.** The item is one restart. For a free throw: who stands in which lane space and who leaves early, and for the routine the frame the shooter gets the ball, the release frame and his dribbles. For a throw-in: who gets the first pass, the frame the ball is at the thrower's disposal and the frame it leaves his hands, and for a frontcourt throw-in the formation and the spot. For a ball out of bounds: who touched it last, on which frame, why, and where it left the court. For a timeout: the set run and the defense shown on the next possession. For the opening tip: the two jumpers. Which restart follows which event, and after which timeout, is the play-by-play; side, court half and team of a throw-in are already in GS-STA-04.
 
@@ -1510,7 +1616,7 @@ Order 20 of 33. Guide version draft-1. Tool: review tool. 662 work items, 4.19 h
 | throw-in counts | 86 | 18 | two stepped marks |
 | formations and spots | 106 | 12 | look at the set-up, two keys |
 | after-timeout possessions | 98 | 45 | watch the possession, key the set family and the defense |
-| opening tips | 35 | 12 | two numbers |
+| opening tips | 16 | 12 | two numbers |
 | out-of-bounds plays | 86 | 22 | watch 5 s, mark the last touch, key the toucher and the cause |
 | exit points | 35 | 20 | seven clicks |
 
@@ -1574,9 +1680,9 @@ Order 20 of 33. Guide version draft-1. Tool: review tool. 662 work items, 4.19 h
 
 - The five formation words (stack, box, line, diamond, other).
 
-## Chapter 21. Officials, signals and calls (GS-STA-06)
+## Chapter 22. Officials, signals and calls (GS-STA-06)
 
-Order 21 of 33. Guide version draft-1. Tool: review tool. 1,055 work items, 3.64 h in all.
+Order 22 of 33. Guide version draft-2. Tool: review tool. 1,055 work items, 3.64 h in all.
 
 **What one label is.** The item is one call: a whistle with the official who made it, his signal and the foul or violation behind it. 125 calls of the core games are labelled; 86 of them come from GS-STA-05 with contact frame, signal frame and calling official already set. Here he adds the contact mechanism, the signal code, whether contact is seen at all, and whether the play lay in the caller's primary area. Around the calls sit five small parts: the role of each official on 58 stills (lead, trail, centre) with a click on his feet, 106 rotations and post-foul switches, 63 signals that are not calls (three-point attempt, timeout, held ball), 35 block or charge calls with the defender's feet against the restricted-area arc, and the start of 125 visible counts.
 
@@ -1657,9 +1763,9 @@ Order 21 of 33. Guide version draft-1. Tool: review tool. 1,055 work items, 3.64
 
 - No label of this set is made until the officials' manual chapter (roles, primary areas, rotations) is written into this guide (question OQ-S5 of the state sets).
 
-## Chapter 22. Ball actions (passes, drives, shots, dribble moves) (GS-TAC-04)
+## Chapter 23. Ball actions (passes, drives, shots, dribble moves) (GS-TAC-04)
 
-Order 22 of 33. Guide version draft-1. Tool: review tool. 1,026 work items, 3.87 h in all.
+Order 23 of 33. Guide version draft-2. Tool: review tool. 1,026 work items, 3.87 h in all.
 
 **What one label is.** Three passes over film. (1) The chain pass: on 60 sampled chances he tags every pass (passer, receiver, role, height, hands, delivery, no-look) and on 144 chances every drive (driver, start frame, direction, side, hand, result), the number of ball reversals and the frame of the first paint touch. Because every pass and drive of a sampled chance is tagged, a detector hit with no tag is a false positive. (2) The shot pass: 270 shots from the play-by-play list, 135 jump shots and 135 layups or dunks, each with shot family, footwork or finish subtype and shooting hand. (3) The dribble pass: 100 touches with three or more dribbles, every move in them typed. Fakes and lobs are marked where he sees them; they are too rare to size. That a shot was taken, made or missed, by whom and for how many points is the play-by-play.
 
@@ -1749,9 +1855,9 @@ Order 22 of 33. Guide version draft-1. Tool: review tool. 1,026 work items, 3.87
 
 - Where a drive starts when the player catches on the move (first dribble, per the anchor table).
 
-## Chapter 23. Cuts and movement primitives (GS-TAC-03)
+## Chapter 24. Cuts and movement primitives (GS-TAC-03)
 
-Order 23 of 33. Guide version draft-1. Tool: review tool. 1,459 work items, 6.56 h in all.
+Order 24 of 33. Guide version draft-2. Tool: review tool. 1,459 work items, 6.56 h in all.
 
 **What one label is.** One label is one off-ball movement of one attacker: the player, the kind (a cut or a relocation word of the cuts family), the frame he starts to go, the frame he arrives or stops, what set it off, and whether he changed direction hard. The sampling unit is a focal player in a possession: the tool marks one attacker and he tags every cut and relocation of that player from the start of the possession to its end. Because everything of the focal player is tagged, a detector hit on him with no tag is a false positive. Two cheap parts ride beside it: a two-second window of one player keyed with how he moves (forward run, slide, crossover run, backpedal), and later a blind audit of detector hits for the fifteen named cuts. Speed bands (jog, run, sprint) are not labelled: film gives no speed truth.
 
@@ -1821,9 +1927,9 @@ Order 23 of 33. Guide version draft-1. Tool: review tool. 1,459 work items, 6.56
 
 - One focal player per possession instead of all ten (question OQ-T3 of the tactics sets).
 
-## Chapter 24. Transition phases, numbers and roles (GS-TAC-09)
+## Chapter 25. Transition phases, numbers and roles (GS-TAC-09)
 
-Order 24 of 33. Guide version draft-1. Tool: review tool. 248 work items, 4.19 h in all.
+Order 25 of 33. Guide version draft-2. Tool: review tool. 248 work items, 4.19 h in all.
 
 **What one label is.** One item is one live change of possession: a defensive rebound, a steal, a blocked shot recovered, or a quick inbound after a made basket. Every item gets the frame the new team secures the ball, the class (primary break, early offense, half court), the numbers at the secure moment and whether a numbers advantage was there and was used. An item that is a break gets the full record: where it ends and why, six phase frames, who fills which lane, the numbers at one more second, and for the defense who stops the ball, who is last back, who protects the rim, when it is set, and for two defenders the frame they are back and whether they started late. Two small parts: at 64 of the missed shots that start an item, whether two of the shooting team's players crash or retreat; and every break stopped by a foul, with the clear-path flag.
 
@@ -1905,9 +2011,9 @@ Order 24 of 33. Guide version draft-1. Tool: review tool. 248 work items, 4.19 h
 
 - Late get-back means standing or watching for more than about 1.5 s while the ball is advanced. Confirm the 1.5 s.
 
-## Chapter 25. Matchups, help, switches and closeouts (GS-TAC-07)
+## Chapter 26. Matchups, help, switches and closeouts (GS-TAC-07)
 
-Order 25 of 33. Guide version draft-1. Tool: review tool. 792 work items, 3.83 h in all.
+Order 26 of 33. Guide version draft-2. Tool: review tool. 792 work items, 3.83 h in all.
 
 **What one label is.** Six parts. (1) Defender instants: the tool marks one defender at one instant of half-court play and shows 3 s around it. He keys whom the defender guards (or nobody, in a zone), what the defender is doing (on the ball, denying, in the gap, in help), how many passes his man is from the ball, and who protects the rim at that instant. Matchups are stored per second as intervals; an instant is one second of one such interval. (2) Pass reactions: on 125 passes of GS-VIS-08, who closes out and the frame he starts to move. (3) Switches: on 106 screens he tagged as switched, whether the switch was clean or late. (4) Tags: on 125 ball screens, whether a help defender tags the roller and who. (5) Shots: on 86 rim attempts the rim defender, on 106 jump shots whether the defender steps into the landing space, on 35 of them the landing point. (6) A focal defender in 59 possessions: every help action he makes, in the words of the defense family.
 
@@ -1937,7 +2043,7 @@ Order 25 of 33. Guide version draft-1. Tool: review tool. 792 work items, 3.83 h
 **Edge cases.**
 
 - A zone. The guarded attacker is nobody; the role and the rest are still keyed.
-- A double team. Both defenders are on the ball; each has the handler.
+- A double team. Both defenders have the handler; each gets the role double.
 - A defender is lost (no man, not in help). Key nobody and the role lost.
 - Hard against soft, for switches and hedges, is not labelled. It has no agreed meaning yet.
 
@@ -1970,7 +2076,7 @@ Order 25 of 33. Guide version draft-1. Tool: review tool. 792 work items, 3.83 h
 | `defender` | jersey number |  | drawn and marked by the tool |
 | `instant_frame` | int (frame) |  | drawn by the tool; the truth is for the second that holds it |
 | `guarded_attacker` | jersey number |  | or none (zone, lost, double). A matchup is who he is responsible for, not who is nearest |
-| `defender_role` | code | on_ball, deny, gap_one_pass, help_two_passes, double, none | in the words of config/named_spots.yaml: deny_on_the_line, gap_one_pass, help_position |
+| `defender_role` | enum | on_ball, deny, gap_one_pass, help_two_passes, double, lost, none (pack list defender_role) | in the words of config/named_spots.yaml: deny_on_the_line, gap_one_pass, help_position. double = one of two defenders on the ball; lost = he has no man and is not in a help position |
 | `passes_away` | code | 0, 1, 2 | of the guarded attacker from the ball (entries one_pass_away, two_passes_away) |
 | `rim_protector` | jersey number |  | the defender under or nearest the rim who is there to protect it, or none |
 | `closer` | jersey number |  | pass reactions: the defender who closes out on the receiver |
@@ -1990,9 +2096,9 @@ Order 25 of 33. Guide version draft-1. Tool: review tool. 792 work items, 3.83 h
 
 - Clean or late only, hard and soft left open (question OQ-T7 of the tactics sets).
 
-## Chapter 26. Post touches, seals and post defense (GS-TAC-06)
+## Chapter 27. Post touches, seals and post defense (GS-TAC-06)
 
-Order 26 of 33. Guide version draft-1. Tool: review tool. 88 work items, 0.86 h in all.
+Order 27 of 33. Guide version draft-2. Tool: review tool. 88 work items, 0.86 h in all.
 
 **What one label is.** One item is one post action: a post touch (a catch with the back or the side to the basket near the lane) or a seal that got no pass. For the offense: who, the catch frame, whether he sealed before it and from which frame, and the kind in the words of the bigs family. For the defense: who guards him, the position at the catch (front, three-quarter, behind), whether a second defender doubles, from where and on what trigger, and when the post is fronted whether a weak-side helper covers the lob and whether a lob is thrown. Every post action of the possessions that the possession census (GS-TAC-08) flags is labelled, on five games. Roll, pop, slip, short roll and ghost are screener actions and are tagged in GS-TAC-02.
 
@@ -2054,9 +2160,9 @@ Order 26 of 33. Guide version draft-1. Tool: review tool. 88 work items, 0.86 h 
 
 **How the label is checked.** Agreement: class: Cohen's kappa of kind, defense position, double-team and fronted flag on re-shown items (at least 0.75); time: share of re-marked catch and seal frames within 2 frames (at least 0.9); identity: share of re-shown items with the same post player and defender (at least 1). Checks that send an item back: CC-03 (numbers on the roster), CC-08 (named-spot membership), CC-09 (event order), CC-11 (no duplicates), CC-12 (live main camera only).
 
-## Chapter 27. Sets, alignments and systems (GS-TAC-10)
+## Chapter 28. Sets, alignments and systems (GS-TAC-10)
 
-Order 27 of 33. Guide version draft-1. Tool: review tool. 269 work items, 2.76 h in all.
+Order 28 of 33. Guide version draft-2. Tool: review tool. 269 work items, 2.76 h in all.
 
 **What one label is.** One label is one MSU half-court chance with the name of what was run: the set family from the template list, or motion, continuity, isolation, scramble, or another named set written out; the alignment the five are in when the handler slows; and for a continuity or a rule-based offense the system and how many cycles it ran. A chance with a named set also gets its phase boundaries as frames. Chances against a zone or a press get their events tagged. He labels as a coach watching film would, with public coaching names. Combinations of screens (Spain, Ram, screen the screener) are not typed here when his atomic screen tags already give them: the tool derives them and shows a conflict if his family label disagrees.
 
@@ -2127,9 +2233,9 @@ Order 27 of 33. Guide version draft-1. Tool: review tool. 269 work items, 2.76 h
 
 - The sixteen templates as the pick list, frozen after the first 40 chances (question OQ-T6 of the tactics sets).
 
-## Chapter 28. How a chance starts (advance, first pass, first action, matchups) (GS-TAC-11)
+## Chapter 29. How a chance starts (advance, first pass, first action, matchups) (GS-TAC-11)
 
-Order 28 of 33. Guide version draft-1. Tool: review tool. 258 work items, 2.70 h in all.
+Order 29 of 33. Guide version draft-2. Tool: review tool. 258 work items, 2.70 h in all.
 
 **What one label is.** One label is the start record of one chance, filled while he watches it once or twice: who brings the ball up and how, where and when it crosses half court, the first pass (passer, receiver, type), the first dribble after the first frontcourt catch (who, direction, hand, which way the defender forces him), the first action (type, side, frame), the sides the ball visits in order, how many passes and touches, and for a chance that ends in a shot how often the shooter's defender changed and why. On 43 chances he also taps the path of the ball through the court regions, and on 31 the five matchups at the start. Mismatches are marked where he sees one, and on the switches of GS-TAC-07 that leave one.
 
@@ -2217,9 +2323,9 @@ Order 28 of 33. Guide version draft-1. Tool: review tool. 258 work items, 2.70 h
 
 - The mismatch rule above (question OQ-T8 of the tactics sets).
 
-## Chapter 29. Footwork, contests, rebounds and hustle (GS-TAC-05)
+## Chapter 30. Footwork, contests, rebounds and hustle (GS-TAC-05)
 
-Order 29 of 33. Guide version draft-1. Tool: review tool. 594 work items, 3.09 h in all.
+Order 30 of 33. Guide version draft-2. Tool: review tool. 594 work items, 3.09 h in all.
 
 **What one label is.** Five small parts, each riding on items another set has already opened. Contest: on 125 of the shot items of GS-TAC-04, whether the closest defender has a hand up and the contest class. Rebounds: 106 missed shots with who boxes out whom and whether the rebound is contested, 62 of them with the point where the ball is secured. Deflections: every deflection and loose-ball recovery seen in the 144 chances of the chain pass. Assists: 150 made baskets of home games with the pass that led to them, by a video rule fixed before the first one is keyed. Footwork: 125 touches that start a dribble from a hold, stepped frame by frame for stop type, pivot foot, first step and a lifted pivot. Steals, blocks and charges as credited are the official record.
 
@@ -2247,7 +2353,7 @@ Order 29 of 33. Guide version draft-1. Tool: review tool. 594 work items, 3.09 h
 
 - The feet are hidden. Key not visible.
 - A hop into a two-foot stop. Either foot may be the pivot until one lifts; the pivot is the foot that stays.
-- A pass followed by two dribbles and a contested finish. By the video rule it is not an assist unless the pass itself created the shot.
+- A pass followed by two dribbles and a contested finish. Not an assist: the shooter made the shot himself. A pass that puts him behind the defense for a two-dribble layup nobody contests is an assist: the pass created the shot.
 - A tip-out to a teammate is a deflection and a recovery, not a rebound for the tipper.
 
 **Examples, in words.**
@@ -2293,132 +2399,11 @@ Order 29 of 33. Guide version draft-1. Tool: review tool. 594 work items, 3.09 h
 
 **For you to confirm.**
 
-- The video assist rule must be written here before the first basket is keyed (question OQ-T12 of the tactics sets). Proposed - the pass leads directly to the made basket with no more than one dribble and no move that beats a set defender.
+- The video assist rule must be confirmed before the first basket is keyed (question OQ-T12 of the tactics sets, to-do TD-10). Proposed, as one rule - the pass created the shot: the shooter scores without having to beat a set defender after the catch. The number of dribbles is a help, not the rule. Draft 1 gave a dribble count here and another rule in the edge case above.
 
-## Chapter 30. Named-spot checks on film (GS-TAC-12)
+## Chapter 31. Rated decisions and doubled timing marks (GS-TAC-13)
 
-Order 30 of 33. Guide version draft-1. Tool: review tool. 172 work items, 1.08 h in all.
-
-**What one label is.** Three checks of the named-spot dictionary against film. (1) On 86 shots: the court region the shooter stands in at the release and the side, as he sees it. The play-by-play coordinate of the same shot must land in the same region. (2) Twelve of those shots are corner threes, three for each team in each half: their side on film against the sign of the provider's x. (3) On the 86 drives of GS-TAC-04: every lift, drift, shake and fill by another attacker and the low man's rotation, each with the frame it starts, so that the timing windows of the dictionary can be compared with what players do. Capture radii and band edges are fitted to tracked positions, not to labels, and are not in this set.
-
-**Rule and grammar references.** config/named_spots.yaml; docs/data/named_spots.md (section 12); requirement R-PC-23.
-
-**What you do.**
-
-| Step | Items | About (s) | What |
-|---|---|---|---|
-| shot spots | 86 | 5 | two keys on a shot item already open |
-| drives watched for responses | 86 | 40 | one drive, about 2.4 responses with two frames each |
-
-**Rules.**
-
-1. On a shot item key the court region the shooter's feet are in at the release and the side, as the offense sees it facing its basket. The play-by-play coordinate is hidden.
-2. Key near boundary when his feet are within about 0.5 m of a region edge.
-3. On a drive tag every lift, drift, shake and fill by another attacker, and the low man's rotation, each with the frame it starts and the frame he arrives.
-
-**Edge cases.**
-
-- A shooter with one foot on each side of an edge. The region of the foot nearer the basket, and near boundary set.
-- A relocation that starts before the drive. Tag it; the timing may be negative.
-- A player who only shifts his weight has not relocated. A relocation changes his spot.
-
-**Examples, in words.**
-
-- A three from the left corner as the offense sees it. Region corner three, side left, whatever side of the picture it is on.
-
-**Skip.**
-
-- capture radii, wing band edges, the dunker box: fitted to the density of tracked positions, not labelled
-- zone and press anchors: fitted to tracked positions
-- the grounded-foot classifier and the floor-position error: GS-VIS-09
-- the shot-clock display convention: GS-STA-01
-- NBA and Synergy coordinates: not held
-- the hold game G04
-
-**What the tool shows.** Shown to you: nobody. The session opens the shot item and hides the play-by-play coordinate; it opens each drive with the pick list of the four other attackers. Never shown: the play-by-play coordinate or its region beside the shot; a relocation word from the session.
-
-**Not labelled yet.**
-
-- Whether MSU staff use the spot words (slot, nail, dunker, short corner, lift, shake) the way the dictionary defines them. Staff are excluded for now. The words follow public coaching use; the check with staff stays open and no gold label depends on it.
-- The transition thresholds of section 12 of the named-spots page (handler speed, set dwell). They are fitted on development breaks labelled by the chapter of GS-TAC-09, not on gold.
-
-**Fields.**
-
-| Field | Type | Values | Note |
-|---|---|---|---|
-| `item_kind` | code | shot_spot, drive_response |  |
-| `shot_ref` | id |  | a shot item of GS-TAC-04 |
-| `court_region` | enum | corner_three, wing_three, slot_three, top_three, long_mid_baseline, long_mid_wing, long_mid_top, short_mid, paint_non_ra, restricted_area, backcourt (`config/named_spots.yaml`, entries) | where the shooter's feet are at the release, by eye |
-| `side` | code | left, middle, right | as the offense sees it, facing the basket it attacks |
-| `near_boundary` | bool |  | he judges the feet within about 0.5 m of a region edge; such shots are counted apart |
-| `coordinate_provider` | code | cbbd, espn | the two providers whose coordinates the repo holds |
-| `drive_ref` | id |  | a drive item of GS-TAC-04; its start frame is the trigger |
-| `response_player` | jersey number |  |  |
-| `response_word` | enum | lift, drift, shake, fill (`config/movement_grammar/cuts.yaml`, items) | or low_man_rotation for the defense |
-| `response_start_frame` | int (frame) |  |  |
-| `response_end_frame` | int (frame) |  | the frame he arrives |
-
-**How the label is checked.** Agreement: class: Cohen's kappa of the region and of the response word on re-shown items (at least 0.75); time: share of re-marked response frames within 2 frames (at least 0.9). Checks that send an item back: CC-03 (numbers on the roster), CC-08 (named-spot membership), CC-09 (event order), CC-12 (live main camera only).
-
-**For you to confirm.**
-
-- The spot words follow public coaching use. Whether MSU staff use them the same way cannot be checked for now.
-
-## Chapter 31. Appearance card items (GS-VIS-06)
-
-Order 31 of 33. Guide version draft-1. Tool: review tool. 50 work items, 0.21 h in all.
-
-**What one label is.** One clothing item of one player in one game, as the appearance card stores it: shoe colour, headband, tights. The row still asks for protective equipment. The identity pack dropped that on the owner's word (health-adjacent, not an identity cue), and this pack labels no health cue. So the set covers the three clothing fields only, and it is the first candidate to be cut.
-
-**Rule and grammar references.** config/identity_pack.yaml (appearance cue); requirement R-ID-16; owner decision OD-GL-5.
-
-**What you do.**
-
-| Step | Items | About (s) | What |
-|---|---|---|---|
-| player-games | 50 | 15 | three keys on one still per player-game |
-
-**Rules.**
-
-1. On one clear main-camera still of the player key the shoe colour, whether he wears a headband and whether he wears tights.
-2. No protective equipment of any kind is labelled (tape, braces, wraps, sleeves, masks, goggles).
-3. Key only what the still shows. If no clear still of the player exists in that game, key unresolved.
-
-**Edge cases.**
-
-- Shoes of two colours. The main colour of the upper.
-- He changes shoes at half-time. Two items with their stills.
-
-**Examples, in words.**
-
-- White shoes, no headband, black tights. Three keys.
-
-**Skip.**
-
-- protective equipment of any kind (tape, braces, wraps, sleeves, masks, goggles): never labelled
-- arm sleeves, until the open question of the identity pack is answered
-- the hold game G04
-
-**What the tool shows.** Shown to you: session: picks a clear main-camera still of the player; no value is filled in. Condition: no value is pre-filled; a value guess opens only after a blind pilot of at least 30 items at 0.90. Never shown: any health-adjacent item.
-
-**Fields.**
-
-| Field | Type | Values | Note |
-|---|---|---|---|
-| `player` | roster slot |  | names stay private; no face crop (OD-GL-5) |
-| `item` | class | shoe_colour, headband, tights |  |
-| `value` | text |  | a colour name for shoes; yes or no for headband and tights; unresolved when it cannot be seen |
-| `sighting_frame` | int (frame) |  | the main-camera still the value was read from |
-
-**How the label is checked.** Agreement: class: Cohen's kappa per item between the first label and the blind re-show (at least 0.75). Checks that send an item back: CC-03 (numbers on the roster).
-
-**For you to confirm.**
-
-- Drop the row and this set (question OQ-V4 of the vision sets).
-
-## Chapter 32. Rated decisions and doubled timing marks (GS-TAC-13)
-
-Order 32 of 33. Guide version draft-1. Tool: review tool. 434 work items, 2.72 h in all.
+Order 31 of 33. Guide version draft-2. Tool: review tool. 385 work items, 2.38 h in all.
 
 **What one label is.** Four parts. (1) Rated decisions: on 135 touches he says whether the player had a clearly better option than the one he took, and which. The test reads only the sign. (2) Catch to action: the catch frame and the frame of the first action on 125 touches, marked a second time, blind, at least a week after the first marks of GS-VIS-08. (3) Reaction onsets: the same second mark for the 125 onset frames of GS-TAC-07, with a key for a defender who moved before the pass left the hand. The timing rows ask 80 to 100 ms, which is two to three frames; one mark is good to one frame, so the rows cannot be read until each time has two marks. (4) Fifty runs of a player between two court lines, with the two crossing frames: a known distance to check metres covered.
 
@@ -2431,7 +2416,6 @@ Order 32 of 33. Guide version draft-1. Tool: review tool. 434 work items, 2.72 h
 | rated decisions | 135 | 30 | one touch, one rating, one pick |
 | catch and first-action marks | 125 | 16 | two stepped frames |
 | onset marks | 125 | 20 | one stepped frame and one key |
-| line crossings | 49 | 25 | a run found in a break, two stepped frames, one pick |
 
 **Rules.**
 
@@ -2486,9 +2470,9 @@ Order 32 of 33. Guide version draft-1. Tool: review tool. 434 work items, 2.72 h
 
 - Every timing frame is marked twice (question OQ-T9 of the tactics sets).
 
-## Chapter 33. Coach reactions, conduct gestures, bench counts (GS-TAC-14)
+## Chapter 32. Coach reactions, conduct gestures, bench counts (GS-TAC-14)
 
-Order 33 of 33. Guide version draft-1. Tool: review tool. 265 work items, 0.98 h in all.
+Order 32 of 33. Guide version draft-2. Tool: review tool. 265 work items, 0.98 h in all.
 
 **What one label is.** Three kinds of clip. A coach clip is a few seconds in which the broadcast shows a head coach; he keys what the coach does (seated, standing, gesturing, talking to an official). A conduct clip is a dead-ball window after a whistle or a basket; he keys the gesture of a player if there is one (complaint to an official, standing over an opponent, pointing, calling to the crowd, celebration), who makes it and at whom. A bench still is one wide view of a bench; he counts the people by role. The coach is known by where he stands and the player by his number; no face is used, stored or matched.
 
@@ -2550,3 +2534,55 @@ Order 33 of 33. Guide version draft-1. Tool: review tool. 265 work items, 0.98 h
 **For you to confirm.**
 
 - This set is the first to be cut if hours run short (question OQ-T11 of the tactics sets).
+
+## Chapter 33. Appearance card items (GS-VIS-06)
+
+Order 33 of 33. Guide version draft-2. Tool: review tool. 50 work items, 0.21 h in all.
+
+**What one label is.** One clothing item of one player in one game, as the appearance card stores it: shoe colour, headband, tights. The row still asks for protective equipment. The identity pack dropped that on the owner's word (health-adjacent, not an identity cue), and this pack labels no health cue. So the set covers the three clothing fields only, and it is the first candidate to be cut.
+
+**Rule and grammar references.** config/identity_pack.yaml (appearance cue); requirement R-ID-16; owner decision OD-GL-5.
+
+**What you do.**
+
+| Step | Items | About (s) | What |
+|---|---|---|---|
+| player-games | 50 | 15 | three keys on one still per player-game |
+
+**Rules.**
+
+1. On one clear main-camera still of the player key the shoe colour, whether he wears a headband and whether he wears tights.
+2. No protective equipment of any kind is labelled (tape, braces, wraps, sleeves, masks, goggles).
+3. Key only what the still shows. If no clear still of the player exists in that game, key unresolved.
+
+**Edge cases.**
+
+- Shoes of two colours. The main colour of the upper.
+- He changes shoes at half-time. Two items with their stills.
+
+**Examples, in words.**
+
+- White shoes, no headband, black tights. Three keys.
+
+**Skip.**
+
+- protective equipment of any kind (tape, braces, wraps, sleeves, masks, goggles): never labelled
+- arm sleeves, until the open question of the identity pack is answered
+- the hold game G04
+
+**What the tool shows.** Shown to you: session: picks a clear main-camera still of the player; no value is filled in. Condition: no value is pre-filled; a value guess opens only after a blind pilot of at least 30 items at 0.90. Never shown: any health-adjacent item.
+
+**Fields.**
+
+| Field | Type | Values | Note |
+|---|---|---|---|
+| `player` | roster slot |  | names stay private; no face crop (OD-GL-5) |
+| `item` | class | shoe_colour, headband, tights |  |
+| `value` | text |  | a colour name for shoes; yes or no for headband and tights; unresolved when it cannot be seen |
+| `sighting_frame` | int (frame) |  | the main-camera still the value was read from |
+
+**How the label is checked.** Agreement: class: Cohen's kappa per item between the first label and the blind re-show (at least 0.75). Checks that send an item back: CC-03 (numbers on the roster).
+
+**For you to confirm.**
+
+- Drop the row and this set (question OQ-V4 of the vision sets).
