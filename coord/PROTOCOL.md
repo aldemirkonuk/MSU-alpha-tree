@@ -1,6 +1,6 @@
 # Coordination protocol: planner (cloud) ↔ runner (Mac)
 
-> **BUILD FREEZE (17 Oct 2026, by Aldemir):** no new building. Requirements are not finished. The runner runs nothing; tasks with `status: paused` stay paused. Only Aldemir lifts this freeze, by editing this line.
+> **BUILD FREEZE LIFTED (3 Dec 2026, by Aldemir).** His words in the lead session: "okay, freeze lifted". Recorded here by the lead session on his instruction. The freeze ran from 17 Oct to 3 Dec 2026. The build plan, the workstreams and which session owns which paths are in `docs/build/MISSION.md`; the decisions taken at the lift are in `docs/decisions/2026-12-03_freeze_lift.md`.
 
 
 The repo is the message bus. It works whether or not the two sessions can message each other directly, and it keeps a permanent record.
@@ -37,8 +37,11 @@ The repo is the message bus. It works whether or not the two sessions can messag
 ## Direct messages (optional)
 If direct messaging works, use it only to say "new commit, check the repo". The repo stays the source of truth.
 
-## Build freeze (from 2026-10-18 01:38 UTC)
-Aldemir has paused all building until the requirements are finished. The runner runs **no** tasks, including `paused` ones, until a task with `status: queued` appears after this notice and this section is removed. Planning and research continue in the planner session only.
+## Build freeze, history (2026-10-18 to 2026-12-03)
+Aldemir paused all building until the requirements were finished and lifted the pause on 3 Dec 2026 (top of this file). The exceptions below are kept as history. Two more were given in chat and never written here: B1G+ downloads in batches (23 Oct) and, on 11 Nov, measuring feed and stream delay at a live game and Claude taking over part of the labelling.
+
+## Working together after the lift
+Several sessions work on this repo. Each owns the paths listed for its workstream in `docs/build/MISSION.md` and edits only those. Shared files (`coord/BOARD.md`, `docs/build/MISSION.md`, `README.md`) change one commit at a time: pull first, stage only your own paths with explicit names, push at once. Every finished piece gets one dated row in `coord/BOARD.md`. Private data never enters the repo.
 
 ## Exception to the build freeze (Aldemir, 18 Oct 2026, 22:39 ET, given in the requirements chat and recorded by the requirements session)
 Market snapshot collection (P0m) may start: job B of `coord/prompts/002-claude-code-taxonomy-and-markets.md`, read-only endpoints only, free sources first; buying an Odds API plan waits for Aldemir's choice. Everything else stays frozen.
