@@ -47,7 +47,7 @@ def main():
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", "30", "-i", "-",
                            "-c:v", "libx264", "-crf", "26", "-preset", "veryfast", "-pix_fmt", "yuv420p", os.path.join(a.out, "overlay.mp4")], stdin=subprocess.PIPE)
     t_det = t_cmc = t_trk = t_floor = 0.0
-    prev = None; n = 0; cuts = []; per_frame = []; spawn = []; seen_ids = {}
+    prev = None; n = 0; cuts = []; per_frame = []; spawn = []; seen_ids = {}; rows = []; ball_rows = []
     t_all = time.time()
     for i, im in video.frames(a.segment, 0, a.max_frames or None):
         t0 = time.perf_counter(); d = det([im])[0]; t_det += time.perf_counter() - t0
@@ -67,6 +67,7 @@ def main():
         t_cmc += time.perf_counter() - t0
         t0 = time.perf_counter(); out = tr.update(boxes, sc, i, A); t_trk += time.perf_counter() - t0
         for tid, b, s in out:
+            rows.append((i, int(tid), [round(float(v), 1) for v in b], round(float(s), 3)))
             if tid not in seen_ids:
                 seen_ids[tid] = i
                 edge = b[0] < 25 or b[2] > W - 25 or b[1] < 25 or b[3] > H - 25
@@ -75,6 +76,7 @@ def main():
             cv2.putText(im, str(tid), (int(b[0]), int(b[1]) - 4), cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 255, 255), 2)
         for x in d:
             if x.label == "sports ball" and x.score >= 0.3:
+                ball_rows.append((i, [round(x.x1, 1), round(x.y1, 1), round(x.x2, 1), round(x.y2, 1)], round(x.score, 3)))
                 cv2.circle(im, (int((x.x1 + x.x2) / 2), int((x.y1 + x.y2) / 2)), 10, (0, 165, 255), 2)
         cv2.putText(im, f"f{i} tracked {len(out)}", (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
         ff.stdin.write(im.tobytes()); per_frame.append(len(out)); prev = gray; n += 1
@@ -90,6 +92,7 @@ def main():
            "ids_created_not_at_frame_edge_per_min": round(sum(1 for _, _, e in spawn if not e) / (n / 30 / 60), 1)}
     json.dump(res, open(os.path.join(a.out, "m0_track.json"), "w"), indent=1)
     json.dump({"cuts": cuts, "spawn": spawn, "per_frame": per_frame}, open(os.path.join(a.out, "m0_track_detail.json"), "w"))
+    json.dump({"tracks": rows, "balls": ball_rows}, open(os.path.join(a.out, "tracks_rows.json"), "w"))  # private: per-frame boxes
     print(json.dumps(res, indent=1))
 
 

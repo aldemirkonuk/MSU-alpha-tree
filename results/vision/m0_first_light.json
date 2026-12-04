@@ -1,0 +1,105 @@
+{
+ "milestone": "M0 first light",
+ "date": "2026-12-04",
+ "clip": "M0-DUKE-2825 (two minutes of one NCAA home-game broadcast, 1280x720, 30 fps; recording and frames are private)",
+ "machine": "Apple M3 Pro, 18 GB, torch MPS",
+ "L2_detector_bakeoff_12_frames": {
+  "rtdetr_r18_640": {
+   "repo": "PekingU/rtdetr_r18vd",
+   "licence": "Apache-2.0",
+   "params_M": 20.2,
+   "fps": 22.2,
+   "persons_mean": 9.58,
+   "ball_dets_total": 16,
+   "peak_rss_mb": 551,
+   "mps_alloc_mb": 1209
+  },
+  "rtdetr_r18_1280": {
+   "repo": "PekingU/rtdetr_r18vd",
+   "licence": "Apache-2.0",
+   "params_M": 20.2,
+   "fps": 6.1,
+   "persons_mean": 9.67,
+   "ball_dets_total": 8,
+   "peak_rss_mb": 557,
+   "mps_alloc_mb": 1209
+  },
+  "rtdetr_r50_1280": {
+   "repo": "PekingU/rtdetr_r50vd",
+   "licence": "Apache-2.0",
+   "params_M": 42.9,
+   "fps": 5.6,
+   "persons_mean": 10.75,
+   "ball_dets_total": 16,
+   "peak_rss_mb": 683,
+   "mps_alloc_mb": 1309
+  }
+ },
+ "L2_L3_run_3601_frames": {
+  "model": "PekingU/rtdetr_r18vd",
+  "input": "640,640",
+  "fps_end_to_end": 9.3,
+  "ms_per_frame": {
+   "detect": 77.9,
+   "floor_mask": 1.9,
+   "camera_motion": 17.6,
+   "track": 1.2
+  },
+  "peak_rss_mb": 436,
+  "mps_alloc_mb": 1233,
+  "tracked_persons_per_frame": {
+   "mean": 9.35,
+   "median": 10.0,
+   "share_8_to_13": 0.833,
+   "share_lt_5": 0.048
+  },
+  "cut_or_unusable_frames": 125,
+  "track_ids_created": 297,
+  "ids_created_near_a_lost_track_per_min": 39.5,
+  "note": "image-space tracks; ids break about 40 times a minute near lost tracks: not acceptable, court-metre gating next"
+ },
+ "L1_registration_3001_frames_from_first_anchor": {
+  "method": "two hand-anchored viewpoints, flow propagation, least-squares fit of the court template to line pixels, pan/zoom search, plausibility and quality gate",
+  "frames": 3001,
+  "accepted_by_gate": 1446,
+  "accepted_share": 0.482,
+  "line_cost_px_median_before_gate": 2.04,
+  "visual_check": "8 of 8 random accepted frames look correct; about half of the rejected frames also look correct (recall is moderate)",
+  "error_by_eye_on_6_held_out_frames": "corner offsets roughly 5 to 10 px (about 0.1 to 0.15 m near the camera); a rough reading, not a measurement",
+  "failure_modes": [
+   "cost-only acceptance accepts a collapsed template on white lettering (cost 0): a plausibility gate is required",
+   "wrong but plausible fit after a close-up cut: the quality gate (visible points, line recall, inlier share) rejects it",
+   "few lines in view when zoomed in or panning fast"
+  ]
+ },
+ "L3_in_court_metres": {
+  "tracked_persons_in_registered_frames": 13943,
+  "inside_court_bounds_share": 0.986,
+  "on_court_persons_per_registered_frame": {
+   "mean": 9.5,
+   "median": 10.0,
+   "share_8_to_13": 0.849
+  },
+  "frame_to_frame_speed_m_s": {
+   "median": 1.53,
+   "p95": 9.2,
+   "share_over_12": 0.0331
+  },
+  "speed_over_10_frames_m_s": {
+   "median": 1.2,
+   "p95": 4.77,
+   "share_over_10": 0.005
+  }
+ },
+ "derived": {
+  "raw_per_frame_position_noise_m_estimate": 0.13,
+  "note": "from the p95 of frame-to-frame speeds; smoothing needed before any speed or distance number is used"
+ },
+ "next": [
+  "camera-motion model (pan, tilt, zoom) for from-scratch re-acquisition",
+  "court-metre gating and appearance in the tracker",
+  "pose bake-off on the same clip",
+  "59.94 fps and 29.97 fps runs",
+  "M1 shot check against play-by-play"
+ ]
+}
