@@ -2,8 +2,8 @@
 # camera can check. It sits beside the eight family files (as measurement.yaml does) and owns no detector yet.
 # Code: src/msu_alpha/profiles/shot_types.py (the level-1 reader). Tests: tests/profiles/test_shot_types.py.
 file: shot_types
-version: 0.1.0
-date: '2026-12-04'
+version: 0.1.1
+date: '2026-12-11'
 owner: lead session for Aldemir (stream G)
 status: 'first version. Level 1 is built and counted on the held feed. Level 2 is a proposal: every number is a default to be tuned on labelled clips, and nothing in it has been measured on our footage'
 ownership: 'config/movement_grammar/ownership.yaml 0.1.4 holds the three kinds and the concept of this list (ownership_entries below says which); ball_actions.yaml 0.1.10 holds the items'
@@ -426,10 +426,11 @@ ownership_entries:
   reserved_names_not_used: 'jump, landing and drift are kinds of other families; no type or footwork value here uses them as an id'
 
 open_questions:
-  - {id: ST-Q1, question: 'The 14 codes of shots.shot_type_code lack turnaround and side_step and carry post_move, which is a situation. Add the two codes and turn post_move into the attribute from_post_up?', recommendation: 'Yes, at the next schema version; until then the schema lines above say where each type is written'}
-  - {id: ST-Q2, question: 'Euro-step, hop and step-through are footwork here, not types, so that every shot has exactly one type. Accept the three-label name (type, footwork, hand)?', recommendation: 'Yes: it is how the video game the owner points to composes its animations, and it is the only way "exactly one type" holds'}
-  - {id: ST-Q3, question: 'Level 1 at 99 % against a feed that is itself a scorer''s judgement: accept the feed as the label of record, with the classifier''s agreement reported beside the feed''s measured error?', recommendation: 'Yes'}
-  - {id: ST-Q4, question: 'Finger roll, scoop and the hand need 1080p or a close-up. Label them only on such footage, and leave them as layup with hand unknown elsewhere?', recommendation: 'Yes; the quality ladder then says what 720p costs'}
+  - {id: ST-Q1, question: 'The 14 codes of shots.shot_type_code lack turnaround and side_step and carry post_move, which is a situation. Add the two codes and turn post_move into the attribute from_post_up?', recommendation: 'Yes, at the next schema version; until then the schema lines above say where each type is written', decided: 'yes (owner, 11 Dec 2026). The schema column changes at the next schema version'}
+  - {id: ST-Q2, question: 'Euro-step, hop and step-through are footwork here, not types, so that every shot has exactly one type. Accept the three-label name (type, footwork, hand)?', recommendation: 'Yes: it is how the video game the owner points to composes its animations, and it is the only way "exactly one type" holds', decided: 'yes (owner, 11 Dec 2026)'}
+  - {id: ST-Q3, question: 'Level 1 at 99 % against a feed that is itself a scorer''s judgement: accept the feed as the label of record, with the classifier''s agreement reported beside the feed''s measured error?', recommendation: 'Yes', decided: 'yes (owner, 11 Dec 2026)'}
+  - {id: ST-Q4, question: 'Finger roll, scoop and the hand need 1080p or a close-up. Label them only on such footage, and leave them as layup with hand unknown elsewhere?', recommendation: 'Yes; the quality ladder then says what 720p costs', decided: 'yes (owner, 11 Dec 2026)'}
 
 journal:
   - {version: 0.1.0, date: '2026-12-04', what: 'First version. Level 1 from the held feed (5 core types, 13 detail values, 29 description forms with counts). Level 2: 19 types in a decision order, 10 footwork values, hand, attributes; public taxonomies compared; training plan; ownership entries listed for the lead.'}
+  - {version: 0.1.1, date: '2026-12-11', what: 'Owner answers of 11 Dec 2026 (docs/decisions/2026-12-11_owner_answers.md): ST-Q1 to ST-Q4 are decided as recommended. No type, test or number changed.'}

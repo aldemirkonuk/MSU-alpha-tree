@@ -7,9 +7,9 @@ This page is generated from `config/freeze_exit.yaml` and `results/freeze_exit/s
 
 ## The verdict
 
-1. **25 blocking items are open**: 2 for Aldemir, 23 for the sessions.
-2. 19 of them are checked by the machine and fail on the last run, so the checker exits 1. The other 6 are read by a person or cannot be checked on this machine.
-3. **Next action, yours:** answer the 2 questions of section 1 (5 min). The sessions do not wait for you: their next step is step 4 of the exit sequence: guards first: .gitignore gaps closed, a hook or CI in place, the three hygiene scans green, the held-out register recorded, and one split by game named on every build page.
+1. **24 blocking items are open**: 1 for Aldemir, 23 for the sessions.
+2. 19 of them are checked by the machine and fail on the last run, so the checker exits 1. The other 5 are read by a person or cannot be checked on this machine.
+3. **Next action, yours:** answer the 1 question of section 1 (2 min). The sessions do not wait for you: their next step is step 4 of the exit sequence: guards first: .gitignore gaps closed, a hook or CI in place, the three hygiene scans green, the held-out register recorded, and one split by game named on every build page.
 
 Aldemir lifted the build freeze on 3 Dec 2026, before this checklist was finished. The 18 items that blocked the lift were decided that day (docs/decisions/2026-12-03_freeze_lift.md). This pack is therefore what that page calls it: the list of open items carried into the build. It still states what a clean exit needs, who owes each thing and how it is checked. An item marked blocking now blocks the build step named in its "blocks" line, not the lift.
 
@@ -19,16 +19,12 @@ Each line is a question with the recommended answer. "Yes to recommended" is a f
 
 **Decisions**
 
-- [ ] **FX-B-03** (3 min). Does the NBA SportVU 2015-16 data stay a research-only source, with the large derived file moved out of the public repo?
-  - Recommended: Keep it as a research-only source. The row says: in use, licence unclear, research only. Every threshold tuned on it carries the research-only tag (R-RG-04). The large derived file moves to the private store; the repo keeps aggregates.
-  - Why: The register calls its licence unclear, yet it is the truth behind the identity acceptance and the movement calibration, and a large file of derived numbers is in the public repo.
-  - Until you answer, this is held: the next public commit of numbers derived from it (the results of identity 0.3.0 are the first).
 - [ ] **FX-B-16** (2 min). May a program read ESPN at all? Decision D39 of 19 Oct says no ESPN in the collector. The market table of 3 and 4 Dec lists the ESPN odds feed as on. Which holds?
   - Recommended: Write down which holds. If the feed stays on: the schedule and odds endpoints only, a low request rate, raw rows private, and D39 marked as changed by him. If not: the source stays off, like the registry collector.
   - Why: Decision D39 of October said no ESPN in the collector, and the board flags that ESPN terms forbid automated collection. The market-sources table of 3 and 4 Dec turns the ESPN public odds feed on. Both stand in the repo.
   - Until you answer, this is held: running the ESPN source of the market collector.
 
-Total: 5 min for 2 items.
+Total: 2 min for 1 item.
 
 ## 2. Also yours: does not block
 
@@ -67,7 +63,6 @@ Total: 3 h 26 min for 21 items; 1 h 26 min without the long ones (FX-I-02 20 min
 
 | Your item | How your answer is recorded | What the sessions can then close |
 |---|---|---|
-| FX-B-03 | He answers yes or no to the recommended line. The lead writes the register row and the date. | FX-E-02 (LICENSES.md has a row for every data source already pulled or named in the configs) |
 | FX-B-16 | He says in one line which holds. The lead writes it into the ESPN row of LICENSES.md and marks D39 as changed, with the date and his words. | FX-E-02 (LICENSES.md has a row for every data source already pulled or named in the configs) |
 | FX-B-05 | He answers yes or no to the recommended line. | FX-I-07 (P0.8 Storage and run records: the Drive layout, the first-build schemas and the run-record format pass a dry run) |
 | FX-B-06 | He says yes; the lead adds the line to the footage row with the date. The method stays in the private store. | FX-I-06 (P0.7 Rights: the register is complete and the rights rules are written) |
@@ -198,7 +193,7 @@ One list. The 18 that blocked the lift are decided. What is left for Aldemir is 
 |---|---|---|---|---|---|---|
 | FX-B-01 | Each of the 18 decisions that blocked the lift has a recorded answer. | Aldemir | yes: P0 as a whole | auto: The decision page has 18 rows and each carries a decision. | done (pass) | 18 rows decided in docs/decisions/2026-12-03_freeze_lift.md |
 | FX-B-02 | No pack lists as open a question whose recommended answer was accepted on 3 Dec. | sessions | no: as each pack is next touched; all by day 5 | auto: In every pack, the number of open_questions rows that are open and carry a recommended answer is 0. Read from the packs at run time. | open (fail) | still marked open with a recommended answer: live_state 22, views 35, data_platform 31, gold_v1 19 |
-| FX-B-03 | Aldemir has restated, with the facts in front of him, whether NBA SportVU 2015-16 data stays a research source and whether numbers derived from it stay public. | Aldemir | yes: the next public commit of numbers derived from it (the results of identity 0.3.0 are the first) | manual: He answers yes or no to the recommended line. The lead writes the register row and the date. | open | LICENSES.md row "NBA SportVU 2015-16 mirrors"; results/identity_test/sportvu_harness.json. |
+| FX-B-03 | Aldemir has restated, with the facts in front of him, whether NBA SportVU 2015-16 data stays a research source and whether numbers derived from it stay public. | Aldemir | yes: the next public commit of numbers derived from it (the results of identity 0.3.0 are the first) | manual: He answers yes or no to the recommended line. The lead writes the register row and the date. | done | Aldemir, 11 Dec 2026: "yes to all recommended" (docs/decisions/2026-12-11_owner_answers.md). LICENSES.md row "NBA SportVU 2015-16 mirrors" says research only. Still work, not a decision: results/identity_test/sportvu_harness.json (15 MB) moves to the private store with the identity pack 0.3.0 commit; the repo keeps aggregates. |
 | FX-B-04 | The source of the game registry is decided: CBBD and public release files, not ESPN (decision D13). | Aldemir | yes: P0.2 (FX-I-03) | auto: The decision table of 19 Oct has a choice in row D13 (A: rebuild from CBBD). | done (pass) | D13: A |
 | FX-B-05 | Aldemir has decided whether the intake log of the two downloaded broadcasts stays in the public repo. | Aldemir | no: day 1, in the sitting. Until he answers, no new intake record enters the repo (stream B keeps its records in the private store). | manual: He answers yes or no to the recommended line. | open | results/w3_intake/video_manifest.csv; registry/games.csv (footage columns). |
 | FX-B-06 | LICENSES.md records the B1G+ recordings as his decision: source, private research use, never redistributed, date. | Aldemir | no: day 1, in the sitting | manual: He says yes; the lead adds the line to the footage row with the date. The method stays in the private store. | open | LICENSES.md row "Broadcast footage". |
@@ -446,7 +441,7 @@ The ordered steps of the exit. Steps 1 to 3 happened on 3 Dec. A step is done wh
 | 2 | sessions | The 18 blocking decisions and the acceptance of each baseline are written on one page. | 1 of 1 done | done |
 | 3 | sessions | The build mission names the streams, their owners and their paths. | 1 of 1 done | done |
 | 4 | sessions | Guards first: .gitignore gaps closed, a hook or CI in place, the three hygiene scans green, the held-out register recorded, and one split by game named on every build page. | 4 of 7 done | open: FX-H-05, FX-F-06, FX-D-27 |
-| 5 | Aldemir | One sitting: the two answers that block (SportVU, ESPN), then the short answers of section B, then Export of his labels. The page adds up the minutes. | 0 of 11 done | open: FX-B-03, FX-B-16, FX-B-05, FX-B-06, FX-B-07, FX-B-08, FX-E-14, FX-B-10, FX-B-12, FX-B-14, FX-E-06 |
+| 5 | Aldemir | One sitting: the two answers that block (SportVU, ESPN), then the short answers of section B, then Export of his labels. The page adds up the minutes. | 1 of 11 done | open: FX-B-16, FX-B-05, FX-B-06, FX-B-07, FX-B-08, FX-E-14, FX-B-10, FX-B-12, FX-B-14, FX-E-06 |
 | 6 | requirements session | One requirements batch: the 66 approved edits, the markers removed, section 39 cleaned. Then the scrubbed export to docs/requirements.md. | 3 of 4 done | open: FX-A-09 |
 | 7 | sessions | Environment: dependencies declared, lock file, module names made unique, one green run of the whole suite, the README recipe tried on a clean checkout. | 0 of 5 done | open: FX-F-01, FX-F-02, FX-F-04, FX-F-05, FX-F-03 |
 | 8 | sessions | Decisions into files: harness README, task 002, README and board header, the drifted config values, the global metadata, the appearance-card columns. | 0 of 10 done | open: FX-G-03, FX-H-09, FX-H-07, FX-H-08, FX-D-15, FX-D-16, FX-D-17, FX-D-18, FX-D-20, FX-D-24 |
@@ -463,7 +458,7 @@ Day 0 is 3 Dec 2026. Days are working sessions, not calendar days. Items by the 
 
 | When | Open | Done |
 |---|---|---|
-| Day 1 | FX-H-05, FX-F-06, FX-D-27, FX-E-06, FX-B-03, FX-B-16, FX-B-05, FX-B-06, FX-B-07, FX-B-08, FX-E-14, FX-B-10, FX-B-12, FX-B-14, FX-H-07, FX-H-08, FX-H-09, FX-G-03 | FX-I-12, FX-D-26, FX-B-04, FX-B-09 |
+| Day 1 | FX-H-05, FX-F-06, FX-D-27, FX-E-06, FX-B-16, FX-B-05, FX-B-06, FX-B-07, FX-B-08, FX-E-14, FX-B-10, FX-B-12, FX-B-14, FX-H-07, FX-H-08, FX-H-09, FX-G-03 | FX-I-12, FX-D-26, FX-B-03, FX-B-04, FX-B-09 |
 | Day 2 | FX-A-09, FX-F-01, FX-F-02, FX-E-13, FX-F-07, FX-F-04, FX-I-06, FX-E-08, FX-H-04, FX-H-10, FX-D-15, FX-D-16, FX-D-17, FX-D-18, FX-D-20 | FX-A-05, FX-A-04, FX-A-06 |
 | Day 3 | FX-F-05, FX-F-03, FX-G-05, FX-I-02, FX-I-03, FX-D-13, FX-D-05, FX-D-01, FX-D-02, FX-D-03, FX-D-04, FX-D-12, FX-D-19, FX-D-22, FX-D-23, FX-C-04, FX-C-10, FX-F-09, FX-F-11, FX-G-04 | none |
 | Day 4 | FX-I-04, FX-I-05, FX-C-07, FX-G-06, FX-F-10, FX-D-06, FX-D-24, FX-E-01, FX-E-02, FX-E-04, FX-E-05 | none |
