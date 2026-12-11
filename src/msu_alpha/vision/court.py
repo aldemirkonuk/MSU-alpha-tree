@@ -79,12 +79,31 @@ def draw(img: np.ndarray, H: np.ndarray, only: tuple[str, ...] = (), thickness: 
 
 
 # ---------------------------------------------------------------------------------------------- line-based refinement
-def floor_region(bgr: np.ndarray) -> np.ndarray:
-    """Hardwood tan or painted green (full resolution mask, 0/255); fans, seats and graphics are not floor."""
-    hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
-    wood = cv2.inRange(hsv, (5, 50, 90), (28, 210, 255))
-    green = cv2.inRange(hsv, (45, 70, 40), (90, 255, 200))
-    m = cv2.morphologyEx(wood | green, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+def floor_region(bgr: np.ndarray, adaptive: bool = True, thr: float = 18.0) -> np.ndarray:
+    """Floor mask (full resolution, 0/255); fans, seats and graphics are not floor.
+
+    Adaptive: the dominant colour of the lower-central part of the frame (the floor in a main-camera shot) is found by
+    k-means in Lab space and everything close to it is floor, so light maple, dark hardwood and painted floors all work
+    without a per-arena setting. adaptive=False keeps the fixed hardwood/green thresholds of the first M0 run."""
+    if not adaptive:
+        hsv = cv2.cvtColor(bgr, cv2.COLOR_BGR2HSV)
+        wood = cv2.inRange(hsv, (5, 50, 90), (28, 210, 255))
+        green = cv2.inRange(hsv, (45, 70, 40), (90, 255, 200))
+        m = cv2.morphologyEx(wood | green, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
+        return cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
+    h, w = bgr.shape[:2]
+    small = cv2.resize(bgr, (w // 4, h // 4), interpolation=cv2.INTER_AREA)
+    lab = cv2.cvtColor(small.astype(np.float32) / 255.0, cv2.COLOR_BGR2Lab)
+    sh, sw = lab.shape[:2]
+    reg = lab[int(sh * 0.45):int(sh * 0.80), int(sw * 0.10):int(sw * 0.90)].reshape(-1, 3)
+    crit = (cv2.TERM_CRITERIA_EPS + cv2.TERM_CRITERIA_MAX_ITER, 12, 0.5)
+    _, lbl, cen = cv2.kmeans(reg.astype(np.float32), 3, None, crit, 2, cv2.KMEANS_PP_CENTERS)
+    counts = np.bincount(lbl.ravel(), minlength=3)
+    c = cen[int(np.argmax(counts))]
+    d = np.linalg.norm(lab - c, axis=2)
+    m = (d < thr).astype(np.uint8) * 255
+    m = cv2.resize(m, (w, h), interpolation=cv2.INTER_NEAREST)
+    m = cv2.morphologyEx(m, cv2.MORPH_CLOSE, np.ones((15, 15), np.uint8))
     return cv2.morphologyEx(m, cv2.MORPH_OPEN, np.ones((5, 5), np.uint8))
 
 
@@ -168,3 +187,25 @@ def plausible(H: np.ndarray, shape: tuple[int, int], px_per_m: tuple[float, floa
         if ok.sum() < 80 or min(p[ok, 0].std(), p[ok, 1].std()) < 45:
             return False
     return True
+
+
+def quality(H: np.ndarray, mask: np.ndarray, pts: np.ndarray | None = None, cap: float = 12.0, bottom_cut: float = 0.82) -> dict:
+    """Registration quality against a line mask: mean capped distance (px), visible template points, the share of them within
+    3 px of a line pixel (inl), and the share of line pixels explained by the projected template (rec)."""
+    pts = sample_template() if pts is None else pts
+    dt = cv2.distanceTransform(255 - mask, cv2.DIST_L2, 3)
+    h, w = dt.shape
+    p = apply_h(H, pts)
+    ok = np.isfinite(p).all(1) & (p[:, 0] >= 3) & (p[:, 0] < w - 3) & (p[:, 1] >= 3) & (p[:, 1] < h * bottom_cut)
+    if ok.sum() < 20:
+        return {"cost": 1e3, "n": int(ok.sum()), "inl": 0.0, "rec": 0.0}
+    d = dt[p[ok, 1].astype(int), p[ok, 0].astype(int)]
+    drawn = np.zeros_like(mask)
+    for name, pl in template().items():
+        if name.startswith("ft_circle_in"):
+            continue
+        q = apply_h(H, pl)
+        if np.isfinite(q).all() and (np.abs(q) < 1e5).all():
+            cv2.polylines(drawn, [q.astype(np.int32).reshape(-1, 1, 2)], False, 255, 7)
+    rec = float(((mask > 0) & (drawn > 0)).sum() / max(1, (mask > 0).sum()))
+    return {"cost": float(np.minimum(d, cap).mean()), "n": int(ok.sum()), "inl": float((d < 3).mean()), "rec": rec}

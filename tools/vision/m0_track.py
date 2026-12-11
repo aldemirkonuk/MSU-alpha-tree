@@ -8,19 +8,17 @@ import argparse, json, os, resource, subprocess, time
 import cv2
 import numpy as np
 import torch
-from msu_alpha.vision import video
+from msu_alpha.vision import court, video
 from msu_alpha.vision.detect import HFDetector
 from msu_alpha.vision.track import Tracker, camera_motion
 
 
+FLOOR_THR = 18.0
+
+
 def floor_mask(bgr):
-    """Hardwood tan or painted green, at half resolution (fans, seats and the scorebug are not floor)."""
-    small = cv2.resize(bgr, (bgr.shape[1] // 2, bgr.shape[0] // 2))
-    hsv = cv2.cvtColor(small, cv2.COLOR_BGR2HSV)
-    wood = cv2.inRange(hsv, (5, 50, 90), (28, 210, 255))
-    green = cv2.inRange(hsv, (45, 70, 40), (90, 255, 200))
-    m = cv2.morphologyEx(wood | green, cv2.MORPH_CLOSE, np.ones((9, 9), np.uint8))
-    return m
+    """Adaptive floor mask (court.floor_region) at half resolution: fans, seats and the scorebug are not floor."""
+    return cv2.resize(court.floor_region(bgr, thr=FLOOR_THR), (bgr.shape[1] // 2, bgr.shape[0] // 2), interpolation=cv2.INTER_NEAREST)
 
 
 def foot_on_floor(fm, box, thr=0.30):
@@ -37,8 +35,10 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("segment"); ap.add_argument("--out", required=True)
     ap.add_argument("--repo", default="PekingU/rtdetr_r18vd"); ap.add_argument("--wh", default="640,640")
-    ap.add_argument("--device", default="mps"); ap.add_argument("--max-frames", type=int, default=0)
+    ap.add_argument("--floor-thr", type=float, default=18.0); ap.add_argument("--foot-thr", type=float, default=0.30); ap.add_argument("--device", default="mps"); ap.add_argument("--max-frames", type=int, default=0)
     a = ap.parse_args()
+    global FLOOR_THR
+    FLOOR_THR = a.floor_thr
     os.makedirs(a.out, exist_ok=True)
     info = video.probe(a.segment); W, H = info["width"], info["height"]
     wh = tuple(int(v) for v in a.wh.split(",")) if a.wh != "default" else None
@@ -47,12 +47,12 @@ def main():
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", "30", "-i", "-",
                            "-c:v", "libx264", "-crf", "26", "-preset", "veryfast", "-pix_fmt", "yuv420p", os.path.join(a.out, "overlay.mp4")], stdin=subprocess.PIPE)
     t_det = t_cmc = t_trk = t_floor = 0.0
-    prev = None; n = 0; cuts = []; per_frame = []; spawn = []; seen_ids = {}; rows = []; ball_rows = []
+    prev = None; n = 0; cuts = []; per_frame = []; spawn = []; seen_ids = {}; rows = []; ball_rows = []; cams = []
     t_all = time.time()
     for i, im in video.frames(a.segment, 0, a.max_frames or None):
         t0 = time.perf_counter(); d = det([im])[0]; t_det += time.perf_counter() - t0
         t0 = time.perf_counter(); fm = floor_mask(im); t_floor += time.perf_counter() - t0
-        ppl = [x for x in d if x.label == "person" and foot_on_floor(fm, (x.x1, x.y1, x.x2, x.y2))]
+        ppl = [x for x in d if x.label == "person" and foot_on_floor(fm, (x.x1, x.y1, x.x2, x.y2), a.foot_thr)]
         boxes = np.array([[x.x1, x.y1, x.x2, x.y2] for x in ppl]).reshape(-1, 4); sc = np.array([x.score for x in ppl])
         gray = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
         t0 = time.perf_counter(); A = None; inl = 0
@@ -65,6 +65,7 @@ def main():
                 cuts.append(i); A = None
                 tr.tracks = []  # a cut or an unusable frame: tracks are not carried across
         t_cmc += time.perf_counter() - t0
+        cams.append([i, None if A is None else [round(float(v), 5) for v in A.ravel()]])
         t0 = time.perf_counter(); out = tr.update(boxes, sc, i, A); t_trk += time.perf_counter() - t0
         for tid, b, s in out:
             rows.append((i, int(tid), [round(float(v), 1) for v in b], round(float(s), 3)))
@@ -92,7 +93,7 @@ def main():
            "ids_created_not_at_frame_edge_per_min": round(sum(1 for _, _, e in spawn if not e) / (n / 30 / 60), 1)}
     json.dump(res, open(os.path.join(a.out, "m0_track.json"), "w"), indent=1)
     json.dump({"cuts": cuts, "spawn": spawn, "per_frame": per_frame}, open(os.path.join(a.out, "m0_track_detail.json"), "w"))
-    json.dump({"tracks": rows, "balls": ball_rows}, open(os.path.join(a.out, "tracks_rows.json"), "w"))  # private: per-frame boxes
+    json.dump({"tracks": rows, "balls": ball_rows, "cams": cams}, open(os.path.join(a.out, "tracks_rows.json"), "w"))  # private: per-frame boxes
     print(json.dumps(res, indent=1))
 
 

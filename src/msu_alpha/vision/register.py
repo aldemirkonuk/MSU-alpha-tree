@@ -70,8 +70,8 @@ class Result:
 
 
 class Registrar:
-    def __init__(self, H0: np.ndarray | None = None, accept_cost: float = 4.5, min_pts: int = 110, keyframe_every: int = 20, bank_size: int = 24,
-                 anchors: list[np.ndarray] | None = None):
+    def __init__(self, H0: np.ndarray | None = None, accept_cost: float = 7.0, min_pts: int = 250, keyframe_every: int = 20, bank_size: int = 24,
+                 anchors: list[np.ndarray] | None = None, min_inl: float = 0.35, min_rec: float = 0.09):
         self.H, self.prev_gray = H0, None
         self.pts = court.sample_template()
         self.accept_cost, self.min_pts = accept_cost, min_pts
@@ -81,6 +81,7 @@ class Registrar:
         self.H_last = H0                 # last accepted registration (anchor for coasting and search)
         self.fails = 0                   # consecutive frames without an accepted registration
         self.coast_max = 45
+        self.min_inl, self.min_rec = min_inl, min_rec
         self.anchors = list(anchors or [])  # hand-anchored registrations of known viewpoints (re-acquisition seeds)
 
     def _feat_mask(self, bgr, boxes):
@@ -111,6 +112,14 @@ class Registrar:
             if best is None or n_in > best[0]:
                 best = (n_in, G @ Hk)
         return best[1] if best and best[0] >= 25 else None
+
+    def _accept(self, H, cost, n, lmask) -> bool:
+        """Quality gate: enough visible template points, a decent line fit, most of them on line pixels, and the template explains
+        a fair share of the line pixels (a wrong placement scores well on distance alone)."""
+        if H is None or cost >= self.accept_cost or n < self.min_pts:
+            return False
+        q = court.quality(H, lmask, self.pts)
+        return q["inl"] >= self.min_inl and q["rec"] >= self.min_rec
 
     def _search(self, lmask, H_ref, topk: int = 3):
         """Hypothesise pan/zoom of a known registration (image-space similarity grid), keep the best by line cost, refine."""
@@ -151,7 +160,7 @@ class Registrar:
         res = Result(None, 1e3, 0, "none")
         for how, H in cand:
             Hn, c, n = refine_ls(H, lmask, self.pts)
-            if c < self.accept_cost and n >= self.min_pts:
+            if self._accept(Hn, c, n, lmask):
                 res = Result(Hn, c, n, how)
                 break
         coast = cand[0][1] if cand else None
@@ -159,7 +168,7 @@ class Registrar:
             best = None
             for ref in ([self.H_last] if self.H_last is not None else []) + self.anchors:
                 r = self._search(lmask, ref)  # pan/zoom search around each known registration
-                if r is not None and r[0] < self.accept_cost and r[1] >= self.min_pts and (best is None or r[0] < best[0]):
+                if r is not None and self._accept(r[2], r[0], r[1], lmask) and (best is None or r[0] < best[0]):
                     best = r
             if best is not None:
                 res = Result(best[2], best[0], best[1], "search")

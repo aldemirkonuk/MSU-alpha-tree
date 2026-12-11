@@ -1,0 +1,12 @@
+{
+  "frozen": "2026-12-11",
+  "why": "M0 redo on development games (holdout_log HL-01): choices made on training clips G30 and G31, then frozen before the single run on holdout clips G25 and G26",
+  "registration": {"accept_cost_px": 7.0, "min_visible_template_points": 250, "min_inlier_share": 0.35, "min_line_recall": 0.09,
+                   "method": "per-frame homography: flow propagation, least-squares fit of the court template to line pixels, pan/zoom search around known registrations, plausibility check and quality gate",
+                   "anchors": "one hand anchor per arena and viewpoint read off a frame of the clip (four to six landmarks); the holdout Breslin clip is seeded from the training clip's anchor"},
+  "floor_mask": {"kind": "adaptive (k-means in Lab on the lower-central frame region)", "threshold_lab": 26, "foot_test_min_floor_share": 0.25},
+  "detector": {"repo": "PekingU/rtdetr_r18vd (Apache-2.0)", "input": "640x640", "score_thr": 0.2},
+  "tracker": {"hi": 0.4, "lo": 0.2, "new": 0.5, "iou_hi": 0.25, "iou_lo": 0.35, "max_lost_frames": 60, "min_hits": 2, "track_linking": "not used (tried on G30: 10 percent fewer tracks, about half the joined pairs doubtful)"},
+  "training_clips": ["G30", "G31"], "holdout_clips": ["G25", "G26"],
+  "note": "no threshold above is changed after the holdout run"
+}

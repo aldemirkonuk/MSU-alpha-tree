@@ -36,3 +36,14 @@ def frames(path: str | Path, start: int = 0, stop: int | None = None, step: int 
             i += 1
     finally:
         cap.release()
+
+
+def frames_reverse(path: str | Path, start: int, stop: int = 0, chunk: int = 120) -> Iterator[tuple[int, "cv2.Mat"]]:
+    """Yield (frame_index, image) for start-1 down to stop, decoding `chunk` frames at a time (memory stays small)."""
+    hi = start
+    while hi > stop:
+        lo = max(stop, hi - chunk)
+        buf = list(frames(path, lo, hi))
+        for i, im in reversed(buf):
+            yield i, im
+        hi = lo
