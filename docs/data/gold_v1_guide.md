@@ -1,6 +1,6 @@
 # Gold-v1 labelling guide (draft)
 
-Date: 2026-12-04. Pack version 0.1.1, guide version draft-2. Status: draft for the owner's review (phase gate P0.9, labelling guide). No chapter counts until he has read it and it has a version without "draft" (R-HR-15).
+Date: 2026-12-04. Pack version 0.1.2, guide version draft-2. Status: draft for the owner's review (phase gate P0.9, labelling guide). No chapter counts until he has read it and it has a version without "draft" (R-HR-15).
 
 This page is generated from `config/gold_v1/guide.yaml` and the set records `config/gold_v1/sets_*.yaml` by `tools/specgen/gold/gen_doc.py` (prose from `tools/specgen/gold/guide_template.md`). Do not edit it by hand: correct the YAML and run the script. The plan behind it (how many labels, why, in which order) is `docs/data/gold_v1_plan.md`.
 

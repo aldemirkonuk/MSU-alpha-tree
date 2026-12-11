@@ -12,9 +12,9 @@ Asked by: {{ASK}}
 
 The rule of the plan: {{THE_RULE}}
 
-How to read it. Sections 1 and 2 are the check-in: the totals, what the first ten hours buy, the order and the games. Section 17 holds the questions, with the state of each (answered on 3 Dec 2026, answered with a to-do, or open) and the to-dos, and section 18 the edits the plan asks of other documents. Everything between is reference: the statistics (4), the table that ties every test to its labels (5), the sets one by one (6 to 8, in short; the full records are in `docs/data/gold_v1_sets.md`), quality control (9), protocol and tools (10), the freeze (11), truth that replaces labels (12), the budget (13), the cut list (14), what the real pool showed (15) and the acceptance of the pack itself (16).
+How to read it. Sections 1 and 2 are the check-in: the totals, what the first ten hours buy, the order and the games. Section 17 holds the questions, with the state of each (answered, with the date; answered with a to-do; or open) and the to-dos, and section 18 the edits the plan asks of other documents. Everything between is reference: the statistics (4), the table that ties every test to its labels (5), the sets one by one (6 to 8, in short; the full records are in `docs/data/gold_v1_sets.md`), quality control (9), protocol and tools (10), the freeze (11), truth that replaces labels (12), the budget (13), the cut list (14), what the real pool showed (15) and the acceptance of the pack itself (16).
 
-Games appear by code only (G01 to G17 are the games of gold-v1, G18 to G24 the interim games that hold gold v0, G25 to G36 the development pool). Units are seconds, metres, frames and hours of Aldemir's active time.
+Games appear by code only (G01 to G17 are the games of gold-v1, G18 to G24 the interim games that hold gold v0, G25 to G36 the development pool as drawn; G37 and G38 are the two 59.94 fps recordings added on 11 Dec 2026: G37 is held out and shows the game G05, G38 is a training game of the development pool). Units are seconds, metres, frames and hours of Aldemir's active time.
 
 Terms:
 

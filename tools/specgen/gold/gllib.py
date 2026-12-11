@@ -25,7 +25,10 @@ What the lint checks (validate):
           policy; strata sum to 1; the pre-label decision is complete; hours = items x seconds / 3600; the agreement
           threshold is not below the policy; consistency checks exist; no set is reusable for training.
   hygiene no clip path, video file name or game key in the pack; with the private pool file present, none of its keys
-          or game dates.
+          or game dates (the private list of recordings added after the draw is read with it).
+  0.1.2   the recordings added after the draw (roles, codes after the last drawn code, the register counts held to
+          results/gold_test/sampler.json); set_index games recomputed from the sampler (index_games); the break-even
+          main-camera share of a zero-event plan and the rule for a lower measured share (exposure_break_even).
 
 The private research files are read from GOLD_RESEARCH_DIR (default ~/MSU-Alpha-3-private/work/gold_2026-11-11/research).
 Without them the trace checks that need them are skipped and named by research_skipped().
@@ -53,6 +56,7 @@ CORE = PACK_DIR / "core.yaml"
 GUIDE = PACK_DIR / "guide.yaml"   # the text of the labelling guide: general rules, anchor frames, one chapter per set
 SET_FILES = ["sets_vision", "sets_state", "sets_tactics"]
 AREA_OF_FILE = {"sets_vision": "VIS", "sets_state": "STA", "sets_tactics": "TAC"}
+SAMPLER_RESULT = REPO / "results" / "gold_test" / "sampler.json"
 RESEARCH_DIR = Path(os.environ.get("GOLD_RESEARCH_DIR",
                                    Path.home() / "MSU-Alpha-3-private" / "work" / "gold_2026-11-11" / "research"))
 
@@ -157,13 +161,21 @@ def load_research(directory=None):
     tests, ids = d / "label_tests.json", d / "requirement_ids.txt"
     if not (tests.exists() and ids.exists()):
         return None
-    pool = d / "pool_private.csv"
+    pool, added = d / "pool_private.csv", d / "pool_added_private.csv"
     rows = list(csv.DictReader(pool.open())) if pool.exists() else []
+    rows += list(csv.DictReader(added.open())) if added.exists() else []   # recordings added after the draw (pack 0.1.2)
     return {"tests": json.loads(tests.read_text()),
             "ids": {x.strip() for x in ids.read_text().splitlines() if x.strip()},
             "sha256": hashlib.sha256(tests.read_bytes()).hexdigest(),
             "ids_sha256": hashlib.sha256(ids.read_bytes()).hexdigest(),
-            "pool_keys": [r.get("key", "") for r in rows], "pool_dates": [r.get("date", "") for r in rows]}
+            "pool_keys": [r.get("key", "") for r in rows],
+            "pool_dates": [r.get("date", "") for r in rows if re.match(r"^\d{4}-\d{2}-\d{2}$", r.get("date", ""))]}
+
+
+def load_sampler_summary(path=None):
+    """results/gold_test/sampler.json (aggregates of the draw on the real pool), or None when it is not written."""
+    path = Path(path) if path else SAMPLER_RESULT
+    return json.loads(path.read_text()) if path.exists() else None
 
 
 def research_skipped(research="auto"):
@@ -918,6 +930,93 @@ def _validate_budget(core, sets, problems):
             problems.append(f"core budget.cut_list.reductions.{r.get('id')}: needs a set of the index, a saves_h param and costs")
 
 
+# ------------------------------------------------------------------------------------- break-even of a zero-event plan
+def _zero_event_part(rec):
+    return next(p for p in rec["n"]["parts"] if isinstance(p.get("basis"), dict) and p["basis"].get("fn") == "zero_event_plan")
+
+
+def exposure_break_even(rec, core):
+    """How far a zero-event plan clears its need, and the main-camera share at which it stops doing so.
+
+    Only main-camera minutes that are not excluded count as exposure. needed = power.zero_event_exposure(max_rate);
+    sampled = the clock minutes the plan samples; kept = 1 - core excluded_share_max. The plan holds its need while
+    sampled x main-camera share x kept >= needed, so the break-even share is needed / (sampled x kept)."""
+    args = _zero_event_part(rec)["basis"]["args"]
+    plan = power.run_basis("zero_event_plan", args)
+    need = power.zero_event_exposure(args["max_rate"])
+    kept = 1 - core["quality_control"]["params"]["excluded_share_max"]["value"]
+    return {"needed_min": need, "sampled_clock_min": plan["exposure"], "counted_min": plan["exposure_counted"],
+            "margin": plan["exposure_counted"] / need - 1, "main_camera_share": need / (plan["exposure"] * kept),
+            "exposure_share": need / plan["exposure"], "games": plan["clusters"], "kept": kept,
+            "minutes_per_game": args.get("round_exposure_to")}
+
+
+def dense_minutes_per_game(rec, core, main_camera_share):
+    """The re-size rule of a zero-event plan when the counted main-camera share is known (statistic.exposure
+    .if_share_is_lower): the fewest whole clock minutes per game whose main-camera, not excluded part holds the needed
+    exposure; never fewer than the plan has. -> minutes per game, the minutes that count, the owner hours added, and
+    the bound (in events per 1 / max_rate, so per game) if the plan were not re-sized."""
+    be = exposure_break_even(rec, core)
+    args = _zero_event_part(rec)["basis"]["args"]
+    share = main_camera_share * be["kept"]
+    plan = power.zero_event_plan(args["max_rate"], args.get("units_per_exposure", 1.0), round_exposure_to=be["games"],
+                                 exposure_share=round(share, 9))            # one whole minute more on every game
+    minutes = max(int(round(plan["exposure"] / be["games"])), int(be["minutes_per_game"]))
+    grows = ((rec["statistic"].get("exposure") or {}).get("if_share_is_lower") or {}).get("work_that_grows") or []
+    per_minute = sum(w["items"] * w["seconds"]["value"] for w in rec["work"] if w["name"] in grows) / 3600 / be["minutes_per_game"]
+    return {"minutes_per_game": minutes, "counted_min": minutes * be["games"] * share,
+            "added_h": (minutes - be["minutes_per_game"]) * per_minute, "owner_h_per_added_minute_per_game": per_minute,
+            "bound_per_game_if_not_resized": power.zero_event_upper(be["sampled_clock_min"] * share) / args["max_rate"]}
+
+
+def _check_break_even(where, rec, core, problems):
+    """Note C2-03 of the second independent check (pack 0.1.2): a zero-event plan that rests on an assumed main-camera
+    share states the share at which it stops holding its need, and what happens when the counted share is lower."""
+    ex = rec["statistic"].get("exposure") or {}
+    be, rule = ex.get("break_even"), ex.get("if_share_is_lower")
+    if not isinstance(be, dict) or not isinstance(rule, dict):
+        problems.append(f"{where} statistic.exposure: a zero-event plan states its break-even main-camera share "
+                        f"(break_even) and what happens when the counted share is lower (if_share_is_lower)")
+        return
+    want = exposure_break_even(rec, core)
+    for k, tol in (("needed_min", 0.006), ("sampled_clock_min", 1e-9), ("counted_min", 0.05), ("margin", 0.0006),
+                   ("exposure_share", 0.00006)):
+        if not _close(be.get(k), want[k], tol):
+            problems.append(f"{where} statistic.exposure.break_even.{k}: {be.get(k)} is not the {want[k]:.4f} the plan gives")
+    got = be.get("main_camera_share")
+    if not isinstance(got, (int, float)) or not want["main_camera_share"] <= got <= want["main_camera_share"] + 0.001:
+        problems.append(f"{where} statistic.exposure.break_even.main_camera_share: {got} is not the break-even share "
+                        f"{want['main_camera_share']:.4f} rounded up to three places")
+    assumed = (ex.get("main_camera_share") or {}).get("value")
+    if isinstance(assumed, (int, float)) and assumed < want["main_camera_share"]:
+        problems.append(f"{where} statistic.exposure: the assumed main-camera share {assumed} is below the break-even "
+                        f"{want['main_camera_share']:.4f}: the plan does not hold its need")
+    for k in ("trigger", "then", "never"):
+        if not rule.get(k):
+            problems.append(f"{where} statistic.exposure.if_share_is_lower: no {k}")
+    if isinstance(got, (int, float)) and str(got) not in str(rule.get("trigger", "")):
+        problems.append(f"{where} statistic.exposure.if_share_is_lower.trigger: must name the break-even share {got}")
+    names = {w["name"] for w in rec.get("work") or []}
+    if not rule.get("work_that_grows") or set(rule["work_that_grows"]) - names:
+        problems.append(f"{where} statistic.exposure.if_share_is_lower.work_that_grows: must name work items of the record")
+        return
+    rows = rule.get("examples") or []
+    if len(rows) < 3 or not any(isinstance(r.get("main_camera_share"), (int, float)) and r["main_camera_share"] < want["main_camera_share"]
+                                for r in rows):
+        problems.append(f"{where} statistic.exposure.if_share_is_lower.examples: at least three rows, one of them below "
+                        f"the break-even share")
+    for r in rows:
+        w = dense_minutes_per_game(rec, core, r["main_camera_share"])
+        for k, tol in (("minutes_per_game", 1e-9), ("counted_min", 0.05), ("added_h", 0.006), ("bound_per_game_if_not_resized", 0.0006)):
+            if not _close(r.get(k), w[k], tol):
+                problems.append(f"{where} statistic.exposure.if_share_is_lower.examples: at a share of {r['main_camera_share']} "
+                                f"{k} is {w[k]:.3f}, the record says {r.get(k)}")
+    per = dense_minutes_per_game(rec, core, assumed or 1.0)["owner_h_per_added_minute_per_game"]
+    if not _close(rule.get("owner_h_per_added_minute_per_game"), per, 0.006):
+        problems.append(f"{where} statistic.exposure.if_share_is_lower.owner_h_per_added_minute_per_game: "
+                        f"{rule.get('owner_h_per_added_minute_per_game')} is not the {per:.3f} h its work items give")
+
+
 # ------------------------------------------------------------------------------------------------------------- record lint
 def _check_part(where, part, core, stat, problems, rec_strata=None):
     for k in ("name", "what", "basis", "labels"):
@@ -1122,6 +1221,8 @@ def _validate_record(key, rec, core, problems):
         _check_part(f"{where} n.parts[{part.get('name', i)}]", part, core, stat, problems, rec.get("strata"))
         if part.get("inside") and part["inside"] not in part_names:
             problems.append(f"{where} n.parts[{part.get('name', i)}]: inside names no part")
+    if any(isinstance(p.get("basis"), dict) and p["basis"].get("fn") == "zero_event_plan" for p in parts):
+        _check_break_even(where, rec, core, problems)
     own = [p.get("labels", 0) for p in parts if not p.get("inside") and isinstance(p.get("labels"), (int, float))]
     if n.get("combine") not in ("sum", "max"):
         problems.append(f"{where} n: combine must be sum or max")
@@ -1414,14 +1515,16 @@ def _validate_review1(core, sets, problems):
                         "gold-v1 role are held-out games with codes of their own)")
     else:
         roles = {r: v for r, v in gp["roles"].items() if isinstance(v, dict)}
-        coded = sum(v.get("games", 0) for r, v in roles.items() if r not in ("interim", "development"))
+        after = sum(len(v.get("added_after_draw") or []) for r, v in roles.items() if r != "development")   # held out after the draw
+        coded = sum(v.get("games", 0) for r, v in roles.items() if r not in ("interim", "development")) - after
         if sum(v.get("games", 0) for v in roles.values()) != gp["pool"]["recordings"]["value"]:
             problems.append("core game_pool.roles: the roles do not add up to the recordings of the pool")
         res = gp["selection_rule"]["result"]
-        if res["recordings_held_out"]["value"] != coded + interim["games"]:
+        if res["recordings_held_out"]["value"] != coded + interim["games"] + after:
             problems.append(f"core game_pool.selection_rule.result.recordings_held_out: "
                             f"{res['recordings_held_out']['value']} is not the {coded} coded games plus the "
-                            f"{interim['games']} interim games")
+                            f"{interim['games']} interim games"
+                            + (f" plus the {after} recording(s) held out after the draw" if after else ""))
         with_role = interim.get("gold_v0_games_with_a_gold_v1_role") or []
         gold_codes = {c for r, v in roles.items() if r not in ("interim", "development") for c in v.get("codes") or []}
         if set(with_role) - gold_codes:
@@ -1493,6 +1596,124 @@ def _validate_review1(core, sets, problems):
             problems.append(f"index {key}: a dropped set cannot be in the minimum schedule")
 
 
+def index_games(summary):
+    """set id -> the gold games the largest part of the set lies on (core set_index.tiers.reading; note C2-02 of the
+    second independent check, pack 0.1.2).
+
+    summary = results/gold_test/sampler.json. The largest part of a set is its row with the most items (filled, or the
+    target when the row is not drawn yet); rows that are pieces of one record part (part_of) count as one part. Its
+    games are the distinct game codes its items lie on (game_codes). Ties go to the part on more games."""
+    groups = {}
+    for r in summary.get("parts") or []:
+        g = groups.setdefault(r["set"], {}).setdefault(r.get("part_of") or r["part"], {"items": 0, "codes": set(), "known": True})
+        g["items"] += r["filled"] if r.get("filled") is not None else (r.get("target") or 0)
+        g["codes"] |= set(r.get("game_codes") or [])
+        g["known"] = g["known"] and "game_codes" in r
+    out = {}
+    for sid, parts in groups.items():
+        name, best = max(parts.items(), key=lambda kv: (kv[1]["items"], len(kv[1]["codes"]), kv[0]))
+        out[sid] = {"games": len(best["codes"]) if best["known"] else None, "part": name, "items": best["items"],
+                    "codes": sorted(best["codes"])}
+    return out
+
+
+def _validate_v012(core, sets, problems, sampler):
+    """Rules added by pack 0.1.2: the recordings added after the draw (owner answer of 11 Dec 2026 to OQ-GL-21), the
+    register held to the sampler's counts, and set_index games recomputed from the sampler (note C2-02)."""
+    gp = core["game_pool"]
+    roles = {r: v for r, v in gp["roles"].items() if isinstance(v, dict)}
+    res = gp["selection_rule"]["result"]
+    dev, tier = roles.get("development") or {}, roles.get("frame_rate_tier") or {}
+    all_codes = sorted(c for v in roles.values() for c in v.get("codes") or [])
+    added = [c for v in roles.values() for c in v.get("added_after_draw") or []]
+    for r, v in roles.items():
+        if set(v.get("added_after_draw") or []) - set(v.get("codes") or []):
+            problems.append(f"core game_pool.roles.{r}.added_after_draw: names a code that is not a code of the role")
+    # a recording added after the draw is coded after every recording of the draw: no earlier code moves
+    if added and sorted(added) != all_codes[len(all_codes) - len(added):]:
+        problems.append(f"core game_pool.roles: the recordings added after the draw ({sorted(added)}) must carry the last "
+                        f"codes of the pool: the codes of the draw do not change")
+    if set(dev.get("added_after_draw") or []) & set(dev.get("holdout_codes") or []):
+        problems.append("core game_pool.roles.development.added_after_draw: an added recording is a training game, never "
+                        "a holdout game (the holdout games are drawn)")
+    n_groups = sum(g["recordings"] for k, g in gp["pool"]["groups"].items() if k.startswith("added_"))
+    if n_groups != len(added):
+        problems.append(f"core game_pool.pool.groups: the groups added after the draw hold {n_groups} recordings, the roles "
+                        f"name {len(added)} (added_after_draw)")
+    # a held-out recording added after the draw: every one of its codes is added, and a second recording names its game
+    held = {c for r, v in roles.items() if r != "development" for c in v.get("codes") or []}
+    if tier:
+        if sorted(tier.get("added_after_draw") or []) != sorted(tier.get("codes") or []):
+            problems.append("core game_pool.roles.frame_rate_tier: every code of the role is a recording added after the draw")
+        same = tier.get("same_game_as")
+        if same is not None and (same not in held or same in (tier.get("codes") or [])):
+            problems.append(f"core game_pool.roles.frame_rate_tier.same_game_as: {same!r} is not a held-out game of the draw "
+                            f"(a second recording is held out exactly when its game is)")
+        ids = {e["id"] for e in core["set_index"]["sets"].values()}
+        if not isinstance(tier.get("label_sets"), list) or set(tier["label_sets"]) - ids:
+            problems.append("core game_pool.roles.frame_rate_tier.label_sets: the sets that draw from the recording, by id "
+                            "([] while none does: a set added here adds labelling hours and must be shown in the budget)")
+        by_key = {k: e["id"] for k, e in core["set_index"]["sets"].items()}
+        for key, rec in (sets or {}).items():
+            on = set(((rec.get("strata") or {}).get("game") or {})) & set(tier.get("codes") or [])
+            if on and by_key.get(key) not in (tier.get("label_sets") or []):
+                problems.append(f"set {key}: draws from {', '.join(sorted(on))}, a recording held out after the draw, but "
+                                f"core game_pool.roles.frame_rate_tier.label_sets does not name {by_key.get(key)}")
+    seconds = sum(1 for r, v in roles.items() if r != "development" and v.get("same_game_as"))
+    if (res.get("games_held_out") or {}).get("value") != res["recordings_held_out"]["value"] - seconds:
+        problems.append(f"core game_pool.selection_rule.result.games_held_out: must be recordings_held_out "
+                        f"({res['recordings_held_out']['value']}) less the {seconds} second recording(s) of a held-out game")
+    # the answered question is carried into the build section, and an open one is not acted on
+    state = next((q.get("status") for q in core["open_questions"] if q.get("id") == "OQ-GL-21"), None)
+    vp = (core.get("build") or {}).get("video_pool") or {}
+    if state in ("answered", "answered_to_do"):
+        if list(vp.get("held_out") or []) != list(tier.get("codes") or []) \
+                or list(vp.get("training") or []) != list(dev.get("added_after_draw") or []) \
+                or len(added) != (vp.get("new_recordings") or {}).get("value") or "none yet" in str(vp.get("role")):
+            problems.append("core build.video_pool: OQ-GL-21 is answered, so held_out and training name the codes of "
+                            "roles.frame_rate_tier and roles.development.added_after_draw, and together they are the new_recordings")
+    elif added:
+        problems.append("core game_pool.roles: recordings added after the draw have a role, but OQ-GL-21 is not answered")
+    # the register and the roles are those of the draw on the real pool
+    if sampler is None:
+        problems.append("results/gold_test/sampler.json is missing: run tools/specgen/gold/sampler.py --build (the lint holds "
+                        "the register counts and set_index games to it)")
+        return
+    sg = sampler.get("games") or {}
+    if {r: v.get("games") for r, v in roles.items()} != sg.get("counts"):
+        problems.append(f"core game_pool.roles: the games per role are not those of results/gold_test/sampler.json ({sg.get('counts')})")
+    per_code = sg.get("per_code") or {}
+    for r, v in roles.items():
+        if sorted(c for c, g in per_code.items() if g.get("role") == r) != sorted(v.get("codes") or []):
+            problems.append(f"core game_pool.roles.{r}: its codes are not the codes the sampler gave the role")
+    for c in dev.get("added_after_draw") or []:
+        if (per_code.get(c) or {}).get("development") != "training":
+            problems.append(f"core game_pool.roles.development.added_after_draw: the sampler does not file {c} as a training game")
+    if tier.get("same_game_as") and any((per_code.get(c) or {}).get("same_game_as") != tier["same_game_as"] for c in tier.get("codes") or []):
+        problems.append("core game_pool.roles.frame_rate_tier.same_game_as: not the game the sampler names for the recording")
+    checks = sg.get("checks") or {}
+    for name, got in (("recordings_held_out", sg.get("held_out")), ("games_held_out", checks.get("games_held_out"))):
+        if (res.get(name) or {}).get("value") != got:
+            problems.append(f"core game_pool.selection_rule.result.{name}: {(res.get(name) or {}).get('value')} is not the "
+                            f"{got} of results/gold_test/sampler.json")
+    for season, row in (checks.get("d19_register") or {}).items():
+        name = "d19_share_" + season.replace("-", "_")
+        if (res.get(name) or {}).get("value") != row.get("share"):
+            problems.append(f"core game_pool.selection_rule.result.{name}: {(res.get(name) or {}).get('value')} is not the "
+                            f"share {row.get('share')} of the sampler's D19 register for {season}")
+    if (sampler.get("pool") or {}).get("recordings") != gp["pool"]["recordings"]["value"]:
+        problems.append("core game_pool.pool.recordings: not the recordings of results/gold_test/sampler.json")
+    # set_index games: the games of the largest part of each set, from the sampler
+    want = index_games(sampler)
+    for key, e in core["set_index"]["sets"].items():
+        w = want.get(e["id"])
+        if w is None or w["games"] is None:
+            problems.append(f"index {key}: results/gold_test/sampler.json gives no game codes for {e['id']}: run sampler.py --build")
+        elif e.get("games") != w["games"]:
+            problems.append(f"index {key}: games {e.get('games')} is not the {w['games']} distinct game codes of its largest "
+                            f"part in results/gold_test/sampler.json ({w['part']}, {w['items']} items)")
+
+
 def _hygiene(problems, research, files=None):
     paths = [CORE, GUIDE] + [_set_path(s) for s in (files or SET_FILES)]
     for p in paths:
@@ -1512,16 +1733,19 @@ def _hygiene(problems, research, files=None):
                     problems.append(f"hygiene {p.name}: holds the date of a pool game ({d})")
 
 
-def validate(core=None, sets=None, require_all=None, research="auto", hygiene=True):
+def validate(core=None, sets=None, require_all=None, research="auto", hygiene=True, sampler="auto"):
     """Lint the pack. -> list of problem strings (empty = valid).
 
     sets = {} lints the core alone. require_all=None follows core.set_index.records_complete.
     research: "auto" reads the private research files when present; None skips the checks that need them.
+    sampler: "auto" reads results/gold_test/sampler.json; a dict is taken as that summary.
     """
     core = load_core() if core is None else core
     sets = load_sets() if sets is None else sets
     if research == "auto":
         research = load_research()
+    if sampler == "auto":
+        sampler = load_sampler_summary()
     problems = []
     _validate_core(core, problems, research)
     if any(p.startswith("core: section") for p in problems):
@@ -1543,6 +1767,7 @@ def validate(core=None, sets=None, require_all=None, research="auto", hygiene=Tr
             validate_guide(core, guide, problems)
     _validate_follow_ups(core, problems)
     _validate_review1(core, sets, problems)
+    _validate_v012(core, sets, problems, sampler)
     if hygiene:
         _hygiene(problems, research)
     return problems

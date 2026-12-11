@@ -21,6 +21,12 @@ This answered the list the lead had put to him. What it decides, item by item:
 | Shot types, ST-Q4 | Finger roll, scoop and the releasing hand are labelled only on close-up or 1080p footage; elsewhere the shot stays a layup with hand unknown | Shot-type list 0.1.1 |
 | NBA SportVU 2015-16 (checklist item FX-B-03) | Research-only source. Licence stays "unclear"; every threshold tuned on it carries the research-only tag; the large derived results file leaves the public repo and the repo keeps aggregates | `LICENSES.md`; the file moves with the identity pack 0.3.0 commit |
 
+Found while carrying out the first row (labelling plan 0.1.2): the 59.94 fps recording of the Michigan State game
+shows a game that was already a held-out gold game (code G05; the new recording is G37, the training recording is
+G38). So "one each" was the only possible answer for it, and it adds a second, better recording of a held-out game,
+not a new held-out game. A new held-out Michigan State game at 59.94 fps still needs one more recording of a game
+that is in no set yet.
+
 Not decided by this answer, because the list held no recommendation for them:
 
 - His weekly labelling hours (checklist item FX-B-14). The labelling plan cannot be scheduled without the number.

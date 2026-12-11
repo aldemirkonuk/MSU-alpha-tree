@@ -334,9 +334,11 @@ def test_real_pool_smoke():
     res = sampler.build(pool, detail, CORE, SETS)
     summary = sampler.public_summary(res, pool)
     roles = CORE["game_pool"]["roles"]
+    # since pack 0.1.2: two recordings added after the draw, one held out (frame_rate_tier) and one training game
     assert summary["games"]["counts"] == {"core": 3, "hold": 1, "extra": 3, "light": 9, "source_tier": 1, "interim": 7,
-                                          "development": 12} == {r: v["games"] for r, v in roles.items()}
-    assert summary["games"]["held_out"] == 24 == CORE["game_pool"]["selection_rule"]["result"]["recordings_held_out"]["value"]
+                                          "development": 13, "frame_rate_tier": 1} == {r: v["games"] for r, v in roles.items()}
+    assert summary["games"]["held_out"] == 25 == CORE["game_pool"]["selection_rule"]["result"]["recordings_held_out"]["value"]
+    assert summary["games"]["checks"]["games_held_out"] == 24 == CORE["game_pool"]["selection_rule"]["result"]["games_held_out"]["value"]
     assert summary["games"]["single_item_only"] == 0
     split = summary["measured_counts"]["split by game"]
     assert split["development_games_that_hold_a_manifest_item"] == 0 and split["development_games_that_hold_a_gold_v0_item"] == 0
@@ -350,6 +352,7 @@ def test_real_pool_smoke():
     assert (c["development_holdout"], c["development_training"]) == (roles["development"]["holdout"], roles["development"]["training"])
     assert c["development_holdout_venues_distinct"] >= 3 and set(c["development_holdout_sites"]) == {"home", "away", "neutral"}
     assert c["d19_register"]["2025-26"]["share"] == CORE["game_pool"]["selection_rule"]["result"]["d19_share_2025_26"]["value"]
+    assert c["d19_register"]["2026-27"]["share"] == CORE["game_pool"]["selection_rule"]["result"]["d19_share_2026_27"]["value"]
     assert summary["games"]["checks"]["conditions_dropped"] == []
     if RESULT.exists():
         stored = json.loads(RESULT.read_text())

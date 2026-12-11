@@ -237,9 +237,13 @@ def test_every_author_question_has_an_id_a_question_and_an_answer():
     assert sum(1 for q in qs if q.startswith("OQ-V")) == 8 and sum(1 for q in qs if q.startswith("OQ-S")) == 7
     assert sum(1 for q in qs if q.startswith("OQ-T")) == 12
     assert all(q["status"] in gllib.QUESTION_STATES and q["recommended"] for q in CORE["open_questions"])
-    # the 19 questions of 2 Dec are answered (the owner's yes of 3 Dec); only questions opened on 4 Dec are open
+    # the 19 questions of 2 Dec are answered (the owner's yes of 3 Dec); only questions opened on 4 Dec are open,
+    # and of those five one is answered since 11 Dec 2026 (OQ-GL-21, pack 0.1.2)
     assert all(q["status"] != "open" and q["answered"] == "2026-12-03" for q in CORE["open_questions"][:19])
-    assert all(q["status"] == "open" and q["opened"] == "2026-12-04" for q in CORE["open_questions"][19:])
+    later = CORE["open_questions"][19:]
+    assert [q["id"] for q in later] == [f"OQ-GL-{i}" for i in range(20, 25)] and all(q["opened"] == "2026-12-04" for q in later)
+    assert [(q["id"], q["answered"]) for q in later if q["status"] != "open"] == [("OQ-GL-21", "2026-12-11")]
+    assert all(q["status"] == "open" for q in later if q["id"] != "OQ-GL-21")
 
 
 # ------------------------------------------------------------------------------------------------------------ hygiene

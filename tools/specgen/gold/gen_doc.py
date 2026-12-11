@@ -248,9 +248,16 @@ def games(d):
     out = [gp["what"]]
     out.append("**Roles.**\n\n" + table(["Role", "Games", "Codes", "What it is for"], [
         [k, r["games"], ", ".join(r["codes"]) or "-", r["what"]] for k, r in gp["roles"].items() if isinstance(r, dict)]))
+    def _note(g):
+        bits = ["added after the draw"] if g.get("added_after_the_draw") else []
+        if g.get("same_game_as"):
+            bits.append(f"a second recording of the game {g['same_game_as']}")
+        if g.get("development"):
+            bits.append(f"{g['development']} game")
+        return "; ".join(bits)
     out.append("**The draw, by code** (`results/gold_test/sampler.json`; the code to game mapping is private).\n\n" + table(
-        ["Code", "Role", "Clock map", "Clock availability"],
-        [[c, g["role"], "yes" if g["clock_map"] else "no", (g["clock_availability_band"] or "not measured").replace("_", " ")]
+        ["Code", "Role", "Clock map", "Clock availability", "Note"],
+        [[c, g["role"], "yes" if g["clock_map"] else "no", (g["clock_availability_band"] or "not measured").replace("_", " "), _note(g)]
          for c, g in sm["games"]["per_code"].items()]))
     sel = gp["selection_rule"]
     out.append(f"**Why these games: the selection rule.** {sel['what']} The `seed` is {sel['seed']['value']} ({sel['seed']['why']}).\n\n"
@@ -414,6 +421,25 @@ def _extra_hours(r):
     return out
 
 
+def _exposure(st, compact=False):
+    """The exposure block of a zero-event plan: the share it assumes, the share at which it stops holding its need, and
+    what happens when the counted share is lower. '' for a set without one."""
+    ex = st.get("exposure")
+    if not ex:
+        return ""
+    mc, be, rule = ex["main_camera_share"], ex.get("break_even") or {}, ex.get("if_share_is_lower") or {}
+    out = (f"**Exposure of the zero.** {ex['what']} Main-camera share: {num(mc['value'])} ({mc['evidence']}). "
+           f"**Break-even.** {be.get('reads', '')} **If the counted share is lower.** {rule.get('trigger', '')} "
+           f"{rule.get('then', '')} {rule.get('never', '')}")
+    if compact:
+        return out
+    out += f" {rule.get('not_now', '')}\n\n" + table(
+        ["Counted main-camera share", "Clock minutes per game", "Minutes that count", "Owner hours added", "Bound per game if not re-sized"],
+        [[num(x["main_camera_share"]), num(x["minutes_per_game"]), num(x["counted_min"]), num(x["added_h"]),
+          num(x["bound_per_game_if_not_resized"])] for x in rule.get("examples") or []])
+    return out
+
+
 def set_compact(d, key, r):
     """The block of the plan page: what one label is, n and why, strata, pre-label rule, seconds, hours, agreement,
     what exists. The full record is on the sets page."""
@@ -428,6 +454,8 @@ def set_compact(d, key, r):
                + table(["Part", "Labels", "Clusters", "Basis (power.py)", "Why this size"], [
                    [q["name"].replace("_", " "), num(q["labels"]), num(q.get("clusters", "-")), f"`{call_text(q['basis'])}`",
                     q.get("basis_reads") or q["what"]] for q in n["parts"]]))
+    if st.get("exposure"):
+        out.append(_exposure(st, compact=True))
     pl = r["pre_label"]
     pre = f"{'Allowed' if pl['allowed'] else 'Not allowed'}. By: {pl['by']}."
     if pl.get("never"):
@@ -466,6 +494,8 @@ def set_block(d, key, r):
                + "\n\n" + table(["Part", "What", "Labels", "Clusters", "Tier", "Basis (power.py)", "Reads"], part_rows))
     if n.get("per_stratum"):
         out.append("Per stratum: " + "; ".join(f"{k.replace('_', ' ')}: {v}" for k, v in n["per_stratum"].items()) + ".")
+    if st.get("exposure"):
+        out.append(_exposure(st))
     det = []
     if n.get("derived"):
         det.append("Tests that read a part sized by another test:\n\n" + table(["Test", "Rows", "Basis", "Needs", "Available"], [
@@ -682,8 +712,8 @@ def _qlist(qs):
         if q["status"] == "open":
             state = f"- Status: **open** since {q['opened']}."
         else:
-            state = (f"- Status: answered yes on {q['answered']}" + (f", with to-do {q['to_do']}" if q.get("to_do") else "")
-                     + f". Applied: {q['applied']}")
+            state = (f"- Status: answered yes on {q['answered']}" + (f" (\"{q['owner_words']}\")" if q.get("owner_words") else "")
+                     + (f", with to-do {q['to_do']}" if q.get("to_do") else "") + f". Applied: {q['applied']}")
         out.append(f"**{q['id']}.** {q['question']}\n\n- Recommended: {q['recommended']}\n{state}")
     return "\n\n".join(out)
 
@@ -696,9 +726,11 @@ def questions(d):
         allq.update({q["id"]: q for q in d["extras"][stem].get("open_questions_proposed") or []})
     n_open = sum(q["status"] == "open" for q in allq.values())
     n_todo = sum(q["status"] == "answered_to_do" for q in allq.values())
+    later = sorted((q["answered"], q["id"]) for q in allq.values() if q["status"] != "open" and q["answered"] != "2026-12-03")
+    later_text = "".join(f" He answered {i} on {day}." for day, i in later)
     out = [f"{len(core['open_questions'])} questions of the pack and {n_extra} of the three set files. Aldemir answered the questions of "
-           f"2 Dec with \"yes to all recommended\" on 3 Dec 2026: {len(allq) - n_open} are answered, {n_todo} of them with a to-do that "
-           f"a yes could not close, and {n_open} are open (asked by the review of 4 Dec). Decisions that bind the plan:\n\n"
+           f"2 Dec with \"yes to all recommended\" on 3 Dec 2026.{later_text} {len(allq) - n_open} are answered, {n_todo} of them with a "
+           f"to-do that a yes could not close, and {n_open} are open (asked by the review of 4 Dec). Decisions that bind the plan:\n\n"
            + bullets(f"{o['id']} ({o['date']}): {o['text']}" for o in core["requirement"]["owner_decisions"]),
            ]
     td = core["to_dos"]

@@ -48,9 +48,10 @@ def _questions():
 
 
 def test_pack_is_version_0_1_1_with_a_journal_line_per_finding():
-    assert CORE["version"] == "0.1.1" and CORE["date"] == "2026-12-04" and GUIDE["version"] == "0.1.1"
-    entry = CORE["journal"][-1]
-    assert entry["version"] == "0.1.1"
+    # the pack has moved on (0.1.2 of 11 Dec 2026, tests/gold/test_v012.py); the entry of 0.1.1 stays as it was written
+    assert [j["version"] for j in CORE["journal"]][:2] == ["0.1.0", "0.1.1"] and GUIDE["version"] == CORE["version"]
+    entry = CORE["journal"][1]
+    assert entry["version"] == "0.1.1" and entry["date"] == "2026-12-04"
     text = "\n".join(entry["entries"])
     ids = [f"GS-{i:02d}" for i in range(1, 11)] + [f"GP-{i:02d}" for i in range(1, 15)] + [f"GT-{i:02d}" for i in range(1, 14)]
     assert len(ids) == 37 and all(f"{i} (" in text for i in ids)
@@ -303,10 +304,14 @@ def test_gs08_no_development_game_holds_a_gold_item(tmp_path):
         row = next(r for r in res["report"] if r["set"] == sid and r["part"] == name)
         assert row["status"] == "census" and "no development game" in row["note"]
     dv, it = CORE["game_pool"]["roles"]["development"], CORE["game_pool"]["roles"]["interim"]
-    assert dv["games"] == 12 == dv["training"] + dv["holdout"] and dv["holdout"] == 5 and it["games"] == 7
+    # 12 development games by the draw; since pack 0.1.2 a thirteenth, the training game G38, added after the draw
+    assert dv["games"] == 13 == dv["training"] + dv["holdout"] and dv["holdout"] == 5 and it["games"] == 7
+    assert dv["codes"][:12] == [f"G{i}" for i in range(25, 37)] and dv["added_after_draw"] == dv["codes"][12:] == ["G38"]
     assert it["codes"] == [f"G{i}" for i in range(18, 25)] and dv["codes"][0] == "G25" and dv["holdout_codes"] == dv["codes"][:5]
     res_ = CORE["game_pool"]["selection_rule"]["result"]
-    assert res_["recordings_held_out"]["value"] == 24 and res_["development_games_with_a_gold_item"]["value"] == 0
+    # 24 recordings carry a gold item; the 25th of the register is G37, held out by the owner on 11 Dec 2026 (0.1.2)
+    assert res_["recordings_held_out"]["value"] == 25 and res_["games_held_out"]["value"] == 24
+    assert res_["development_games_with_a_gold_item"]["value"] == 0
     assert it["gold_v0_games"] == 11 == it["games"] + len(it["gold_v0_games_with_a_gold_v1_role"])
     assert _parts("team_labels")["kit_labels"]["labels"] == 16 and _parts("restarts")["opening_tips"]["labels"] == 16
     assert _parts("control_state")["basket_attacked"]["labels"] == 30
@@ -543,12 +548,14 @@ def test_gt08_gt09_sets_with_pixel_clicks_go_to_a_tool_that_takes_them():
 
 def test_gt10_gt13_every_question_has_a_state_and_every_open_end_a_holder():
     qs = _questions()
-    old = [q for i, q in qs.items() if q["status"] != "open"]
+    old = [q for i, q in qs.items() if q["status"] != "open" and i != "OQ-GL-21"]
     assert len(old) == 44 and all(q["answered"] == "2026-12-03" and q["applied"] for q in old)
+    # the 45th answer is of 11 Dec 2026: OQ-GL-21, with to-do TD-15 (pack 0.1.2)
+    assert qs["OQ-GL-21"]["answered"] == "2026-12-11" and qs["OQ-GL-21"]["applied"] and qs["OQ-GL-21"]["to_do"] == "TD-15"
     todo = {t["id"]: t for t in CORE["to_dos"]["rows"]}
-    assert len(todo) == 14 and {t["who"] for t in todo.values()} == {"owner", "session"}
+    assert len(todo) == 15 and {t["who"] for t in todo.values()} == {"owner", "session"}
     assert {q["to_do"] for q in qs.values() if q["status"] == "answered_to_do"} <= set(todo)
-    assert sorted(i for i, q in qs.items() if q["status"] == "open") == ["OQ-GL-20", "OQ-GL-21", "OQ-GL-22", "OQ-GL-23",
+    assert sorted(i for i, q in qs.items() if q["status"] == "open") == ["OQ-GL-20", "OQ-GL-22", "OQ-GL-23",
                                                                          "OQ-GL-24", "OQ-V7", "OQ-V8"]
     assert "dropped from gold-v1" in qs["OQ-T7"]["applied"] and "OD-GL-4" in qs["OQ-T7"]["applied"]
     # what the yes changed in the records
@@ -594,8 +601,8 @@ def test_stage_two_work_and_the_dropped_set_are_in_no_schedule():
 
 def test_play_by_play_truth_and_the_new_recordings_are_stated():
     pb = CORE["build"]["play_by_play"]
-    assert pb["games_held"]["value"] >= 2700 and len(pb["re_sized"]) >= 3 and "36 recordings" in pb["cannot"]
+    assert pb["games_held"]["value"] >= 2700 and len(pb["re_sized"]) >= 3 and "38 recordings of 37 games" in pb["cannot"]
     assert CORE["build"]["video_pool"]["new_recordings"]["value"] == 2
-    q = _questions()["OQ-GL-21"]
-    assert q["status"] == "open" and "59.94" in q["question"]
+    q = _questions()["OQ-GL-21"]   # opened by the review of 4 Dec, answered by the owner on 11 Dec 2026 (pack 0.1.2)
+    assert q["status"] == "answered_to_do" and q["answered"] == "2026-12-11" and "59.94" in q["question"]
     assert power.games_needed(1018, CORE["statistics"]["params"]["icc_game"]["value"]) == 62 < pb["games_held"]["value"]

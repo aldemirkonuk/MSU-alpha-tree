@@ -8,7 +8,10 @@ What it does
      Every recording left is a development game: the development pool of docs/build/ARCHITECTURE.md
      section 4.1, split once, by game, into training games and holdout games. A development game
      carries no gold item of any version, not even a single one; the coded games and the interim games
-     are the held-out register (D19).
+     are the held-out register (D19). A recording added after the draw (the private list of added
+     recordings) takes part in no draw: it gets the role the owner gave it and a code after the last
+     drawn code, so no earlier code moves. Held out, it joins the register; a training game joins the
+     training games of the development pool.
   2. Builds, for every set whose strata need no vision, the list of items to label: clock instants from
      the 1 fps clock map, events from the play-by-play, possessions from the play-by-play cut, stills and
      time windows for the vision sets. Strata that need detections are marked "after_detections" and say
@@ -50,6 +53,8 @@ import gllib  # noqa: E402
 REPO = gllib.REPO
 PRIVATE = Path(os.environ.get("GOLD_PRIVATE_DIR", Path.home() / "MSU-Alpha-3-private"))
 POOL_FILE = PRIVATE / "work" / "gold_2026-11-11" / "research" / "pool_private.csv"
+ADDED_FILE = POOL_FILE.with_name("pool_added_private.csv")   # recordings added after the draw, each with the role the owner gave it
+ADDED_ROLES = ("frame_rate_tier", "training")                # core game_pool.selection_rule, step "Added after the draw"
 STATE_DIR = PRIVATE / "work" / "review_tool" / "msu" / "state"
 POSSESSIONS_FILE = PRIVATE / "work" / "review_tool" / "screens" / "data.js"
 SCREEN_TAGS_FILE = PRIVATE / "work" / "review_tool" / "screens" / "state" / "msu_screen_tags_2026-10-24.json"
@@ -389,8 +394,17 @@ def select_games(games, seed, low=LOW_AVAILABILITY, n_holdout=5):
     season, season_index (place by date inside its group), site, venue, network, clock_availability (None = no clock
     map), possessions_cut, screen_tags, jersey_pairing (None = not recorded), gold_v0_items (items of the frozen
     gold v0 that lie on the recording; 0 or absent = none).
+
+    A recording added after the draw (pack 0.1.2) carries assigned_role, the role the owner gave it: frame_rate_tier
+    (held out) or training (a training game of the development pool). It takes part in no seeded step, so every
+    recording of the draw keeps its role and its code; the added recordings are coded after them, in the order they
+    were added (added_order). same_game_as names the pool recording that shows the same game, if there is one: a
+    second recording of a game is held out exactly when the game is, so it can never be a training game of a
+    held-out game, and it adds no game to the D19 register.
     """
     by_key = {g["key"]: g for g in games}
+    added = sorted((g for g in games if g.get("assigned_role")), key=lambda g: (g.get("added_order", 0), g["key"]))
+    games = [g for g in games if not g.get("assigned_role")]
     g25 = [g for g in games if g["group"] == "b1g_plus_2025_26"]
     third = {g["key"]: min(2, g["season_index"] * 3 // max(1, len(g25))) for g in g25}
     tagged = max(games, key=lambda g: (g.get("screen_tags") or 0, g["key"]), default=None)
@@ -499,27 +513,56 @@ def select_games(games, seed, low=LOW_AVAILABILITY, n_holdout=5):
             n += 1
             codes[g["key"]] = f"G{n:02d}"
 
+    # recordings added after the draw: the owner gave each its role; they are coded after every drawn recording
+    coded = core + hold + source_tier + extra + light
+    drawn_held = {g["key"] for g in coded + interim}
+    rate_tier, train_added, second = [], [], {}
+    for g in added:
+        same = g.get("same_game_as")
+        if g["assigned_role"] not in ADDED_ROLES:
+            raise ValueError(f"an added recording has the role {g['assigned_role']!r}: it must be one of {ADDED_ROLES}")
+        if same and same not in codes:
+            raise ValueError("an added recording names a game (same_game_as) that is not a recording of the draw")
+        if g["assigned_role"] == "training" and same in drawn_held:
+            raise ValueError(f"an added recording shows the held-out game {codes[same]}: it cannot be a training game")
+        if g["assigned_role"] == "training" and same in {h["key"] for h in dev_holdout}:
+            raise ValueError(f"an added recording shows the holdout game {codes[same]} of the development pool: "
+                             f"it cannot be a training game")
+        if g["assigned_role"] == "frame_rate_tier" and same and same not in drawn_held:
+            raise ValueError(f"an added recording is held out but shows the development game {codes[same]}: "
+                             f"a game is held out or it is not, whichever recording shows it")
+        (rate_tier if g["assigned_role"] == "frame_rate_tier" else train_added).append(g)
+        if same:
+            second[g["key"]] = same
+        n += 1
+        codes[g["key"]] = f"G{n:02d}"
+    roles["frame_rate_tier"] = rate_tier
+    development = development + train_added
+    roles["development"] = development
+    dev_keys = {g["key"] for g in development}
+
     # D19: per season, registered gold games against the games with footage. The register is every recording that
     # carries a gold item of any version: the coded games of gold-v1 (the single-item parts draw from them only)
     # and the interim games of gold v0.
+    # A second recording of a game (same_game_as) is in the register but is no new game: D19 counts games.
     single_item = []
-    coded = core + hold + source_tier + extra + light
-    registered = coded + interim
+    registered = coded + interim + rate_tier
     d19, held_out = {}, []
-    for season in sorted({g["season"] for g in games}):
-        footage = [g for g in games if g["season"] == season]
-        reg = [g for g in registered if g["season"] == season]
+    for season in sorted({g["season"] for g in games + added}):
+        footage = [g for g in games + added if g["season"] == season and g["key"] not in second]
+        reg = [g for g in registered if g["season"] == season and g["key"] not in second]
         spare = seeded_order([g for g in footage if g["key"] not in chosen and g["key"] not in dev_keys
                               and g not in registered], seed, "d19", key=lambda g: g["key"])
-        added = 0
-        while reg and (len(reg) + added) / len(footage) < 0.20 and added < len(spare):
-            held_out.append(spare[added])
-            added += 1
-        d19[season] = {"footage": len(footage), "registered": len(reg), "held_out_unlabelled": added,
+        more = 0
+        while reg and (len(reg) + more) / len(footage) < 0.20 and more < len(spare):
+            held_out.append(spare[more])
+            more += 1
+        d19[season] = {"footage": len(footage), "registered": len(reg), "held_out_unlabelled": more,
                        "coded": sum(g["season"] == season for g in coded),
                        "interim": sum(g["season"] == season for g in interim),
                        "development": sum(g["season"] == season for g in development),
-                       "share": round((len(reg) + added) / len(footage), 3)}
+                       "second_recordings": sum(by_key[k]["season"] == season for k in second),
+                       "share": round((len(reg) + more) / len(footage), 3)}
     five = core + extra[:2]
     checks = {
         "core_triples_meeting_the_rule": len(cands),
@@ -539,10 +582,15 @@ def select_games(games, seed, low=LOW_AVAILABILITY, n_holdout=5):
         "d19_register": d19,
         "development_sites": sorted(g["site"] for g in development),
         "development_training": len(development) - len(dev_holdout),
+        "development_training_added_after_the_draw": len(train_added),
         "development_holdout": len(dev_holdout),
         "development_holdout_sites": sorted(g["site"] for g in dev_holdout),
         "development_holdout_venues_distinct": len({g["venue"] for g in dev_holdout}),
         "recordings_held_out": len(registered),
+        "games_held_out": len(registered) - sum(k in second for k in (g["key"] for g in registered)),
+        "recordings_added_after_the_draw": len(added),
+        "held_out_added_after_the_draw": len(rate_tier),
+        "second_recordings_of_a_held_out_game": {codes[k]: codes[v] for k, v in second.items() if v in drawn_held},
         "coded_gold_games": len(coded),
         "interim_games": len(interim),
         "gold_v0_games": len(with_v0),
@@ -556,6 +604,7 @@ def select_games(games, seed, low=LOW_AVAILABILITY, n_holdout=5):
             "held_out_unlabelled": [g["key"] for g in held_out], "checks": checks,
             "single_item": [g["key"] for g in single_item], "held_out": [g["key"] for g in registered],
             "coded": [g["key"] for g in coded], "gold_v0": [g["key"] for g in with_v0],
+            "added": [g["key"] for g in added], "same_game": dict(second),
             "by_key": {k: by_key[k] for k in codes}}
 
 
@@ -845,8 +894,17 @@ def _per_game(total, codes, available=None):
 
 
 def _add(report, set_id, part, target, picked=None, strata=None, per_game=None, status="drawn", note=None, census=None,
-         unit="items"):
+         unit="items", games=None, part_of=None):
+    """One row of the report. games = the recordings the items of the row lie on, for a row that has no manifest of
+    its own (a census of single items, a row that rides on the items of another set); build() turns them into
+    game_codes. part_of = the part of the record this row is one piece of, when the sampler draws it in several rows."""
     row = {"set": set_id, "part": part, "unit": unit, "status": status, "target": target}
+    if part_of:
+        row["part_of"] = part_of
+    if games is not None:
+        row["_game_keys"] = sorted(set(games))
+    elif picked:
+        row["_game_keys"] = sorted({it["game"] for it in picked if isinstance(it, dict) and it.get("game")})
     if picked is not None:
         row["filled"] = len(picked)
         row["short"] = max(0, (target or 0) - len(picked))
@@ -1535,7 +1593,8 @@ def build(pool, detail, core, sets, seed=None):
         reps.append(rep)
         pg[code[k]] = len(g)
     put("GS-VIS-05", "read_rate_windows_core", got, ("block", "team", "player_rank_from_left"))
-    _add(report, "GS-VIS-05", "read_rate_windows_core", n_core, got, _merge(reps), pg, unit="windows")
+    _add(report, "GS-VIS-05", "read_rate_windows_core", n_core, got, _merge(reps), pg, unit="windows",
+         part_of="read_rate_windows")
     tier_d = [k for k in tier_k if det(k).get("duration_s")]
     n_tier = n_read - n_core
     got = []
@@ -1550,6 +1609,7 @@ def build(pool, detail, core, sets, seed=None):
     put("GS-VIS-05", "read_rate_windows_source_tier", got, ("team", "player_rank_from_left"))
     _add(report, "GS-VIS-05", "read_rate_windows_source_tier", n_tier, got[:n_tier] if got else [], None, None,
          status="drawn_over_the_recording" if got else "waits_for_the_recording", unit="windows",
+         part_of="read_rate_windows",
          note="the replay has no clock map yet: anchors are drawn over the whole recording, twice the count, and a still "
               "outside a period is rejected with one key")
     # identity: dense blocks of 5 live minutes; the record gives the live minutes per game (its exposure plan)
@@ -1597,8 +1657,9 @@ def build(pool, detail, core, sets, seed=None):
                        "the balanced draw of 266 per slice is made on pose estimates of the dense blocks"),
                       ("encounter_and_chain_boundary_windows", "the frames within 1 s of cuts, chain boundaries and "
                        "encounters come from the tracker's own chains; truth stays on the hand-verified tracks")):
-        _add(report, "GS-VIS-04", name, None, status=AFTER_P1, note=why)
+        _add(report, "GS-VIS-04", name, None, status=AFTER_P1, note=why, games=six)
     _add(report, "GS-VIS-02", "event_window_top_up", part("pose_orientation", "slice_sample"), status=AFTER_P1,
+         games=core_k,
          note="rare slices (airborne, on the floor, bent over) are topped up from 1 to 2 s windows around play-by-play "
               "shots, rebounds, blocks, fouls and turnovers; which still holds which slice is his key, or a pose "
               "estimate of a model that is not the system under test. The windows themselves are the events of the "
@@ -1639,17 +1700,23 @@ def build(pool, detail, core, sets, seed=None):
               "rejected with one key and the next of the seeded order takes its place")
 
     # sets with no draw of their own, and what waits
+    # (why, the largest part of the record these items are, the games of the items they ride on)
     derived = {
-        "GS-VIS-03": "team labels ride on the boxes of GS-VIS-01; referee boxes on gold frames 1-158; kit labels: all recordings",
-        "GS-VIS-06": "dropped by the owner on 3 Dec 2026 (OQ-V4); the record is kept until the requirement row is removed",
-        "GS-TAC-06": "no draw: every possession with the post flag of the census (GS-TAC-08)",
-        "GS-TAC-12": "drive responses ride on the 86 drives of GS-TAC-04; the shot spots are drawn above",
-        "GS-TAC-13": "items are touches of GS-VIS-08 and pass reactions of GS-TAC-07",
-        "GS-TAC-14": "coach clips come from the instants GS-VIS-11 keys as bench or coach view; conduct clips from the "
-                     "dead-ball windows of GS-STA-05",
+        "GS-VIS-03": ("team labels ride on the boxes of GS-VIS-01; referee boxes on gold frames 1-158; kit labels: all recordings",
+                      part("team_labels", "player_team_labels"), core_k),
+        "GS-VIS-06": ("dropped by the owner on 3 Dec 2026 (OQ-V4); the record is kept until the requirement row is removed",
+                      part("appearance_cards", "card_items"), core_k),
+        "GS-TAC-06": ("no draw: every possession with the post flag of the census (GS-TAC-08)",
+                      part("bigs_post", "post_items"), five),
+        "GS-TAC-12": ("drive responses ride on the 86 drives of GS-TAC-04; the shot spots are drawn above",
+                      part("named_spot_calibration", "drive_responses"), five),
+        "GS-TAC-13": ("items are touches of GS-VIS-08 and pass reactions of GS-TAC-07",
+                      part("decision_reaction_timing", "rated_decisions"), core_k),
+        "GS-TAC-14": ("coach clips come from the instants GS-VIS-11 keys as bench or coach view; conduct clips from the "
+                      "dead-ball windows of GS-STA-05", part("bench_and_coach", "coach_clips"), six),
     }
-    for sid, why in derived.items():
-        _add(report, sid, "items", None, status="derived", note=why)
+    for sid, (why, planned, on) in derived.items():
+        _add(report, sid, "items", planned, status="derived", note=why, games=on)
     dev_k = role.get("development", [])
     interim_k = role.get("interim", [])
     gold_only = [k for k in sel["coded"] if k not in set(role["hold"])]   # the hold game is labelled after the freeze
@@ -1662,7 +1729,7 @@ def build(pool, detail, core, sets, seed=None):
             ("GS-VIS-03", "kit_labels", part("team_labels", "kit_labels"), gold_only, 1, "recordings")):
         have = per * len(games_in)
         _add(report, sid, name, target, census=[per] * min(len(games_in), -(-target // per)) if games_in else [0],
-             status="census", unit=unit,
+             status="census", unit=unit, games=games_in[:min(len(games_in), -(-target // per))],
              note=f"one item per {'half' if per == 2 else 'recording'} of the coded gold games that can give it: "
                   f"{have} exist; no development game gives one")
     used = {it["game"] for parts in manifests.values() for items in parts.values() for it in items if it.get("game")}
@@ -1675,8 +1742,14 @@ def build(pool, detail, core, sets, seed=None):
     v0_in_dev = sorted(code.get(k, k) for k in set(sel["gold_v0"]) & set(dev_k))
     if v0_in_dev or not set(sel["gold_v0"]) <= set(sel["held_out"]):
         raise ValueError(f"gold v0 games in the development pool or outside the register: {v0_in_dev}")
+    for k in sel["added"]:   # an added recording is in no draw: nothing of gold-v1 may lie on it
+        if k in used:
+            raise ValueError(f"gold-v1 items drawn on a recording added after the draw: {code[k]}")
     measured["split by game"] = {
-        "recordings": len(pool), "held_out_with_a_gold_item": len(sel["held_out"]),
+        "recordings": len(pool), "held_out_recordings": len(sel["held_out"]),
+        "held_out_with_a_gold_item": len(sel["coded"]) + len(interim_k),
+        "held_out_added_after_the_draw": len(role.get("frame_rate_tier", [])),
+        "development_training_added_after_the_draw": sum(k in set(dev_k) for k in sel["added"]),
         "coded_gold_v1_games": len(sel["coded"]), "interim_gold_v0_games": len(interim_k),
         "gold_v0_games": len(sel["gold_v0"]), "development": len(dev_k),
         "development_games_that_hold_a_manifest_item": len(leaks),
@@ -1688,6 +1761,13 @@ def build(pool, detail, core, sets, seed=None):
         missing = [w for w in ("clock", "possessions", "events") if not d.get(w)]
         if missing:
             waits.append({"code": code[k], "missing": missing})
+    # the games each row lies on, by code: from its manifest when it has one, else from the games it was given
+    for row in report:
+        keys = row.pop("_game_keys", None) or []
+        items = manifests.get(row["set"], {}).get(row["part"])
+        codes = {it["code"] for it in items} if items else {code[k] for k in keys}
+        row["game_codes"] = sorted(codes)
+        row["games"] = len(codes)
     return {"seed": seed, "selection": sel, "manifests": manifests, "report": report, "measured": measured,
             "waits": waits, "no_clock_map": no_state}
 
@@ -1704,6 +1784,12 @@ def public_summary(result, pool):
         av = g.get("clock_availability")
         per_code[c] = {"role": role_of[k], "clock_map": av is not None,
                        "clock_availability_band": None if av is None else "below_0.70" if av < LOW_AVAILABILITY else "0.70_or_more"}
+        if k in sel["added"]:
+            per_code[c]["added_after_the_draw"] = True
+            if g.get("assigned_role") == "training":
+                per_code[c]["development"] = "training"
+        if k in sel["same_game"]:
+            per_code[c]["same_game_as"] = code[sel["same_game"][k]]
     hashes = {sid: manifest_hash(parts) for sid, parts in sorted(result["manifests"].items())}
     return {
         "seed": result["seed"],
@@ -1860,6 +1946,17 @@ def load_private_pool():
                      "possessions_cut": int(r["possessions_cut"] or 0) if key in cut else 0,
                      "screen_tags": tags.get(key, 0), "jersey_pairing": None, "gold_v0_items": v0.get(key, 0),
                      "duration_s": float(r["duration_s"]) if r["duration_s"] else None})
+    # recordings added after the draw of 2 Dec 2026, each with the role the owner gave it (core game_pool.selection_rule)
+    if ADDED_FILE.exists():
+        with ADDED_FILE.open(newline="") as f:
+            for i, r in enumerate(csv.DictReader(f)):
+                rows.append({"key": r["key"], "group": "added_after_the_draw", "season": r["season"], "season_index": None,
+                             "date": r["date"], "site": r["site"], "venue": r["venue"] or f"venue of {r['key']}",
+                             "network": r["broadcast"] or "unknown", "clock_availability": None, "possessions_cut": 0,
+                             "screen_tags": 0, "jersey_pairing": None, "gold_v0_items": v0.get(r["key"], 0),
+                             "duration_s": float(r["duration_s"]) if r["duration_s"] else None,
+                             "assigned_role": r["assigned_role"], "same_game_as": r["same_game_as"] or None,
+                             "added_order": i})
     by_key = {r["key"]: r for r in rows}
     lost = sorted(set(v0) - set(by_key))
     if lost:   # a gold v0 game the pool file does not hold could be recorded again and slip into the development pool
@@ -1905,6 +2002,7 @@ def write_private(result):
     (MANIFEST_DIR / "games.json").write_text(json.dumps(
         {"seed": result["seed"], "codes": sel["codes"], "roles": sel["roles"],
          "held_out": sel["held_out"], "coded": sel["coded"], "gold_v0": sel["gold_v0"],
+         "added": sel["added"], "same_game": sel["same_game"],
          "single_item": sel["single_item"],
          "development_holdout": sel["development_holdout"], "development_training": sel["development_training"],
          "held_out_unlabelled": sel["held_out_unlabelled"], "checks": sel["checks"],
@@ -1925,13 +2023,17 @@ def leak_check(text, register):
     games, which hold the frozen gold v0; development_holdout = holdout games of the development pool (allowed for
     judging a pass mark, a leak for training or tuning); development_training = free.
 
-    A game is held out when the register says so in any of three ways (its role, the held_out list, the gold_v0
-    list), so a register in which a gold game was filed under development still reports the leak.
+    A game is held out when the register says so in any of four ways (its role, the held_out list, the gold_v0
+    list, or same_game: it is another recording of a game that is held out), so a register in which a gold game
+    was filed under development still reports the leak. A held-out recording that shows the game of another
+    code names that code (same_game_as): the leak is on that game, whichever recording the clip was cut from.
     """
     role_of = {k: r for r, ks in register["roles"].items() for k in ks}
     dev_hold = set(register.get("development_holdout", []))
+    same = register.get("same_game") or {}
     gold = set(register.get("held_out", [])) | set(register.get("gold_v0", [])) \
         | {k for k, r in role_of.items() if r != "development"}
+    gold |= {k for k, v in same.items() if v in gold}
     out = {"held_out": [], "development_holdout": [], "development_training": []}
     for k in sorted(gold | set(role_of), key=lambda k: register["codes"].get(k, "zz" + k)):
         if k not in text:
@@ -1939,7 +2041,10 @@ def leak_check(text, register):
         c = register["codes"].get(k)
         if k in gold:
             role = role_of.get(k, "held_out")
-            out["held_out"].append({"code": c, "role": "interim" if role == "development" else role})
+            row = {"code": c, "role": "interim" if role == "development" else role}
+            if k in same:
+                row["same_game_as"] = register["codes"].get(same[k])
+            out["held_out"].append(row)
         else:
             out["development_holdout" if k in dev_hold else "development_training"].append(c)
     out["leak"] = bool(out["held_out"])

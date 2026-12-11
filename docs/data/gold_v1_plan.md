@@ -1,6 +1,6 @@
 # Gold-v1 labelling plan
 
-Date: 2026-12-04. Version 0.1.1. Status: plan for the build that started on 3 Dec 2026, when the owner lifted the build freeze (baseline 7 of 8; docs/build/MISSION.md). A plan, not labels. Every number is an engineering proposal; each one says whether it is measured (and where), computed (and how) or assumed (and why). Review loop 1 of 4 Dec 2026 is applied (journal 0.1.1).
+Date: 2026-12-11. Version 0.1.2. Status: plan for the build that started on 3 Dec 2026, when the owner lifted the build freeze (baseline 7 of 8; docs/build/MISSION.md). A plan, not labels. Every number is an engineering proposal; each one says whether it is measured (and where), computed (and how) or assumed (and why). Review loop 1 of 4 Dec 2026 is applied (journal 0.1.1). The owner's answer of 11 Dec 2026 on the two 59.94 fps recordings and two notes of the second independent check are applied (journal 0.1.2).
 
 This page is generated from `config/gold_v1/*.yaml` and `results/gold_test/*.json` by `tools/specgen/gold/gen_doc.py` (prose from `tools/specgen/gold/doc_template.md`). Do not edit it by hand. Its sister page is the labelling guide, `docs/data/gold_v1_guide.md`.
 
@@ -12,9 +12,9 @@ Asked by: Board of 20 Oct 2026: baseline 7 = the gold-v1 labelling plan. Phase g
 
 The rule of the plan: A test may only claim what its labels can show. Every number that a gate reads is stated with the labels behind it, the clusters they came from and the bound they support. The owner's time is the scarcest resource: a label is asked for only when a named test reads it, and the labels that open the most tests come first.
 
-How to read it. Sections 1 and 2 are the check-in: the totals, what the first ten hours buy, the order and the games. Section 17 holds the questions, with the state of each (answered on 3 Dec 2026, answered with a to-do, or open) and the to-dos, and section 18 the edits the plan asks of other documents. Everything between is reference: the statistics (4), the table that ties every test to its labels (5), the sets one by one (6 to 8, in short; the full records are in `docs/data/gold_v1_sets.md`), quality control (9), protocol and tools (10), the freeze (11), truth that replaces labels (12), the budget (13), the cut list (14), what the real pool showed (15) and the acceptance of the pack itself (16).
+How to read it. Sections 1 and 2 are the check-in: the totals, what the first ten hours buy, the order and the games. Section 17 holds the questions, with the state of each (answered, with the date; answered with a to-do; or open) and the to-dos, and section 18 the edits the plan asks of other documents. Everything between is reference: the statistics (4), the table that ties every test to its labels (5), the sets one by one (6 to 8, in short; the full records are in `docs/data/gold_v1_sets.md`), quality control (9), protocol and tools (10), the freeze (11), truth that replaces labels (12), the budget (13), the cut list (14), what the real pool showed (15) and the acceptance of the pack itself (16).
 
-Games appear by code only (G01 to G17 are the games of gold-v1, G18 to G24 the interim games that hold gold v0, G25 to G36 the development pool). Units are seconds, metres, frames and hours of Aldemir's active time.
+Games appear by code only (G01 to G17 are the games of gold-v1, G18 to G24 the interim games that hold gold v0, G25 to G36 the development pool as drawn; G37 and G38 are the two 59.94 fps recordings added on 11 Dec 2026: G37 is held out and shows the game G05, G38 is a training game of the development pool). Units are seconds, metres, frames and hours of Aldemir's active time.
 
 Terms:
 
@@ -29,8 +29,8 @@ Terms:
 - **Light game.** A game that gives labels to one set only, because cheap pre-labels exist for it (clock maps, gold v0).
 - **Development set.** Labels used to tune a threshold or fit a parameter. Split from gold by game; never called gold.
 - **Interim game.** A recording that holds items of the frozen gold v0 (R-VA-17) and has no role in gold-v1. It is held out like a coded game; no part of gold-v1 draws from it.
-- **Development pool.** Every recording that holds no gold item of any version, so no gold-v1 code and no item of gold v0 (12 on 4 Dec 2026). Split once, by game, into 7 training games and 5 holdout games (docs/build/ARCHITECTURE.md section 4.1). Models are trained and tuned on the training games; bake-off pass marks are judged on the holdout games; the scoreboard is read on gold.
-- **Held-out game.** One of the 24 recordings that carry a gold item. They are the 17 coded games of gold-v1 (core, hold, extra, light, source tier) and the 7 interim games of gold v0. It is in the private register, and no clip of it may be used to train, tune or choose a model, a threshold or a feature. No other recording carries a gold item.
+- **Development pool.** Every recording that shows no held-out game. It holds no gold item of any version, so no gold-v1 code and no item of gold v0, and it is no second recording of a game that does (12 by the draw of 4 Dec 2026; 13 since 11 Dec 2026). The draw split the 12 once, by game, into 7 training games and 5 holdout games (docs/build/ARCHITECTURE.md section 4.1); a recording added later is a training game when the owner says so (G38, the eighth). Models are trained and tuned on the training games; bake-off pass marks are judged on the holdout games; the scoreboard is read on gold.
+- **Held-out game.** A game of the private register. No clip of it, from any recording of it, may be used to train, tune or choose a model, a threshold or a feature. The register holds 25 recordings of 24 games. 24 recordings carry every gold item there is, the 17 coded games of gold-v1 (core, hold, extra, light, source tier) and the 7 interim games of gold v0. The 25th is G37 (role frame_rate_tier, since 11 Dec 2026), the 59.94 fps recording of the game that is G05, which carries no gold item yet. No other recording carries a gold item.
 - **Build rule.** The acceptance rule of docs/build/MISSION.md (games as the sampling unit, the bound at the target itself). Gold-v1 cannot meet it for any layer; statistics.build_rule says what each target would need.
 
 Every number says where it comes from. An evidence text starts with one of these tags:
@@ -54,7 +54,7 @@ Every number says where it comes from. An evidence text starts with one of these
 | The hold game G04, after the freeze of gold-v1.0 (in neither schedule) | 14 | - | 9.95 | - | 11.4 | 5.7 | 2.3 | 1.1 |
 | Stage 2, only on its trigger (in neither schedule) | 2 | - | 5.13 | - | - | - | - | - |
 
-Filled on 4 Dec 2026 from the records of pack 0.1.1 (gllib.py --budget; results/gold_test/budget.json). Active hours are the owner's time with the pre-labelling the records allow and no more. Session time is not in these figures. Work marked stage 2 waits for a trigger and is in neither schedule (stage_2); the dropped set GS-VIS-06 is in neither; the hold game has a line of its own (hold_game). Before review loop 1 (pack 0.1.0): minimum 15 sets, 56.65 h active, 69.5 h on the clock; full 33 sets, 124.44 h active, 155.8 h on the clock.
+Filled on 4 Dec 2026 from the records of pack 0.1.1 (gllib.py --budget; results/gold_test/budget.json). Active hours are the owner's time with the pre-labelling the records allow and no more. Session time is not in these figures. Work marked stage 2 waits for a trigger and is in neither schedule (stage_2); the dropped set GS-VIS-06 is in neither; the hold game has a line of its own (hold_game). Before review loop 1 (pack 0.1.0): minimum 15 sets, 56.65 h active, 69.5 h on the clock; full 33 sets, 124.44 h active, 155.8 h on the clock. Pack 0.1.2 (11 Dec 2026) changes no figure: no label set draws from the two recordings added after the draw.
 
 Active hours are Aldemir's own time with the pre-labelling the records allow and no more. Clock hours add 15 % for pauses and tool friction (`overhead_share`, measured on his turnover pass) and the blind re-show (5 % of the items, at least 60 per set). Session time is not in these figures. Of the 183,001 labels, 145,350 are player-frames of the dense identity tracks: truth read off tracks he has verified, not single decisions. The labels he makes or confirms one by one are 37,651.
 
@@ -156,7 +156,7 @@ No gate set of gold-v1 as sized can accept a layer under the build rule. Three c
 
 - **99 % tier (must be right).** countable or rule-defined: score, game clock, period, fouls, timeouts, possession, who is on the court, a locked identity, made or missed, shot value. Accepted when the lower end of the 95 % interval is at or above 99 % on held-out games, games as the sampling unit. That needs 299 effective labels with no error at all, which at icc_game 0.06 is at least 18 games; at this pack's policy (bound at 98 %, power 0.8) 1,018 effective labels, 62 games.
 - **95 % tier (hard).** read from pixels with judgement: positions, pose, action and shot-type labels, coverage. 95 % is the floor: 59 effective labels with no error, at least 4 games at icc_game 0.06; at the policy (bound at 90 %) 188 effective labels, 12 games. For a judgement label (icc 0.21) it is 13 games and 40.
-- games = the gold games the set draws from; judgement: true = the set uses icc_game_judgement. gllib.build_rule_table computes, per set, what its tier needs and whether its games can show it; the table is in results/gold_test/budget.json (build_rule) and on the plan page. No set of gold-v1 has the games its tier needs at the policy; four have the games for a perfect system only.
+- games = the gold games the largest part of the set lies on: the number of distinct game codes of the row of the set with the most items in results/gold_test/sampler.json (rows that are pieces of one record part count as one; a row that rides on the items of another set takes the games of those items). The lint recomputes it (gllib.index_games). It is not the widest part: a single-item part (the basket attacked on 15 games, the opening tip and the kit labels on 16) or the label-free turnover recall on 15 games does not raise it. judgement: true = the set uses icc_game_judgement. gllib.build_rule_table computes, per set, what its tier needs and whether its games can show it; the table is in results/gold_test/budget.json (build_rule) and on the plan page. No set of gold-v1 has the games its tier needs at the policy; one, the shot-type set, has the games for a perfect system only (pack 0.1.1 said four; its own table showed one).
 
 **Per set: the tier it serves and what that tier needs** (`results/gold_test/budget.json`, build_rule).
 
@@ -167,7 +167,7 @@ No gate set of gold-v1 as sized can accept a layer under the build rule. Three c
 | 3 | GS-VIS-10 Track clips for tracking scores | 95 % | 3 | 0.06 | 50 | 4 | 12 | not shown |
 | 4 | GS-TAC-12 Named-spot checks on film | 95 % | 5 | 0.21 | 23.8 | 13 | 40 | not shown |
 | 5 | GS-TAC-01 Turnovers (gold v0 into v1) | 95 % | 3 | 0.21 | 14.3 | 13 | 40 | not shown |
-| 6 | GS-VIS-05 Jersey numbers and the readable share | 99 % | 6 | 0.06 | 100 | 18 | 62 | not shown |
+| 6 | GS-VIS-05 Jersey numbers and the readable share | 99 % | 4 | 0.06 | 66.7 | 18 | 62 | not shown |
 | 7 | GS-STA-08 Substitution times and lineups from video | 99 % | 7 | 0.06 | 116.7 | 18 | 62 | not shown |
 | 8 | GS-VIS-02 Orientation slices and torso facing | 95 % | 3 | 0.06 | 50 | 4 | 12 | not shown |
 | 9 | GS-VIS-03 Team labels by jersey pairing | 95 % | 3 | 0.06 | 50 | 4 | 12 | not shown |
@@ -176,14 +176,14 @@ No gate set of gold-v1 as sized can accept a layer under the build rule. Three c
 | 12 | GS-VIS-08 Ball event times, touches and rim contact | 95 % | 3 | 0.06 | 50 | 4 | 12 | not shown |
 | 13 | GS-STA-01 Game clock and scorebug | 99 % | 12 | 0.06 | 200 | 18 | 62 | not shown |
 | 14 | GS-STA-03 Make frames | 99 % | 4 | 0.06 | 66.7 | 18 | 62 | not shown |
-| 15 | GS-STA-02 Timing instants, play-by-play alignment and scorebug lag | 99 % | 4 | 0.06 | 66.7 | 18 | 62 | not shown |
+| 15 | GS-STA-02 Timing instants, play-by-play alignment and scorebug lag | 99 % | 3 | 0.06 | 50 | 18 | 62 | not shown |
 | 16 | GS-STA-04 Ball-control state, possessions and frontcourt status | 99 % | 3 | 0.06 | 50 | 18 | 62 | not shown |
 | 17 | GS-VIS-11 Camera shot type, replays and stat graphics | 95 % | 6 | 0.06 | 100 | 4 | 12 | a perfect system can be shown |
 | 18 | GS-STA-05 Whistles, call latency and audio events | 99 % | 3 | 0.06 | 50 | 18 | 62 | not shown |
 | 19 | GS-TAC-02 Screens (atomic tags) | 95 % | 5 | 0.21 | 23.8 | 13 | 40 | not shown |
 | 20 | GS-TAC-08 Scheme state per possession (the possession census) | 95 % | 5 | 0.21 | 23.8 | 13 | 40 | not shown |
-| 21 | GS-STA-07 Restarts, free throws, throw-ins and out-of-bounds plays | 99 % | 3 | 0.06 | 50 | 18 | 62 | not shown |
-| 22 | GS-STA-06 Officials, signals and calls | 95 % | 3 | 0.21 | 14.3 | 13 | 40 | not shown |
+| 21 | GS-STA-07 Restarts, free throws, throw-ins and out-of-bounds plays | 99 % | 6 | 0.06 | 100 | 18 | 62 | not shown |
+| 22 | GS-STA-06 Officials, signals and calls | 95 % | 7 | 0.21 | 33.3 | 13 | 40 | not shown |
 | 23 | GS-TAC-04 Ball actions (passes, drives, shots, dribble moves) | 95 % | 5 | 0.21 | 23.8 | 13 | 40 | not shown |
 | 24 | GS-TAC-03 Cuts and movement primitives | 95 % | 5 | 0.21 | 23.8 | 13 | 40 | not shown |
 | 25 | GS-TAC-09 Transition phases, numbers and roles | 95 % | 5 | 0.21 | 23.8 | 13 | 40 | not shown |
@@ -192,7 +192,7 @@ No gate set of gold-v1 as sized can accept a layer under the build rule. Three c
 | 28 | GS-TAC-10 Sets, alignments and systems | 95 % | 5 | 0.21 | 23.8 | 13 | 40 | not shown |
 | 29 | GS-TAC-11 How a chance starts (advance, first pass, first action, matchups) | 95 % | 5 | 0.21 | 23.8 | 13 | 40 | not shown |
 | 30 | GS-TAC-05 Footwork, contests, rebounds and hustle | 95 % | 5 | 0.21 | 23.8 | 13 | 40 | not shown |
-| 31 | GS-TAC-13 Rated decisions and doubled timing marks | 95 % | 5 | 0.21 | 23.8 | 13 | 40 | not shown |
+| 31 | GS-TAC-13 Rated decisions and doubled timing marks | 95 % | 3 | 0.21 | 14.3 | 13 | 40 | not shown |
 | 32 | GS-TAC-14 Coach reactions, conduct gestures, bench counts | 95 % | 6 | 0.21 | 28.6 | 13 | 40 | not shown |
 | 33 | GS-VIS-06 Appearance card items | - | - | - | - | - | - | dropped |
 
@@ -201,20 +201,20 @@ No gate set of gold-v1 as sized can accept a layer under the build rule. Three c
 | Parameter | Value | Unit | Why | Evidence |
 |---|---|---|---|---|
 | `games_held` | 2,700 | games | games of play-by-play held privately; the figure is a floor | decision: the lead's note of 4 Dec 2026; counted in the private store, not by this pack |
-| `with_video_held_out` | 17 | games | coded gold games; 16 have a play-by-play the sampler has read and the hold game is read once per release candidate | measured: results/gold_test/sampler.json games |
+| `with_video_held_out` | 17 | games | coded gold games; 16 have a play-by-play the sampler has read and the hold game is read once per release candidate. G37 is a second recording of one of the 17 and adds no game | measured: results/gold_test/sampler.json games |
 
 - Recall of live-ball turnovers (GS-TAC-01): read on the 164 play-by-play turnover rows with a steal of the fifteen coded games with a play-by-play, not on gold v0. No owner time. 132 are needed.
 - The shot-spot check (GS-TAC-12): its 86 rows are opened straight from the play-by-play of the five tactics games (477 located shot rows, 204 three-point tries), not through a later set. 0.29 h, order 4.
 - The rows that need no hand label (traceability.no_hand_label_rows: scores, fouls, lineups against the box score) are read on every held-out game with video and on every holdout game of the development pool, with games as the unit. On the play-by-play alone (the state fold: score, fouls, possession arrow from the rows) they run on all 2,700 games: at icc_game 0.06 that is far above the 62 games the 99 % tier needs at the policy.
 - Base rates that sized sets from 11 or 33 games (turnover rows per game, the live share, offensive fouls, free-throw trips, substitution rows) can now be counted on 2,700 games. They change no label count of 0.1.1; they replace the assumed rates when a set is re-sized (TD-04).
 
-More play-by-play does not make any hand-labelled set larger: a label needs film, and the pool has 36 recordings. Recall of events on film, positions, identity and timing stay limited by the gold games.
+More play-by-play does not make any hand-labelled set larger: a label needs film, and the pool has 38 recordings of 37 games. Recall of events on film, positions, identity and timing stay limited by the gold games.
 
-**New recordings.** none yet: OQ-GL-21. Until the owner decides they are training games of the development pool. docs/build/MISSION.md proves each layer on the best footage first, so the sets where one frame matters (stepped time marks, jersey windows, dense identity) are the ones a 59.94 gold game would serve.
+**New recordings.** Decided on 11 Dec 2026: one each (OQ-GL-21, "yes to all recommended"; the lead assigned which). G37, a 59.94 fps recording of a Michigan State home game, is held out (role frame_rate_tier). It shows the game that is G05. It is held for the sets where one frame matters (stepped time marks, jersey windows, dense identity), because docs/build/MISSION.md proves each layer on the best footage first. No label set draws from it yet and no labelling hour is added: the 59.94 sets are sized in a later version (to-do TD-15). G38, a 59.94 fps recording of a game of two other teams, is a training game of the development pool: what the build wants to learn about 59.94 fps against 30 is developed on it and on the other training games, never on G37.
 
 | Parameter | Value | Unit | Why | Evidence |
 |---|---|---|---|---|
-| `new_recordings` | 2 | games | full games at a true 59.94 frames a second that are being added; the first recordings at the frame rate the identity pack asks | decision: the lead's note of 4 Dec 2026; not yet in the pool file the sampler reads |
+| `new_recordings` | 2 | recordings | full games at a true 59.94 frames a second, in the pool since 11 Dec 2026 as G37 and G38; the first recordings at the frame rate the identity pack asks | measured: header reads of 11 Dec 2026, private list of recordings added after the draw (1280x720 and 1920x1080, both 60000/1001 frames a second); the sampler reads that list |
 
 ## 2. The games
 
@@ -230,48 +230,51 @@ The recordings gold-v1 may draw from, as counts. Game keys, dates and the code -
 | light | 9 | G08, G09, G10, G11, G12, G13, G14, G15, G16 | games that serve the clock set only: their 1 fps clock maps are the pre-labels. The clock set takes one instant per clock run, about 200 per game, so it needs twelve games (GS-STA-01). They are held-out games like every other coded game and are in the register |
 | source_tier | 1 | G17 | the tournament replay that is not the hold game: the 1080p source of R-GT-03. It carries the frame-exact timing labels beside the core games (make frames, score lag, whistles), the substitution windows and the 1080p jersey windows (OQ-GL-4). Its code is the last one so that the earlier codes keep their meaning |
 | interim | 7 | G18, G19, G20, G21, G22, G23, G24 | the recordings that hold items of the frozen gold v0 (R-VA-17; 202 turnover items on 11 games, 10 of 2025-26 and the exhibition) and got no role above. Four of the 11 games have a role of gold-v1 (G05 extra; G11, G13 and G15 light); the other seven are these. They are held-out games like every coded game and are in the register: no clip of them trains, tunes or chooses anything. No part of gold-v1 draws from them; their only gold is the turnover items they already hold (GS-TAC-01 part gold_v0). The first split of 4 Dec had filed these seven as development games (two as holdout, five as training); the independent check of pack 0.1.1 found it |
-| development | 12 | G25, G26, G27, G28, G29, G30, G31, G32, G33, G34, G35, G36 | the development pool of docs/build/ARCHITECTURE.md section 4.1: every recording that got no role above. Split once, by game, by the seeded draw: 5 holdout games (G25 to G29: three home, one away and one neutral game, three venues) on which bake-off pass marks are judged, and 7 training games (G30 to G36: three home and four away games) for training and tuning. Five, because the largest bake-off of the architecture page asks clips from 5 holdout games, and seven are left, because its largest training need is 6 games. The pool holds one neutral game and it is a holdout game. They carry no gold item of any set or version, not even a single one (split_rules.development). A recording captured after 4 Dec 2026 joins the training games until the owner gives it a role (OQ-GL-21) |
+| development | 13 | G25, G26, G27, G28, G29, G30, G31, G32, G33, G34, G35, G36, G38 | the development pool of docs/build/ARCHITECTURE.md section 4.1: every recording that got no role above. Split once, by game, by the seeded draw: 5 holdout games (G25 to G29: three home, one away and one neutral game, three venues) on which bake-off pass marks are judged, and 7 training games (G30 to G36: three home and four away games) for training and tuning. Five, because the largest bake-off of the architecture page asks clips from 5 holdout games, and seven are left, because its largest training need is 6 games. The pool holds one neutral game and it is a holdout game. They carry no gold item of any set or version, not even a single one (split_rules.development). Since 11 Dec 2026 there is an eighth training game: G38, a 59.94 fps recording of a game of two other teams, added after the draw by the owner's answer to OQ-GL-21. It took part in no draw, so the 12 drawn games keep their split and their codes. A recording captured later joins the training games until the owner gives it a role |
+| frame_rate_tier | 1 | G37 | a 59.94 fps recording of a Michigan State home game, added after the draw and held out by the owner's answer to OQ-GL-21 (11 Dec 2026). It shows the game that is G05, from another source: a second recording, not a new game, so the register holds 25 recordings of 24 games. G05 is held out, so this recording had to be: a clip of the game is a leak whichever recording it is cut from, and a comparison of the two recordings is a read of a held-out game. Its role in gold: held for the sets where one frame matters (stepped time marks, jersey windows, dense identity; one frame is 17 ms instead of 33). No label set draws from it yet and no hour is added to either schedule: which frame-critical parts of the G05 game are labelled on it is sized in a later version (to-do TD-15). It is 1280x720: it meets the frame rate of the identity pack's recording standard, not its resolution. What holdout_log HL-01 says of G05 holds for it too (HL-03). No clock map and no possession cut yet |
 
 **The draw, by code** (`results/gold_test/sampler.json`; the code to game mapping is private).
 
-| Code | Role | Clock map | Clock availability |
-|---|---|---|---|
-| G01 | core | yes | 0.70 or more |
-| G02 | core | yes | 0.70 or more |
-| G03 | core | yes | 0.70 or more |
-| G04 | hold | no | not measured |
-| G05 | extra | yes | 0.70 or more |
-| G06 | extra | yes | 0.70 or more |
-| G07 | extra | yes | 0.70 or more |
-| G08 | light | yes | below 0.70 |
-| G09 | light | yes | below 0.70 |
-| G10 | light | yes | 0.70 or more |
-| G11 | light | yes | 0.70 or more |
-| G12 | light | yes | 0.70 or more |
-| G13 | light | yes | 0.70 or more |
-| G14 | light | yes | 0.70 or more |
-| G15 | light | yes | 0.70 or more |
-| G16 | light | yes | 0.70 or more |
-| G17 | source_tier | no | not measured |
-| G18 | interim | yes | 0.70 or more |
-| G19 | interim | no | not measured |
-| G20 | interim | yes | 0.70 or more |
-| G21 | interim | yes | 0.70 or more |
-| G22 | interim | yes | below 0.70 |
-| G23 | interim | yes | 0.70 or more |
-| G24 | interim | yes | 0.70 or more |
-| G25 | development | yes | 0.70 or more |
-| G26 | development | yes | 0.70 or more |
-| G27 | development | yes | 0.70 or more |
-| G28 | development | yes | 0.70 or more |
-| G29 | development | yes | 0.70 or more |
-| G30 | development | yes | 0.70 or more |
-| G31 | development | yes | 0.70 or more |
-| G32 | development | yes | 0.70 or more |
-| G33 | development | yes | 0.70 or more |
-| G34 | development | yes | 0.70 or more |
-| G35 | development | yes | below 0.70 |
-| G36 | development | yes | 0.70 or more |
+| Code | Role | Clock map | Clock availability | Note |
+|---|---|---|---|---|
+| G01 | core | yes | 0.70 or more |  |
+| G02 | core | yes | 0.70 or more |  |
+| G03 | core | yes | 0.70 or more |  |
+| G04 | hold | no | not measured |  |
+| G05 | extra | yes | 0.70 or more |  |
+| G06 | extra | yes | 0.70 or more |  |
+| G07 | extra | yes | 0.70 or more |  |
+| G08 | light | yes | below 0.70 |  |
+| G09 | light | yes | below 0.70 |  |
+| G10 | light | yes | 0.70 or more |  |
+| G11 | light | yes | 0.70 or more |  |
+| G12 | light | yes | 0.70 or more |  |
+| G13 | light | yes | 0.70 or more |  |
+| G14 | light | yes | 0.70 or more |  |
+| G15 | light | yes | 0.70 or more |  |
+| G16 | light | yes | 0.70 or more |  |
+| G17 | source_tier | no | not measured |  |
+| G18 | interim | yes | 0.70 or more |  |
+| G19 | interim | no | not measured |  |
+| G20 | interim | yes | 0.70 or more |  |
+| G21 | interim | yes | 0.70 or more |  |
+| G22 | interim | yes | below 0.70 |  |
+| G23 | interim | yes | 0.70 or more |  |
+| G24 | interim | yes | 0.70 or more |  |
+| G25 | development | yes | 0.70 or more |  |
+| G26 | development | yes | 0.70 or more |  |
+| G27 | development | yes | 0.70 or more |  |
+| G28 | development | yes | 0.70 or more |  |
+| G29 | development | yes | 0.70 or more |  |
+| G30 | development | yes | 0.70 or more |  |
+| G31 | development | yes | 0.70 or more |  |
+| G32 | development | yes | 0.70 or more |  |
+| G33 | development | yes | 0.70 or more |  |
+| G34 | development | yes | 0.70 or more |  |
+| G35 | development | yes | below 0.70 |  |
+| G36 | development | yes | 0.70 or more |  |
+| G37 | frame_rate_tier | no | not measured | added after the draw; a second recording of the game G05 |
+| G38 | development | no | not measured | added after the draw; training game |
 
 **Why these games: the selection rule.** The rule the sampler applies. Same pool file and same seed give the same games. The `seed` is 20261202 (seed of every draw of this pack).
 
@@ -283,9 +286,10 @@ The recordings gold-v1 may draw from, as counts. Game keys, dates and the code -
 6. Source tier (1): the tournament replay that the hold draw did not pick (G17).
 7. Interim (7): every recording that holds an item of the frozen gold v0 and got no role above, in the seeded order (G18 to G24). The sampler reads the game list of the private gold v0 file; a game of that file that is missing from the pool file stops the build.
 8. Development (12): every recording that got no role above. In the seeded order of those recordings the holdout games are the first home, the first away and the first neutral game, then games of a venue not yet among them until three venues are in, then the order as it comes, until there are 5 (G25 to G29). The other 7 are the training games (G30 to G36). No part of any set draws from a development game.
-9. Held out: the 24 games with a role of gold: the 17 coded games of gold-v1 and the 7 interim games of gold v0. Pack 0.1.0 also took single gold items (kit colours, the basket attacked, the opening tip) from the 19 recordings without a code, which made every possible development game a gold game too. Since 0.1.1 those three parts draw from the coded games only.
-10. A game that a build stream has already used to choose a model, a threshold or a feature cannot be a gold game for that layer. If such a game is found among the coded ones it is logged (versioning.holdout_log) and the owner decides: the choice is made again on a development game, or the game is replaced by the next of its draw.
-11. The list (codes, private keys, strata, seed, hash) is registered before labelling starts (R-VA-16). A game that fails intake later is replaced by the next game of the same draw, and the replacement is logged.
+9. Added after the draw (2, since pack 0.1.2): a recording that joins the pool after the draw takes part in no seeded step, so no earlier role and no earlier code moves. The owner gives it its role. The sampler reads the role from the private list of added recordings and codes the recording after the last code, in the order of that list: G37 is held out (frame_rate_tier) and G38 is a training game of the development pool (OQ-GL-21, 11 Dec 2026). A second recording of a game is held out exactly when the game is: the sampler refuses a list in which a recording of a held-out game or of a holdout game of the development pool is a training game, or in which a recording of a development game is held out.
+10. Held out: the 24 games with a role of gold: the 17 coded games of gold-v1 and the 7 interim games of gold v0, in every recording of them. Since 0.1.2 one of the 24 has a second recording, G37, so the register holds 25 recordings. Pack 0.1.0 also took single gold items (kit colours, the basket attacked, the opening tip) from the 19 recordings without a code, which made every possible development game a gold game too. Since 0.1.1 those three parts draw from the coded games only.
+11. A game that a build stream has already used to choose a model, a threshold or a feature cannot be a gold game for that layer. If such a game is found among the coded ones it is logged (versioning.holdout_log) and the owner decides: the choice is made again on a development game, or the game is replaced by the next of its draw.
+12. The list (codes, private keys, strata, seed, hash) is registered before labelling starts (R-VA-16). A game that fails intake later is replaced by the next game of the same draw, and the replacement is logged.
 
 **What the draw gave.** The draw of 2 Dec 2026 on the private pool (tools/specgen/gold/sampler.py --build). The list with game keys is private; these are its checks.
 
@@ -294,8 +298,10 @@ The recordings gold-v1 may draw from, as counts. Game keys, dates and the code -
 | `core_triples_meeting_the_rule` | 39 | triples | triples of the frame that meet every condition that can be checked; no condition had to be dropped | measured: results/gold_test/sampler.json games.checks |
 | `layouts_in_clock_games` | 6 | layout families | all six layout families of the pool are among the twelve clock games | measured: results/gold_test/sampler.json games.checks |
 | `home_games_among_five` | 3 | games | home games among G01-G03, G05, G06 (R-DQ-17 asks three) | measured: results/gold_test/sampler.json games.checks |
-| `d19_share_2025_26` | 0.667 | share | held-out games among the 33 games with footage of 2025-26: the 16 coded games of that season and 6 interim games; D19 asks at least 0.20. For 2026-27 it is 2 of 3 (one coded game and the exhibition, an interim game) | measured: results/gold_test/sampler.json games.checks.d19_register |
-| `recordings_held_out` | 24 | recordings | recordings that carry a gold item: the 17 coded games of gold-v1 and the 7 interim games of gold v0, and no other | measured: results/gold_test/sampler.json games.held_out |
+| `d19_share_2025_26` | 0.667 | share | held-out games among the 33 games with footage of 2025-26: the 16 coded games of that season and 6 interim games; D19 asks at least 0.20. The share counts games: G37 is a second recording of one of the 16 and changes nothing | measured: results/gold_test/sampler.json games.checks.d19_register |
+| `d19_share_2026_27` | 0.5 | share | held-out games among the 4 games with footage of 2026-27: one coded game and the exhibition, an interim game. It was 2 of 3 until the training game G38 joined on 11 Dec 2026 | measured: results/gold_test/sampler.json games.checks.d19_register |
+| `recordings_held_out` | 25 | recordings | recordings in the register: the 24 that carry a gold item (the 17 coded games of gold-v1 and the 7 interim games of gold v0, and no other) and G37, the second recording of G05 that the owner holds out. 24 until pack 0.1.1 | measured: results/gold_test/sampler.json games.held_out |
+| `games_held_out` | 24 | games | games in the register: G37 shows the game that is G05, so the 25 recordings are 24 games. The owner's answer of 11 Dec 2026 added a recording to the register and no game | measured: results/gold_test/sampler.json games.checks.games_held_out |
 | `gold_v0_games` | 11 | games | recordings that hold an item of the frozen gold v0: 4 with a role of gold-v1 and the 7 interim games. All 11 are in the register | measured: results/gold_test/sampler.json games.checks (the game column of the private gold v0 file) |
 | `development_holdout_venues` | 3 | venues | the 5 holdout games of the development pool cover three venues and all three sites (3 home, 1 away, 1 neutral), as docs/build/ARCHITECTURE.md section 4.1 asks | measured: results/gold_test/sampler.json games.checks |
 | `development_games_with_a_gold_item` | 0 | games | the split by game: no manifest item of any set of gold-v1 and no item of gold v0 lies on a development game. The sampler refuses to build otherwise, and tests/gold/test_sampler.py checks both | measured: results/gold_test/sampler.json measured_counts, split by game |
@@ -308,25 +314,27 @@ The recordings gold-v1 may draw from, as counts. Game keys, dates and the code -
 | b1g plus 2026 27 | 2 | 1280x720 | 30.0 | home 2 | not yet in registry/games.csv |
 | exhibition 2026 27 | 1 | 1280x720 | 30.0 | home 1 | no play-by-play possessions cut |
 | tournament replays 2025 26 | 2 | 1920x1080 | 29.97 | neutral 2 | another source and another scorebug; the "game 1" and "game 2" of R-MB-04, R-VA-10 and R-SY-02 |
+| added 59 94 fps | 2 | 1280x720 (G37) and 1920x1080 (G38) | 59.94 | home 1, no_msu_team 1 | added after the draw, on 11 Dec 2026; another source than the 36; not in registry/games.csv; no clock map and no possession cut yet. G37 is a second recording of the home game that is G05. G38 shows a game of two other teams; its picture looks like an enlarged 720p picture (not measured) |
 
 | Parameter | Value | Unit | Why | Evidence |
 |---|---|---|---|---|
-| `recordings` | 36 | recordings | everything recorded so far | measured: private research pool file, header reads of all 36 files (2 Dec 2026) |
+| `recordings` | 38 | recordings | everything recorded so far: the 36 recordings of the draw and the 2 added on 11 Dec 2026. They show 37 games, because one of the added recordings is a second recording of a game of the draw | measured: private research pool file, header reads of all 36 files (2 Dec 2026), and the private list of recordings added after the draw, header reads of its 2 files (11 Dec 2026) |
 | `games_with_clock_maps` | 33 | games | 1 fps clock readings exist as pre-labels | measured: results/live_state_test/measured_sensors.json |
 | `clock_availability_median` | 0.82 | share | share of in-period seconds with a kept clock reading | measured: results/live_state_test/measured_sensors.json (range 0.42-0.92) |
 | `low_availability_games` | 4 | games | games below 0.70: the unusual layouts and long hidden stretches | measured: results/live_state_test/measured_sensors.json per_game (0.42, 0.58, 0.66, 0.67) |
 | `hidden_runs_per_game` | 73 | runs | median number of stretches with the bug hidden | measured: results/live_state_test/measured_sensors.json clock.hidden_runs (length p50 6 s, p90 19 s, p99 110 s) |
-| `recording_standard_met` | 0 | recordings | recordings at 1080p and 59.94 fps, the standard the identity pack sets for player-level numbers (ACC-R1) | measured: header reads - 34 files at 720p 30 fps, 2 at 1080p 29.97 fps (OQ-GL-1) |
+| `recording_standard_met` | 0 | recordings | recordings at 1080p and 59.94 fps, the standard the identity pack sets for player-level numbers (ACC-R1). The two recordings added on 11 Dec 2026 meet its frame rate. G37 is 720p. G38 is a 1080p file, but its picture looks like an enlarged 720p picture, so it is not counted until its detail is measured; it is a training game in any case | measured: header reads - 34 files at 720p 30 fps, 2 at 1080p 29.97 fps (OQ-GL-1), 1 at 720p 59.94 fps and 1 file of 1080p at 59.94 fps (11 Dec 2026) |
 | `games_with_possession_cut` | 33 | games | games whose play-by-play possessions are cut and placed on the video | measured: results/gold_test/sampler.json pool (sampler run of 2 Dec 2026) |
 | `replays_without_state` | 2 | recordings | the two tournament replays have no clock map and no possession cut: the per-game pipeline has not run on them. The hold game and the source-tier game cannot carry video times until it has | measured: results/gold_test/sampler.json waits_for_pipeline_state |
+| `added_recordings_without_state` | 2 | recordings | G37 and G38 have no clock map and no possession cut either. No part of gold-v1 draws from them, so nothing waits for it today; the sizing of the 59.94 sets on G37 does (to-do TD-15) | measured: results/gold_test/sampler.json games.per_code (clock_map false for G37 and G38) |
 
 Not recorded anywhere: Jersey pairing (kit colours of both teams) is stored nowhere. It is labelled once per game (about 1 minute, the kit labels of GS-VIS-03). Until then the draw treats the pairing as unknown: the list is drawn, the kit labels are made, and a triple with two equal pairings is replaced by the next triple of the same seeded order before the list is registered.
 
 **Split rules.**
 
-- **Never trained on.** No gold item is in any training, tuning or bake-off manifest (R-HR-07), and no clip of a held-out game is in one. Two tests (ACC-GL-9): an empty intersection of item ids, and at game level tools/specgen/gold/sampler.py --leak-check <manifest>, which names by code every game a manifest touches in three classes: held-out gold games, coded or interim (a leak for any use), holdout games of the development pool (allowed for judging a pass mark, a leak for training or tuning) and training games (free). A bake-off is a model choice: its clip list is a manifest like any other.
-- **Decision D19 (held-out register).** Decision D19 asks for a held-out game register of at least 20 % of the games with footage, by game, before any fit (R-VA-11; file registry/holdout_games.csv, which does not exist yet). Rule of this pack since 0.1.1: every recording that carries any gold item of any version is entered in that register before labelling starts. Those are the 17 coded games of gold-v1 (core, hold, source tier, extra and light; 0.1.0 left the nine light games out) and the 7 interim games that hold gold v0: 24 recordings. The register is private (OQ-GL-17); the repo holds its counts (results/gold_test/sampler.json games).
-- **Development pool.** Development games carry no gold item of any version: no item of gold-v1 and no item of gold v0. They are the 12 recordings without a role, split once by the seeded draw into 7 training games and 5 holdout games (roles.development; docs/build/ARCHITECTURE.md section 4.1 still names 19, 12 and 7: follow-up FU-37), so the build has games to train on and games to judge pass marks on from its first day. The first split of 4 Dec counted 19, because it looked at the manifests of gold-v1 only; 7 of the 19 hold frozen gold v0 items and are interim games now (roles.interim). Labels made on them follow the same guide and are never called gold. Kit colours, the basket attacked and the opening tip of a development game may be written down as pool metadata; no test of this pack reads them.
+- **Never trained on.** No gold item is in any training, tuning or bake-off manifest (R-HR-07), and no clip of a held-out game is in one. Two tests (ACC-GL-9): an empty intersection of item ids, and at game level tools/specgen/gold/sampler.py --leak-check <manifest>, which names by code every game a manifest touches in three classes: held-out games, coded, interim or the frame-rate tier recording (a leak for any use; a second recording of a game names the code of the game beside its own), holdout games of the development pool (allowed for judging a pass mark, a leak for training or tuning) and training games (free). A bake-off is a model choice: its clip list is a manifest like any other.
+- **Decision D19 (held-out register).** Decision D19 asks for a held-out game register of at least 20 % of the games with footage, by game, before any fit (R-VA-11; file registry/holdout_games.csv, which does not exist yet). Rule of this pack since 0.1.1: every recording that carries any gold item of any version is entered in that register before labelling starts. Those are the 17 coded games of gold-v1 (core, hold, source tier, extra and light; 0.1.0 left the nine light games out) and the 7 interim games that hold gold v0: 24 recordings. Since 0.1.2 the register also holds G37, the second recording of the game G05, which the owner holds out (OQ-GL-21): 25 recordings of 24 games, and the D19 share counts games. The register is private (OQ-GL-17); the repo holds its counts (results/gold_test/sampler.json games). Read per layer: this register splits games for everything that is read from video, and the product build (stream E) splits play-by-play games by a hash of the game for the parameters fitted on play-by-play; the game of G05 and G37 is in both registers, and its side in one split neither follows from nor changes its side in the other.
+- **Development pool.** Development games carry no gold item of any version: no item of gold-v1 and no item of gold v0. They are the 12 recordings without a role, split once by the seeded draw into 7 training games and 5 holdout games (roles.development; docs/build/ARCHITECTURE.md section 4.1 still names 19, 12 and 7: follow-up FU-37), so the build has games to train on and games to judge pass marks on from its first day. The first split of 4 Dec counted 19, because it looked at the manifests of gold-v1 only; 7 of the 19 hold frozen gold v0 items and are interim games now (roles.interim). Labels made on them follow the same guide and are never called gold. Kit colours, the basket attacked and the opening tip of a development game may be written down as pool metadata; no test of this pack reads them. Since 0.1.2 the pool has a thirteenth development recording, the training game G38 (roles.development): the owner gave it its role, it was in no draw, and it holds no gold item.
 - **Seasons.** Games of 2025-26 may enter gold-v1. D19 does not bar them; "2025-26 held out until the end" is a rule for prediction models (R-PR-04). Without 2025-26 only three recordings remain, all home, and the three arenas of the gold-v1 definition could not be met.
 - **Tuning.** Several rows and pack journals plan to fit a value "on gold" (gate targets calibrated on the first three labelled games; screens, composition, transition and defense journals). That is tuning, and gold may not be tuned on. Those labels come from the development games, labelled by the same guide, and are reported apart.
 - **Hold game.** The hold game is never used to choose a threshold, a model or a label rule. Every run on it is logged (run_records.holdout_touched). No session that builds, tunes or chooses a model sees its frames: its clips are cut by the sampler script, the owner labels them alone, and the session labels nothing on it (quality_control.double_labelling.session_blind_share_hold_game).
@@ -888,6 +896,8 @@ Gate or phase G3; unit player-frame; order 10; minimum schedule: yes; 145,350 la
 |---|---|---|---|---|
 | dense truth | 145,350 | 6 | `zero_event_plan(max_rate=0.025, units_per_exposure=1,200, round_exposure_to=25, exposure_share=0.8075)` | max_rate 0.025 = one event per 40 live minutes (one game); 119.8 minutes must count; 0.8075 of the sampled minutes are expected to (main camera 0.85, kept 0.95), so 148.4 clock minutes are sampled, rounded up to 25 per game on six games: 150, of which 121.1 count; 1,200 grid player-frames per minute that counts |
 | slice sample | 1,862 | 931 | `half_width_plan(p=0.3, half_width=0.06, icc=0.2, cluster_size=2, strata=7)` | coverage near 0.30 (the identity harness reaches 0.29-0.38 of in-view frames with near-perfect cues), known to 6 points per slice |
+
+**Exposure of the zero.** Only main-camera frames carry identity truth, and items may be excluded. The exposure of the zero is the main-camera live minutes that are left, measured on the verified tracks and printed beside the bound. The plan divides the exposure the bound needs by the share expected to count. Main-camera share: 0.85 (assumed: the estimate of GS-VIS-01 that 15 % of draws made while the clock runs show another camera; counted on the first 100 draws of the gold frames and on the shot-type instants (GS-VIS-11), then this plan is re-run). **Break-even.** The 150 sampled clock minutes hold 121.1 minutes that count at the assumed main-camera share of 0.85, and 119.83 are needed: a margin of 1.1 %. The margin is gone at a main-camera share of 0.841 (an exposure share of 0.7989). The assumed 0.85 is 0.009 above that. **If the counted share is lower.** The main-camera share is counted on the first 100 draws of the gold frames that are made while the clock runs (orders 1 and 2, long before this set at order 10), and again on the shot-type instants (GS-VIS-11) when they are keyed. A counted share below 0.841 is the trigger. At or above it the plan stands. The dense part is re-sized before its first block is labelled. Clock minutes per game = the fewest whole minutes m with 6 x m x counted share x 0.95 at or above 119.83 (power.zero_event_plan with exposure_share = counted share x 0.95; gllib.dense_minutes_per_game). The sampler takes the added minutes from the next block of the same seeded order of each game. The added hours are printed before any of them is labelled: 0.25 h of the owner's time for each added minute per game (72 encounter checks and 120 stretch-start picks on the six games, at the rates of the work items). The claim "fewer than 1.0 swap events per game" is not printed on less than 119.83 measured minutes that count. With less, the bound printed is the one the measured exposure gives (test zero wrong locked labels).
 
 - **Strata.** game: G01 0.167, G02 0.167, G03 0.167, G05 0.167, G06 0.166, G07 0.166; time block: first half early 0.2, first half late 0.2, second half early 0.4, last five minutes 0.2; orientation slice: facing camera 0.143, back turned 0.143, side left 0.143, side right 0.143, bent over 0.143, airborne 0.143, on the floor 0.142.
 - **Pre-label.** Allowed. By: session: boxes and tracks proposed from key frames it has stepped through; the roster pick of a stretch start prefilled from the stretch before and the play-by-play lineup. Never shown: an identity taken from a chain of the system under test; any face cue or headshot; a jersey number guess shown before GS-VIS-05 has measured the read rate.
@@ -1883,7 +1893,7 @@ The 9 shared passes hold 55.93 h; 29 passes of single sets hold 70.59 h. Work it
 
 **Overlap credit OC-2** (GS-VIS-10, GS-VIS-04), `hours`: 0.53 h. the 25 track clips lie inside the dense blocks of the core games; their 250 stretch-start picks and 150 encounter checks are made once, in the track set, and the dense set reuses them. Applies when both sets are labelled. The track clips are labelled first (order 3); the dense set (order 10) takes their tracks as they are.
 
-**Schedules.** filled on 4 Dec 2026 from the records of pack 0.1.1 (gllib.py --budget; results/gold_test/budget.json). Active hours are the owner's time with the pre-labelling the records allow and no more. Session time is not in these figures. Work marked stage 2 waits for a trigger and is in neither schedule (stage_2); the dropped set GS-VIS-06 is in neither; the hold game has a line of its own (hold_game). Before review loop 1 (pack 0.1.0): minimum 15 sets, 56.65 h active, 69.5 h on the clock; full 33 sets, 124.44 h active, 155.8 h on the clock.
+**Schedules.** filled on 4 Dec 2026 from the records of pack 0.1.1 (gllib.py --budget; results/gold_test/budget.json). Active hours are the owner's time with the pre-labelling the records allow and no more. Session time is not in these figures. Work marked stage 2 waits for a trigger and is in neither schedule (stage_2); the dropped set GS-VIS-06 is in neither; the hold game has a line of its own (hold_game). Before review loop 1 (pack 0.1.0): minimum 15 sets, 56.65 h active, 69.5 h on the clock; full 33 sets, 124.44 h active, 155.8 h on the clock. Pack 0.1.2 (11 Dec 2026) changes no figure: no label set draws from the two recordings added after the draw.
 
 - **minimum.** the 16 sets that open G1-G8 on the three core games (with the extra games the identity rows ask and the twelve clock games) and give the build its first truth: the first step of the named-spot checks (M1) joined in 0.1.1. The shot-type set (the L0 truth, 5.73 h) is outside it, as the owner accepted on 3 Dec (OQ-GL-12). With that set inside, which is OQ-GL-23, the schedule would be 17 sets, 59.97 h active and 73.5 h on the clock: 37 weeks at 2 h a week. Rule: every set_index entry with in_minimum true. hours counts every scheduled part of those sets (no stage-2 work; no work item marked in_minimum false); gate_parts_hours counts only the parts a gate reads (hours_split, hours_gate_parts or hours_first_step of the record).
 - **full.** every set of the index that is not dropped. Rule: the 32 sets left after the owner dropped GS-VIS-06, without stage-2 work. gate_parts_hours is the figure of the minimum schedule: no set outside it is read by a gate.
@@ -1923,7 +1933,7 @@ The 12 cuts save 14.82 h and cost 30 rows, none of them a gate row.
 
 ## 15. Evidence: the plan drawn on the real pool
 
-The sampler (`tools/specgen/gold/sampler.py --build`, seed `20261202`) drew the plan on the private pool: 36 recordings, 33 with a clock map, 33 with a possession cut. 64 parts are reported for the 33 sets: 49 are drawn or are a census (8 of them short), 4 strata wait for P1 detections and 10 ride on other sets. What the pool showed against what the records assumed is in `results/gold_test/README.md`, section 2.
+The sampler (`tools/specgen/gold/sampler.py --build`, seed `20261202`) drew the plan on the private pool: 38 recordings, 33 with a clock map, 33 with a possession cut. 64 parts are reported for the 33 sets: 49 are drawn or are a census (8 of them short), 4 strata wait for P1 detections and 10 ride on other sets. What the pool showed against what the records assumed is in `results/gold_test/README.md`, section 2.
 
 **Parts that are short on the real pool.**
 
@@ -1938,7 +1948,7 @@ The sampler (`tools/specgen/gold/sampler.py --build`, seed `20261202`) drew the 
 | GS-STA-07 | after timeout possessions | 98 | 82 | 16 | on the games with a possession cut; the source-tier replay adds its own once its cut exists |
 | GS-TAC-01 | core census | 66 | 58 | 8 | play-by-play turnover rows; caption hits and the session's missing-event candidates are added when the census opens |
 
-Reproducibility: the same pool and seed give the hash `b5d3057a5537b418`; the synthetic pool gives `7f7c509984741df0` on any machine (`tests/gold/test_sampler.py`).
+Reproducibility: the same pool and seed give the hash `b25eb1bc8aa59132`; the synthetic pool gives `16e32ce060efcf64` on any machine (`tests/gold/test_sampler.py`).
 
 ## 16. Acceptance of this pack
 
@@ -1957,7 +1967,7 @@ Reproducibility: the same pool and seed give the hash `b5d3057a5537b418`; the sy
 
 ## 17. Open questions for Aldemir
 
-24 questions of the pack and 27 of the three set files. Aldemir answered the questions of 2 Dec with "yes to all recommended" on 3 Dec 2026: 44 are answered, 15 of them with a to-do that a yes could not close, and 7 are open (asked by the review of 4 Dec). Decisions that bind the plan:
+24 questions of the pack and 27 of the three set files. Aldemir answered the questions of 2 Dec with "yes to all recommended" on 3 Dec 2026. He answered OQ-GL-21 on 2026-12-11. 45 are answered, 16 of them with a to-do that a yes could not close, and 6 are open (asked by the review of 4 Dec). Decisions that bind the plan:
 
 - OD-GL-1 (2026-11-11): Labels made by Claude count as gold only after the owner confirms them; every label records who made it.
 - OD-GL-2 (2026-11-11): One labelling queue: failed gold first, then disagreement times impact, plus a 10 % random audit.
@@ -1966,6 +1976,7 @@ Reproducibility: the same pool and seed give the hash `b5d3057a5537b418`; the sy
 - OD-GL-5 (2026-11-11): No face data and no headshots anywhere.
 - OD-GL-6 (2026-12-03): The build freeze is lifted. Every pipeline layer is measured on real video; a parameter is accepted only when the lower end of its 95 % interval meets its target, with games as the sampling unit, on games never used to choose a model, a threshold or a feature (docs/build/MISSION.md).
 - OD-GL-7 (2026-12-03): Yes to all recommended: the recommended answer of every open question of every pack is accepted. Questions that a yes cannot close (a number, a measurement, an action, a source) became dated to-dos (section to_dos).
+- OD-GL-8 (2026-12-11): Yes to all recommended, on the list the lead put to him (the owner-answers record of 11 Dec 2026 in docs/decisions). Of this pack the list held one question, OQ-GL-21: of the two recordings at 59.94 fps one is held out and one is a training game, and the lead assigned which (G37 held out, G38 training). The other open questions of this pack were not on the list and stay open.
 
 ### To-dos
 
@@ -1987,16 +1998,16 @@ A question whose recommended answer needs more than a yes is answered_to_do: the
 | TD-12 | session | OQ-GL-19 | Add frame stepping, the blind mode, the time per item and a frame mark to the review tool. | the tool work (follow-ups FU-30 and FU-34) | before order 4, the first set on the review tool |
 | TD-13 | session | OQ-S5 | Get the officials' manual chapter on positions and rotations into the guide. | a source: the chapter is not in docs/rules. If no public copy exists the owner is asked | before GS-STA-06, order 22 |
 | TD-14 | session | OQ-GL-14 | Run the per-game pipeline (clock reading and play-by-play cut, no detector) on G04 and G17. It is a script run: no session looks at a frame of G04. | the run (follow-up FU-31) | before the first timing label; the hold-game schedule waits for it |
+| TD-15 | session | OQ-GL-21 | Size the 59.94 sets on G37: say which frame-critical parts of the game that is G05 are labelled on the 59.94 fps recording in place of the 30 fps one (the dense identity blocks of GS-VIS-04, the substitution windows of GS-STA-08, the jersey top-up windows of GS-VIS-05, stepped time marks of the tactics sets), with the hours of both schedules before and after. | the per-game pipeline run on G37 (clock reading and play-by-play cut: a script run, no detector), a time map between the two recordings of the game (the 30 fps one is a replay with its breaks shortened), and the owner's answer to OQ-GL-22, because G37 shows the game of the M0 clip (holdout_log HL-03) | pack 0.1.3, before a frame-critical part is labelled on G05 (the substitution windows of order 7 come first) |
 
 ### Start here
 
-The owner answered every question of 2 Dec with "yes to all recommended" on 3 Dec 2026. These are what is left: seven questions the review of 4 Dec opened, and the to-dos a yes could not close (section to_dos). The first five change what a pass means or which games count.
+The owner answered every question of 2 Dec with "yes to all recommended" on 3 Dec 2026. On 11 Dec 2026 he answered one of the seven questions the review of 4 Dec opened (OQ-GL-21: of the two 59.94 fps recordings G37 is held out and G38 is a training game). These are what is left: the other six, and the to-dos a yes could not close (section to_dos). The first four change what a pass means or which games count.
 
 | Question | In short | Recommended |
 |---|---|---|
 | OQ-GL-20 | The build rule (games as the unit, the bound at the target) cannot be shown by gold-v1 for any layer. Accept two readings, within gold and the build rule where label-free truth exists? | Yes. Print "not shown" elsewhere, with the games it needs. Decide after M1 which sets get more games. |
 | OQ-GL-22 | The M0 bake-off clip lies on the gold game G05. Redo the M0 choices on a development holdout game? | Yes. G05 stays in gold for the tactics sets; L1 to L3 are printed without it until then. |
-| OQ-GL-21 | The two new 59.94 fps games: gold, development, or one each? | One each. Until you decide both are training games. |
 | OQ-GL-24 | Clock row: a pass can say 98.75 %, not 99 %, on twelve games. Accept inside gold? | Yes. The 99 % tier is carried by the label-free check against the play-by-play on 33 games. |
 | OQ-GL-23 | Shot-type set: you put it at order 17, outside the minimum (16 sets, 54.24 h, 33 weeks). Move it to third place and inside (17 sets, 59.97 h, 37 weeks)? | Yes: it is the L0 truth of the build. It stays at 17 until you say so. |
 | OQ-V7 | Replay recall: you accepted "none missed of 299". Read 98 % and 99 % as shares on the same 300 replays instead (a pass then shows "above 95 %" and "above 96.5 %")? | Yes. A system at the target fails the zero rule 19 times in 20. The zero rule stays until you say so. |
@@ -2017,7 +2028,7 @@ The owner answered every question of 2 Dec with "yes to all recommended" on 3 De
 **OQ-GL-3.** Game counts are defined three ways: 3 + 1 (gold-v1), at least 5 (identity pack, K04, R-ST-10, R-DF-01, five grammar files), and "game 1 / game 2" (three timing rows). This pack keeps 3 core games and 1 hold game, adds 3 extra games for the sets that need 5 or 6, and 9 light games for the clock only. Agree?
 
 - Recommended: Yes. Extra games get only the labels of the sets that need them.
-- Status: answered yes on 2026-12-03. Applied: game_pool.roles: 3 core, 1 hold, 3 extra, 9 light, 1 source tier. Since 0.1.1 the other 19 recordings are the 7 interim games that hold gold v0 and the 12 games of the development pool.
+- Status: answered yes on 2026-12-03. Applied: game_pool.roles: 3 core, 1 hold, 3 extra, 9 light, 1 source tier. Since 0.1.1 the other 19 recordings are the 7 interim games that hold gold v0 and the 12 games of the development pool. Since 0.1.2 two recordings were added after the draw: G37 (held out, frame_rate_tier) and G38 (a training game).
 
 **OQ-GL-4.** R-MB-04, R-VA-10 and R-SY-02 ask timing labels on "game 1" and "game 2" (the two tournament replays). One of the two must be the unseen hold game (it is the only other source, R-GT-01), and a hold game cannot also carry development timing labels.
 
@@ -2107,7 +2118,7 @@ The owner answered every question of 2 Dec with "yes to all recommended" on 3 De
 **OQ-GL-21.** Two full games at a true 59.94 frames a second are being added to the pool. No recording met the identity pack's standard before. Which role do they get?
 
 - Recommended: One becomes a gold game for the sets where the frame rate decides (jersey windows, dense identity, every stepped time mark: one frame is 17 ms instead of 33), the other joins the training games. Until you decide both are training games and no number on them is called held-out.
-- Status: **open** since 2026-12-04.
+- Status: answered yes on 2026-12-11 ("yes to all recommended"), with to-do TD-15. Applied: One each (the owner-answers record of 11 Dec 2026 in docs/decisions; the lead assigned which). The 59.94 fps recording of a Michigan State home game is held out: G37, role frame_rate_tier. It shows the game that is G05, so the register gains a recording (25) and no game (24). The 59.94 fps recording of a game of two other teams is a training game of the development pool: G38 (13 development recordings: 5 holdout, 8 training). Both are coded after G36; no earlier code changed. No label set draws from G37 yet and no hour is added to either schedule: the yes makes it a gold game for the frame-critical sets, and which parts are labelled on it is to-do TD-15.
 
 **OQ-GL-22.** The one frozen clip of milestone M0 (120 s) lies on G05, an extra game of gold: the detector and tracker bake-offs of M0 ran on it (versioning.holdout_log HL-01). Under the build rule G05 is then not unseen for L1 to L3.
 
@@ -2322,7 +2333,7 @@ A row whose named sample the statistics do not support keeps its target. What ch
 | FU-28 | results/w3_intake/made_basket_lag.md | names a video file and a provider game id | replace both by a game code | hygiene; the file is older than this pack and was not edited by it |  |
 | FU-29 | config/gold_v1/sets_tactics.yaml | 83 fields are typed as code with their values in text | move the lists to core.enums, as was done for the vision and state files | the lint cannot hold a list that is text |  |
 | FU-36 | the frozen M0 clip list of the vision stream (private) and docs/build | the one frozen clip lies on the gold game G05; detector and tracker choices of M0 were made on it | make the M0 choices again on a holdout game of the development pool (G25 to G29) and run sampler.py --leak-check on every clip list before it is frozen | versioning.holdout_log HL-01; the build rule asks games never used to choose a model | OQ-GL-22 |
-| FU-37 | docs/build/ARCHITECTURE.md section 4.1 | gold is described as 735 stills with boxes on all; the development pool is "all 19 recordings outside every gold-v1 code", split 12 and 7 as a proposal (section 4.1 and row P14) | boxes on the first 367 stills (stage 1), the rest on a trigger. The development pool is the 12 recordings that hold no gold item of any version: 7 of the 19 hold frozen gold v0 turnover items (R-VA-17) and are held-out interim games (G18 to G24). The split is drawn by the gold sampler: holdout G25 to G29 (three home, one away, one neutral; three venues), training G30 to G36. The page must name the smaller pool, and its bake-off rows that ask clips from holdout games (5 at most) and from training games (6 or more) fit it; no neutral game is among the training games | the owner took the first 367 frames (OQ-V1); gold v0 is registered and frozen gold, so its games cannot be development games; the split is in the private register since 0.1.1 |  |
+| FU-37 | docs/build/ARCHITECTURE.md section 4.1 | gold is described as 735 stills with boxes on all; the development pool is "all 19 recordings outside every gold-v1 code", split 12 and 7 as a proposal (section 4.1 and row P14) | boxes on the first 367 stills (stage 1), the rest on a trigger. The development pool is the 12 recordings that hold no gold item of any version: 7 of the 19 hold frozen gold v0 turnover items (R-VA-17) and are held-out interim games (G18 to G24). The split is drawn by the gold sampler: holdout G25 to G29 (three home, one away, one neutral; three venues), training G30 to G36. The page must name the smaller pool, and its bake-off rows that ask clips from holdout games (5 at most) and from training games (6 or more) fit it; no neutral game is among the training games. Since pack 0.1.2 the page must also name the two 59.94 fps recordings by role: G38 is an eighth training game (13 development recordings), and G37 is held out and shows the gold game G05, so no bake-off, tuning or training clip may come from it | the owner took the first 367 frames (OQ-V1); gold v0 is registered and frozen gold, so its games cannot be development games; the split is in the private register since 0.1.1; the owner gave the two 59.94 fps recordings their roles on 11 Dec 2026 (OQ-GL-21) |  |
 | FU-38 | tests and tools of the build streams | nothing checks a clip or training manifest against the register | every stream calls tools/specgen/gold/sampler.py --leak-check on its clip, training and bake-off lists and keeps the printed codes in its run record. A list checked against the first split of 4 Dec is checked again: 7 recordings it called development games are held-out interim games (versioning.holdout_log HL-02) | ACC-GL-9 at game level; the check exists since 0.1.1 |  |
 
 **Tools and pipeline.**
@@ -2395,3 +2406,14 @@ The full list of numbers the requirements name, 81 of them, is with each set in 
 - Tooling: power.py (games_needed, acceptance_rows, kish_design_effect, effective_n_weighted, exposure_share), sampler.py (two-stage and forced-first probabilities, the interim games of gold v0, the development split, --leak-check), gllib.py (the rules above in the lint; stage-2 work, the dropped set and the hold game in the budget; build_rule_table), gen_doc.py (the pages print the tiers, the build rule, the to-dos and the state of every question).
 - Independent check of the 0.1.1 change set (4 Dec 2026): two blocking findings, both repaired in this version. C1-01: the first split had left 7 recordings that hold frozen gold v0 items in the development pool (2 holdout, 5 training), because it looked at the manifests of gold-v1 only. They are interim games now; the register holds 24 recordings; the development pool is 12 (5 holdout, 7 training); the codes from G18 on changed (versioning.holdout_log HL-02); --leak-check reports an interim game as held out. C1-02: two records had been changed against answers the owner gave on 3 Dec before he was asked again. Both are back: the shot-type set at order 17 outside the minimum schedule (OQ-GL-12), and the replay recall rows as the zero rule on the six-game census (OQ-V5). The changes the review proposed are printed with their numbers in OQ-GL-23 and OQ-V7 and wait for his yes.
 - Not applied here, recorded as follow-ups because the files belong to other baselines: FU-34 (views catalogue), FU-35 (state machine note, ball-actions wording), FU-36 and FU-38 (the build streams), FU-37 (architecture page), FU-23 (identity pack gold_sample).
+
+**0.1.2** (2026-12-11)
+
+- Owner answer of 11 Dec 2026 ("yes to all recommended"; recorded in docs/decisions; OD-GL-8): OQ-GL-21 is decided, one each. The two recordings at 59.94 fps are in the pool: 36 -> 38 recordings, which show 37 games. They took part in no draw and are coded after the last code. No code from G01 to G36 changed and every manifest hash of 0.1.1 is reproduced.
+- G37, a 59.94 fps recording of a Michigan State home game, is held out: new role frame_rate_tier. It shows the game that is G05, so it is a second recording and not a new game. Register: 24 -> 25 recordings, still 24 games. D19 share of 2025-26: unchanged, 0.667 (22 of 33 games). Of 2026-27: 2 of 3 -> 2 of 4 (0.5). Its role in gold: held for the sets where one frame matters (stepped time marks, jersey windows, dense identity). No label set draws from it and no hour is added in this version; the sizing is to-do TD-15. holdout_log HL-03: the touch of HL-01 (the M0 clip on G05) is a touch of this game.
+- G38, a 59.94 fps recording of a game of two other teams, is a training game of the development pool: 12 -> 13 development recordings (5 holdout games as drawn; 7 -> 8 training games).
+- Per layer: the register of this pack splits games for what is read from video. The play-by-play split of the product build (stream E, by a hash of the game) is another layer and is not changed (game_pool.split_rules.d19).
+- Sampler: recordings added after the draw are read from a private list with the role the owner gave. select_games takes them out of every seeded step. It refuses a recording of a held-out game, or of a holdout game of the development pool, as a training game, and a held-out recording of a development game. leak_check reports G37 as held out, with the code of its game beside it, and G38 as a training game.
+- Note C2-02 of the second independent check (applied): set_index games is the number of distinct game codes of the largest part of each set in results/gold_test/sampler.json, which now writes the game codes of every row. Five values changed: GS-VIS-05 6 -> 4, GS-STA-02 4 -> 3, GS-STA-06 3 -> 7, GS-STA-07 3 -> 6, GS-TAC-13 5 -> 3. No verdict of the build-rule table changed: every set but the shot-type set stays "not shown". The lint recomputes the value (gllib.index_games).
+- Note C2-03 (applied): GS-VIS-04 states its break-even. 121.1 counted minutes against 119.83 needed is a margin of 1.1 %, gone at a main-camera share of 0.841 (0.85 is assumed). The rule: the share is counted on the first 100 gold-frame draws; below 0.841 the dense part is re-sized before its first block is labelled (26 minutes per game at 0.84, 27 at 0.80, 29 at 0.75; 0.25 h of the owner per added minute per game), and "fewer than one swap event per game" is never printed on less than 119.83 measured minutes. The 26 minutes now, which the check offered as an alternative, are not taken. The lint recomputes every figure (gllib.exposure_break_even, gllib.dense_minutes_per_game).
+- Hours are unchanged: minimum schedule 16 sets, 54.24 h active, 66.6 h on the clock; full plan 32 sets, 119.84 h, 150.1 h; stage 2 5.13 h; hold game 9.95 h. New in the lint: the roles, the register counts and the D19 shares are held to results/gold_test/sampler.json. Not answered by the owner on 11 Dec and still open: OQ-GL-20, OQ-GL-22, OQ-GL-23, OQ-GL-24, OQ-V7, OQ-V8.

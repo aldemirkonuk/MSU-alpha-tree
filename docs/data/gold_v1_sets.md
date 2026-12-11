@@ -1,6 +1,6 @@
 # Gold-v1 label sets: the full records
 
-Date: 2026-12-04. Version 0.1.1. Status: plan for the build that started on 3 Dec 2026, when the owner lifted the build freeze (baseline 7 of 8; docs/build/MISSION.md). A plan, not labels. Every number is an engineering proposal; each one says whether it is measured (and where), computed (and how) or assumed (and why). Review loop 1 of 4 Dec 2026 is applied (journal 0.1.1).
+Date: 2026-12-11. Version 0.1.2. Status: plan for the build that started on 3 Dec 2026, when the owner lifted the build freeze (baseline 7 of 8; docs/build/MISSION.md). A plan, not labels. Every number is an engineering proposal; each one says whether it is measured (and where), computed (and how) or assumed (and why). Review loop 1 of 4 Dec 2026 is applied (journal 0.1.1). The owner's answer of 11 Dec 2026 on the two 59.94 fps recordings and two notes of the second independent check are applied (journal 0.1.2).
 
 This page is generated from `config/gold_v1/sets_*.yaml`, `config/gold_v1/core.yaml` and `results/gold_test/sampler.json` by `tools/specgen/gold/gen_doc.py` (prose from `tools/specgen/gold/sets_template.md`). Do not edit it by hand.
 
@@ -267,7 +267,7 @@ Tests:
 
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
-| items | derived | None | - | 0 | team labels ride on the boxes of GS-VIS-01; referee boxes on gold frames 1-158; kit labels: all recordings |
+| items | derived | 3,054 | - | 0 | team labels ride on the boxes of GS-VIS-01; referee boxes on gold frames 1-158; kit labels: all recordings |
 | kit labels | census | 16 | 16 | 0 | one item per recording of the coded gold games that can give it: 16 exist; no development game gives one |
 
 **Unlocks.** G2 team assignment; the jersey pairing of every recording, which the game draw needs; R-ID-08 as a zero with its bound.
@@ -295,6 +295,17 @@ Gate or phase G3; unit player-frame; order 10; minimum schedule: yes; labeller: 
 | slice sample | balanced sample over the seven orientation slices for coverage per slice | 1,862 | 931 | - | `half_width_plan(p=0.3, half_width=0.06, icc=0.2, cluster_size=2, strata=7)` | coverage near 0.30 (the identity harness reaches 0.29-0.38 of in-view frames with near-perfect cues), known to 6 points per slice |
 
 Per stratum: dense truth: about 24,200 grid player-frames per game that count (25 clock minutes, of which about 20.2 are main camera and kept, x 2 Hz x 10 players); the frames inside the windows are interpolated on the verified tracks and are not counted; slice sample: 266 player-frames per orientation slice, two per sampled frame.
+
+**Exposure of the zero.** Only main-camera frames carry identity truth, and items may be excluded. The exposure of the zero is the main-camera live minutes that are left, measured on the verified tracks and printed beside the bound. The plan divides the exposure the bound needs by the share expected to count. Main-camera share: 0.85 (assumed: the estimate of GS-VIS-01 that 15 % of draws made while the clock runs show another camera; counted on the first 100 draws of the gold frames and on the shot-type instants (GS-VIS-11), then this plan is re-run). **Break-even.** The 150 sampled clock minutes hold 121.1 minutes that count at the assumed main-camera share of 0.85, and 119.83 are needed: a margin of 1.1 %. The margin is gone at a main-camera share of 0.841 (an exposure share of 0.7989). The assumed 0.85 is 0.009 above that. **If the counted share is lower.** The main-camera share is counted on the first 100 draws of the gold frames that are made while the clock runs (orders 1 and 2, long before this set at order 10), and again on the shot-type instants (GS-VIS-11) when they are keyed. A counted share below 0.841 is the trigger. At or above it the plan stands. The dense part is re-sized before its first block is labelled. Clock minutes per game = the fewest whole minutes m with 6 x m x counted share x 0.95 at or above 119.83 (power.zero_event_plan with exposure_share = counted share x 0.95; gllib.dense_minutes_per_game). The sampler takes the added minutes from the next block of the same seeded order of each game. The added hours are printed before any of them is labelled: 0.25 h of the owner's time for each added minute per game (72 encounter checks and 120 stretch-start picks on the six games, at the rates of the work items). The claim "fewer than 1.0 swap events per game" is not printed on less than 119.83 measured minutes that count. With less, the bound printed is the one the measured exposure gives (test zero wrong locked labels). The check also offered 26 minutes per game now, for margin (126 minutes that count at 0.8075). Not taken: it adds 0.25 h to the minimum schedule before the share is measured, and the share is measured at order 1.
+
+| Counted main-camera share | Clock minutes per game | Minutes that count | Owner hours added | Bound per game if not re-sized |
+|---|---|---|---|---|
+| 0.85 | 25 | 121.1 | 0 | 0.989 |
+| 0.841 | 25 | 119.8 | 0 | 1 |
+| 0.84 | 26 | 124.5 | 0.25 | 1.001 |
+| 0.8 | 27 | 123.1 | 0.51 | 1.051 |
+| 0.75 | 29 | 124 | 1.01 | 1.121 |
+| 0.7 | 31 | 123.7 | 1.52 | 1.201 |
 
 <details><summary>Tests, derived sizes and examined numbers</summary>
 
@@ -497,7 +508,7 @@ Tests:
 
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
-| items | derived | None | - | 0 | dropped by the owner on 3 Dec 2026 (OQ-V4); the record is kept until the requirement row is removed |
+| items | derived | 149 | - | 0 | dropped by the owner on 3 Dec 2026 (OQ-V4); the record is kept until the requirement row is removed |
 
 **Unlocks.** R-ID-16, in the part that survived the owner's decision.
 
@@ -2235,7 +2246,7 @@ Tests:
 
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
-| items | derived | None | - | 0 | no draw: every possession with the post flag of the census (GS-TAC-08) |
+| items | derived | 88 | - | 0 | no draw: every possession with the post flag of the census (GS-TAC-08) |
 
 **Unlocks.** R-ST-40: post touch and seal as two labels; R-DF-07b, R-DF-29: post defense, doubles and lob help; the post labels of the bigs family (baseline 2).
 
@@ -2765,7 +2776,7 @@ Tests:
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
 | shot spots | drawn | 86 | 86 | 0 | play-by-play shot rows that carry a coordinate, opened directly (not through the shot items of GS-TAC-04). Three-point tries are over-drawn so that twelve corner threes are among them; the coordinate itself is never shown and is not read by the draw |
-| items | derived | None | - | 0 | drive responses ride on the 86 drives of GS-TAC-04; the shot spots are drawn above |
+| items | derived | 207 | - | 0 | drive responses ride on the 86 drives of GS-TAC-04; the shot spots are drawn above |
 
 **Cannot be labelled yet.**
 
@@ -2846,7 +2857,7 @@ Tests:
 
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
-| items | derived | None | - | 0 | items are touches of GS-VIS-08 and pass reactions of GS-TAC-07 |
+| items | derived | 135 | - | 0 | items are touches of GS-VIS-08 and pass reactions of GS-TAC-07 |
 
 **Unlocks.** R-CO-01, R-CO-02: latency rows that can be gated at all; R-VL-05: the first check of the decision-quality sign.
 
@@ -2918,7 +2929,7 @@ Tests:
 
 | Part | Status | Target | Filled | Short | Note |
 |---|---|---|---|---|---|
-| items | derived | None | - | 0 | coach clips come from the instants GS-VIS-11 keys as bench or coach view; conduct clips from the dead-ball windows of GS-STA-05 |
+| items | derived | 125 | - | 0 | coach clips come from the instants GS-VIS-11 keys as bench or coach view; conduct clips from the dead-ball windows of GS-STA-05 |
 
 **Unlocks.** R-CC-04, R-CC-11: the coach and conduct rows of P5; nothing a gate or a baseline waits for: this set is last.
 

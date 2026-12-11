@@ -1,7 +1,7 @@
 file: sets_vision
 pack: gold_v1
-version: 0.1.1
-date: '2026-12-04'
+version: 0.1.2
+date: '2026-12-11'
 area: VIS
 scope: 'Label sets of the vision gates G1-G4 and G8 and of the identity pack''s gold sample: person boxes, pose and orientation, team, identity, jersey numbers, appearance cards, ball, floor points, tracks, shot type. Index and rules: config/gold_v1/core.yaml.'
 status: 'eleven records: the worked record GS-VIS-04 and ten written on 2 Dec 2026 (sets-vision step), revised on 4 Dec 2026 (review loop 1). GS-VIS-06 is dropped by the owner and kept as a record. Hours are the owner''s active time with no pre-fill, because no box, point or class pre-label has been measured yet; each record says what a passed pilot would save.'
@@ -151,6 +151,28 @@ sets:
         what: 'Only main-camera frames carry identity truth, and items may be excluded. The exposure of the zero is the main-camera live minutes that are left, measured on the verified tracks and printed beside the bound. The plan divides the exposure the bound needs by the share expected to count.'
         main_camera_share: {value: 0.85, unit: share, why: 'share of the minutes in which the clock runs that the main camera shows', evidence: 'assumed: the estimate of GS-VIS-01 that 15 % of draws made while the clock runs show another camera; counted on the first 100 draws of the gold frames and on the shot-type instants (GS-VIS-11), then this plan is re-run'}
         exposure_share: 0.8075   # main_camera_share x (1 - core quality_control.params.excluded_share_max); the lint recomputes it
+        break_even:   # pack 0.1.2, note C2-03 of the second independent check; the lint recomputes every figure (gllib.exposure_break_even)
+          needed_min: 119.83           # power.zero_event_exposure(0.025): the minutes that must count
+          sampled_clock_min: 150       # 6 games x 25 clock minutes (n.parts dense_truth)
+          counted_min: 121.1           # 150 x 0.8075, at the assumed main-camera share of 0.85
+          margin: 0.011                # counted / needed - 1: the plan clears its need by 1.1 %
+          main_camera_share: 0.841     # needed / (sampled x 0.95), rounded up: below it the 150 clock minutes do not hold the 119.83
+          exposure_share: 0.7989       # needed / sampled
+          reads: 'The 150 sampled clock minutes hold 121.1 minutes that count at the assumed main-camera share of 0.85, and 119.83 are needed: a margin of 1.1 %. The margin is gone at a main-camera share of 0.841 (an exposure share of 0.7989). The assumed 0.85 is 0.009 above that.'
+        if_share_is_lower:
+          trigger: 'The main-camera share is counted on the first 100 draws of the gold frames that are made while the clock runs (orders 1 and 2, long before this set at order 10), and again on the shot-type instants (GS-VIS-11) when they are keyed. A counted share below 0.841 is the trigger. At or above it the plan stands.'
+          then: 'The dense part is re-sized before its first block is labelled. Clock minutes per game = the fewest whole minutes m with 6 x m x counted share x 0.95 at or above 119.83 (power.zero_event_plan with exposure_share = counted share x 0.95; gllib.dense_minutes_per_game). The sampler takes the added minutes from the next block of the same seeded order of each game. The added hours are printed before any of them is labelled: 0.25 h of the owner''s time for each added minute per game (72 encounter checks and 120 stretch-start picks on the six games, at the rates of the work items).'
+          never: 'The claim "fewer than 1.0 swap events per game" is not printed on less than 119.83 measured minutes that count. With less, the bound printed is the one the measured exposure gives (test zero wrong locked labels).'
+          not_now: 'The check also offered 26 minutes per game now, for margin (126 minutes that count at 0.8075). Not taken: it adds 0.25 h to the minimum schedule before the share is measured, and the share is measured at order 1.'
+          work_that_grows: [stretch starts, encounter checks]   # the work items that grow with the clock minutes
+          owner_h_per_added_minute_per_game: 0.25                # their hours / 25 minutes per game; the lint recomputes it
+          examples:   # counted share -> minutes per game, minutes that count, added owner hours; and the bound per game if the 150 minutes were kept. The lint recomputes each row
+            - {main_camera_share: 0.85, minutes_per_game: 25, counted_min: 121.1, added_h: 0.0, bound_per_game_if_not_resized: 0.989}
+            - {main_camera_share: 0.841, minutes_per_game: 25, counted_min: 119.8, added_h: 0.0, bound_per_game_if_not_resized: 1.0}
+            - {main_camera_share: 0.84, minutes_per_game: 26, counted_min: 124.5, added_h: 0.25, bound_per_game_if_not_resized: 1.001}
+            - {main_camera_share: 0.8, minutes_per_game: 27, counted_min: 123.1, added_h: 0.51, bound_per_game_if_not_resized: 1.051}
+            - {main_camera_share: 0.75, minutes_per_game: 29, counted_min: 124.0, added_h: 1.01, bound_per_game_if_not_resized: 1.121}
+            - {main_camera_share: 0.7, minutes_per_game: 31, counted_min: 123.7, added_h: 1.52, bound_per_game_if_not_resized: 1.201}
       tests:
         - name: zero wrong locked labels
           serves: [R-ID-01, R-ID-17, 'identity_pack:gold_sample', 'identity_pack:ACC-1', 'identity_pack:ACC-5']

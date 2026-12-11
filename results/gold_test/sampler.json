@@ -1,7 +1,7 @@
 {
  "seed": 20261202,
  "pool": {
-  "recordings": 36,
+  "recordings": 38,
   "with_clock_map": 33,
   "with_possession_cut": 33
  },
@@ -186,6 +186,20 @@
     "role": "development",
     "clock_map": true,
     "clock_availability_band": "0.70_or_more"
+   },
+   "G37": {
+    "role": "frame_rate_tier",
+    "clock_map": false,
+    "clock_availability_band": null,
+    "added_after_the_draw": true,
+    "same_game_as": "G05"
+   },
+   "G38": {
+    "role": "development",
+    "clock_map": false,
+    "clock_availability_band": null,
+    "added_after_the_draw": true,
+    "development": "training"
    }
   },
   "counts": {
@@ -195,9 +209,10 @@
    "light": 9,
    "source_tier": 1,
    "interim": 7,
-   "development": 12
+   "development": 13,
+   "frame_rate_tier": 1
   },
-  "held_out": 24,
+  "held_out": 25,
   "single_item_only": 0,
   "held_out_unlabelled": 0,
   "checks": {
@@ -225,16 +240,18 @@
      "coded": 16,
      "interim": 6,
      "development": 11,
+     "second_recordings": 1,
      "share": 0.667
     },
     "2026-27": {
-     "footage": 3,
+     "footage": 4,
      "registered": 2,
      "held_out_unlabelled": 0,
      "coded": 1,
      "interim": 1,
-     "development": 1,
-     "share": 0.667
+     "development": 2,
+     "second_recordings": 0,
+     "share": 0.5
     }
    },
    "development_sites": [
@@ -249,9 +266,11 @@
     "home",
     "home",
     "home",
-    "neutral"
+    "neutral",
+    "no_msu_team"
    ],
-   "development_training": 7,
+   "development_training": 8,
+   "development_training_added_after_the_draw": 1,
    "development_holdout": 5,
    "development_holdout_sites": [
     "away",
@@ -261,7 +280,13 @@
     "neutral"
    ],
    "development_holdout_venues_distinct": 3,
-   "recordings_held_out": 24,
+   "recordings_held_out": 25,
+   "games_held_out": 24,
+   "recordings_added_after_the_draw": 2,
+   "held_out_added_after_the_draw": 1,
+   "second_recordings_of_a_held_out_game": {
+    "G37": "G05"
+   },
    "coded_gold_games": 17,
    "interim_games": 7,
    "gold_v0_games": 11,
@@ -505,12 +530,15 @@
    "assumed_in_the_records": 76.5
   },
   "split by game": {
-   "recordings": 36,
+   "recordings": 38,
+   "held_out_recordings": 25,
    "held_out_with_a_gold_item": 24,
+   "held_out_added_after_the_draw": 1,
+   "development_training_added_after_the_draw": 1,
    "coded_gold_v1_games": 17,
    "interim_gold_v0_games": 7,
    "gold_v0_games": 11,
-   "development": 12,
+   "development": 13,
    "development_games_that_hold_a_manifest_item": 0,
    "development_games_that_hold_a_gold_v0_item": 0,
    "single_item_recordings": 0
@@ -572,7 +600,22 @@
     "G15": 201,
     "G16": 201
    },
-   "note": "two stages per game and situation: a simple random sample of the clock runs, stops, start-or-stop windows and bug returns, then one second of each at random; where a game has fewer of them than its count, a simple random sample of those that span 20 s or more gives a second instant at least 10 s from the first (228 in all); what a situation still cannot hold is handed to the situations whose labels carry the largest weight: {'stopped': 158, 'running_whole_seconds': 99}. Every instant stores the probability this procedure gives it"
+   "note": "two stages per game and situation: a simple random sample of the clock runs, stops, start-or-stop windows and bug returns, then one second of each at random; where a game has fewer of them than its count, a simple random sample of those that span 20 s or more gives a second instant at least 10 s from the first (228 in all); what a situation still cannot hold is handed to the situations whose labels carry the largest weight: {'stopped': 158, 'running_whole_seconds': 99}. Every instant stores the probability this procedure gives it",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G08",
+    "G09",
+    "G10",
+    "G11",
+    "G12",
+    "G13",
+    "G14",
+    "G15",
+    "G16"
+   ],
+   "games": 12
   },
   {
    "set": "GS-STA-01",
@@ -594,7 +637,13 @@
     "G01": 65,
     "G02": 59,
     "G03": 64
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-STA-01",
@@ -617,7 +666,13 @@
     "G02": 175,
     "G03": 156
    },
-   "note": "candidates are the play-by-play rows after which the shot clock resets or must not reset"
+   "note": "candidates are the play-by-play rows after which the shot clock resets or must not reset",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-STA-01",
@@ -658,7 +713,22 @@
     "G09": 18,
     "G13": 38,
     "G02": 33
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G08",
+    "G09",
+    "G10",
+    "G11",
+    "G12",
+    "G13",
+    "G14",
+    "G15",
+    "G16"
+   ],
+   "games": 12
   },
   {
    "set": "GS-STA-02",
@@ -704,7 +774,13 @@
     "G02": 186,
     "G03": 186
    },
-   "note": "simple random sample; event-type shares are natural and reported. Bug at the event: {'bug_read_within_2_s': 547, 'bug_hidden': 11}"
+   "note": "simple random sample; event-type shares are natural and reported. Bug at the event: {'bug_read_within_2_s': 547, 'bug_hidden': 11}",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-STA-03",
@@ -719,7 +795,14 @@
     "median": 52.0,
     "max": 57
    },
-   "note": "the same clips carry the score-change frame of GS-STA-02 (score_lag)"
+   "note": "the same clips carry the score-change frame of GS-STA-02 (score_lag)",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G17"
+   ],
+   "games": 4
   },
   {
    "set": "GS-STA-03",
@@ -736,7 +819,14 @@
      "available": 62,
      "filled": 62
     }
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G17"
+   ],
+   "games": 4
   },
   {
    "set": "GS-STA-02",
@@ -759,7 +849,14 @@
     "G02": 10,
     "G03": 10,
     "G17": 10
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G17"
+   ],
+   "games": 4
   },
   {
    "set": "GS-STA-02",
@@ -782,7 +879,14 @@
     "G02": 10,
     "G03": 10,
     "G17": 10
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G17"
+   ],
+   "games": 4
   },
   {
    "set": "GS-STA-02",
@@ -805,7 +909,14 @@
     "G02": 11,
     "G03": 11,
     "G17": 10
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G17"
+   ],
+   "games": 4
   },
   {
    "set": "GS-STA-02",
@@ -828,7 +939,14 @@
     "G02": 11,
     "G03": 11,
     "G17": 10
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G17"
+   ],
+   "games": 4
   },
   {
    "set": "GS-STA-02",
@@ -851,7 +969,14 @@
     "G02": 16,
     "G03": 16,
     "G17": 16
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G17"
+   ],
+   "games": 4
   },
   {
    "set": "GS-STA-02",
@@ -869,7 +994,13 @@
      "filled": 59
     }
    },
-   "note": "candidates: the game clock advances more than 2 s beyond the video time between two readings (live play removed), or the wall clock of two play-by-play rows advances more than 20 s beyond the video time (dead time removed). He keys the kind; a candidate may turn out to be no discontinuity"
+   "note": "candidates: the game clock advances more than 2 s beyond the video time between two readings (live play removed), or the wall clock of two play-by-play rows advances more than 20 s beyond the video time (dead time removed). He keys the kind; a candidate may turn out to be no discontinuity",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-STA-05",
@@ -884,7 +1015,13 @@
     "median": 53,
     "max": 56
    },
-   "note": "stretches of the clock map in which the game clock stands; whistles, horns and the music flag are marked inside"
+   "note": "stretches of the clock map in which the game clock stands; whistles, horns and the music flag are marked inside",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-STA-05",
@@ -895,7 +1032,13 @@
    "filled": 86,
    "short": 0,
    "weighting_design_effect": 1.016,
-   "note": "a seeded subsample of the calls of GS-STA-06, so every call of this set is a call item of that one"
+   "note": "a seeded subsample of the calls of GS-STA-06, so every call of this set is a call item of that one",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-STA-06",
@@ -933,7 +1076,13 @@
     "G02": 30,
     "G03": 35
    },
-   "note": "call kind is the play-by-play proposal (this feed has no foul type); he keys the real kind"
+   "note": "call kind is the play-by-play proposal (this feed has no foul type); he keys the real kind",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-STA-06",
@@ -951,7 +1100,17 @@
      "filled": 244
     }
    },
-   "note": "fouls of the seven games of the set, in seeded order; block or charge is found by eye"
+   "note": "fouls of the seven games of the set, in seeded order; block or charge is found by eye",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06",
+    "G07",
+    "G17"
+   ],
+   "games": 7
   },
   {
    "set": "GS-STA-08",
@@ -966,7 +1125,17 @@
     "median": 37,
     "max": 44
    },
-   "note": "natural shares: {\"dead_ball\": {\"free_throws\": 0.3, \"other_dead_ball\": 0.412, \"timeout\": 0.288}, \"players_changed\": {\"one\": 0.519, \"three_or_more\": 0.238, \"two\": 0.242}}"
+   "note": "natural shares: {\"dead_ball\": {\"free_throws\": 0.3, \"other_dead_ball\": 0.412, \"timeout\": 0.288}, \"players_changed\": {\"one\": 0.519, \"three_or_more\": 0.238, \"two\": 0.242}}",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06",
+    "G07",
+    "G17"
+   ],
+   "games": 7
   },
   {
    "set": "GS-STA-07",
@@ -983,7 +1152,17 @@
      "available": 148,
      "filled": 65
     }
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06",
+    "G07",
+    "G17"
+   ],
+   "games": 7
   },
   {
    "set": "GS-STA-04",
@@ -1021,7 +1200,13 @@
     "G02": 38,
     "G03": 37
    },
-   "note": "scramble = offensive rebound, block, steal or jump ball in the rows"
+   "note": "scramble = offensive rebound, block, steal or jump ball in the rows",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-STA-04",
@@ -1044,7 +1229,13 @@
     "G02": 66,
     "G03": 66
    },
-   "note": "frame: possessions that start after a make, a defensive rebound, a steal or a period start (proxy for control in the backcourt). A simple random sample per game: no possession is forced in, so every crossing has one weight"
+   "note": "frame: possessions that start after a make, a defensive rebound, a steal or a period start (proxy for control in the backcourt). A simple random sample per game: no possession is forced in, so every crossing has one weight",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-STA-04",
@@ -1072,7 +1263,13 @@
     "G02": 58,
     "G03": 64
    },
-   "note": "frame: the play-by-play rows after which the ball is thrown in (made field goals; fouls without shots, violations, timeouts and held balls). Sideline against frontcourt baseline is not in the feed: he keys it. Inbounds inside the fully labelled possessions are taken first when the item is opened"
+   "note": "frame: the play-by-play rows after which the ball is thrown in (made field goals; fouls without shots, violations, timeouts and held balls). Sideline against frontcourt baseline is not in the feed: he keys it. Inbounds inside the fully labelled possessions are taken first when the item is opened",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-TAC-02",
@@ -1122,7 +1319,15 @@
     "G05": 48,
     "G06": 48
    },
-   "note": "48 possessions per game (the record: about 238 possessions looked at, 48 per game, half of them opponent possessions); he tags until 60 ball screens and 40 off-ball screens per game, 500 tags in all. blob and slob are one stratum here: he keys which"
+   "note": "48 possessions per game (the record: about 238 possessions looked at, 48 per game, half of them opponent possessions); he tags until 60 ball screens and 40 off-ball screens per game, 500 tags in all. blob and slob are one stratum here: he keys which",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 5
   },
   {
    "set": "GS-TAC-08",
@@ -1136,7 +1341,15 @@
     "min": 118,
     "median": 134,
     "max": 147
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 5
   },
   {
    "set": "GS-TAC-04",
@@ -1198,7 +1411,15 @@
     "G03": 12,
     "G05": 12,
     "G06": 12
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 5
   },
   {
    "set": "GS-TAC-11",
@@ -1260,7 +1481,15 @@
     "G03": 23,
     "G05": 23,
     "G06": 23
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 5
   },
   {
    "set": "GS-TAC-04",
@@ -1322,7 +1551,15 @@
     "G03": 29,
     "G05": 29,
     "G06": 28
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 5
   },
   {
    "set": "GS-TAC-03",
@@ -1384,7 +1621,15 @@
     "G03": 33,
     "G05": 33,
     "G06": 33
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 5
   },
   {
    "set": "GS-TAC-10",
@@ -1425,7 +1670,15 @@
     "G03": 26,
     "G05": 24,
     "G06": 25
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 5
   },
   {
    "set": "GS-TAC-07",
@@ -1455,7 +1708,15 @@
     "G05": 15,
     "G06": 15
    },
-   "note": "two instants at least 5 s apart are drawn inside each possession when it is opened; the defense is the other team"
+   "note": "two instants at least 5 s apart are drawn inside each possession when it is opened; the defense is the other team",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 5
   },
   {
    "set": "GS-TAC-09",
@@ -1505,7 +1766,15 @@
     "G05": 19,
     "G06": 20
    },
-   "note": "strata shares of the record: {'break_like': 0.5, 'other': 0.5}; break-like = first action within 8 s of game clock"
+   "note": "strata shares of the record: {'break_like': 0.5, 'other': 0.5}; break-like = first action within 8 s of game clock",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 5
   },
   {
    "set": "GS-TAC-09",
@@ -1544,7 +1813,15 @@
     "G03": 15,
     "G05": 12,
     "G06": 16
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 5
   },
   {
    "set": "GS-VIS-08",
@@ -1567,7 +1844,13 @@
     "G02": 98,
     "G03": 98
    },
-   "note": "one touch per possession: the first touch for 15 % of the items, else the k-th touch (k = 2 to 4; a shorter possession gives its last touch)"
+   "note": "one touch per possession: the first touch for 15 % of the items, else the k-th touch (k = 2 to 4; a shorter possession gives its last touch)",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-STA-07",
@@ -1577,7 +1860,16 @@
    "target": 98,
    "filled": 82,
    "short": 16,
-   "note": "on the games with a possession cut; the source-tier replay adds its own once its cut exists"
+   "note": "on the games with a possession cut; the source-tier replay adds its own once its cut exists",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06",
+    "G07"
+   ],
+   "games": 6
   },
   {
    "set": "GS-STA-07",
@@ -1603,7 +1895,16 @@
     "G06": 19,
     "G07": 19
    },
-   "note": "frame: possessions that start from a dead ball other than a made basket; backcourt ones are rejected by his key"
+   "note": "frame: possessions that start from a dead ball other than a made basket; backcourt ones are rejected by his key",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06",
+    "G07"
+   ],
+   "games": 6
   },
   {
    "set": "GS-TAC-04",
@@ -1643,7 +1944,15 @@
     "G05": 54,
     "G06": 55
    },
-   "note": "the same items carry the contest keys (GS-TAC-05), the rim defender and landing flag (GS-TAC-07) and the spot key (GS-TAC-12)"
+   "note": "the same items carry the contest keys (GS-TAC-05), the rim defender and landing flag (GS-TAC-07) and the spot key (GS-TAC-12)",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 5
   },
   {
    "set": "GS-TAC-12",
@@ -1673,7 +1982,14 @@
     "G05": 21,
     "G06": 21
    },
-   "note": "play-by-play shot rows that carry a coordinate, opened directly (not through the shot items of GS-TAC-04). Three-point tries are over-drawn so that twelve corner threes are among them; the coordinate itself is never shown and is not read by the draw"
+   "note": "play-by-play shot rows that carry a coordinate, opened directly (not through the shot items of GS-TAC-04). Three-point tries are over-drawn so that twelve corner threes are among them; the coordinate itself is never shown and is not read by the draw",
+   "game_codes": [
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 4
   },
   {
    "set": "GS-VIS-08",
@@ -1700,7 +2016,13 @@
     "G01": 98,
     "G02": 98,
     "G03": 98
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-VIS-08",
@@ -1711,7 +2033,13 @@
    "filled": 86,
    "short": 0,
    "weighting_design_effect": 1.008,
-   "note": "the first 86 jump shots, in seeded order, among the 294 shot items of this set (197 of them are jump shots); the first 30 of these also get the body points at the release"
+   "note": "the first 86 jump shots, in seeded order, among the 294 shot items of this set (197 of them are jump shots); the first 30 of these also get the body points at the release",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-TAC-05",
@@ -1740,7 +2068,15 @@
     "G03": 21,
     "G05": 21,
     "G06": 21
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 5
   },
   {
    "set": "GS-TAC-01",
@@ -1755,7 +2091,13 @@
     "median": 19,
     "max": 23
    },
-   "note": "play-by-play turnover rows; caption hits and the session's missing-event candidates are added when the census opens"
+   "note": "play-by-play turnover rows; caption hits and the session's missing-event candidates are added when the census opens",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "gold_frames",
@@ -1798,7 +2140,13 @@
     "G02": 245,
     "G03": 245
    },
-   "note": "one list for GS-VIS-01, 02, 03, 07, 09 and the role stills of GS-STA-06; uniform over the seconds in which the clock runs (blocks in proportion to their game time), stills at least 5 s apart, 5 % restart set-ups; a reserve of 336 stills replaces rejected draws (replay or close-up) in seeded order"
+   "note": "one list for GS-VIS-01, 02, 03, 07, 09 and the role stills of GS-STA-06; uniform over the seconds in which the clock runs (blocks in proportion to their game time), stills at least 5 s apart, 5 % restart set-ups; a reserve of 336 stills replaces rejected draws (replay or close-up) in seeded order",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-VIS-09",
@@ -1814,7 +2162,13 @@
     "G01": 92,
     "G03": 101
    },
-   "note": "the first 294 stills of the gold-frame list"
+   "note": "the first 294 stills of the gold-frame list",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-VIS-07",
@@ -1830,7 +2184,13 @@
     "G01": 124,
     "G03": 129
    },
-   "note": "the first 392 stills of the gold-frame list"
+   "note": "the first 392 stills of the gold-frame list",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-VIS-01",
@@ -1846,7 +2206,13 @@
     "G01": 116,
     "G03": 121
    },
-   "note": "the first 367 stills of the gold-frame list"
+   "note": "the first 367 stills of the gold-frame list",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-VIS-11",
@@ -1864,7 +2230,16 @@
     "G06": 379,
     "G07": 447
    },
-   "note": "systematic: one instant every 12 s of the recording from a seeded start; the main-camera share is his key"
+   "note": "systematic: one instant every 12 s of the recording from a seeded start; the main-camera share is his key",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06",
+    "G07"
+   ],
+   "games": 6
   },
   {
    "set": "GS-VIS-05",
@@ -1872,6 +2247,7 @@
    "unit": "windows",
    "status": "drawn",
    "target": 287,
+   "part_of": "read_rate_windows",
    "filled": 287,
    "short": 0,
    "weighting_design_effect": 1.023,
@@ -1901,7 +2277,13 @@
     "G01": 96,
     "G02": 96,
     "G03": 95
-   }
+   },
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-VIS-05",
@@ -1909,10 +2291,15 @@
    "unit": "windows",
    "status": "drawn_over_the_recording",
    "target": 99,
+   "part_of": "read_rate_windows",
    "filled": 99,
    "short": 0,
    "weighting_design_effect": 1.0,
-   "note": "the replay has no clock map yet: anchors are drawn over the whole recording, twice the count, and a still outside a period is rejected with one key"
+   "note": "the replay has no clock map yet: anchors are drawn over the whole recording, twice the count, and a still outside a period is rejected with one key",
+   "game_codes": [
+    "G17"
+   ],
+   "games": 1
   },
   {
    "set": "GS-VIS-04",
@@ -1930,7 +2317,16 @@
     "G06": 5,
     "G07": 5
    },
-   "note": "substitution windows inside the 5 blocks per game: min 24 (5 are asked). Crossings (33 per game) are counted once detections exist; a game below 33 takes the next block combination of the same seeded order. Only the main-camera minutes of a block count as exposure, and they are measured when the tracks are verified"
+   "note": "substitution windows inside the 5 blocks per game: min 24 (5 are asked). Crossings (33 per game) are counted once detections exist; a game below 33 takes the next block combination of the same seeded order. Only the main-camera minutes of a block count as exposure, and they are measured when the tracks are verified",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06",
+    "G07"
+   ],
+   "games": 6
   },
   {
    "set": "GS-VIS-04",
@@ -1938,7 +2334,16 @@
    "unit": "items",
    "status": "after_detections",
    "target": null,
-   "note": "the tracker's crossing detector counts box overlaps of two players per block; the count decides whether the seeded combination stands"
+   "note": "the tracker's crossing detector counts box overlaps of two players per block; the count decides whether the seeded combination stands",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06",
+    "G07"
+   ],
+   "games": 6
   },
   {
    "set": "GS-VIS-04",
@@ -1946,7 +2351,16 @@
    "unit": "items",
    "status": "after_detections",
    "target": null,
-   "note": "the slice of a player-frame is his key on the gold frames (GS-VIS-02); the balanced draw of 266 per slice is made on pose estimates of the dense blocks"
+   "note": "the slice of a player-frame is his key on the gold frames (GS-VIS-02); the balanced draw of 266 per slice is made on pose estimates of the dense blocks",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06",
+    "G07"
+   ],
+   "games": 6
   },
   {
    "set": "GS-VIS-04",
@@ -1954,7 +2368,16 @@
    "unit": "items",
    "status": "after_detections",
    "target": null,
-   "note": "the frames within 1 s of cuts, chain boundaries and encounters come from the tracker's own chains; truth stays on the hand-verified tracks"
+   "note": "the frames within 1 s of cuts, chain boundaries and encounters come from the tracker's own chains; truth stays on the hand-verified tracks",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06",
+    "G07"
+   ],
+   "games": 6
   },
   {
    "set": "GS-VIS-02",
@@ -1962,7 +2385,13 @@
    "unit": "items",
    "status": "after_detections",
    "target": 2835,
-   "note": "rare slices (airborne, on the floor, bent over) are topped up from 1 to 2 s windows around play-by-play shots, rebounds, blocks, fouls and turnovers; which still holds which slice is his key, or a pose estimate of a model that is not the system under test. The windows themselves are the events of the core games in this manifest"
+   "note": "rare slices (airborne, on the floor, bent over) are topped up from 1 to 2 s windows around play-by-play shots, rebounds, blocks, fouls and turnovers; which still holds which slice is his key, or a pose estimate of a model that is not the system under test. The windows themselves are the events of the core games in this manifest",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-VIS-10",
@@ -1995,7 +2424,13 @@
     "G01": 6,
     "G03": 6
    },
-   "note": "clip starts inside the seeded dense blocks on the core games, at least 30 s apart. The clips carry their own hand-verified tracks; the dense identity set, if it is labelled, reuses them"
+   "note": "clip starts inside the seeded dense blocks on the core games, at least 30 s apart. The clips carry their own hand-verified tracks; the dense identity set, if it is labelled, reuses them",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-VIS-10",
@@ -2018,55 +2453,104 @@
     "G02": 16,
     "G03": 16
    },
-   "note": "break-like possessions of the core games (first action within 8 s of game clock): one run of one player between two painted lines per possession, picked by him; a possession with no such run in frame is rejected with one key and the next of the seeded order takes its place"
+   "note": "break-like possessions of the core games (first action within 8 s of game clock): one run of one player between two painted lines per possession, picked by him; a possession with no such run in frame is rejected with one key and the next of the seeded order takes its place",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-VIS-03",
    "part": "items",
    "unit": "items",
    "status": "derived",
-   "target": null,
-   "note": "team labels ride on the boxes of GS-VIS-01; referee boxes on gold frames 1-158; kit labels: all recordings"
+   "target": 3054,
+   "note": "team labels ride on the boxes of GS-VIS-01; referee boxes on gold frames 1-158; kit labels: all recordings",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-VIS-06",
    "part": "items",
    "unit": "items",
    "status": "derived",
-   "target": null,
-   "note": "dropped by the owner on 3 Dec 2026 (OQ-V4); the record is kept until the requirement row is removed"
+   "target": 149,
+   "note": "dropped by the owner on 3 Dec 2026 (OQ-V4); the record is kept until the requirement row is removed",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-TAC-06",
    "part": "items",
    "unit": "items",
    "status": "derived",
-   "target": null,
-   "note": "no draw: every possession with the post flag of the census (GS-TAC-08)"
+   "target": 88,
+   "note": "no draw: every possession with the post flag of the census (GS-TAC-08)",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 5
   },
   {
    "set": "GS-TAC-12",
    "part": "items",
    "unit": "items",
    "status": "derived",
-   "target": null,
-   "note": "drive responses ride on the 86 drives of GS-TAC-04; the shot spots are drawn above"
+   "target": 207,
+   "note": "drive responses ride on the 86 drives of GS-TAC-04; the shot spots are drawn above",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06"
+   ],
+   "games": 5
   },
   {
    "set": "GS-TAC-13",
    "part": "items",
    "unit": "items",
    "status": "derived",
-   "target": null,
-   "note": "items are touches of GS-VIS-08 and pass reactions of GS-TAC-07"
+   "target": 135,
+   "note": "items are touches of GS-VIS-08 and pass reactions of GS-TAC-07",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03"
+   ],
+   "games": 3
   },
   {
    "set": "GS-TAC-14",
    "part": "items",
    "unit": "items",
    "status": "derived",
-   "target": null,
-   "note": "coach clips come from the instants GS-VIS-11 keys as bench or coach view; conduct clips from the dead-ball windows of GS-STA-05"
+   "target": 125,
+   "note": "coach clips come from the instants GS-VIS-11 keys as bench or coach view; conduct clips from the dead-ball windows of GS-STA-05",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06",
+    "G07"
+   ],
+   "games": 6
   },
   {
    "set": "GS-STA-04",
@@ -2081,7 +2565,25 @@
     "median": 2,
     "max": 2
    },
-   "note": "one item per half of the coded gold games that can give it: 30 exist; no development game gives one"
+   "note": "one item per half of the coded gold games that can give it: 30 exist; no development game gives one",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06",
+    "G07",
+    "G08",
+    "G09",
+    "G10",
+    "G11",
+    "G12",
+    "G13",
+    "G14",
+    "G15",
+    "G16"
+   ],
+   "games": 15
   },
   {
    "set": "GS-STA-07",
@@ -2096,7 +2598,26 @@
     "median": 1.0,
     "max": 1
    },
-   "note": "one item per recording of the coded gold games that can give it: 16 exist; no development game gives one"
+   "note": "one item per recording of the coded gold games that can give it: 16 exist; no development game gives one",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06",
+    "G07",
+    "G08",
+    "G09",
+    "G10",
+    "G11",
+    "G12",
+    "G13",
+    "G14",
+    "G15",
+    "G16",
+    "G17"
+   ],
+   "games": 16
   },
   {
    "set": "GS-VIS-03",
@@ -2111,7 +2632,26 @@
     "median": 1.0,
     "max": 1
    },
-   "note": "one item per recording of the coded gold games that can give it: 16 exist; no development game gives one"
+   "note": "one item per recording of the coded gold games that can give it: 16 exist; no development game gives one",
+   "game_codes": [
+    "G01",
+    "G02",
+    "G03",
+    "G05",
+    "G06",
+    "G07",
+    "G08",
+    "G09",
+    "G10",
+    "G11",
+    "G12",
+    "G13",
+    "G14",
+    "G15",
+    "G16",
+    "G17"
+   ],
+   "games": 16
   }
  ],
  "totals": {
@@ -2148,6 +2688,6 @@
   "GS-VIS-11": "cfc34f52d51b5aa3a657f984ae0443584da4d472fa994760ca9e3fac5a18e29c",
   "gold_frames": "f4e06ce6cea1a65229ef1ecbd91a0c7e50ac48e28ad435017a4f4e31af8887ce"
  },
- "reproducibility_hash": "b5d3057a5537b4188c603b5a42c76733a908a177d48e8b07ada4d3071d493e40",
- "synthetic_reproducibility_hash": "7f7c509984741df0f5467296dbe616fe98a12b5de34efc236e4a931cc208bde6"
+ "reproducibility_hash": "b25eb1bc8aa591328c44078e5e0da1e9f155813c0e491240a7103cff8debbe45",
+ "synthetic_reproducibility_hash": "16e32ce060efcf64e05183729f6d22a6fd324113d04149dbc20b5b0d6255dc0f"
 }
