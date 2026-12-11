@@ -1,0 +1,15 @@
+# Metric bindings of category market (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  # ---------------------------------------------------------------- entries of slice E3
+  M-MKT-113:
+    formula_sha256: e8cd332a2c639704503a8badf3c99b892f7e57a1cd57640141bff6460644b412
+    name: 'Home attendance (demand)'
+    kind: ratio
+    grain_base: team_game
+    view: v_team_game_x
+    row_filter: "site = 'home'"
+    value: 'attendance / rows'
+    unit: 'people'

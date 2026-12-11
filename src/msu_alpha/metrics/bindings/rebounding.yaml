@@ -1,0 +1,212 @@
+# Metric bindings of category rebounding (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+# First the entries of the reference prototype, as written there; then the entries of slice E3.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  M-REB-001:
+    name: 'Offensive rebounds (ORB)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      oreb: [sum, 'oreb']
+      rows: [count_rows, null]
+    value: 'oreb'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 41ef330e1675ddd0f4177d7907d2636b5af5b12ee055b2b5fd2b5c8f9b74cf16
+    reference:
+      published: {dp: 0, player: rebounds.offensive, team: rebounds.offensive}
+  M-REB-002:
+    name: 'Defensive rebounds (DRB)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      dreb: [sum, 'dreb']
+      rows: [count_rows, null]
+    value: 'dreb'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 99cc80c9353df0b4522466d0b446a71df33f63781813abead1bf81e074a825cb
+    reference:
+      published: {dp: 0, player: rebounds.defensive, team: rebounds.defensive}
+  M-REB-003:
+    name: 'Total rebounds (TRB)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      trb: [sum, 'oreb + dreb']
+      rows: [count_rows, null]
+    value: 'trb'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: ca06ad023f8505fd4588fed46f321ecd06f932e2e9a732e8983edfa0d1131d55
+    reference:
+      published: {dp: 0, player: rebounds.total, team: rebounds.total}
+  M-REB-015:
+    name: 'Offensive share of own rebounds (CBBD offensiveReboundPct)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      oreb: [sum, 'oreb']
+      trb: [sum, 'oreb + dreb']
+    value: 'oreb / trb'
+    scale: 100
+    n: trb
+    n_unit: rebounds
+    unit: 'percent'
+    min_n: null
+    interval: {method: wilson, successes: oreb, trials: trb}
+    regrain: ratio_of_sums
+    formula_sha256: c57141bb88b9da3c5409265a24a7299481ecef5439fd9f642db5c4efce3757d4
+    reference:
+      published: {dp: 1, player: offensiveReboundPct, team: fourFactors.offensiveReboundPct}
+      l4: 'CBBD ORB% variant: ORB/(own ORB+DRB)'
+  M-REB-007:
+    name: 'Offensive rebound percentage (team)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      oreb: [sum, 'oreb']
+      avail: [sum, 'oreb + opp_dreb']
+    value: 'oreb / avail'
+    scale: 100
+    n: avail
+    n_unit: rebound chances
+    unit: 'percent'
+    min_n: null
+    interval: {method: wilson, successes: oreb, trials: avail}
+    regrain: ratio_of_sums
+    formula_sha256: 2b048d4d9bbfe45682950251a97da216605302392c23c5032ed40925ed5b7fc5
+    reference:
+      l4: 'M-REB-007 ORB% Oliver: ORB/(ORB+Opp DRB)'
+  M-REB-008:
+    name: 'Defensive rebound percentage (team)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      dreb: [sum, 'dreb']
+      avail: [sum, 'dreb + opp_oreb']
+    value: 'dreb / avail'
+    scale: 100
+    n: avail
+    n_unit: rebound chances
+    unit: 'percent'
+    min_n: null
+    interval: {method: wilson, successes: dreb, trials: avail}
+    regrain: ratio_of_sums
+    formula_sha256: 6a5ad6105938f2918fb4a5ce9ab9c31c245dc417d9b44733e74b0235ceac6993
+  M-REB-013:
+    name: 'Rebound margin'
+    kind: count
+    grain_base: team_game
+    components:
+      margin: [sum, 'oreb + dreb - opp_oreb - opp_dreb']
+      rows: [count_rows, null]
+    value: 'margin'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 7bc7e7b4d3405be130e02fb8cd86e71ecba48d95db133e2d355224367aaba4c6
+  M-REB-010:
+    name: 'Player offensive rebound percentage'
+    kind: ratio
+    grain_base: player_game
+    components:
+      oreb: [sum, 'oreb']
+      gm: [sum, 'game_minutes']
+      mp: [sum, 'minutes']
+      avail: [sum, 'team_oreb + opp_dreb']
+    value: 'oreb * gm / (mp * avail)'
+    scale: 100
+    n: mp
+    n_unit: minutes
+    unit: 'percent'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 76b9d6e10605c7fcd70c2927fb03529af04247261ad8318f755cae220633003e
+    reference:
+      l4: 'M-REB-010 ORB% (player, Oliver)'
+  # ---------------------------------------------------------------- entries of slice E3
+  M-REB-009:
+    formula_sha256: 0b48ec0da54ef160bfeb85c9bcb68bfba7e542cf08baf1aed5d0c3db5395c038
+    name: 'Total rebound percentage (team)'
+    kind: ratio
+    grain_base: team_game
+    value: '(oreb + dreb) / (oreb + dreb + opp_oreb + opp_dreb)'
+    scale: 100
+    unit: 'percent'
+  M-REB-011:
+    formula_sha256: 89e0d1001285242fb6107d88b7b141e679ad6bf96ecd4d3e1341d8318d2d5d94
+    name: 'Player defensive rebound percentage (minutes estimate)'
+    kind: ratio
+    grain_base: player_game
+    view: v_player_game_x
+    value: '(dreb * game_minutes) / (minutes * (team_dreb + opp_oreb))'
+    scale: 100
+    n: minutes
+    n_unit: minutes
+    unit: 'percent'
+    not_served: ['on-court form: waits on rebounds joined to lineup_stints.player_ids']
+  M-REB-012:
+    formula_sha256: 7d6f42b6ff4c38f93d01aa333460ce0aca485ed6d8ac1cb68b5f873d0cea3f3a
+    name: 'Player total rebound percentage / rebound rate'
+    kind: ratio
+    grain_base: player_game
+    view: v_player_game_x
+    value: '((oreb + dreb) * game_minutes) / (minutes * (team_oreb + team_dreb + opp_oreb + opp_dreb))'
+    scale: 100
+    n: minutes
+    n_unit: minutes
+    unit: 'percent'
+  M-REB-020:
+    formula_sha256: 8980168edc9fc5d56a2617f5f2abd70e4518ffe6bffb2ea708100ea226987b05
+    name: 'Rebound balance (entropy)'
+    grain_base: team_game
+    view: v_team_game_x
+    unit: 'ratio'
+    regrain: none
+    variants:
+      rb_drb: {value: 'h_dreb / h_min'}
+      rb_trb: {value: 'h_treb / h_min'}
+      rb_orb: {value: 'h_oreb / h_min'}
+  M-REB-022:
+    formula_sha256: 80aca6037744645747f142438516f7e27b0e18bd8630e68d27ea00a6a68290d2
+    name: 'Offensive-rebound scoring-possession credit (Oliver ORB_Part)'
+    grain_base: player_game
+    view: v_player_game_x
+    unit: 'possessions'
+    variants:
+      orb_part: {value: 'p_orbpart'}
+      pprod_orb_part: {value: 'p_pprod_orb', unit: 'points'}
+      orb_weight: {value: 'p_orbw', unit: 'weight 0-1'}
+      fgx_discount: {value: '1 - 1.07 * p_orbp', unit: 'ratio'}
+    not_served: ['other values of c_ft and c_orb fitted on Division I: wait on a league table']
+  M-REB-023:
+    formula_sha256: 04ee6ed13df223faea128ba3259e31bb9506fc77f4dabf3c81a152988aa558c8
+    name: 'Defensive-rebound stop credit'
+    grain_base: player_game
+    view: v_player_game_x
+    value: 'dreb * (1 - p_fmwt)'
+    unit: 'possessions'
+    not_served: ['league defensive-rebound share: waits on a league table of every Division I game']

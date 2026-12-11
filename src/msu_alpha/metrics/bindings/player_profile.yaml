@@ -1,0 +1,225 @@
+# Metric bindings of category player_profile (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+# First the entries of the reference prototype, as written there; then the entries of slice E3.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  M-PROF-013:
+    name: 'Usage rate (USG%, possessions used while on court)'
+    kind: ratio
+    grain_base: player_game
+    components:
+      used: [sum, 'fga + 0.44 * fta + tov']
+      gm: [sum, 'game_minutes']
+      mp: [sum, 'minutes']
+      team_used: [sum, 'team_fga + 0.44 * team_fta + team_tov']
+    value: 'used * gm / (mp * team_used)'
+    scale: 100
+    n: mp
+    n_unit: minutes
+    unit: 'percent'
+    min_n: 8
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 490220a9d867c9752f8fa519e293be223d9bf690d47f76a05e5732ae541eda1c
+    reference:
+      published: {dp: 1, player: usage}
+      l4: 'M-PROF-013 USG% (box, 0.44)'
+  M-PROF-004:
+    name: 'Minutes played (MP) and minutes per game'
+    kind: ratio
+    grain_base: player_game
+    components:
+      mp: [sum, 'minutes']
+      rows: [count_rows, null]
+    variants:
+      total: {value: 'mp'}
+      per_game: {value: 'mp / rows', unit: 'minutes per game'}
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'minutes'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: b82cd159e07951429d17aaa871f1417124b107fa588a4e353ab3f8c13823095c
+    reference:
+      published: {dp: 0, player: minutes}
+  M-PROF-001:
+    name: 'Games played (GP)'
+    kind: count
+    grain_base: player_game
+    components:
+      gp: [sum, 'CASE WHEN minutes > 0 THEN 1 ELSE 0 END']
+      rows: [count_rows, null]
+    value: 'gp'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'games'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 835f3327bebfbf847974244741aac8a3cc039697cb5f6215e3f86823c62da6bf
+  M-PROF-010:
+    name: 'Season counting totals'
+    kind: count
+    grain_base: player_game
+    components:
+      points: [sum, 'points']
+      ast: [sum, 'ast']
+      stl: [sum, 'stl']
+      blk: [sum, 'blk']
+      dreb: [sum, 'dreb']
+      fga: [sum, 'fga']
+      fg3a: [sum, 'fg3a']
+      rows: [count_rows, null]
+    variants:
+      points: {value: 'points'}
+      ast: {value: 'ast'}
+      stl: {value: 'stl'}
+      blk: {value: 'blk'}
+      dreb: {value: 'dreb'}
+      fga: {value: 'fga'}
+      fg3a: {value: 'fg3a'}
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: a2f3085e0f06c43aa02f3bfd8b561d84ad7bc4ee8b1c4cded94fb5455fb172e6
+  # ---------------------------------------------------------------- entries of slice E3
+  M-PROF-002:
+    formula_sha256: a708590a98ae16baaee0898498ea0aee306c98c0ca130595f9d07ba8823f13ae
+    name: 'Games started and start rate'
+    grain_base: player_game
+    view: v_player_game_x
+    unit: 'games'
+    variants:
+      games_started: {value: 'starter'}
+      start_rate: {value: 'starter / played', unit: 'share 0-1'}
+    not_served: ['video check of the first five on the floor: waits on video']
+  M-PROF-005:
+    formula_sha256: fd300b72f9f727e0c70b2969c6ff8ab83d75eba857ebb0421326f97f976e0393
+    name: 'Minutes share (Min%), over the games the box lists the player in'
+    kind: ratio
+    grain_base: player_game
+    view: v_player_game_x
+    value: 'minutes / game_minutes'
+    scale: 100
+    unit: 'percent'
+    not_served: ['over every game of the team in the window (a game the box does not list the player in adds its minutes to the denominator): waits on a player-by-team-game table']
+  M-PROF-007:
+    formula_sha256: 3ecb00f3a96267b75851f1e11ae6442073e8a9a4de2b9a6ee8ce3a33d87a7cdb
+    name: 'Per-game average'
+    kind: ratio
+    grain_base: player_game
+    view: v_player_game_x
+    n: played
+    n_unit: games played
+    min_n: 5
+    unit: 'per game'
+    variants:
+      points: {value: 'points / played'}
+      rebounds: {value: '(oreb + dreb) / played'}
+      ast: {value: 'ast / played'}
+      stl: {value: 'stl / played'}
+      blk: {value: 'blk / played'}
+      tov: {value: 'tov / played'}
+      pf: {value: 'pf / played'}
+      minutes: {value: 'minutes / played'}
+    not_served: ['per game started and median per game: a median is no sum of game rows']
+  M-PROF-008:
+    formula_sha256: 977ee0fca27ad5c7b2917ed686e10a0b3185e95f57215ff0e44f3f5e1bd6d430
+    name: 'Per-minute scaling (per 40, per 30, per 36)'
+    kind: ratio
+    grain_base: player_game
+    n: minutes
+    n_unit: minutes
+    min_n: 200
+    unit: 'per 40 minutes'
+    variants:
+      points: {value: '40 * points / minutes'}
+      rebounds: {value: '40 * (oreb + dreb) / minutes'}
+      ast: {value: '40 * ast / minutes'}
+      stl: {value: '40 * stl / minutes'}
+      blk: {value: '40 * blk / minutes'}
+      tov: {value: '40 * tov / minutes'}
+      pf: {value: '40 * pf / minutes'}
+      points_per30: {value: '30 * points / minutes', unit: 'per 30 minutes'}
+      points_per36: {value: '36 * points / minutes', unit: 'per 36 minutes'}
+    not_served: ['per 40 shrunk (empirical Bayes): waits on profile_snapshots']
+  M-PROF-011:
+    formula_sha256: 5899d58cb84e03161fad0e7171eb56bd32d4c60b9320762449366970a98c953a
+    name: 'Double-doubles'
+    kind: count
+    grain_base: player_game
+    view: v_player_game_x
+    components:
+      dd: [sum, 'CASE WHEN cats_10 >= 2 THEN 1 ELSE 0 END']
+    value: 'dd'
+    unit: 'games'
+    regrain: additive
+  M-PROF-012:
+    formula_sha256: 04af21b1240cf662d05a175c884a938923dbb6b3beb38d5ae465b5f89808ef3d
+    name: 'Triple-doubles'
+    kind: count
+    grain_base: player_game
+    view: v_player_game_x
+    components:
+      td: [sum, 'CASE WHEN cats_10 >= 3 THEN 1 ELSE 0 END']
+    value: 'td'
+    unit: 'games'
+    regrain: additive
+  M-PROF-047:
+    formula_sha256: b598ec380c5cb735f2fe55eb56fd3e37fc85bcca149d843ba76bc86ad55653a1
+    name: 'Bench minutes share and bench production (team), box form'
+    grain_base: team_game
+    view: v_team_game_x
+    unit: 'percent'
+    variants:
+      bench_min_share: {value: '100 * bench_minutes / (5 * game_minutes)'}
+      bench_points: {value: 'bench_points', unit: 'points'}
+    not_served: ['bench net rating per 100 possessions: waits on lineup_stints with points and possessions per stint']
+  M-PROF-048:
+    formula_sha256: 4ae2b59ee07fc1f57edb1e614c59f19e56965af699c1b8d5e349a4e7981a1421
+    name: 'Rotation depth and minutes concentration (team)'
+    grain_base: team_game
+    view: v_team_game_x
+    unit: 'index 0-1'
+    regrain: none
+    variants:
+      hhi: {value: 'hhi_min'}
+      effective_rotation: {value: '1 / hhi_min', unit: 'players'}
+      rotation_n: {value: 'rotation_n', unit: 'players'}
+    not_served: ['Gini of the minute shares: an order statistic is no sum of player rows']
+  M-PROF-054:
+    formula_sha256: 72ad7be8f10cad5158117047f71fe53558bc4d2dadac6cdf19901ce0c3d5e2cb
+    name: 'Minutes volatility (game-to-game), box form'
+    grain_base: player_game
+    view: v_player_game_x
+    row_filter: 'pf < 5 AND (ejected IS NULL OR ejected = 0)'
+    components:
+      m1: [sum, 'minutes']
+      m2: [sum, 'minutes * minutes']
+    min_n: 5
+    unit: 'minutes'
+    variants:
+      sd_min: {value: 'sqrt((m2 - m1 * m1 / rows) / (rows - 1))'}
+      cv_min: {value: 'sqrt((m2 - m1 * m1 / rows) / (rows - 1)) / (m1 / rows)', unit: 'ratio'}
+    not_served: ['robust form (MAD over median): a median is no sum of game rows', 'foul-out read from foul rows: waits on foul_state']
+  M-PROF-055:
+    formula_sha256: f32eff9f6372fcad09704ceb7efb60fe7fc376a74b5f4211537d2481b161f056
+    name: 'Game-to-game consistency (Game Score spread)'
+    grain_base: player_game
+    view: v_player_game_x
+    row_filter: 'minutes > 0'
+    components:
+      gs1: [sum, 'game_score']
+      gs2: [sum, 'game_score * game_score']
+    value: 'sqrt((gs2 - gs1 * gs1 / rows) / (rows - 1))'
+    min_n: 10
+    unit: 'Game Score points'
+    not_served: ['floor (q10) and ceiling (q90): a quantile is no sum of game rows', 'noise-corrected spread: waits on the player season rates as a table']

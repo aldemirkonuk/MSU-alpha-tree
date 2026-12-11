@@ -1,0 +1,51 @@
+# Metric bindings of category shot_quality (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+# First the entries of the reference prototype, as written there; then the entries of slice E3.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  M-SQ-010:
+    name: 'Three-point attempt rate'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      fg3a: [sum, 'fg3a']
+      fga: [sum, 'fga']
+    value: 'fg3a / fga'
+    scale: 100
+    n: fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: {team_game: 150, player_game: 50}
+    interval: {method: wilson, successes: fg3a, trials: fga}
+    regrain: ratio_of_sums
+    formula_sha256: 7c5ba4ee4eec481c6d4f82e6abb5ff1e1730ed4dc9a35d143b1a100f2e322e9b
+  M-SQ-026:
+    name: 'Blocked-shot rate (offense)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_blk: [sum, 'opp_blk']
+      fga: [sum, 'fga']
+    value: 'opp_blk / fga'
+    scale: 100
+    n: fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: null
+    interval: {method: wilson, successes: opp_blk, trials: fga}
+    regrain: ratio_of_sums
+    formula_sha256: e6f7bc5f9f379fa6b91fd7b8daca50bd366219d4151ad337a4b4a50d1ea61e98
+  # ---------------------------------------------------------------- entries of slice E3
+  M-SQ-024:
+    formula_sha256: c06573b1578374e8c44d0763ec342bce9a7f9436c11dd522a380d06449f9c453
+    name: 'Points in the paint (official box)'
+    kind: count
+    grain_base: team_game
+    view: v_team_game_x
+    value: 'points_in_paint'
+    unit: 'points'
+    regrain: additive
+    reference:
+      published: {dp: 0, team: points.inPaint}
+    not_served: ['from shot locations: the source gives its own shot coordinates, not metres on the court']

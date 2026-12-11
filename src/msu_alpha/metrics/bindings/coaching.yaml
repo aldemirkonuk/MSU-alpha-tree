@@ -1,0 +1,46 @@
+# Metric bindings of category coaching (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  # ---------------------------------------------------------------- entries of slice E3
+  M-COACH-041:
+    formula_sha256: 7d52aa2262e0f99e04ee0a85e3933cf1ce68881cf6dc54615e870a2ca67ddec2
+    name: 'Bench minutes share (box form)'
+    kind: ratio
+    grain_base: team_game
+    view: v_team_game_x
+    value: 'bench_minutes / nominal_minutes'
+    scale: 100
+    unit: 'percent'
+    not_served: ['KenPom form (players ranked 6 and below by season minutes): waits on a player-season rank joined to the game']
+  M-COACH-042:
+    formula_sha256: 246af760ddc3ef5e31671b64c09414c564f0311de1af69a90e60d3db99b649fc
+    name: 'Bench points and bench points share'
+    grain_base: team_game
+    view: v_team_game_x
+    unit: 'points'
+    variants:
+      bench_pts: {value: 'bench_points'}
+      bench_pts_pg: {value: 'bench_points / rows', unit: 'points per game'}
+      bench_pts_pct: {value: '100 * bench_points / points', unit: 'percent'}
+  M-COACH-043:
+    formula_sha256: 60a5c3321dca7031170620d12ff715b6cb505ec5b261043d7b2f4e43899c50af
+    name: 'Rotation size: players used in the game'
+    kind: count
+    grain_base: team_game
+    view: v_team_game_x
+    value: 'players_used'
+    unit: 'players'
+    regrain: none
+    not_served: ['core rotation and bench utilisation by season minutes per game: wait on a player-season table joined to the team']
+  M-COACH-044:
+    formula_sha256: 5bdf1090df3dc5c22fe6f3cb7534fb3aff07dc55fee087461c6006a08ecc2a52
+    name: 'Playing-time concentration (HHI, effective rotation size, minutes entropy)'
+    grain_base: team_game
+    view: v_team_game_x
+    unit: 'ratio 0-1'
+    variants:
+      hhi: {value: 'hhi_nominal / rows'}
+      n_eff: {value: 'n_eff_nominal / rows', unit: 'players'}
+      entropy: {value: 'h_min_nominal / rows', unit: 'bits'}

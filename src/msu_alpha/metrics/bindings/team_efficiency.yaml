@@ -1,0 +1,337 @@
+# Metric bindings of category team_efficiency (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+# First the entries of the reference prototype, as written there; then the entries of slice E3.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  M-TEFF-002:
+    name: 'Box-score possession estimate (single team)'
+    kind: derived
+    grain_base: team_game
+    components:
+      fga: [sum, 'fga']
+      oreb: [sum, 'oreb']
+      tov: [sum, 'tov']
+      fta: [sum, 'fta']
+      rows: [count_rows, null]
+    value: 'fga - oreb + tov + $c_FT * fta'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'possessions'
+    parameters: {c_FT: 0.475}
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: cf37c48150acb9aad7b2e6bce8bccb2e0ce28116c765748b52120dc70091dbd2
+    reference:
+      l4: 'M-TEFF-002 (c_FT=0.475, registry default)'
+  M-TEFF-003:
+    name: 'Two-team averaged possession estimate (game possessions)'
+    kind: derived
+    grain_base: team_game
+    components:
+      fga: [sum, 'fga']
+      oreb: [sum, 'oreb']
+      tov: [sum, 'tov']
+      fta: [sum, 'fta']
+      opp_fga: [sum, 'opp_fga']
+      opp_oreb: [sum, 'opp_oreb']
+      opp_tov: [sum, 'opp_tov']
+      opp_fta: [sum, 'opp_fta']
+      rows: [count_rows, null]
+    value: '0.5 * (fga + 0.475 * fta - oreb + tov) + 0.5 * (opp_fga + 0.475 * opp_fta - opp_oreb + opp_tov)'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'possessions'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: a145442fae3a1a12233e93b6df5f7d7e1cb6225e306340ac20c6d36a70a11e4d
+  M-TEFF-010:
+    name: 'Tempo / pace (raw possessions per 40 minutes)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      poss: [sum, 'possessions']
+      opp_poss: [sum, 'opp_possessions']
+      poss_src: [sum, 'possessions_source']
+      opp_poss_src: [sum, 'opp_possessions_source']
+      gm: [sum, 'game_minutes']
+    variants:
+      counted: {value: '40 * poss / gm', note: 'the registry formula on the possessions the fold counts for the team'}
+      two_team: {value: '40 * 0.5 * (poss + opp_poss) / gm', note: 'both teams averaged (the KenPom variant of the registry)'}
+      source_possessions: {value: '40 * 0.5 * (poss_src + opp_poss_src) / gm', n: 'poss_src', note: 'the publisher''s stored possessions, both teams averaged (the CBBD variant of the registry)'}
+    scale: 1
+    n: poss
+    n_unit: possessions
+    unit: 'possessions per 40 min'
+    min_n: null
+    interval: {method: normal_by_game}
+    regrain: ratio_of_sums
+    formula_sha256: fd9dd7d915a6eb9ce42a158475ac60d7c702a8d0481d28f3528d9e3a59f47b17
+    reference:
+      published: {call: {variant: source_possessions}, default_cause: 'source_definition: the publisher divides by its own stored possession count, both teams averaged; the registry counts possessions with the fold', dp: 1, team_row: pace}
+      l4: 'M-TEFF-010 pace from published possessions (two-team mean per 40)'
+      l4_call: {variant: source_possessions}
+  M-TEFF-018:
+    name: 'Offensive efficiency (points per possession / offensive rating)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      points: [sum, 'points']
+      poss: [sum, 'possessions']
+      opp_poss: [sum, 'opp_possessions']
+      poss_src: [sum, 'possessions_source']
+      opp_poss_src: [sum, 'opp_possessions_source']
+    variants:
+      counted: {value: 'points / poss'}
+      source_possessions: {value: 'points / poss_src', n: 'poss_src', note: 'points over the publisher''s stored possessions (the CBBD rating)'}
+    scale: 100
+    n: poss
+    n_unit: possessions
+    unit: 'points per 100 possessions'
+    min_n: 300
+    interval: {method: normal_by_game}
+    regrain: ratio_of_sums
+    formula_sha256: 7999ae95df1d22ed2d2d2d65aa9d5c881221338356cb7357cb2020f2ee9b3d2f
+    reference:
+      published: {call: {variant: source_possessions}, default_cause: 'source_definition: the publisher divides by its own stored possession count; the registry counts possessions with the fold', dp: 1, team: rating}
+      l4: 'M-TEFF-018 ORtg (on published possessions)'
+      l4_call: {variant: source_possessions}
+  M-TEFF-019:
+    name: 'Defensive efficiency (points allowed per possession / defensive rating)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_points: [sum, 'opp_points']
+      poss: [sum, 'possessions']
+      opp_poss: [sum, 'opp_possessions']
+      poss_src: [sum, 'possessions_source']
+      opp_poss_src: [sum, 'opp_possessions_source']
+    variants:
+      counted: {value: 'opp_points / opp_poss'}
+      source_possessions: {value: 'opp_points / opp_poss_src', n: 'opp_poss_src'}
+    scale: 100
+    n: opp_poss
+    n_unit: possessions
+    unit: 'points per 100 possessions'
+    min_n: 300
+    interval: {method: normal_by_game}
+    regrain: ratio_of_sums
+    formula_sha256: b0cca03fc8aca83ff6ad57a1ddc4dec7345cfc3726dd6fce8c292418faeb2b92
+  M-TEFF-020:
+    name: 'Net rating (raw efficiency margin)'
+    kind: derived
+    grain_base: team_game
+    components:
+      poss_both: [sum, 'possessions + opp_possessions']
+    value: 'm("M-TEFF-018") - m("M-TEFF-019")'
+    scale: 1
+    n: poss_both
+    n_unit: possessions
+    unit: 'points per 100 possessions'
+    min_n: 600
+    interval: {method: normal_by_game}
+    regrain: ratio_of_sums
+    formula_sha256: 1467d567c1c9dbb12952c4705713b5582994eb49a639e3f3211f902197efe0ef
+  M-TEFF-028:
+    name: 'Four factors: effective field-goal percentage (team, offense and defense)'
+    kind: derived
+    grain_base: team_game
+    components:
+      fga: [sum, 'fga']
+    variants:
+      offense: {value: 'm("M-SHOOT-011")'}
+      defense: {value: 'm("M-DEF-006")', n: 'opp_fga'}
+    scale: 1
+    n: fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 30
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: b5dfb554019f955e029bc02eee2e014b905630142afdab6e829645e2b92d5320
+  M-TEFF-029:
+    name: 'Four factors: turnover rate (team, offense and defense)'
+    kind: derived
+    grain_base: team_game
+    components:
+      poss: [sum, 'possessions']
+      opp_poss: [sum, 'opp_possessions']
+      poss_src: [sum, 'possessions_source']
+      opp_poss_src: [sum, 'opp_possessions_source']
+    variants:
+      offense: {value: 'm("M-TOV-006")'}
+      defense: {value: 'm("M-TOV-010")', n: 'opp_poss'}
+    scale: 1
+    n: poss
+    n_unit: possessions
+    unit: 'percent'
+    min_n: 350
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 85059a51096a7a5b93a3bb18e9ee11eb86067613413a46516ccb3e994acc6674
+  M-TEFF-031:
+    name: 'Four factors: free-throw rate (team, offense and defense)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      ftm: [sum, 'ftm']
+      fta: [sum, 'fta']
+      fga: [sum, 'fga']
+    variants:
+      ft_factor: {value: 'ftm / fga', note: 'free throws made per field-goal attempt (the first form of the registry text)'}
+      fta_rate: {value: 'fta / fga', note: 'free-throw attempts per field-goal attempt (the second form of the registry text)'}
+    scale: 100
+    n: fga
+    n_unit: attempts
+    unit: 'percent (ratio x 100)'
+    min_n: 300
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 48cd79f6bb6d05f3d63f561916a496c0e3e8f4b2b7199e87e4534d0df8310804
+    reference:
+      published: {call: {variant: fta_rate}, default_cause: 'source_definition: the publisher shows attempts per field-goal attempt; the registry text names made per attempt first', dp: 1, team: fourFactors.freeThrowRate}
+      l4: 'M-TEFF-031 FTA rate (FTA/FGA)'
+      l4_call: {variant: fta_rate}
+  M-TEFF-043:
+    name: 'Points per game and opponent points per game'
+    kind: ratio
+    grain_base: team_game
+    components:
+      points: [sum, 'points']
+      opp_points: [sum, 'opp_points']
+      rows: [count_rows, null]
+    variants:
+      scored: {value: 'points / rows'}
+      allowed: {value: 'opp_points / rows'}
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'points per game'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: e68887b54146f858862daea9a4a85188e62bc1d41e1ad7f5a2eaaf94042661b2
+  M-TEFF-044:
+    name: 'Scoring margin and per-game stat differentials'
+    kind: ratio
+    grain_base: team_game
+    components:
+      points: [sum, 'points']
+      opp_points: [sum, 'opp_points']
+      rows: [count_rows, null]
+    value: '(points - opp_points) / rows'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'points per game'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 7b68ddb86b22ad0af3854518c3132c4a780ba0f903f2597cea13931c8c59f56a
+  M-TEFF-001:
+    name: 'Possessions (counted, our definition)'
+    kind: count
+    grain_base: possession
+    row_filter: 'team_id IS NOT NULL'
+    components:
+      rows: [count_rows, null]
+    value: 'rows'
+    scale: 1
+    n: rows
+    n_unit: possessions
+    unit: 'possessions'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 753af718caafa894da6bb013af725310de740bb6e41656049e2f9595fb349323
+  # ---------------------------------------------------------------- entries of slice E3
+  M-TEFF-023:
+    formula_sha256: 387c58031e98f33fe65dc5c9889ba157e03702b75b8b4ded47b275930bbf0b1b
+    name: 'Scoring-possession share (Floor%, counted) and Team Play% (Oliver, per play)'
+    kind: ratio
+    grain_base: team_game
+    view: v_team_game_x
+    scale: 100
+    unit: 'percent'
+    variants:
+      counted_floor: {value: 'scoring_possessions / possessions', n: possessions}
+      play_pct: {value: 't_play'}
+    not_served: ['by start type: waits on possessions.start_type_code']
+  M-TEFF-030:
+    formula_sha256: 66ec02e3b80196d7c3ee887fa1b506d23a7279667ecea035d7e52701597943ce
+    name: 'Four factors: offensive and defensive rebound rate (team)'
+    kind: ratio
+    grain_base: team_game
+    scale: 100
+    unit: 'percent'
+    variants:
+      orb: {value: 'oreb / (oreb + opp_dreb)'}
+      drb: {value: 'dreb / (opp_oreb + dreb)'}
+    not_served: ['per missed field goal or reboundable missed free throw: waits on free_throws.ball_after']
+  M-TEFF-034:
+    formula_sha256: 917f08c4178436a91fdf18e8c09cc4258cc4359431ebce34949feda5b859bc05
+    name: 'Four-factor offensive-rating identity'
+    grain_base: team_game
+    parameters: {mu: 0.475}
+    unit: 'points per 100 possessions'
+    variants:
+      offense: {value: '100 * (1 - tov / (fga - oreb + tov + $mu * fta)) * (ftm / fga + 2 * (fgm + 0.5 * fg3m) / fga) / (1 - (oreb / (fga - fgm)) * (1 - fgm / fga) + $mu * fta / fga)'}
+      defense: {value: '100 * (1 - opp_tov / (opp_fga - opp_oreb + opp_tov + $mu * opp_fta)) * (opp_ftm / opp_fga + 2 * (opp_fgm + 0.5 * opp_fg3m) / opp_fga) / (1 - (opp_oreb / (opp_fga - opp_fgm)) * (1 - opp_fgm / opp_fga) + $mu * opp_fta / opp_fga)'}
+    note: 'mu * FTr / FT% is written mu * FTA / FGA: the same number, and defined in a game without a made free throw.'
+    not_served: ['Shapley contributions against the Division I average: wait on a league table of every Division I game']
+  M-TEFF-040:
+    formula_sha256: e2b89136aab149b8bef1401d88a9a17d66c4bcfda9c9465d83b27ef5395a2eed
+    name: 'Team inputs of the individual offensive rating (Oliver)'
+    grain_base: team_game
+    unit: 'possessions'
+    variants:
+      team_scoring_poss: {value: 't_scposs'}
+      team_play_pct: {value: '100 * t_play', unit: 'percent'}
+      team_orb_pct: {value: '100 * t_orbp', unit: 'percent'}
+      team_orb_weight: {value: 't_orbw', unit: 'weight 0-1'}
+  M-TEFF-041:
+    formula_sha256: 78182f396c562f314f25dfc31ef726bcd4bfe7b728d1bd1be02e7ecac277a0aa
+    name: 'Individual defensive rating (Oliver): the value of M-DEF-120'
+    grain_base: player_game
+    view: v_player_game_x
+    value: 'm("M-DEF-120")'
+    n: minutes
+    n_unit: minutes
+    min_n: 8
+    unit: 'points per 100 possessions'
+  M-TEFF-052:
+    formula_sha256: b1e95fa00aac7db9dd4d6f3d82d25dda55d3194932bd12a17ceceedd381482a5
+    name: 'Four-factor differentials (team minus opponent)'
+    grain_base: team_game
+    where:
+      efg: '(fgm + 0.5 * fg3m) / fga'
+      oefg: '(opp_fgm + 0.5 * opp_fg3m) / opp_fga'
+      orbp: 'oreb / (oreb + opp_dreb)'
+      oorbp: 'opp_oreb / (opp_oreb + dreb)'
+    unit: 'percentage points'
+    variants:
+      d_efg: {value: '100 * (efg - oefg)'}
+      d_to: {value: '100 * (tov / possessions - opp_tov / opp_possessions)'}
+      edge_to: {value: '100 * (opp_tov / opp_possessions - tov / possessions)'}
+      d_to_box: {value: '100 * (tov / (fga + 0.44 * fta + tov) - opp_tov / (opp_fga + 0.44 * opp_fta + opp_tov))'}
+      d_oreb: {value: '100 * (orbp - oorbp)'}
+      d_ftr: {value: '100 * (ftm / fga - opp_ftm / opp_fga)'}
+      d_ftr_fta: {value: '100 * (fta / fga - opp_fta / opp_fga)'}
+      net4f: {value: '0.40 * 100 * (efg - oefg) + 0.25 * 100 * (opp_tov / opp_possessions - tov / possessions) + 0.20 * 100 * (orbp - oorbp) + 0.15 * 100 * (ftm / fga - opp_ftm / opp_fga)'}
+    not_served: ['per half and running inside the game: wait on state_second', 'mean of the game differentials: a season value of it is not a ratio of sums']
+  M-TEFF-053:
+    formula_sha256: 95a5858cf1957044d5b1e78434c5a6e5ea054ee8a47b5022c9865d17d06691cb
+    name: 'Four factors won (count per game)'
+    kind: count
+    grain_base: team_game
+    view: v_team_game_x
+    unit: 'count (0-4)'
+    regrain: none
+    variants:
+      k_half: {value: 'factors_won_half'}
+      k_strict: {value: 'factors_won_strict'}
+    not_served: ['win rate by factors won, pooled over Division I: waits on a league table of every Division I game']

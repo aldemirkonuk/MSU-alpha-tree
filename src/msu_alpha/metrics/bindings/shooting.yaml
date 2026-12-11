@@ -1,0 +1,291 @@
+# Metric bindings of category shooting (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+# First the entries of the reference prototype, as written there; then the entries of slice E3.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  M-SHOOT-002:
+    name: 'Field goals made (FGM)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      fgm: [sum, 'fgm']
+      rows: [count_rows, null]
+    value: 'fgm'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 24752f0584cbf90074eb8c8d7b4499a4e2788ce9b8f69854e2291220db6181d6
+    reference:
+      published: {dp: 0, player: fieldGoals.made, team: fieldGoals.made}
+  M-SHOOT-003:
+    name: 'Field goal attempts (FGA)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      fga: [sum, 'fga']
+      rows: [count_rows, null]
+    value: 'fga'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: ca5711166188b1fa00b429a5ac9fcd4cbde3bb073655b6f0f0493bc91ed371c3
+    reference:
+      published: {dp: 0, player: fieldGoals.attempted, team: fieldGoals.attempted}
+  M-SHOOT-008:
+    name: 'Three-point field goals made (3PM)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      fg3m: [sum, 'fg3m']
+      rows: [count_rows, null]
+    value: 'fg3m'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: fbed29b2b9fa5095eb5ec86100281900c3914b6d3b9ab4b982738c7fb5f4ea00
+    reference:
+      published: {dp: 0, player: threePointFieldGoals.made, team: threePointFieldGoals.made}
+  M-SHOOT-009:
+    name: 'Three-point field goal attempts (3PA)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      fg3a: [sum, 'fg3a']
+      rows: [count_rows, null]
+    value: 'fg3a'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 3b6ad9b84948e7ae0d71ab82b8183cd85179b4ad76a9a64049af1465272220a8
+    reference:
+      published: {dp: 0, player: threePointFieldGoals.attempted, team: threePointFieldGoals.attempted}
+  M-SHOOT-016:
+    name: 'Points (PTS)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      points: [sum, 'points']
+      rows: [count_rows, null]
+    value: 'points'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'points'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: fd614c47ef8d526185a7bfa6cd5da794bd1b69a11c4b2e3700e6d45198776404
+    reference:
+      published: {dp: 0, player: points, team: points.total}
+  M-SHOOT-005:
+    name: 'Two-point field goals made (2PM)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      fg2m: [sum, 'fgm - fg3m']
+      rows: [count_rows, null]
+    value: 'fg2m'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 0a6514439b6ec74ca8cd1204d9e32b7fbbc6f7ae9a41e94c28e94f7f05e98eef
+    reference:
+      published: {dp: 0, player: twoPointFieldGoals.made, team: twoPointFieldGoals.made}
+  M-SHOOT-006:
+    name: 'Two-point field goal attempts (2PA)'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      fg2a: [sum, 'fga - fg3a']
+      rows: [count_rows, null]
+    value: 'fg2a'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: f5e78ff90622f69a04544344f2f2a909725caf1e8ed5436ac1ce661506b9e53d
+    reference:
+      published: {dp: 0, player: twoPointFieldGoals.attempted, team: twoPointFieldGoals.attempted}
+  M-SHOOT-004:
+    name: 'Field goal percentage (FG%)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      fgm: [sum, 'fgm']
+      fga: [sum, 'fga']
+    value: 'fgm / fga'
+    scale: 100
+    n: fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 30
+    interval: {method: wilson, successes: fgm, trials: fga}
+    regrain: ratio_of_sums
+    formula_sha256: a6fd5cac052a5f42acd425d0bc3ab7be1f0bab7a3abd9d29663eb653cc37e78c
+    reference:
+      published: {dp: 1, player: fieldGoals.pct, team: fieldGoals.pct}
+      l4: 'M-SHOOT-004 FG% (published at 1 dp or whole number)'
+  M-SHOOT-007:
+    name: 'Two-point field goal percentage (2P%)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      fg2m: [sum, 'fgm - fg3m']
+      fg2a: [sum, 'fga - fg3a']
+    value: 'fg2m / fg2a'
+    scale: 100
+    n: fg2a
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 30
+    interval: {method: wilson, successes: fg2m, trials: fg2a}
+    regrain: ratio_of_sums
+    formula_sha256: 034f4009703ed80810a18cbbaf182e8e9998fd8b3f1e83a56bce97317532324d
+    reference:
+      published: {dp: 1, player: twoPointFieldGoals.pct, team: twoPointFieldGoals.pct}
+      l4: 'M-SHOOT-007 2P%'
+  M-SHOOT-010:
+    name: 'Three-point field goal percentage (3P%)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      fg3m: [sum, 'fg3m']
+      fg3a: [sum, 'fg3a']
+    value: 'fg3m / fg3a'
+    scale: 100
+    n: fg3a
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 30
+    interval: {method: wilson, successes: fg3m, trials: fg3a}
+    regrain: ratio_of_sums
+    formula_sha256: acd6b4f4d993f16b3a0b1147bab683d6db0dd5ac918a4be79aa945a35dfc3480
+    reference:
+      published: {dp: 1, player: threePointFieldGoals.pct, team: threePointFieldGoals.pct}
+      l4: 'M-SHOOT-010 3P% (published at 1 dp or whole number)'
+  M-SHOOT-011:
+    name: 'Effective field goal percentage (eFG%)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      fgm: [sum, 'fgm']
+      fg3m: [sum, 'fg3m']
+      fga: [sum, 'fga']
+    value: '(fgm + 0.5 * fg3m) / fga'
+    scale: 100
+    n: fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 30
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 17e3c6e0dc594b0084aa11c11c9bdeac9314d82ef02391acb2197b41296434cf
+    reference:
+      published: {dp: 1, player: effectiveFieldGoalPct, team: fourFactors.effectiveFieldGoalPct}
+      l4: 'M-SHOOT-011 eFG%'
+  M-SHOOT-012:
+    name: 'True shooting percentage (TS%)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      points: [sum, 'points']
+      fga: [sum, 'fga']
+      fta: [sum, 'fta']
+    value: 'points / (2 * (fga + $ts_fta_coefficient * fta))'
+    scale: 100
+    n: fga
+    n_unit: attempts
+    unit: 'percent'
+    parameters: {ts_fta_coefficient: 0.475}
+    min_n: 30
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: e3b6cab3c68c517e10d58ebf1e54a99e8763329e03f61e17b0dd03c9b311e3dc
+    reference:
+      published: {call: {parameters: {ts_fta_coefficient: 0.44}}, default_cause: 'source_definition: the publisher uses a free-throw coefficient of 0.44, the registry default is 0.475', dp: 1, player: trueShootingPct, team: trueShooting}
+      l4: 'M-SHOOT-012 TS% (k=0.475, registry default)'
+  # ---------------------------------------------------------------- entries of slice E3
+  M-SHOOT-013:
+    formula_sha256: 750d32d62705fcbf19b9299c7135b09664ef72447af16f41dabb4d9ebd2c4404
+    name: 'True shooting attempts (TSA)'
+    grain_base: [team_game, player_game]
+    value: 'fga + $ts_fta_coefficient * fta'
+    parameters: {ts_fta_coefficient: 0.475}
+    unit: 'count'
+  M-SHOOT-015:
+    formula_sha256: e9a39b430286874b5123caa23855ae1736b482bb0bcf3d7f6ad09cbf6bfbd1c0
+    name: 'Points per shot (PPS: total points per FGA)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    value: 'points / fga'
+    n: fga
+    n_unit: attempts
+    min_n: 30
+    unit: 'points per attempt'
+    not_served: ['by shot type and zone: waits on shots with the fouled flag']
+  M-SHOOT-020:
+    formula_sha256: eba7c2b238d1c82156d85ae5b55b77e318dc32156fe38c4368eec6fee01de6c1
+    name: 'Shot-type attempt share (2PA and 3PA share of FGA)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    scale: 100
+    n: fga
+    n_unit: attempts
+    min_n: 30
+    unit: 'percent'
+    variants:
+      three_share: {value: 'fg3a / fga'}
+      two_share: {value: '(fga - fg3a) / fga'}
+  M-SHOOT-055:
+    formula_sha256: 8e314989fefaad20ce53350bb6937c68535140b0790b9fa963e3bf9f7b540004
+    name: 'Threshold points'
+    grain_base: player_game
+    view: v_player_game_x
+    value: 'points - (team_points / (team_fga + $ts_fta_coefficient * team_fta) - $threshold_offset_pts_per_tsa) * (fga + $ts_fta_coefficient * fta)'
+    parameters: {ts_fta_coefficient: 0.475, threshold_offset_pts_per_tsa: 0.33}
+    unit: 'points'
+  M-SHOOT-056:
+    formula_sha256: 4cc6ed73470b4cffd67fa6142ed3fa6445874f0def270cb08e42a274792555c6
+    name: 'Field-goal part of points produced (PProd_FG_Part, FG_Part)'
+    grain_base: player_game
+    view: v_player_game_x
+    parameters: {qast_coef: 1.14}
+    where:
+      q: 'p_share * ($qast_coef * ((team_ast - ast) / team_fgm)) + ((team_ast * p_share - ast) / (team_fgm * p_share - fgm)) * (1 - p_share)'
+    unit: 'points'
+    variants:
+      pprod_fg_part: {value: '2 * (fgm + 0.5 * fg3m) * (1 - 0.5 * p_fgshare * q)'}
+      fg_part: {value: 'fgm * (1 - 0.5 * p_fgshare * q)', unit: 'scoring possessions'}
+  M-SHOOT-057:
+    formula_sha256: ce9223f33d90a92b06864bc556af39d69ff3f836b5949ab48d16bcce677ccd2e
+    name: 'Field-goal-ended possessions (FGxPoss)'
+    grain_base: player_game
+    view: v_player_game_x
+    value: '(fga - fgm) * (1 - $orb_weight * p_orbp)'
+    parameters: {orb_weight: 1.07}
+    unit: 'possessions'
+    not_served: ['team form: the binding contract holds one text per id']

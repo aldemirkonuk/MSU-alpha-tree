@@ -1,0 +1,43 @@
+# Metric bindings of category team_ratings (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+# First the entries of the reference prototype, as written there; then the entries of slice E3.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  M-TRAT-043:
+    name: 'Won-lost record and winning percentage'
+    kind: ratio
+    grain_base: team_game
+    components:
+      wins: [sum, 'win']
+      losses: [sum, '1 - win']
+      rows: [count_rows, null]
+    variants:
+      pct: {value: 'wins / (wins + losses)'}
+      wins: {value: 'wins', scale: 1, unit: 'count'}
+      losses: {value: 'losses', scale: 1, unit: 'count'}
+    scale: 100
+    n: rows
+    n_unit: games
+    unit: 'percent'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: bbf3d9981634bccec6b300c5ee036d33f0f28e218cdbcad0de93747837fbdbc1
+  # ---------------------------------------------------------------- entries of slice E3
+  M-TRAT-047:
+    formula_sha256: 00abb641b45fb4dcb80ef936c9874af1130ab202998d24e436bd144bed54be83
+    name: 'Average scoring margin (margin of victory)'
+    kind: ratio
+    grain_base: team_game
+    value: '(points - opp_points) / rows'
+    unit: 'points per game'
+  M-TRAT-048:
+    formula_sha256: bd447c7e724041a4819c770d602713c520c5fdc1dd2903272baa4ba262b05203
+    name: 'Pythagorean expected wins and win percentage'
+    grain_base: team_game
+    parameters: {x: 9}
+    unit: 'probability (0-1)'
+    variants:
+      exp_win_pct: {value: 'pow(points, $x) / (pow(points, $x) + pow(opp_points, $x))'}
+      pyth_wins: {value: 'rows * pow(points, $x) / (pow(points, $x) + pow(opp_points, $x))', unit: 'wins'}

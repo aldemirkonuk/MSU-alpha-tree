@@ -1,0 +1,287 @@
+# Metric bindings of category defense (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+# First the entries of the reference prototype, as written there; then the entries of slice E3.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  M-DEF-019:
+    name: 'Blocks'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      blk: [sum, 'blk']
+      rows: [count_rows, null]
+    value: 'blk'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 976a88d362c72eca7f262095f53e885a5c5eacfb8b74a184254e5c4e60e854c8
+    reference:
+      published: {dp: 0, player: blocks, team: blocks}
+  M-DEF-001:
+    name: 'Opponent points per game (scoring defense)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_points: [sum, 'opp_points']
+      rows: [count_rows, null]
+    value: 'opp_points / rows'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'points per game'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 197740a8ace7e4da41836422cce8576229b6f838bc121dd3b8c0dcd4c10644ea
+  M-DEF-003:
+    name: 'Opponent field-goal percentage (FG% defense)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_fgm: [sum, 'opp_fgm']
+      opp_fga: [sum, 'opp_fga']
+    value: 'opp_fgm / opp_fga'
+    scale: 100
+    n: opp_fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 200
+    interval: {method: wilson, successes: opp_fgm, trials: opp_fga}
+    regrain: ratio_of_sums
+    formula_sha256: e5cf3180f3f07533425c629c61724b80e48b37b50b3bc78cfa87a065ab12a216
+  M-DEF-004:
+    name: 'Opponent three-point percentage (3P% defense)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_fg3m: [sum, 'opp_fg3m']
+      opp_fg3a: [sum, 'opp_fg3a']
+    value: 'opp_fg3m / opp_fg3a'
+    scale: 100
+    n: opp_fg3a
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 200
+    interval: {method: wilson, successes: opp_fg3m, trials: opp_fg3a}
+    regrain: ratio_of_sums
+    formula_sha256: 8a8a21cf3c37fb557404ae87cc1d4fd9a64b2c328ccc0383ce9487c3ea4f1c8c
+  M-DEF-005:
+    name: 'Opponent two-point percentage (2P% defense)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_fg2m: [sum, 'opp_fgm - opp_fg3m']
+      opp_fg2a: [sum, 'opp_fga - opp_fg3a']
+    value: 'opp_fg2m / opp_fg2a'
+    scale: 100
+    n: opp_fg2a
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 200
+    interval: {method: wilson, successes: opp_fg2m, trials: opp_fg2a}
+    regrain: ratio_of_sums
+    formula_sha256: 330e409fbc12a7d1a036130b2e495220460d2c0bb99670fe3dc8e3dc1b05effb
+  M-DEF-006:
+    name: 'Opponent effective field-goal percentage (eFG% defense)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_fgm: [sum, 'opp_fgm']
+      opp_fg3m: [sum, 'opp_fg3m']
+      opp_fga: [sum, 'opp_fga']
+    value: '(opp_fgm + 0.5 * opp_fg3m) / opp_fga'
+    scale: 100
+    n: opp_fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 200
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 16eb45881d0bf9dd7ef9932ac72af5c8b85ce736eeaba96fec76a6e01791feb1
+  M-DEF-007:
+    name: 'Opponent true-shooting percentage allowed'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_points: [sum, 'opp_points']
+      opp_fga: [sum, 'opp_fga']
+      opp_fta: [sum, 'opp_fta']
+    value: 'opp_points / (2 * (opp_fga + $c_FT * opp_fta))'
+    scale: 100
+    n: opp_fga
+    n_unit: attempts
+    unit: 'percent'
+    parameters: {c_FT: 0.44}
+    min_n: 200
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 64be4156bfddc87ee254bfcd5782b90cc0f952f8bae254cf7fa5cd73bf82aa3a
+  # ---------------------------------------------------------------- entries of slice E3
+  M-DEF-008:
+    formula_sha256: 48c88db312ac3d74dfd3d5dd5deade0bc9dad2406abb870b872c14c7942a8472
+    name: 'Opponent three-point attempt rate allowed'
+    kind: ratio
+    grain_base: team_game
+    value: 'opp_fg3a / opp_fga'
+    scale: 100
+    n: opp_fga
+    n_unit: attempts
+    unit: 'percent'
+    min_n: 30
+    interval: {method: wilson, successes: opp_fg3a, trials: opp_fga}
+    not_served: ['player on-court form: waits on lineup_stints.player_ids joined to shots']
+  M-DEF-013:
+    formula_sha256: 05f3a9cfa2ca4f9713646e3e207b6a33b244c0716e9f3a318d872d5b7e7f0a29
+    name: 'Opponent assist rate (assisted share of opponent makes)'
+    kind: ratio
+    grain_base: team_game
+    value: 'opp_ast / opp_fgm'
+    scale: 100
+    n: opp_fgm
+    n_unit: made field goals
+    unit: 'percent'
+    interval: {method: wilson, successes: opp_ast, trials: opp_fgm}
+    not_served: ['player on-court form: waits on lineup_stints.player_ids joined to shots']
+  M-DEF-014:
+    formula_sha256: e6866555ab35284291d7ff0b1bb278453bd4f1fb7dbfd89738672f83118f22a2
+    name: 'Opponent points in the paint'
+    kind: count
+    grain_base: team_game
+    view: v_team_game_x
+    value: 'opp_points_in_paint'
+    unit: 'points'
+    regrain: additive
+    not_served: ['player on-court form: waits on lineup_stints.player_ids joined to score_events']
+  M-DEF-015:
+    formula_sha256: 067a9c4f1836c310e2b54dae801e084747e502065db026b1499174f1a4dca7c8
+    name: 'Opponent box-score mirror set'
+    kind: count
+    grain_base: team_game
+    view: v_team_game_x
+    unit: 'count'
+    regrain: additive
+    variants:
+      points: {value: 'opp_points'}
+      fgm: {value: 'opp_fgm'}
+      fga: {value: 'opp_fga'}
+      fg3m: {value: 'opp_fg3m'}
+      fg3a: {value: 'opp_fg3a'}
+      ftm: {value: 'opp_ftm'}
+      fta: {value: 'opp_fta'}
+      oreb: {value: 'opp_oreb'}
+      dreb: {value: 'opp_dreb'}
+      ast: {value: 'opp_ast'}
+      stl: {value: 'opp_stl'}
+      blk: {value: 'opp_blk'}
+      tov: {value: 'opp_tov'}
+      pf: {value: 'opp_pf'}
+      fast_break_points: {value: 'opp_fast_break_points'}
+      points_in_paint: {value: 'opp_points_in_paint'}
+      points_off_turnovers: {value: 'opp_points_off_turnovers'}
+      tech_fouls: {value: 'opp_tech_fouls'}
+      flagrant_fouls: {value: 'opp_flagrant_fouls'}
+  M-DEF-016:
+    formula_sha256: 53ffc5e9a7b055a9b5844da6280b9739dc3bf45a6a22e8b84c5fc851298c94b6
+    name: 'Opponent points per scoring possession'
+    grain_base: team_game
+    value: 'opp_points / t_dscposs'
+    unit: 'points per scoring possession'
+  M-DEF-020:
+    formula_sha256: d00fd2fe949ff28120fc9f88eb91e979c279c43af8c58879a1fa09d6b0ec8e86
+    name: 'Block percentage (player, minutes estimate)'
+    kind: ratio
+    grain_base: player_game
+    view: v_player_game_x
+    value: '(blk * game_minutes) / (minutes * (opp_fga - opp_fg3a))'
+    scale: 100
+    n: minutes
+    n_unit: minutes
+    unit: 'percent'
+    not_served: ['player exact form: waits on shots joined to lineup_stints.player_ids', 'team form (BLK / opponent 2PA): the binding contract holds one text per id; the team value is M-SQ-026 with all attempts']
+  M-DEF-024:
+    formula_sha256: 2bef82573637c4829954234ffa195894b69cd2dcde2f129332db015089fd59b5
+    name: 'Block-to-foul ratio'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    value: 'blk / pf'
+    n: pf
+    n_unit: fouls
+    unit: 'ratio'
+    not_served: ['shooting-foul form: the play-by-play of the source does not type a foul as shooting']
+  M-DEF-025:
+    formula_sha256: af769033aecc1af0956864e2d7d0ff365f9505e0f40d3374ed094423fd5c72c3
+    name: 'Steals plus blocks (stocks)'
+    kind: count
+    grain_base: [team_game, player_game]
+    value: 'stl + blk'
+    unit: 'count'
+    regrain: additive
+  M-DEF-026:
+    formula_sha256: eb9a289ef69ab985c0f0d2f42000993ef96d1cfcb85080bed0cf21c3d589383f
+    name: 'Steal-to-foul ratio'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    value: 'stl / pf'
+    n: pf
+    n_unit: fouls
+    unit: 'ratio'
+  M-DEF-117:
+    formula_sha256: 98d045827ec7ec8fb353389b67d85f78d94bf520530e9d09c08c1669c63d526f
+    name: 'Defensive stops (Oliver)'
+    grain_base: player_game
+    view: v_player_game_x
+    n: minutes
+    n_unit: minutes
+    min_n: 8
+    unit: 'stops (possessions)'
+    variants:
+      stops: {value: 'p_stops'}
+      stops1: {value: 'p_stops1'}
+      stops2: {value: 'p_stops2'}
+      per_40: {value: '40 * p_stops / minutes', unit: 'stops per 40 minutes'}
+  M-DEF-118:
+    formula_sha256: f95fbdd60efc9a1430118c3f28b2748832784d80ac5e3f83e73367c654c4161c
+    name: 'Forced-miss weight (FMwt)'
+    grain_base: team_game
+    value: 't_fmwt'
+    unit: 'weight 0-1'
+  M-DEF-119:
+    formula_sha256: d7e0a74e0d1a62cdc4e21689aacd212f1dc567500491bf41664dda130f0242b4
+    name: 'Stop percentage'
+    grain_base: player_game
+    view: v_player_game_x
+    scale: 100
+    n: minutes
+    n_unit: minutes
+    min_n: 8
+    unit: 'percent'
+    variants:
+      box_estimate: {value: 'p_stopfrac'}
+      source_possessions: {value: '(p_stops * 5 * game_minutes) / (team_possessions_source * minutes)'}
+      counted_possessions: {value: '(p_stops * 5 * game_minutes) / (opp_possessions * minutes)'}
+  M-DEF-120:
+    name: 'Individual defensive rating (Oliver DRtg)'
+    formula_sha256: bf00deb225acfe2ae8b4372320b251a4cce311f9986798d78a8603fdcc02e784
+    grain_base: player_game
+    view: v_player_game_x
+    n: minutes
+    n_unit: minutes
+    min_n: 8
+    unit: 'points per 100 possessions'
+    where:
+      sp: 'team_possessions_source'
+      tdr_s: '100 * opp_points / sp'
+      stop_s: '(p_stops * 5 * game_minutes) / (sp * minutes)'
+    variants:
+      box_estimate: {value: 'p_drtg'}
+      source_possessions: {value: 'tdr_s + 0.2 * (100 * p_dpts_scposs * (1 - stop_s) - tdr_s)'}
+    note: 'The publisher divides by its own possession count of the player''s team (team_box.possessions_source). On the 23 development games that variant gives the published value in 331 of 331 rows; the box estimate of the registry default does not.'
+    reference:
+      published: {dp: 1, player: defensiveRating, call: {variant: source_possessions}, default_cause: 'formula_variant: the publisher uses its own possession count'}
+      l4: 'M-DEF-120 DRtg (Oliver, BR form)'
+      l4_call: {variant: source_possessions}

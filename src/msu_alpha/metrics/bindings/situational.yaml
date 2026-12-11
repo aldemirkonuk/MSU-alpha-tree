@@ -1,0 +1,86 @@
+# Metric bindings of category situational (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+# First the entries of the reference prototype, as written there; then the entries of slice E3.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  M-SIT-079:
+    name: 'Home, away and neutral record and splits'
+    kind: ratio
+    grain_base: team_game
+    components:
+      wins: [sum, 'win']
+      losses: [sum, '1 - win']
+      rows: [count_rows, null]
+    variants:
+      pct: {value: 'wins / (wins + losses)'}
+      wins: {value: 'wins', scale: 1, unit: 'count'}
+      losses: {value: 'losses', scale: 1, unit: 'count'}
+    scale: 100
+    n: rows
+    n_unit: games
+    unit: 'percent'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 159e8a1c09254b69db6907b0d63c4f4fe39e0fa455adf02913ae52a72a072bc7
+  M-SIT-015:
+    name: 'Largest lead'
+    kind: count
+    grain_base: team_game
+    components:
+      lead: [max, 'largest_lead']
+      rows: [count_rows, null]
+    value: 'lead'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'points'
+    min_n: null
+    interval: {method: none}
+    regrain: extreme
+    formula_sha256: c08ff20c7f9d295326709dd3b1c707256ab9d995a88de48dc8f6df7acc11179a
+    reference:
+      published: {dp: 0, team: points.largestLead}
+      l4: 'M-SIT-015 largest lead from PBP score track vs box largestLead'
+  M-SIT-002:
+    name: 'Score margin (score state)'
+    kind: derived
+    grain_base: event
+    components:
+      h: [max, 'home_score_after']
+      a: [max, 'away_score_after']
+      rows: [count_rows, null]
+    variants:
+      margin_home: {value: 'h - a'}
+      score_home: {value: 'h'}
+      score_away: {value: 'a'}
+    scale: 1
+    n: rows
+    n_unit: events
+    unit: 'points'
+    min_n: null
+    interval: {method: none}
+    regrain: extreme
+    formula_sha256: ce49d45c519bf1096dd90c6c3eeaf6ed33155f697a94d239727657a1452becdf
+    note: 'A running score never falls, so the score at a cut is the largest score of the rows up to it.'
+  # ---------------------------------------------------------------- entries of slice E3
+  M-SIT-012:
+    formula_sha256: 810784507e0a4aa0d837d4e4269b45cf3e8ec82c14cf7bace14466532e9e0cd5
+    name: 'Close-game record'
+    grain_base: team_game
+    view: v_team_game_x
+    parameters: {k: 5}
+    components:
+      cw: [sum, 'CASE WHEN abs_margin <= $k AND win = 1 THEN 1 ELSE 0 END']
+      cl: [sum, 'CASE WHEN abs_margin <= $k AND loss = 1 THEN 1 ELSE 0 END']
+      ow: [sum, 'CASE WHEN overtime_game = 1 AND win = 1 THEN 1 ELSE 0 END']
+      ol: [sum, 'CASE WHEN overtime_game = 1 AND loss = 1 THEN 1 ELSE 0 END']
+    unit: 'percent'
+    variants:
+      win_pct: {value: '100 * cw / (cw + cl)'}
+      wins: {value: 'cw', unit: 'wins'}
+      losses: {value: 'cl', unit: 'losses'}
+      overtime_wins: {value: 'ow', unit: 'wins'}
+      overtime_losses: {value: 'ol', unit: 'losses'}
+    not_served: ['close-game class by the margin inside the game: waits on state_second']

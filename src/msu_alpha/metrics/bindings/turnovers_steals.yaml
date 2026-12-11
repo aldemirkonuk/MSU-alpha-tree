@@ -1,0 +1,227 @@
+# Metric bindings of category turnovers_steals (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+# First the entries of the reference prototype, as written there; then the entries of slice E3.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  M-TOV-001:
+    name: 'Turnovers'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      tov: [sum, 'tov']
+      rows: [count_rows, null]
+    value: 'tov'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 70bfab1079c230e732279daee05a091515c6d6fa1256ae9656b8d3e39670f1fc
+    reference:
+      published: {dp: 0, player: turnovers, team: turnovers.total}
+  M-TOV-003:
+    name: 'Steals'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      stl: [sum, 'stl']
+      rows: [count_rows, null]
+    value: 'stl'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: a8eef4d9fbf8d48f5c369741859a642c9016196d7ff588c19720ce4e9e194917
+    reference:
+      published: {dp: 0, player: steals, team: steals}
+  M-TOV-002:
+    name: 'Team turnovers (not charged to a player)'
+    kind: count
+    grain_base: team_game
+    components:
+      team_tov: [sum, 'team_tov']
+      rows: [count_rows, null]
+    value: 'team_tov'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 764f48f34e2fe9a90bbc2c988ca3fc372c8a8fc22d3725009f731a2dcb61ceca
+    reference:
+      published: {dp: 0, team: turnovers.teamTotal}
+  M-TOV-004:
+    name: 'Opponent turnovers (turnovers forced)'
+    kind: count
+    grain_base: team_game
+    components:
+      opp_tov: [sum, 'opp_tov']
+      rows: [count_rows, null]
+    value: 'opp_tov'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 3fcec96e07554c55b13997d443e1c3853062441a754d52e23632a64bb3a09063
+  M-TOV-005:
+    name: 'Opponent steals (stolen possessions, steals allowed)'
+    kind: count
+    grain_base: team_game
+    components:
+      opp_stl: [sum, 'opp_stl']
+      rows: [count_rows, null]
+    value: 'opp_stl'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 2ae08eac013e11bb8e16b4be2f8b81947ade6b85a037becfc995e3f415055d68
+  M-TOV-006:
+    name: 'Turnover percentage (team, per possession)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      tov: [sum, 'tov']
+      poss: [sum, 'possessions']
+      opp_poss: [sum, 'opp_possessions']
+      poss_src: [sum, 'possessions_source']
+      opp_poss_src: [sum, 'opp_possessions_source']
+    variants:
+      counted: {value: 'tov / poss'}
+      source_possessions: {value: 'tov / poss_src', n: 'poss_src'}
+    scale: 100
+    n: poss
+    n_unit: possessions
+    unit: 'percent'
+    min_n: 350
+    interval: {method: normal_by_game}
+    regrain: ratio_of_sums
+    formula_sha256: 5cece61c9a1c9e7f1a71a1004251b25ff614bb08c599881dd5a41378ac9b67bf
+    reference:
+      published: {call: {variant: source_possessions}, default_cause: 'source_definition: the publisher divides by its own stored possession count; the registry counts possessions with the fold', dp: 1, team: fourFactors.turnoverRatio}
+      l4: 'M-TOV-006 TOV% (per published possession)'
+      l4_call: {variant: source_possessions}
+  M-TOV-010:
+    name: 'Opponent turnover percentage (forced turnover rate)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_tov: [sum, 'opp_tov']
+      poss: [sum, 'possessions']
+      opp_poss: [sum, 'opp_possessions']
+      poss_src: [sum, 'possessions_source']
+      opp_poss_src: [sum, 'opp_possessions_source']
+    variants:
+      counted: {value: 'opp_tov / opp_poss'}
+      source_possessions: {value: 'opp_tov / opp_poss_src', n: 'opp_poss_src'}
+    scale: 100
+    n: opp_poss
+    n_unit: possessions
+    unit: 'percent'
+    min_n: 350
+    interval: {method: normal_by_game}
+    regrain: ratio_of_sums
+    formula_sha256: d181ad53b23c979bb80bfe89749ac852e8837b956560821a0a0cb34f20eac85c
+  M-TOV-011:
+    name: 'Turnover margin'
+    kind: ratio
+    grain_base: team_game
+    components:
+      tov: [sum, 'tov']
+      opp_tov: [sum, 'opp_tov']
+      rows: [count_rows, null]
+    value: '(opp_tov - tov) / rows'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'turnovers per game'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: e00a4716b42ace97438374456401dcd62f980ecebd57bb1ab7087c4bbd11b95d
+  # ---------------------------------------------------------------- entries of slice E3
+  M-TOV-007:
+    formula_sha256: c444a0b17714964e4cc1e82de1ae3c7f36e4408136ea58db6d95fbaf5569c54a
+    name: 'Turnover percentage (plays estimate)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    value: 'tov / (fga + $k * fta + tov)'
+    parameters: {k: 0.475}
+    scale: 100
+    unit: 'percent'
+  M-TOV-008:
+    formula_sha256: bbe582b74d7a2a4f0ce75d00135caf5316e04f5b7eaad42657be8dc72aa2d3c2
+    name: 'Turnover ratio (incl. assists in plays used)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    value: 'tov / (fga + 0.44 * fta + ast + tov)'
+    scale: 100
+    unit: 'percent'
+  M-TOV-009:
+    formula_sha256: 52603c3efc5cfd0bb0bbbcdde542dd34129ae843b1603bcb8080f9e84b316b25
+    name: 'Player turnover rate (per used possession), box plays estimate'
+    kind: ratio
+    grain_base: player_game
+    value: 'tov / (fga + $k * fta + tov)'
+    parameters: {k: 0.475}
+    scale: 100
+    unit: 'percent'
+    not_served: ['Cleaning the Glass form: waits on free_throws.ft_sequence_id (free-throw trips)']
+  M-TOV-012:
+    formula_sha256: 286c49ce445160dc10e75c035ef13adc48c1931632e74180146e1d238980eb45
+    name: 'Steal percentage (player, minutes estimate)'
+    kind: ratio
+    grain_base: player_game
+    view: v_player_game_x
+    value: '(stl * game_minutes) / (minutes * (opp_fga - opp_oreb + opp_tov + $k * opp_fta))'
+    parameters: {k: 0.475}
+    scale: 100
+    n: minutes
+    n_unit: minutes
+    unit: 'percent'
+    not_served: ['per defensive possession on the floor: waits on lineup_stints.def_possessions', 'team form: the binding contract holds one text per id']
+  M-TOV-015:
+    formula_sha256: 11f9377f73e8050b4d5691755f038af9b9bae19ccf4762d063fda79243f0d8cc
+    name: 'Non-steal turnover percentage'
+    kind: ratio
+    grain_base: team_game
+    scale: 100
+    unit: 'percent'
+    variants:
+      offense_box: {value: '(tov - opp_stl) / (fga - oreb + tov + 0.475 * fta)'}
+      defense_box: {value: '(opp_tov - stl) / (opp_fga - opp_oreb + opp_tov + 0.475 * opp_fta)'}
+      offense_counted: {value: '(tov - opp_stl) / possessions'}
+      defense_counted: {value: '(opp_tov - stl) / opp_possessions'}
+  M-TOV-021:
+    formula_sha256: 8106ca556c4fb84af5f3312e21a03589b1fdd04cb2420f7683a529fad3bce949
+    name: 'Opponent points off turnovers (official box)'
+    kind: count
+    grain_base: team_game
+    view: v_team_game_x
+    value: 'opp_points_off_turnovers'
+    unit: 'points'
+    regrain: additive
+    not_served: ['counted from possessions: waits on possessions.start_type_code']
+  M-TOV-035:
+    formula_sha256: 64f85e6227d3860e17a0ae7a9997659250a7dc80678a67b55114fab456a1e474
+    name: 'Steal-to-turnover ratio'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    value: 'stl / tov'
+    n: tov
+    n_unit: turnovers
+    unit: 'ratio'

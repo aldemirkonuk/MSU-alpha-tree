@@ -1,0 +1,96 @@
+# Metric bindings of category impact (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+# First the entries of the reference prototype, as written there; then the entries of slice E3.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  M-IMP-044:
+    name: 'Game Score (Hollinger)'
+    kind: derived
+    grain_base: [team_game, player_game]
+    components:
+      points: [sum, 'points']
+      fgm: [sum, 'fgm']
+      fga: [sum, 'fga']
+      fta: [sum, 'fta']
+      ftm: [sum, 'ftm']
+      oreb: [sum, 'oreb']
+      dreb: [sum, 'dreb']
+      stl: [sum, 'stl']
+      ast: [sum, 'ast']
+      blk: [sum, 'blk']
+      pf: [sum, 'pf']
+      tov: [sum, 'tov']
+      rows: [count_rows, null]
+    value: 'points + 0.4 * fgm - 0.7 * fga - 0.4 * (fta - ftm) + 0.7 * oreb + 0.3 * dreb + stl + 0.7 * ast + 0.7 * blk - 0.4 * pf - tov'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'points (index)'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 29a7cfd89e5c1c25fe1263051f6fb6903b6a598d63be858469ae0d4114b6709a
+    reference:
+      published: {dp: 1, player: gameScore, team: gameScore}
+      l4: 'M-IMP-044 Game Score (team)'
+  # ---------------------------------------------------------------- entries of slice E3
+  M-IMP-045:
+    formula_sha256: 306c3587f3c5c4812371a62678cc6a804c391a0205bbc61a0c81e2ac750bebb5
+    name: 'Player Impact Estimate (PIE)'
+    kind: ratio
+    grain_base: player_game
+    view: v_player_game_x
+    where:
+      pie_own: 'points + fgm + ftm - fga - fta + dreb + 0.5 * oreb + ast + stl + 0.5 * blk - pf - tov'
+      pie_team: 'team_points + team_fgm + team_ftm - team_fga - team_fta + team_dreb + 0.5 * team_oreb + team_ast + team_stl + 0.5 * team_blk - team_pf - team_tov'
+      pie_opp: 'opp_points + opp_fgm + opp_ftm - opp_fga - opp_fta + opp_dreb + 0.5 * opp_oreb + opp_ast + opp_stl + 0.5 * opp_blk - opp_pf - opp_tov'
+    value: 'pie_own / (pie_team + pie_opp)'
+    scale: 100
+    unit: 'percent'
+  M-IMP-046:
+    formula_sha256: b5770a13d13f0619632626e594c9d30bf4d123d7250eb7ed7dab9dcbb7fba9ea
+    name: 'Fantasy points (NBA.com form)'
+    grain_base: [team_game, player_game]
+    value: 'points + 1.2 * (oreb + dreb) + 1.5 * ast + 3 * stl + 3 * blk - tov'
+    unit: 'points (fantasy)'
+    regrain: additive
+    not_served: ['ESPN fantasy rating: the formula is not published']
+  M-IMP-048:
+    formula_sha256: 52d0a552120f0f2ce5cadf8c9ade904e0b4d5cc25d9882de844459a8ab1d2ad4
+    name: 'Points produced and individual possessions (Oliver)'
+    grain_base: player_game
+    view: v_player_game_x
+    n: minutes
+    n_unit: minutes
+    min_n: 8
+    unit: 'points'
+    variants:
+      points_produced: {value: 'p_pprod'}
+      scoring_possessions: {value: 'p_scposs', unit: 'possessions'}
+      total_possessions: {value: 'p_totposs', unit: 'possessions'}
+      floor_pct: {value: '100 * p_scposs / p_totposs', unit: 'percent'}
+    not_served: ['CBBD method (the player free-throw part in the team scoring possessions): not reproduced']
+  M-IMP-049:
+    formula_sha256: ee6112a4355c11c44b01311aa1df22843dc59e3d80835b1e65e56ee6d80b573d
+    name: 'Individual offensive and defensive rating (Oliver) and player net rating'
+    grain_base: player_game
+    view: v_player_game_x
+    n: minutes
+    n_unit: minutes
+    min_n: 8
+    unit: 'points per 100 possessions'
+    variants:
+      ortg: {value: '100 * p_pprod / p_totposs'}
+      drtg: {value: 'p_drtg'}
+      net: {value: '100 * p_pprod / p_totposs - p_drtg'}
+    note: 'The publisher''s own offensive rating is not reproduced by this form (the private L4 run found the same: 44 of 300 within 0.15), so no published reference is claimed for the offensive rating. The defensive rating is checked under M-DEF-120.'
+  M-IMP-054:
+    formula_sha256: 54d1138283609a35f94501cc686ad485db4cbc159aa68f68e7c8f06e7e1788f8
+    name: 'Modified points and modified shot attempts (CBB WS 1998-2009)'
+    grain_base: player_game
+    view: v_player_game_x
+    unit: 'points'
+    variants:
+      mod_pts: {value: '2.0 * fgm * (1 - team_ast / team_fgm) + 1.5 * fgm * (team_ast / team_fgm) + 1.0 * fg3m + 1.0 * ftm + 0.5 * ast'}
+      mod_sa: {value: '1.000 * fgm * (1 - team_ast / team_fgm) + 0.500 * fgm * (team_ast / team_fgm) + 1.000 * (fga - fgm) + 0.475 * fta + 0.500 * ast', unit: 'attempts'}

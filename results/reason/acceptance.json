@@ -1,0 +1,2346 @@
+{
+ "bootstrap_resamples": 10000,
+ "code_version": "cafaac9920905449",
+ "date": "2026-12-04",
+ "engine_params": [
+  {
+   "kind": "pack",
+   "name": "max_player_speed_mps",
+   "source": "config/invariants.yaml constants.physics.max_player_speed_mps (R-IV-13, a proposal to calibrate)",
+   "unit": "m/s",
+   "value": 10
+  },
+  {
+   "kind": "pack",
+   "name": "max_player_accel_mps2",
+   "source": "config/invariants.yaml constants.physics.max_player_accel_mps2 (R-IV-13, a proposal to calibrate)",
+   "unit": "m/s^2",
+   "value": 12
+  },
+  {
+   "kind": "assumed",
+   "name": "off_court_margin_m",
+   "source": "assumed: how far past a boundary line a player in the game is still taken to stand (a throw-in, a save, the bench side). Replaced by the measured spread of tracked foot points outside the lines",
+   "unit": "m",
+   "value": 2.0
+  },
+  {
+   "kind": "pack",
+   "name": "court_length_m",
+   "source": "config/vocab/rules_edition.yaml court.court_length_m",
+   "unit": "m",
+   "value": 28.6512
+  },
+  {
+   "kind": "pack",
+   "name": "court_width_m",
+   "source": "config/vocab/rules_edition.yaml court.court_width_m",
+   "unit": "m",
+   "value": 15.24
+  },
+  {
+   "kind": "pack",
+   "name": "rim_centre_from_end_line_m",
+   "source": "config/vocab/rules_edition.yaml court.rim_centre_from_end_line_m",
+   "unit": "m",
+   "value": 1.6002
+  },
+  {
+   "kind": "pack",
+   "name": "free_throw_line_y_m",
+   "source": "config/vocab/rules_edition.yaml court.free_throw_line_far_edge_y_m (rim frame)",
+   "unit": "m",
+   "value": 4.191
+  },
+  {
+   "kind": "pack",
+   "name": "players_on_court",
+   "source": "config/invariants.yaml constants.players_per_team_on_court",
+   "unit": "players",
+   "value": 5
+  },
+  {
+   "kind": "pack",
+   "name": "foul_out_count",
+   "source": "config/invariants.yaml constants.foul_out_count (Rule 4-12.1)",
+   "unit": "fouls",
+   "value": 5
+  },
+  {
+   "kind": "pack",
+   "name": "bonus_team_foul",
+   "source": "config/invariants.yaml (Rule 8-2.1)",
+   "unit": "fouls",
+   "value": 7
+  },
+  {
+   "kind": "pack",
+   "name": "double_bonus_team_foul",
+   "source": "config/invariants.yaml (Rule 8-2.2)",
+   "unit": "fouls",
+   "value": 10
+  },
+  {
+   "kind": "measured",
+   "name": "clock_resolution_s",
+   "source": "the feed gives whole seconds (secondsRemaining)",
+   "unit": "s",
+   "value": 1.0
+  },
+  {
+   "kind": "derived",
+   "name": "sub_clock_tolerance_s",
+   "source": "derived: three times the clock error of one keyed row, 1.05 s (results/live_state_test/measured_sensors.json, summary.pbp_wallclock.entry_jitter.robust_sigma_single_entry_s, 5,135 row pairs of 33 recordings). On development games 34 of the 46 acts found on the wrong side of the player's own substitution lay within 3 s of it",
+   "unit": "s",
+   "value": 3.0
+  },
+  {
+   "kind": "derived",
+   "name": "act_before_row_s",
+   "source": "derived, 95 %: a made field goal goes through the net at most this long before the moment the game clock shows the row's reading. From the score change on the scorebug against the row's clock second (2.5th percentile -1 s; measured_sensors.json, summary.score.made_fg_lag_vs_pbp_clock_s, n = 1,344) less the largest lag from net to scorebug, 2.6 s (results/w3_intake/made_basket_lag.md, n = 10)",
+   "unit": "s",
+   "value": 3.6
+  },
+  {
+   "kind": "derived",
+   "name": "act_after_row_s",
+   "source": "derived, 95 %: and at most this long after it (97.5th percentile 8 s less the smallest lag from net to scorebug, 1.5 s). 31 of 1,375 tested makes were not on the scorebug within 15 s: for them the interval does not hold",
+   "unit": "s",
+   "value": 6.5
+  },
+  {
+   "kind": "derived",
+   "name": "act_before_row_wide_s",
+   "source": "derived, 99 % of the makes seen within 15 s (smallest measured lag -4 s less 2.6 s)",
+   "unit": "s",
+   "value": 6.6
+  },
+  {
+   "kind": "derived",
+   "name": "act_after_row_wide_s",
+   "source": "derived, 99 % of the makes seen within 15 s (99.5th percentile 12 s less 1.5 s)",
+   "unit": "s",
+   "value": 10.5
+  },
+  {
+   "kind": "assumed",
+   "name": "act_interval_measured_on",
+   "source": "the two intervals are measured on made field goals only. For every other act (miss, rebound, foul, turnover, steal, block) the same interval is assumed until a labelled sample exists",
+   "unit": "flag",
+   "value": 1.0
+  }
+ ],
+ "fold_used": "msu_alpha.state.fold.fold_game (production fold of stream E, slice E1), row_order canonical",
+ "games_excluded_by_the_register": 1,
+ "games_held": 8063,
+ "headline": {
+  "development": {
+   "a_game_time_certain": {
+    "interval95": [
+     0.984303,
+     0.98691
+    ],
+    "kind": "coverage",
+    "n_games": 7935,
+    "value": 0.985624
+   },
+   "a_minutes_within_box_rounding": {
+    "games_needed": 1018,
+    "how": "smaller lower end of the intervals by game",
+    "kind": "accuracy",
+    "lower95": 0.989302,
+    "n_games": 485,
+    "value": 0.991649,
+    "verdict": "not accepted"
+   },
+   "a_starters_equal_box": {
+    "how": "no failing game: exact bound for 0 of n",
+    "kind": "accuracy",
+    "lower95": 0.995047,
+    "n_games": 743,
+    "value": 1.0,
+    "verdict": "meets 99 %"
+   },
+   "b_player_fouls": {
+    "how": "smaller lower end of the intervals by game",
+    "kind": "accuracy",
+    "lower95": 0.997664,
+    "n_games": 542,
+    "value": 0.998657,
+    "verdict": "meets 99 %"
+   },
+   "b_player_points": {
+    "how": "smaller lower end of the intervals by game",
+    "kind": "accuracy",
+    "lower95": 0.998646,
+    "n_games": 542,
+    "value": 0.999463,
+    "verdict": "meets 99 %"
+   },
+   "b_player_rebounds": {
+    "how": "smaller lower end of the intervals by game",
+    "kind": "accuracy",
+    "lower95": 0.997161,
+    "n_games": 542,
+    "value": 0.998657,
+    "verdict": "meets 99 %"
+   },
+   "b_player_turnovers": {
+    "how": "smaller lower end of the intervals by game",
+    "kind": "accuracy",
+    "lower95": 0.998068,
+    "n_games": 542,
+    "value": 0.999194,
+    "verdict": "meets 99 %"
+   },
+   "b_score_at_every_clock_reading": {
+    "how": "smaller lower end of the intervals by game",
+    "kind": "accuracy",
+    "lower95": 0.999953,
+    "n_games": 7935,
+    "value": 0.999971,
+    "verdict": "meets 99 %"
+   },
+   "b_team_fouls": {
+    "games_needed": "the estimate is under the target: more games do not help",
+    "how": "smaller lower end of the intervals by game",
+    "kind": "accuracy",
+    "lower95": 0.972426,
+    "n_games": 544,
+    "value": 0.981618,
+    "verdict": "not accepted"
+   },
+   "b_team_points": {
+    "how": "smaller lower end of the intervals by game",
+    "kind": "accuracy",
+    "lower95": 0.995404,
+    "n_games": 544,
+    "value": 0.998162,
+    "verdict": "meets 99 %"
+   },
+   "b_team_rebounds": {
+    "games_needed": 42743,
+    "how": "smaller lower end of the intervals by game",
+    "kind": "accuracy",
+    "lower95": 0.983456,
+    "n_games": 544,
+    "value": 0.990809,
+    "verdict": "not accepted"
+   },
+   "b_team_turnovers": {
+    "games_needed": 3000,
+    "how": "smaller lower end of the intervals by game",
+    "kind": "accuracy",
+    "lower95": 0.986213,
+    "n_games": 544,
+    "value": 0.992647,
+    "verdict": "not accepted"
+   },
+   "c_same_ten_known": {
+    "interval95": [
+     0.969917,
+     0.974898
+    ],
+    "kind": "coverage",
+    "n_games": 7935,
+    "value": 0.972439
+   }
+  },
+  "held_out": {
+   "a_game_time_certain": {
+    "interval95": [
+     0.99146,
+     1.001496
+    ],
+    "kind": "coverage",
+    "n_games": 13,
+    "value": 0.996478
+   },
+   "a_minutes_within_box_rounding": {
+    "games_needed": 82,
+    "how": "smaller lower end of the intervals by game",
+    "kind": "accuracy",
+    "lower95": 0.980263,
+    "n_games": 11,
+    "value": 0.993631,
+    "verdict": "not accepted"
+   },
+   "a_starters_equal_box": {
+    "games_needed": 368,
+    "how": "no failing game: exact bound for 0 of n",
+    "kind": "accuracy",
+    "lower95": 0.823533,
+    "n_games": 19,
+    "value": 1.0,
+    "verdict": "not accepted"
+   },
+   "b_player_fouls": {
+    "games_needed": 368,
+    "how": "no failing game: exact bound for 0 of n",
+    "kind": "accuracy",
+    "lower95": 0.752947,
+    "n_games": 13,
+    "value": 1.0,
+    "verdict": "not accepted"
+   },
+   "b_player_points": {
+    "games_needed": 368,
+    "how": "no failing game: exact bound for 0 of n",
+    "kind": "accuracy",
+    "lower95": 0.752947,
+    "n_games": 13,
+    "value": 1.0,
+    "verdict": "not accepted"
+   },
+   "b_player_rebounds": {
+    "games_needed": 273471,
+    "how": "smaller lower end of the intervals by game",
+    "kind": "accuracy",
+    "lower95": 0.969849,
+    "n_games": 13,
+    "value": 0.990099,
+    "verdict": "not accepted"
+   },
+   "b_player_turnovers": {
+    "games_needed": 368,
+    "how": "no failing game: exact bound for 0 of n",
+    "kind": "accuracy",
+    "lower95": 0.752947,
+    "n_games": 13,
+    "value": 1.0,
+    "verdict": "not accepted"
+   },
+   "b_score_at_every_clock_reading": {
+    "games_needed": 368,
+    "how": "no failing game: exact bound for 0 of n",
+    "kind": "accuracy",
+    "lower95": 0.752947,
+    "n_games": 13,
+    "value": 1.0,
+    "verdict": "not accepted"
+   },
+   "b_team_fouls": {
+    "games_needed": 368,
+    "how": "no failing game: exact bound for 0 of n",
+    "kind": "accuracy",
+    "lower95": 0.752947,
+    "n_games": 13,
+    "value": 1.0,
+    "verdict": "not accepted"
+   },
+   "b_team_points": {
+    "games_needed": 368,
+    "how": "no failing game: exact bound for 0 of n",
+    "kind": "accuracy",
+    "lower95": 0.752947,
+    "n_games": 13,
+    "value": 1.0,
+    "verdict": "not accepted"
+   },
+   "b_team_rebounds": {
+    "games_needed": 368,
+    "how": "no failing game: exact bound for 0 of n",
+    "kind": "accuracy",
+    "lower95": 0.752947,
+    "n_games": 13,
+    "value": 1.0,
+    "verdict": "not accepted"
+   },
+   "b_team_turnovers": {
+    "games_needed": 368,
+    "how": "no failing game: exact bound for 0 of n",
+    "kind": "accuracy",
+    "lower95": 0.752947,
+    "n_games": 13,
+    "value": 1.0,
+    "verdict": "not accepted"
+   },
+   "c_same_ten_known": {
+    "interval95": [
+     0.982921,
+     1.002991
+    ],
+    "kind": "coverage",
+    "n_games": 13,
+    "value": 0.992956
+   }
+  }
+ },
+ "holdout_touched": true,
+ "seed": 20261203,
+ "sets": {
+  "development": {
+   "a_on_court": {
+    "minutes_consistent_all_team_games": {
+     "boot95": [
+      0.989837,
+      0.993974
+     ],
+     "games_all_right": {
+      "exact95": [
+       0.867931,
+       0.921005
+      ],
+      "k": 486,
+      "n_games": 542,
+      "value": 0.896679
+     },
+     "n_games": 542,
+     "n_items": 7447,
+     "sd_between_games": 0.026209,
+     "value": 0.991943
+    },
+    "minutes_within_1p5_min": {
+     "boot95": [
+      0.998276,
+      0.999695
+     ],
+     "games_all_right": {
+      "exact95": [
+       0.973269,
+       0.995447
+      ],
+      "k": 479,
+      "n_games": 485,
+      "value": 0.987629
+     },
+     "n_games": 485,
+     "n_items": 6466,
+     "sd_between_games": 0.007688,
+     "value": 0.999072
+    },
+    "minutes_within_half_a_minute": {
+     "boot95": [
+      0.916069,
+      0.928987
+     ],
+     "games_all_right": {
+      "exact95": [
+       0.282224,
+       0.367364
+      ],
+      "k": 157,
+      "n_games": 485,
+      "value": 0.323711
+     },
+     "n_games": 485,
+     "n_items": 6466,
+     "sd_between_games": 0.073487,
+     "value": 0.922672
+    },
+    "minutes_within_rounding_lt_1_min": {
+     "boot95": [
+      0.989302,
+      0.993765
+     ],
+     "games_all_right": {
+      "exact95": [
+       0.864064,
+       0.920698
+      ],
+      "k": 434,
+      "n_games": 485,
+      "value": 0.894845
+     },
+     "n_games": 485,
+     "n_items": 6466,
+     "sd_between_games": 0.026831,
+     "value": 0.991649
+    },
+    "share_of_game_time_candidates": {
+     "boot95": [
+      0.011646,
+      0.014043
+     ],
+     "min_game": 0.0,
+     "n_games": 7935,
+     "sd_between_games": 0.054778,
+     "t95": [
+      0.011611,
+      0.014022
+     ],
+     "value": 0.012816
+    },
+    "share_of_game_time_certain": {
+     "boot95": [
+      0.984303,
+      0.986864
+     ],
+     "min_game": 0.254167,
+     "n_games": 7935,
+     "sd_between_games": 0.058423,
+     "t95": [
+      0.984338,
+      0.98691
+     ],
+     "value": 0.985624
+    },
+    "share_of_game_time_unknown": {
+     "boot95": [
+      0.001136,
+      0.002017
+     ],
+     "min_game": 0.0,
+     "n_games": 7935,
+     "sd_between_games": 0.019896,
+     "t95": [
+      0.001122,
+      0.001997
+     ],
+     "value": 0.001559
+    },
+    "starters_equal_box_team_games": {
+     "exact95": [
+      0.995047,
+      1.0
+     ],
+     "k": 743,
+     "n_games": 743,
+     "value": 1.0
+    },
+    "team_games_all_certain": 644,
+    "team_games_with_player_box": 743,
+    "worst_difference_min": 1.917
+   },
+   "b_counts": {
+    "fouls_note": "the feed carries no running foul count: fouls are checked against the box only",
+    "players": {
+     "assists": {
+      "boot95": [
+       0.955437,
+       0.965196
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.568216,
+        0.651972
+       ],
+       "k": 331,
+       "n_games": 542,
+       "value": 0.610701
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.059654,
+      "value": 0.960521
+     },
+     "blocks": {
+      "boot95": [
+       0.998371,
+       0.999864
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.978604,
+        0.996998
+       ],
+       "k": 537,
+       "n_games": 542,
+       "value": 0.990775
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.009973,
+      "value": 0.999194
+     },
+     "dreb": {
+      "boot95": [
+       0.998125,
+       0.999868
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.981213,
+        0.997986
+       ],
+       "k": 538,
+       "n_games": 542,
+       "value": 0.99262
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.013048,
+      "value": 0.999194
+     },
+     "fg3a": {
+      "boot95": [
+       0.997571,
+       0.999591
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.971125,
+        0.993607
+       ],
+       "k": 534,
+       "n_games": 542,
+       "value": 0.98524
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.013618,
+      "value": 0.998657
+     },
+     "fg3m": {
+      "boot95": [
+       0.999179,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.989763,
+        0.999953
+       ],
+       "k": 541,
+       "n_games": 542,
+       "value": 0.998155
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.006608,
+      "value": 0.999731
+     },
+     "fga": {
+      "boot95": [
+       0.996846,
+       0.999339
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.968713,
+        0.99238
+       ],
+       "k": 533,
+       "n_games": 542,
+       "value": 0.983395
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.016823,
+      "value": 0.998254
+     },
+     "fgm": {
+      "boot95": [
+       0.998646,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.986734,
+        0.999553
+       ],
+       "k": 540,
+       "n_games": 542,
+       "value": 0.99631
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.008312,
+      "value": 0.999463
+     },
+     "fouls": {
+      "boot95": [
+       0.997664,
+       0.999465
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.968713,
+        0.99238
+       ],
+       "k": 533,
+       "n_games": 542,
+       "value": 0.983395
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.01025,
+      "value": 0.998657
+     },
+     "fta": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.993217,
+        1.0
+       ],
+       "k": 542,
+       "n_games": 542,
+       "value": 1.0
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "ftm": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.993217,
+        1.0
+       ],
+       "k": 542,
+       "n_games": 542,
+       "value": 1.0
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "oreb": {
+      "boot95": [
+       0.998018,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.98391,
+        0.998857
+       ],
+       "k": 539,
+       "n_games": 542,
+       "value": 0.994465
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.013644,
+      "value": 0.999194
+     },
+     "points": {
+      "boot95": [
+       0.998646,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.986734,
+        0.999553
+       ],
+       "k": 540,
+       "n_games": 542,
+       "value": 0.99631
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.008312,
+      "value": 0.999463
+     },
+     "points_fouls_rebounds_turnovers_together": {
+      "boot95": [
+       0.998328,
+       0.999498
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.945797,
+        0.978765
+       ],
+       "k": 523,
+       "n_games": 542,
+       "value": 0.964945
+      },
+      "n_games": 542,
+      "n_items": 29788,
+      "sd_between_games": 0.007983,
+      "value": 0.998993
+     },
+     "rebounds": {
+      "boot95": [
+       0.997161,
+       0.99973
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.976062,
+        0.995927
+       ],
+       "k": 536,
+       "n_games": 542,
+       "value": 0.98893
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.018036,
+      "value": 0.998657
+     },
+     "steals": {
+      "boot95": [
+       0.999589,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.989763,
+        0.999953
+       ],
+       "k": 541,
+       "n_games": 542,
+       "value": 0.998155
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.004773,
+      "value": 0.999866
+     },
+     "turnovers": {
+      "boot95": [
+       0.998068,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.98391,
+        0.998857
+       ],
+       "k": 539,
+       "n_games": 542,
+       "value": 0.994465
+      },
+      "n_games": 542,
+      "n_items": 7447,
+      "sd_between_games": 0.012859,
+      "value": 0.999194
+     }
+    },
+    "score_at_every_clock_reading": {
+     "boot95": [
+      0.999953,
+      0.999986
+     ],
+     "games_all_right": {
+      "exact95": [
+       0.995203,
+       0.997859
+      ],
+      "k": 7909,
+      "n_games": 7935,
+      "value": 0.996723
+     },
+     "n_games": 7935,
+     "n_items": 1889468,
+     "sd_between_games": 0.000736,
+     "value": 0.999971
+    },
+    "score_at_every_row": {
+     "boot95": [
+      0.996193,
+      0.996479
+     ],
+     "games_all_right": {
+      "exact95": [
+       0.471874,
+       0.493986
+      ],
+      "k": 3832,
+      "n_games": 7935,
+      "value": 0.482924
+     },
+     "n_games": 7935,
+     "n_items": 3723138,
+     "sd_between_games": 0.006095,
+     "value": 0.996338
+    },
+    "teams": {
+     "assists": {
+      "boot95": [
+       0.670037,
+       0.727022
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.475473,
+        0.561091
+       ],
+       "k": 282,
+       "n_games": 544,
+       "value": 0.518382
+      },
+      "n_games": 544,
+      "n_items": 1088,
+      "sd_between_games": 0.347469,
+      "value": 0.698529
+     },
+     "blocks": {
+      "boot95": [
+       0.986213,
+       0.998162
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.976149,
+        0.995942
+       ],
+       "k": 538,
+       "n_games": 544,
+       "value": 0.988971
+      },
+      "n_games": 544,
+      "n_items": 1088,
+      "sd_between_games": 0.073964,
+      "value": 0.992647
+     },
+     "dreb": {
+      "boot95": [
+       0.984375,
+       0.998162
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.976149,
+        0.995942
+       ],
+       "k": 538,
+       "n_games": 544,
+       "value": 0.988971
+      },
+      "n_games": 544,
+      "n_items": 1088,
+      "sd_between_games": 0.082689,
+      "value": 0.991728
+     },
+     "fg3a": {
+      "boot95": [
+       0.977941,
+       0.993566
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.959482,
+        0.987216
+       ],
+       "k": 531,
+       "n_games": 544,
+       "value": 0.976103
+      },
+      "n_games": 544,
+      "n_items": 1088,
+      "sd_between_games": 0.092506,
+      "value": 0.986213
+     },
+     "fga": {
+      "boot95": [
+       0.97886,
+       0.994485
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.964108,
+        0.989864
+       ],
+       "k": 533,
+       "n_games": 544,
+       "value": 0.979779
+      },
+      "n_games": 544,
+      "n_items": 1088,
+      "sd_between_games": 0.095091,
+      "value": 0.987132
+     },
+     "fgm": {
+      "boot95": [
+       0.990809,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.986783,
+        0.999554
+       ],
+       "k": 542,
+       "n_games": 544,
+       "value": 0.996324
+      },
+      "n_games": 544,
+      "n_items": 1088,
+      "sd_between_games": 0.060578,
+      "value": 0.996324
+     },
+     "fouls": {
+      "boot95": [
+       0.972426,
+       0.98989
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.948209,
+        0.980274
+       ],
+       "k": 526,
+       "n_games": 544,
+       "value": 0.966912
+      },
+      "n_games": 544,
+      "n_items": 1088,
+      "sd_between_games": 0.103495,
+      "value": 0.981618
+     },
+     "fta": {
+      "boot95": [
+       0.990809,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.986783,
+        0.999554
+       ],
+       "k": 542,
+       "n_games": 544,
+       "value": 0.996324
+      },
+      "n_games": 544,
+      "n_items": 1088,
+      "sd_between_games": 0.060578,
+      "value": 0.996324
+     },
+     "oreb": {
+      "boot95": [
+       0.98989,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.983969,
+        0.998861
+       ],
+       "k": 541,
+       "n_games": 544,
+       "value": 0.994485
+      },
+      "n_games": 544,
+      "n_items": 1088,
+      "sd_between_games": 0.064207,
+      "value": 0.995404
+     },
+     "points": {
+      "boot95": [
+       0.995404,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.986783,
+        0.999554
+       ],
+       "k": 542,
+       "n_games": 544,
+       "value": 0.996324
+      },
+      "n_games": 544,
+      "n_items": 1088,
+      "sd_between_games": 0.030289,
+      "value": 0.998162
+     },
+     "rebounds": {
+      "boot95": [
+       0.983456,
+       0.997243
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.973668,
+        0.994811
+       ],
+       "k": 537,
+       "n_games": 544,
+       "value": 0.987132
+      },
+      "n_games": 544,
+      "n_items": 1088,
+      "sd_between_games": 0.085334,
+      "value": 0.990809
+     },
+     "steals": {
+      "boot95": [
+       0.988051,
+       0.999081
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.981281,
+        0.997993
+       ],
+       "k": 540,
+       "n_games": 544,
+       "value": 0.992647
+      },
+      "n_games": 544,
+      "n_items": 1088,
+      "sd_between_games": 0.067628,
+      "value": 0.994485
+     },
+     "turnovers": {
+      "boot95": [
+       0.986213,
+       0.998162
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.976149,
+        0.995942
+       ],
+       "k": 538,
+       "n_games": 544,
+       "value": 0.988971
+      },
+      "n_games": 544,
+      "n_items": 1088,
+      "sd_between_games": 0.073964,
+      "value": 0.992647
+     }
+    }
+   },
+   "c_same_ten": {
+    "known_window_length_s": {
+     "max": 543.0,
+     "mean": 39.25,
+     "n_windows": 475156,
+     "p10": 5.0,
+     "p25": 14.0,
+     "p50": 29.0,
+     "p75": 54.0,
+     "p90": 86.0,
+     "p99": 166.0
+    },
+    "median_known_window_length_s_per_game": {
+     "boot95": [
+      30.054395,
+      30.337685
+     ],
+     "min_game": 2.0,
+     "n_games": 7895,
+     "sd_between_games": 6.443059,
+     "t95": [
+      30.055322,
+      30.339611
+     ],
+     "value": 30.197467
+    },
+    "share_farther_than_tolerance_from_a_substitution_stop": {
+     "boot95": [
+      0.89088,
+      0.895443
+     ],
+     "min_game": 0.0,
+     "n_games": 7935,
+     "sd_between_games": 0.103932,
+     "t95": [
+      0.890954,
+      0.895528
+     ],
+     "value": 0.893241
+    },
+    "share_of_game_time_known": {
+     "boot95": [
+      0.969917,
+      0.974811
+     ],
+     "min_game": 0.0,
+     "n_games": 7935,
+     "sd_between_games": 0.11175,
+     "t95": [
+      0.96998,
+      0.974898
+     ],
+     "value": 0.972439
+    },
+    "stops_known_only_from_substitution_rows_per_game": {
+     "boot95": [
+      3.710019,
+      3.813989
+     ],
+     "min_game": 0.0,
+     "n_games": 7935,
+     "sd_between_games": 2.379034,
+     "t95": [
+      3.70921,
+      3.813916
+     ],
+     "value": 3.761563
+    },
+    "stops_per_game": {
+     "boot95": [
+      62.630372,
+      63.074102
+     ],
+     "min_game": 32.0,
+     "n_games": 7935,
+     "sd_between_games": 10.086423,
+     "t95": [
+      62.634245,
+      63.078168
+     ],
+     "value": 62.856207
+    },
+    "windows_per_game": {
+     "boot95": [
+      61.630372,
+      62.074102
+     ],
+     "min_game": 31.0,
+     "n_games": 7935,
+     "sd_between_games": 10.086423,
+     "t95": [
+      61.634245,
+      62.078168
+     ],
+     "value": 61.856207
+    }
+   },
+   "d_anchors": {
+    "games_without_any_feed_location": 683,
+    "per_game": {
+     "boot95": [
+      463.070066,
+      465.380633
+     ],
+     "min_game": 301.0,
+     "n_games": 7935,
+     "sd_between_games": 52.632258,
+     "t95": [
+      463.073407,
+      465.389857
+     ],
+     "value": 464.231632
+    },
+    "per_game_by_kind": {
+     "assist": 27.39,
+     "block": 6.68,
+     "field_goal_made": 52.61,
+     "field_goal_missed": 65.35,
+     "foul": 34.67,
+     "free_throw_made": 29.15,
+     "free_throw_missed": 11.44,
+     "jump_ball": 1.99,
+     "rebound_defensive": 45.26,
+     "rebound_offensive": 18.35,
+     "steal": 13.71,
+     "sub_in": 67.29,
+     "sub_out": 67.3,
+     "technical_foul": 0.28,
+     "turnover": 22.75
+    },
+    "per_game_by_strength": {
+     "medium": 176.77,
+     "strong": 152.59,
+     "weak": 134.87
+    },
+    "share_of_field_goal_tries_with_a_feed_location": {
+     "boot95": [
+      0.902212,
+      0.915188
+     ],
+     "games_all_right": {
+      "exact95": [
+       0.787697,
+       0.805531
+      ],
+      "k": 6322,
+      "n_games": 7935,
+      "value": 0.796723
+     },
+     "n_games": 7935,
+     "n_items": 936017,
+     "sd_between_games": 0.280377,
+     "value": 0.908705
+    },
+    "with_a_feed_location_per_game": {
+     "boot95": [
+      106.428856,
+      107.951361
+     ],
+     "min_game": 0.0,
+     "n_games": 7935,
+     "sd_between_games": 34.69629,
+     "t95": [
+      106.427778,
+      107.954831
+     ],
+     "value": 107.191304
+    },
+    "with_a_place_per_game": {
+     "boot95": [
+      151.507243,
+      153.670577
+     ],
+     "min_game": 0.0,
+     "n_games": 7935,
+     "sd_between_games": 49.167229,
+     "t95": [
+      151.511977,
+      153.675924
+     ],
+     "value": 152.593951
+    }
+   },
+   "e_unreliable_feed": {
+    "acts_dropped_as_clock_error_per_game": {
+     "boot95": [
+      0.404663,
+      0.444108
+     ],
+     "min_game": 0.0,
+     "n_games": 7935,
+     "sd_between_games": 0.897178,
+     "t95": [
+      0.404579,
+      0.444066
+     ],
+     "value": 0.424323
+    },
+    "box_team_games_with_a_break": 99,
+    "certain_time_exceeds_box_by_a_minute_or_more": {
+     "games_with_one": {
+      "exact95": [
+       0.050089,
+       0.094965
+      ],
+      "k": 38,
+      "n_games": 542,
+      "value": 0.070111
+     },
+     "of": 7447,
+     "player_games": 40
+    },
+    "games_with_a_lineup_break": {
+     "exact95": [
+      0.305345,
+      0.325919
+     ],
+     "k": 2504,
+     "n_games": 7935,
+     "value": 0.315564
+    },
+    "share_of_their_team_time_not_certain": {
+     "boot95": [
+      0.041802,
+      0.049308
+     ],
+     "min_game": 0.0,
+     "n_games": 2504,
+     "sd_between_games": 0.096944,
+     "t95": [
+      0.041757,
+      0.049355
+     ],
+     "value": 0.045556
+    },
+    "team_seconds_by_reason": {
+     "an act lies on the wrong side of the player's own substitution: the rows of that stop may be late or its clock reading off": 85252,
+     "fewer than five named at the tip: candidates from the provider's on-floor list": 3922,
+     "rows of a player contradict each other (a row missing, late or with the wrong name)": 190008,
+     "the period started without a substitution row of this team and  player(s) carried over have no later row in it": 27600,
+     "the rows name only  player(s)": 59449,
+     "the rows put  players on the court": 219029
+    },
+    "team_sides_with_a_break": 2986,
+    "their_player_games": 981,
+    "their_player_games_inside_the_engine_interval": 975
+   },
+   "games": 8049,
+   "games_failing_gate": {
+    "broken_attribution": 61,
+    "broken_coverage": 19,
+    "broken_score": 17,
+    "too_many_gaps": 17
+   },
+   "games_passing_gate": 7935,
+   "lineup_status_of_passing_games": {
+    "ok": 7150,
+    "unreliable": 785
+   },
+   "unassigned_counted_as_development": 8026
+  },
+  "held_out": {
+   "a_on_court": {
+    "minutes_consistent_all_team_games": {
+     "boot95": [
+      0.974747,
+      1.0
+     ],
+     "games_all_right": {
+      "exact95": [
+       0.545529,
+       0.980793
+      ],
+      "k": 11,
+      "n_games": 13,
+      "value": 0.846154
+     },
+     "n_games": 13,
+     "n_items": 202,
+     "sd_between_games": 0.028432,
+     "value": 0.990099
+    },
+    "minutes_within_1p5_min": {
+     "boot95": [
+      1.0,
+      1.0
+     ],
+     "games_all_right": {
+      "exact95": [
+       0.715086,
+       1.0
+      ],
+      "k": 11,
+      "n_games": 11,
+      "value": 1.0
+     },
+     "n_games": 11,
+     "n_items": 157,
+     "sd_between_games": 0.0,
+     "value": 1.0
+    },
+    "minutes_within_half_a_minute": {
+     "boot95": [
+      0.88,
+      0.988571
+     ],
+     "games_all_right": {
+      "exact95": [
+       0.307905,
+       0.890737
+      ],
+      "k": 7,
+      "n_games": 11,
+      "value": 0.636364
+     },
+     "n_games": 11,
+     "n_items": 157,
+     "sd_between_games": 0.099239,
+     "value": 0.942675
+    },
+    "minutes_within_rounding_lt_1_min": {
+     "boot95": [
+      0.980263,
+      1.0
+     ],
+     "games_all_right": {
+      "exact95": [
+       0.58722,
+       0.997701
+      ],
+      "k": 10,
+      "n_games": 11,
+      "value": 0.909091
+     },
+     "n_games": 11,
+     "n_items": 157,
+     "sd_between_games": 0.016751,
+     "value": 0.993631
+    },
+    "share_of_game_time_candidates": {
+     "boot95": [
+      3.2e-05,
+      0.008342
+     ],
+     "min_game": 0.0,
+     "n_games": 13,
+     "sd_between_games": 0.008303,
+     "t95": [
+      -0.001496,
+      0.00854
+     ],
+     "value": 0.003522
+    },
+    "share_of_game_time_certain": {
+     "boot95": [
+      0.991658,
+      0.999968
+     ],
+     "min_game": 0.973958,
+     "n_games": 13,
+     "sd_between_games": 0.008303,
+     "t95": [
+      0.99146,
+      1.001496
+     ],
+     "value": 0.996478
+    },
+    "share_of_game_time_unknown": {
+     "boot95": [
+      0.0,
+      0.0
+     ],
+     "min_game": 0.0,
+     "n_games": 13,
+     "sd_between_games": 0.0,
+     "t95": [
+      0.0,
+      0.0
+     ],
+     "value": 0.0
+    },
+    "starters_equal_box_team_games": {
+     "exact95": [
+      0.823533,
+      1.0
+     ],
+     "k": 19,
+     "n_games": 19,
+     "value": 1.0
+    },
+    "team_games_all_certain": 15,
+    "team_games_with_player_box": 19,
+    "worst_difference_min": 1.383
+   },
+   "b_counts": {
+    "fouls_note": "the feed carries no running foul count: fouls are checked against the box only",
+    "players": {
+     "assists": {
+      "boot95": [
+       0.924324,
+       0.978903
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.138579,
+        0.684222
+       ],
+       "k": 5,
+       "n_games": 13,
+       "value": 0.384615
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.053776,
+      "value": 0.955446
+     },
+     "blocks": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "dreb": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "fg3a": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "fg3m": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "fga": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "fgm": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "fouls": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "fta": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "ftm": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "oreb": {
+      "boot95": [
+       0.969849,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.639703,
+        0.998054
+       ],
+       "k": 12,
+       "n_games": 13,
+       "value": 0.923077
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.026414,
+      "value": 0.990099
+     },
+     "points": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "points_fouls_rebounds_turnovers_together": {
+      "boot95": [
+       0.992462,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.639703,
+        0.998054
+       ],
+       "k": 12,
+       "n_games": 13,
+       "value": 0.923077
+      },
+      "n_games": 13,
+      "n_items": 808,
+      "sd_between_games": 0.006604,
+      "value": 0.997525
+     },
+     "rebounds": {
+      "boot95": [
+       0.969849,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.639703,
+        0.998054
+       ],
+       "k": 12,
+       "n_games": 13,
+       "value": 0.923077
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.026414,
+      "value": 0.990099
+     },
+     "steals": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "turnovers": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 202,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     }
+    },
+    "score_at_every_clock_reading": {
+     "boot95": [
+      1.0,
+      1.0
+     ],
+     "games_all_right": {
+      "exact95": [
+       0.752947,
+       1.0
+      ],
+      "k": 13,
+      "n_games": 13,
+      "value": 1.0
+     },
+     "n_games": 13,
+     "n_items": 3100,
+     "sd_between_games": 0.0,
+     "value": 1.0
+    },
+    "score_at_every_row": {
+     "boot95": [
+      0.991831,
+      0.999364
+     ],
+     "games_all_right": {
+      "exact95": [
+       0.315778,
+       0.861421
+      ],
+      "k": 8,
+      "n_games": 13,
+      "value": 0.615385
+     },
+     "n_games": 13,
+     "n_items": 6268,
+     "sd_between_games": 0.007646,
+     "value": 0.996331
+    },
+    "teams": {
+     "assists": {
+      "boot95": [
+       0.423077,
+       0.807692
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.138579,
+        0.684222
+       ],
+       "k": 5,
+       "n_games": 13,
+       "value": 0.384615
+      },
+      "n_games": 13,
+      "n_items": 26,
+      "sd_between_games": 0.362506,
+      "value": 0.615385
+     },
+     "blocks": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 26,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "dreb": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 26,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "fg3a": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 26,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "fga": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 26,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "fgm": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 26,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "fouls": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 26,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "fta": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 26,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "oreb": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 26,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "points": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 26,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "rebounds": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 26,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "steals": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 26,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     },
+     "turnovers": {
+      "boot95": [
+       1.0,
+       1.0
+      ],
+      "games_all_right": {
+       "exact95": [
+        0.752947,
+        1.0
+       ],
+       "k": 13,
+       "n_games": 13,
+       "value": 1.0
+      },
+      "n_games": 13,
+      "n_items": 26,
+      "sd_between_games": 0.0,
+      "value": 1.0
+     }
+    }
+   },
+   "c_same_ten": {
+    "known_window_length_s": {
+     "max": 217.0,
+     "mean": 41.43,
+     "n_windows": 755,
+     "p10": 8.0,
+     "p25": 16.0,
+     "p50": 30.0,
+     "p75": 57.0,
+     "p90": 89.0,
+     "p99": 171.22000000000025
+    },
+    "median_known_window_length_s_per_game": {
+     "boot95": [
+      27.692308,
+      32.653846
+     ],
+     "min_game": 21.0,
+     "n_games": 13,
+     "sd_between_games": 4.750169,
+     "t95": [
+      27.321809,
+      33.062806
+     ],
+     "value": 30.192308
+    },
+    "share_farther_than_tolerance_from_a_substitution_stop": {
+     "boot95": [
+      0.889754,
+      0.912671
+     ],
+     "min_game": 0.847083,
+     "n_games": 13,
+     "sd_between_games": 0.021805,
+     "t95": [
+      0.88896,
+      0.915313
+     ],
+     "value": 0.902137
+    },
+    "share_of_game_time_known": {
+     "boot95": [
+      0.983316,
+      0.999936
+     ],
+     "min_game": 0.947917,
+     "n_games": 13,
+     "sd_between_games": 0.016607,
+     "t95": [
+      0.982921,
+      1.002991
+     ],
+     "value": 0.992956
+    },
+    "stops_known_only_from_substitution_rows_per_game": {
+     "boot95": [
+      1.923077,
+      3.461538
+     ],
+     "min_game": 0.0,
+     "n_games": 13,
+     "sd_between_games": 1.493576,
+     "t95": [
+      1.789749,
+      3.594867
+     ],
+     "value": 2.692308
+    },
+    "stops_per_game": {
+     "boot95": [
+      55.846154,
+      62.923077
+     ],
+     "min_game": 50.0,
+     "n_games": 13,
+     "sd_between_games": 6.765296,
+     "t95": [
+      55.373311,
+      63.549766
+     ],
+     "value": 59.461538
+    },
+    "windows_per_game": {
+     "boot95": [
+      54.846154,
+      61.923077
+     ],
+     "min_game": 49.0,
+     "n_games": 13,
+     "sd_between_games": 6.765296,
+     "t95": [
+      54.373311,
+      62.549766
+     ],
+     "value": 58.461538
+    }
+   },
+   "d_anchors": {
+    "games_without_any_feed_location": 1,
+    "per_game": {
+     "boot95": [
+      458.613462,
+      497.384615
+     ],
+     "min_game": 376.0,
+     "n_games": 13,
+     "sd_between_games": 37.410234,
+     "t95": [
+      457.623991,
+      502.837548
+     ],
+     "value": 480.230769
+    },
+    "per_game_by_kind": {
+     "assist": 30.92,
+     "block": 8.0,
+     "field_goal_made": 48.77,
+     "field_goal_missed": 66.38,
+     "foul": 33.69,
+     "free_throw_made": 27.38,
+     "free_throw_missed": 10.62,
+     "jump_ball": 2.0,
+     "rebound_defensive": 46.31,
+     "rebound_offensive": 18.62,
+     "steal": 12.0,
+     "sub_in": 77.23,
+     "sub_out": 77.23,
+     "technical_foul": 0.15,
+     "turnover": 20.92
+    },
+    "per_game_by_strength": {
+     "medium": 175.54,
+     "strong": 150.08,
+     "weak": 154.62
+    },
+    "share_of_field_goal_tries_with_a_feed_location": {
+     "boot95": [
+      0.759863,
+      1.0
+     ],
+     "games_all_right": {
+      "exact95": [
+       0.461868,
+       0.949619
+      ],
+      "k": 10,
+      "n_games": 13,
+      "value": 0.769231
+     },
+     "n_games": 13,
+     "n_items": 1497,
+     "sd_between_games": 0.276781,
+     "value": 0.91984
+    },
+    "with_a_feed_location_per_game": {
+     "boot95": [
+      86.307692,
+      117.769231
+     ],
+     "min_game": 0.0,
+     "n_games": 13,
+     "sd_between_games": 32.597192,
+     "t95": [
+      86.224791,
+      125.621363
+     ],
+     "value": 105.923077
+    },
+    "with_a_place_per_game": {
+     "boot95": [
+      121.998077,
+      167.538462
+     ],
+     "min_game": 2.0,
+     "n_games": 13,
+     "sd_between_games": 46.316774,
+     "t95": [
+      122.087976,
+      178.06587
+     ],
+     "value": 150.076923
+    }
+   },
+   "e_unreliable_feed": {
+    "acts_dropped_as_clock_error_per_game": {
+     "boot95": [
+      0.076923,
+      0.923077
+     ],
+     "min_game": 0.0,
+     "n_games": 13,
+     "sd_between_games": 0.77625,
+     "t95": [
+      -0.007545,
+      0.930622
+     ],
+     "value": 0.461538
+    },
+    "box_team_games_with_a_break": 4,
+    "certain_time_exceeds_box_by_a_minute_or_more": {
+     "games_with_one": {
+      "exact95": [
+       0.019207,
+       0.454471
+      ],
+      "k": 2,
+      "n_games": 13,
+      "value": 0.153846
+     },
+     "of": 202,
+     "player_games": 2
+    },
+    "games_with_a_lineup_break": {
+     "exact95": [
+      0.09092,
+      0.614262
+     ],
+     "k": 4,
+     "n_games": 13,
+     "value": 0.307692
+    },
+    "share_of_their_team_time_not_certain": {
+     "boot95": [
+      0.001123,
+      0.021771
+     ],
+     "min_game": 0.000208,
+     "n_games": 4,
+     "sd_between_games": 0.012443,
+     "t95": [
+      -0.008353,
+      0.031247
+     ],
+     "value": 0.011447
+    },
+    "team_seconds_by_reason": {
+     "an act lies on the wrong side of the player's own substitution: the rows of that stop may be late or its clock reading off": 221
+    },
+    "team_sides_with_a_break": 4,
+    "their_player_games": 45,
+    "their_player_games_inside_the_engine_interval": 44
+   },
+   "games": 13,
+   "games_failing_gate": {},
+   "games_passing_gate": 13,
+   "lineup_status_of_passing_games": {
+    "ok": 12,
+    "unreliable": 1
+   },
+   "unassigned_counted_as_development": 0
+  }
+ },
+ "smoke_run_limit": null,
+ "target_must_be_right_tier": 0.99,
+ "what": "Acceptance numbers of the game reasoning engine (stream F). Aggregates only: no game id, no game code, no name, no row. Games are the sampling unit of every interval."
+}

@@ -1,0 +1,154 @@
+{
+ "command": [
+  "OMP_NUM_THREADS=1 PYTHONPATH=src ~/MSU-Alpha-3-private/venv-product/bin/python tools/product/metrics_report.py --build",
+  "OMP_NUM_THREADS=1 PYTHONPATH=src ~/MSU-Alpha-3-private/venv-product/bin/python tools/product/metrics_report.py --write",
+  "OMP_NUM_THREADS=1 PYTHONPATH=src ~/MSU-Alpha-3-private/venv-product/bin/python tools/product/metrics_report.py --held-out --write"
+ ],
+ "coverage": {
+  "bindings": 157,
+  "bindings_stale": 0,
+  "by_class": {
+   "inputs_held": 0,
+   "served": 156,
+   "waits_on_source": 6,
+   "waits_on_table": 167
+  },
+  "entries": 329,
+  "every_entry_in_exactly_one_class": true,
+  "not_served_without_a_named_table_or_source": 0,
+  "pass_mark_met": true,
+  "pass_mark_served_by_id": 145,
+  "served": 156,
+  "served_in_full": 69,
+  "served_in_part": 87,
+  "texts_compiled": 610
+ },
+ "development": {
+  "answers": 107104,
+  "by_status": {
+   "below_min_n": 23683,
+   "no_data": 636,
+   "ok": 76990,
+   "undefined": 5795
+  },
+  "counting_stats_official_box": {
+   "all_equal": true,
+   "bindings": 41,
+   "equal": 8074,
+   "rows": 8074
+  },
+  "differences_by_cause": {
+   "binding_fault": 0,
+   "box_vs_pbp": 6818,
+   "formula_variant": 665,
+   "unknown": 0
+  },
+  "fold_vs_official": {
+   "bindings": 196,
+   "differ": 6818,
+   "equal": 27021,
+   "official_rows": 36410,
+   "rows_with_a_fold_value": 33839
+  },
+  "games": 23,
+  "published": {
+   "bindings_compared": 66,
+   "games_compared": 23,
+   "games_fully_equal": 23,
+   "mismatches_by_cause": {
+    "formula_variant": 665
+   },
+   "share_interval_95_exact": [
+    0.8518148710847756,
+    1.0
+   ]
+  },
+  "second_computation": {
+   "games_compared": 23,
+   "games_fully_equal": 23,
+   "largest_abs_diff": 6.252776074688882e-13,
+   "match": 107104,
+   "mismatch": 0,
+   "n_rows": 107104,
+   "share_interval_95_exact": [
+    0.8518148710847756,
+    1.0
+   ]
+  }
+ },
+ "exit_met": true,
+ "exit_parts": {
+  "classified": true,
+  "development_checks": true,
+  "held_out_checks": true,
+  "pass_mark_served": true,
+  "private_l4": true
+ },
+ "exit_test": "329 entries classified, each unserved one with its missing table or source; at least 145 served by id; counting stats of the official box 100 % equal; 0 differences of cause binding_fault or unknown; fold against box counted per metric; held-out games read once and reported apart.",
+ "held_out": {
+  "answers": 61409,
+  "by_status": {
+   "below_min_n": 13678,
+   "no_data": 492,
+   "ok": 44359,
+   "undefined": 2880
+  },
+  "counting_stats_official_box": {
+   "all_equal": true,
+   "bindings": 41,
+   "equal": 4058,
+   "rows": 4058
+  },
+  "differences_by_cause": {
+   "binding_fault": 0,
+   "box_vs_pbp": 3314,
+   "formula_variant": 335,
+   "unknown": 0
+  },
+  "fold_vs_official": {
+   "bindings": 196,
+   "differ": 3314,
+   "equal": 13672,
+   "official_rows": 18466,
+   "rows_with_a_fold_value": 16986
+  },
+  "games": 13,
+  "published": {
+   "bindings_compared": 66,
+   "games_compared": 13,
+   "games_fully_equal": 13,
+   "mismatches_by_cause": {
+    "formula_variant": 335
+   },
+   "share_interval_95_exact": [
+    0.752947361999529,
+    1.0
+   ]
+  },
+  "second_computation": {
+   "games_compared": 13,
+   "games_fully_equal": 13,
+   "largest_abs_diff": 1.1368683772161603e-13,
+   "match": 61409,
+   "mismatch": 0,
+   "n_rows": 61409,
+   "share_interval_95_exact": [
+    0.752947361999529,
+    1.0
+   ]
+  }
+ },
+ "held_out_reads_of_this_release": 1,
+ "holdout_touched": true,
+ "private_l4": {
+  "checks": 18,
+  "games": 37,
+  "l4_values": 2376,
+  "l4_values_without_a_partner": 0
+ },
+ "registry_version": "0.7.0",
+ "release": "release-56fcc23ec8ca6b01",
+ "seen_before_the_split": "The 70 bindings of the prototype were written while looking at all 37 games. The 87 bindings of this slice were written and debugged on the 23 development games only.",
+ "slice": "E3",
+ "what": "Box-tier and play-by-play-tier metrics served by registry id (docs/build/STREAM_E.md)."
+}

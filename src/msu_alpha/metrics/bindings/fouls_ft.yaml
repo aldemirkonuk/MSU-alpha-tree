@@ -1,0 +1,265 @@
+# Metric bindings of category fouls_ft (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+# First the entries of the reference prototype, as written there; then the entries of slice E3.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  M-FOUL-063:
+    name: 'Free throws made'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      ftm: [sum, 'ftm']
+      rows: [count_rows, null]
+    value: 'ftm'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: ccefd6008c1110a04be370c73640f547254c03dd1b51548595dee5dd5e0aaa08
+    reference:
+      published: {dp: 0, player: freeThrows.made, team: freeThrows.made}
+  M-FOUL-064:
+    name: 'Free throws attempted'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      fta: [sum, 'fta']
+      rows: [count_rows, null]
+    value: 'fta'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: c28c50265d426c65929b56584c83c212e7a0b7e87d957c4e11f084cf9f3b7ef3
+    reference:
+      published: {dp: 0, player: freeThrows.attempted, team: freeThrows.attempted}
+  M-FOUL-001:
+    name: 'Personal fouls committed'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      pf: [sum, 'pf']
+      rows: [count_rows, null]
+    value: 'pf'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: a8e8da39309faac21dea72ec619ca2c3f7b4c030c0de978875bd9dfb69f5ad0d
+    reference:
+      published: {dp: 0, player: fouls, team: fouls.total}
+  M-FOUL-065:
+    name: 'Free-throw percentage'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      ftm: [sum, 'ftm']
+      fta: [sum, 'fta']
+    value: 'ftm / fta'
+    scale: 100
+    n: fta
+    n_unit: attempts
+    unit: 'percent'
+    min_n: {team_game: 100, player_game: 30}
+    interval: {method: wilson, successes: ftm, trials: fta}
+    regrain: ratio_of_sums
+    formula_sha256: c6350126d817b3dab894b1b4c2a63e56de26667eaf7306b0cb4a6bc06da03cf4
+    reference:
+      published: {dp: 1, player: freeThrows.pct, team: freeThrows.pct}
+  M-FOUL-068:
+    name: 'Free-throw attempt rate (FTA/FGA)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      fta: [sum, 'fta']
+      fga: [sum, 'fga']
+    value: 'fta / fga'
+    scale: 1
+    n: fga
+    n_unit: attempts
+    unit: 'ratio'
+    min_n: {team_game: 300, player_game: 100}
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 819537c9c1eec8b9fec82cfd54493baa88ce607c8e7ca9ce0e9d1d6152638f41
+    reference:
+      published: {dp: 1, player: freeThrowRate, scale: 100, team: fourFactors.freeThrowRate}
+  M-FOUL-070:
+    name: 'Opponent free-throw attempt rate (defensive FTr)'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_fta: [sum, 'opp_fta']
+      opp_fga: [sum, 'opp_fga']
+    value: 'opp_fta / opp_fga'
+    scale: 1
+    n: opp_fga
+    n_unit: attempts
+    unit: 'ratio'
+    min_n: null
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 7462036353f827c6dc5d1e13ad14c308f7e23aa70378d91c59bb9385bae59418
+  M-FOUL-071:
+    name: 'Opponent free-throw attempts conceded'
+    kind: count
+    grain_base: team_game
+    components:
+      opp_fta: [sum, 'opp_fta']
+      rows: [count_rows, null]
+    value: 'opp_fta'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: d28843c17a219260bd0bc0579adc6df06af037d0871f14e30aba518ff4d78514
+  M-FOUL-072:
+    name: 'Opponent free throws made / FT points conceded'
+    kind: count
+    grain_base: team_game
+    components:
+      opp_ftm: [sum, 'opp_ftm']
+      rows: [count_rows, null]
+    value: 'opp_ftm'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: 552b82b533b0fca00d05a55302c36e4b7fee025bc7eddd160964c66a59c84138
+  M-FOUL-073:
+    name: 'Opponent free-throw percentage'
+    kind: ratio
+    grain_base: team_game
+    components:
+      opp_ftm: [sum, 'opp_ftm']
+      opp_fta: [sum, 'opp_fta']
+    value: 'opp_ftm / opp_fta'
+    scale: 100
+    n: opp_fta
+    n_unit: attempts
+    unit: 'percent'
+    min_n: null
+    interval: {method: wilson, successes: opp_ftm, trials: opp_fta}
+    regrain: ratio_of_sums
+    formula_sha256: e72ff693525c7b542decd2223534364bb9df1f9ffe9cf9fea3986709bfd3e578
+  M-FOUL-002:
+    name: 'Fouls committed per 40 minutes'
+    kind: ratio
+    grain_base: player_game
+    components:
+      pf: [sum, 'pf']
+      mp: [sum, 'minutes']
+    value: '40 * pf / mp'
+    scale: 1
+    n: mp
+    n_unit: minutes
+    unit: 'fouls per 40 min'
+    min_n: 200
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 6e4090ca83517ab734ea256612b10f4f7871b52f38f01be8b11e64b7d39acc79
+  # ---------------------------------------------------------------- entries of slice E3
+  M-FOUL-007:
+    formula_sha256: beb840ca590a8ab912190c755987f9b18932344827b06c494a0a9a4e5f7921d3
+    name: 'Foul margin (fouls committed minus fouls drawn)'
+    grain_base: team_game
+    value: 'pf - opp_pf'
+    unit: 'count'
+    regrain: additive
+    not_served: ['running margin by second: waits on state_second (team fouls by second)']
+  M-FOUL-037:
+    formula_sha256: 1dab522671c31e52879fc2d88056c8bf7fb24ea0d51b7f63f5e5706c738ba9a5
+    name: 'Flagrant fouls (box total)'
+    kind: count
+    grain_base: team_game
+    view: v_team_game_x
+    value: 'flagrant_fouls'
+    unit: 'count'
+    regrain: additive
+    reference:
+      published: {dp: 0, team: fouls.flagrant}
+    not_served: ['check against foul rows by class: the play-by-play of the source does not type a foul as flagrant']
+  M-FOUL-038:
+    formula_sha256: 0cdef486be6b9f5116a38a2fa105c7b449df2d73a6e3372a9c1f5d3790cbc530
+    name: 'Technical fouls (box total)'
+    kind: count
+    grain_base: team_game
+    view: v_team_game_x
+    value: 'tech_fouls'
+    unit: 'count'
+    regrain: additive
+    reference:
+      published: {dp: 0, team: fouls.technical}
+    not_served: ['split player against bench and coach technicals: waits on fouls.offender_type']
+  M-FOUL-048:
+    formula_sha256: 5faac84dc772ec3722003ea7cd78e33758583506c2260b59fd104a6c485a880e
+    name: 'Ejections (official box flag)'
+    kind: count
+    grain_base: player_game
+    view: v_player_game_x
+    value: 'ejected'
+    unit: 'count'
+    regrain: additive
+    not_served: ['ejection derived from foul classes: waits on fouls.foul_subtype and fouls.offender_type']
+  M-FOUL-069:
+    formula_sha256: cfd11d9c32a36df29b2e3d8f12973b348a91f91fb10ab4157bf7f69fb4f1b656
+    name: 'Free-throw factor (FTM/FGA)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    value: 'ftm / fga'
+    n: fga
+    n_unit: attempts
+    unit: 'ratio'
+  M-FOUL-075:
+    formula_sha256: 9d46119f39022fd47fdfdc35dd0dc69cb4bc11646a1c2f63921418bcd37ab407
+    name: 'Free-throw attempt margin'
+    grain_base: team_game
+    value: 'fta - opp_fta'
+    unit: 'count'
+    regrain: additive
+  M-FOUL-076:
+    formula_sha256: 8f39b868aa66f069085a63c9a3c65667fa7a1f940dc58280e1a3b62e57816432
+    name: 'Free-throws made margin'
+    grain_base: team_game
+    value: 'ftm - opp_ftm'
+    unit: 'count'
+    regrain: additive
+  M-FOUL-077:
+    formula_sha256: 7fae871a5db6428bb1bddcdf97ee93827d6ea78a2728c0f72fb7dd95b90ea3c1
+    name: 'Share of points from free throws'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    value: 'ftm / points'
+    scale: 100
+    n: points
+    n_unit: points
+    unit: 'percent'
+    interval: {method: wilson, successes: ftm, trials: points}
+  M-FOUL-088:
+    formula_sha256: 53ac084633a1fc36baa19fdb3e9c7d615e62255fa3952ce7cc20e9cd3183ed37
+    name: 'Free-throw scoring possessions (FT_Part)'
+    grain_base: [team_game, player_game]
+    value: '(1 - (1 - div0(ftm, fta)) * (1 - div0(ftm, fta))) * 0.4 * fta'
+    unit: 'possessions'
+  M-FOUL-089:
+    formula_sha256: b5ba1829a7c394677153bc7f92cd4e405afc182b8490f18ce73477cede30d016
+    name: 'Possessions ended by missed free throws (FTxPoss)'
+    grain_base: [team_game, player_game]
+    value: '(1 - div0(ftm, fta)) * (1 - div0(ftm, fta)) * 0.4 * fta'
+    unit: 'possessions'

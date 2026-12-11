@@ -1,0 +1,134 @@
+# Metric bindings of category playmaking (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+# First the entries of the reference prototype, as written there; then the entries of slice E3.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  M-PASS-001:
+    name: 'Assists'
+    kind: count
+    grain_base: [team_game, player_game]
+    components:
+      ast: [sum, 'ast']
+      rows: [count_rows, null]
+    value: 'ast'
+    scale: 1
+    n: rows
+    n_unit: games
+    unit: 'count'
+    min_n: null
+    interval: {method: none}
+    regrain: additive
+    formula_sha256: b2e3195a8a397973945b66f5d9ad301d59e600f723372fbdd1ffe592788a063f
+    reference:
+      published: {dp: 0, player: assists, team: assists}
+  M-PASS-005:
+    name: 'Assist-to-turnover ratio'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    components:
+      ast: [sum, 'ast']
+      tov: [sum, 'tov']
+    value: 'ast / tov'
+    scale: 1
+    n: tov
+    n_unit: turnovers
+    unit: 'ratio'
+    min_n: 20
+    interval: {method: none}
+    regrain: ratio_of_sums
+    formula_sha256: 4145941362c7abaced3d8500dc28e49b3b6e5f03a49bb3c56a448a7409fa1b26
+    reference:
+      published: {dp: 1, player: assistsTurnoverRatio}
+      l4: 'M-PASS-005 AST/TO'
+  # ---------------------------------------------------------------- entries of slice E3
+  M-PASS-002:
+    formula_sha256: e672ae36a4f2cf94f8d7f6cd6e00895c7d0fdcdbe5c8b84d6c9898b5d02bf51a
+    name: 'Assist percentage (player AST%, Basketball-Reference estimate)'
+    kind: ratio
+    grain_base: player_game
+    view: v_player_game_x
+    value: 'ast / (p_share * team_fgm - fgm)'
+    scale: 100
+    n: minutes
+    n_unit: minutes
+    unit: 'percent'
+    not_served: ['exact form (teammate makes while on the floor): waits on shots joined to lineup_stints.player_ids']
+  M-PASS-003:
+    formula_sha256: e7d7c45ca82f7f2caea686858ed25de1f4fc3312750e720645cad1509705edcc
+    name: 'Team assist rate (assisted share of made FG)'
+    kind: ratio
+    grain_base: team_game
+    value: 'ast / fgm'
+    scale: 100
+    n: fgm
+    n_unit: made field goals
+    unit: 'percent'
+    interval: {method: wilson, successes: ast, trials: fgm}
+  M-PASS-004:
+    formula_sha256: 4d55f9baa6e462e36ab07a7e6b7fa579e1ff8aca5fcacb5cc43dec78eea3d98a
+    name: 'Assist ratio (Hollinger)'
+    kind: ratio
+    grain_base: [team_game, player_game]
+    value: 'ast / (fga + 0.44 * fta + ast + tov)'
+    scale: 100
+    unit: 'percent'
+  M-PASS-010:
+    formula_sha256: fde34e3394867ead27fc2da5891e09c44d5d601dae047f36120c27d13ede2131
+    name: 'qAST (expected share of a player''s makes assisted)'
+    grain_base: player_game
+    view: v_player_game_x
+    value: 'p_qast'
+    n: minutes
+    n_unit: minutes
+    unit: 'proportion (0-1)'
+  M-PASS-011:
+    formula_sha256: 57a843fa05c82fb4ebbed23f76fd915b9f9c333b909d5dedc566724b54792765
+    name: 'Assist part of scoring possessions and points produced (Oliver)'
+    grain_base: player_game
+    view: v_player_game_x
+    unit: 'scoring possessions'
+    variants:
+      ast_part: {value: 'p_astpart'}
+      pprod_ast_part: {value: 'p_pprod_ast', unit: 'points'}
+  M-PASS-012:
+    formula_sha256: caf2aad34b1f2829d5c6929b79218a020914e6cc0c9ada93f8e89e8a25b449c7
+    name: 'Assist-to-usage ratio'
+    kind: ratio
+    grain_base: player_game
+    view: v_player_game_x
+    value: '(100 * ast / (p_share * team_fgm - fgm)) / (100 * ((fga + 0.44 * fta + tov) * game_minutes) / (minutes * (team_fga + 0.44 * team_fta + team_tov)))'
+    n: minutes
+    n_unit: minutes
+    unit: 'ratio'
+    not_served: ['source-usage form (AST% over the publisher''s usage): a season value of it is not a ratio of sums']
+  M-PASS-018:
+    formula_sha256: 7584d8656987ab840d2de62d3c7c5e73a172b4661d6ebf4dba131e947f0fe73b
+    name: 'Box Creation (Taylor), box-tier on-floor estimate'
+    grain_base: player_game
+    view: v_player_game_x
+    value: 'p_creation'
+    n: minutes
+    n_unit: minutes
+    unit: 'shots created per 100 possessions'
+    not_served: ['exact on-floor possessions: waits on lineup_stints.off_possessions']
+  M-PASS-019:
+    formula_sha256: 77a3221dbfe5c5f3fe86829bc98ab8cabcb80a1dc056a778518aabc88a73c217
+    name: 'Offensive Load (Taylor), box-tier on-floor estimate'
+    grain_base: player_game
+    view: v_player_game_x
+    value: '((p_ast100 - 0.38 * p_creation) * 0.75) + 100 * fga / p_posson + 0.44 * 100 * fta / p_posson + p_creation + 100 * tov / p_posson'
+    n: minutes
+    n_unit: minutes
+    unit: 'per 100 possessions'
+    not_served: ['exact on-floor possessions: waits on lineup_stints.off_possessions']
+  M-PASS-083:
+    formula_sha256: c6e4c0b72c771be2e0d915ca0bf46ddedf6fcc3b4fb53f57741352f5fb4f383f
+    name: 'Assist balance and point balance'
+    grain_base: team_game
+    view: v_team_game_x
+    unit: 'ratio'
+    regrain: none
+    variants:
+      assist_balance: {value: 'h_ast / h_min'}
+      point_balance: {value: 'h_pts / h_min'}

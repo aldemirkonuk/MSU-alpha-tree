@@ -1,0 +1,51 @@
+# Metric bindings of category transition (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  # ---------------------------------------------------------------- entries of slice E3
+  M-TRN-013:
+    formula_sha256: 76490a3e3c45fc25588177b7ab4669a9929265c430728fd184836b5014476cbe
+    name: 'Fast-break points (official box)'
+    kind: count
+    grain_base: team_game
+    view: v_team_game_x
+    unit: 'points'
+    variants:
+      fbp: {value: 'fast_break_points'}
+      per_game: {value: 'fast_break_points / rows', unit: 'points per game'}
+      per_100: {value: '100 * fast_break_points / possessions', unit: 'points per 100 possessions'}
+    reference:
+      published: {dp: 0, team: points.fastBreak}
+  M-TRN-014:
+    formula_sha256: 07db3bd65db99a05e08f37828458e52a5d841a82563956f390709737bf8e81b6
+    name: 'Share of points from fast breaks (team, official box)'
+    kind: ratio
+    grain_base: team_game
+    view: v_team_game_x
+    value: 'fast_break_points / points'
+    scale: 100
+    unit: 'percent'
+    not_served: ['player form: waits on score_events joined to transition_phases']
+  M-TRN-016:
+    formula_sha256: 3c8df8a6cfd6b18caa7b8c6fea3e46cb662ca20f3f94ede1daac681a3ba1f8dd
+    name: 'Points off turnovers (official box)'
+    kind: count
+    grain_base: team_game
+    view: v_team_game_x
+    value: 'points_off_turnovers'
+    unit: 'points'
+    regrain: additive
+    reference:
+      published: {dp: 0, team: points.offTurnovers}
+    not_served: ['counted from possessions: waits on possessions.start_type_code']
+  M-TRN-017:
+    formula_sha256: 520abf7f3e686cc0a585356ba1821ab35f67874243389c3818d18eddd0e8c231
+    name: 'Share of points off turnovers (team, official box)'
+    kind: ratio
+    grain_base: team_game
+    view: v_team_game_x
+    value: 'points_off_turnovers / points'
+    scale: 100
+    unit: 'percent'
+    not_served: ['player form: waits on score_events joined to possessions.start_type_code']

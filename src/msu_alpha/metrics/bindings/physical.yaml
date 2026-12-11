@@ -1,0 +1,17 @@
+# Metric bindings of category physical (slice E3 of docs/build/STREAM_E.md). One entry per registry id.
+# How an entry is read, and what the loader fills in: src/msu_alpha/metrics/registry.py.
+version: 0.2.0
+registry: {file: config/metrics.yaml, version: 0.7.0}
+bindings:
+  # ---------------------------------------------------------------- entries of slice E3
+  M-PHYS-006:
+    formula_sha256: 0b772651dc4605d7897ab9c9dd1e68f881c30ab8d25b624952060cc262ad3d9e
+    name: 'Minutes played and games (official)'
+    grain_base: player_game
+    view: v_player_game_x
+    unit: 'minutes'
+    variants:
+      minutes: {value: 'minutes'}
+      min_pg: {value: 'minutes / played', unit: 'minutes per game'}
+      minutes_share: {value: 'minutes / game_minutes', unit: 'share 0-1'}
+      team_minutes_share: {value: 'minutes / (5 * game_minutes)', unit: 'share 0-1'}
