@@ -70,6 +70,7 @@ class Track:
     lost: int = 0
     confirmed: bool = False
     history: list = field(default_factory=list)
+    feat: np.ndarray | None = None
 
     @property
     def box(self):
@@ -78,7 +79,10 @@ class Track:
 
 class Tracker:
     def __init__(self, hi: float = 0.4, lo: float = 0.2, new: float = 0.5, iou_hi: float = 0.25, iou_lo: float = 0.35,
-                 max_lost: int = 60, min_hits: int = 2):
+                 max_lost: int = 60, min_hits: int = 2, revive: bool = False, revive_app: float = 0.5,
+                 revive_reach: float = 0.6, revive_grow: float = 0.04):
+        self.revive, self.revive_app, self.revive_reach, self.revive_grow = revive, revive_app, revive_reach, revive_grow
+        self.revivals = 0
         self.hi, self.lo, self.new, self.iou_hi, self.iou_lo = hi, lo, new, iou_hi, iou_lo
         self.max_lost, self.min_hits = max_lost, min_hits
         self.tracks: list[Track] = []
@@ -92,7 +96,7 @@ class Tracker:
         w = pts @ A[:, :2].T + A[:, 2]
         return np.array([w[:, 0].min(), w[:, 1].min(), w[:, 0].max(), w[:, 1].max()])
 
-    def update(self, dets: np.ndarray, scores: np.ndarray, frame: int, cam: np.ndarray | None = None):
+    def update(self, dets: np.ndarray, scores: np.ndarray, frame: int, cam: np.ndarray | None = None, feats: np.ndarray | None = None):
         """dets: (n,4) xyxy; scores: (n,); cam: 2x3 affine mapping the previous frame to this one (or None)."""
         self.frame = frame
         for t in self.tracks:
@@ -119,6 +123,9 @@ class Tracker:
                     t.kf.update(xyxy_to_z(dets[det_idx[ci]]))
                     t.score, t.last, t.hits, t.lost = float(scores[det_idx[ci]]), frame, t.hits + 1, 0
                     t.confirmed = t.confirmed or t.hits >= self.min_hits
+                    if feats is not None:
+                        f = feats[det_idx[ci]]
+                        t.feat = f if t.feat is None else 0.9 * t.feat + 0.1 * f
                     matched.add(trk_idx[ri]); used_det.add(det_idx[ci])
 
         all_idx = list(range(len(tracks)))
@@ -128,6 +135,32 @@ class Tracker:
         for i, t in enumerate(tracks):
             if i not in matched:
                 t.lost += 1
+        if self.revive and feats is not None:
+            cand = [j for j in np.where(hi)[0] if j not in used_det and scores[j] >= self.new]
+            lost_t = [i for i, t in enumerate(tracks) if i not in matched and 0 < t.lost <= self.max_lost and t.feat is not None and t.confirmed]
+            if cand and lost_t:
+                cost = np.full((len(lost_t), len(cand)), 1e6)
+                for a_, ti in enumerate(lost_t):
+                    t = tracks[ti]; tb = t.box; th = tb[3] - tb[1]; tc = np.array([(tb[0] + tb[2]) / 2, (tb[1] + tb[3]) / 2])
+                    for b_, j in enumerate(cand):
+                        bj = dets[j]; hj = bj[3] - bj[1]
+                        if not 0.6 < th / max(hj, 1) < 1.7:
+                            continue
+                        d = np.linalg.norm(tc - np.array([(bj[0] + bj[2]) / 2, (bj[1] + bj[3]) / 2])) / max(hj, 1)
+                        if d > min(self.revive_reach + self.revive_grow * t.lost, 2.5):
+                            continue
+                        app = float(np.linalg.norm(np.sqrt(t.feat) - np.sqrt(feats[j])) / np.sqrt(2))  # Hellinger
+                        if app > self.revive_app:
+                            continue
+                        cost[a_, b_] = d + 2 * app
+                r, c = linear_sum_assignment(cost)
+                for a_, b_ in zip(r, c):
+                    if cost[a_, b_] < 1e5:
+                        t = tracks[lost_t[a_]]; j = cand[b_]
+                        t.kf.update(xyxy_to_z(dets[j]))
+                        t.score, t.last, t.lost, t.hits = float(scores[j]), frame, 0, t.hits + 1
+                        t.feat = 0.9 * t.feat + 0.1 * feats[j]
+                        matched.add(lost_t[a_]); used_det.add(j); self.revivals += 1
         for j in np.where(hi)[0]:
             if j not in used_det and scores[j] >= self.new:
                 # a new id that appears where a track was just lost is most likely a break of that track, not a new player
@@ -136,7 +169,7 @@ class Tracker:
                     0 < t.lost <= 60 and 0.6 < (t.box[3] - t.box[1]) / max(hj, 1) < 1.7
                     and np.linalg.norm(np.array([(t.box[0] + t.box[2]) / 2, (t.box[1] + t.box[3]) / 2]) - cj) < 0.8 * max(hj, 1)
                     for t in self.tracks)
-                self.tracks.append(Track(self.next_id, Kalman(xyxy_to_z(dets[j])), float(scores[j]), frame, frame))
+                self.tracks.append(Track(self.next_id, Kalman(xyxy_to_z(dets[j])), float(scores[j]), frame, frame, feat=None if feats is None else feats[j].copy()))
                 self.spawns.append((frame, self.next_id, bool(near)))
                 self.next_id += 1
         self.tracks = [t for t in self.tracks if t.lost <= self.max_lost]
@@ -162,3 +195,16 @@ def camera_motion(prev_gray: np.ndarray, gray: np.ndarray, mask: np.ndarray | No
     if A is None:
         return None, 0
     return A, int(inl.sum())
+
+
+def torso_feat(im, box, bins=(8, 8)):
+    """Colour descriptor of the torso (jersey) region only: Lab a/b histogram of the central upper body, L-weighted out.
+    No face, skin or hair region is used (box rows 18-50 percent, columns 25-75 percent). Returns a unit-sum vector."""
+    import cv2
+    x1, y1, x2, y2 = box; w, h = x2 - x1, y2 - y1
+    xa, xb = int(max(0, x1 + 0.25 * w)), int(min(im.shape[1], x1 + 0.75 * w)); ya, yb = int(max(0, y1 + 0.18 * h)), int(min(im.shape[0], y1 + 0.50 * h))
+    if xb - xa < 2 or yb - ya < 2:
+        return np.full(bins[0] * bins[1], 1.0 / (bins[0] * bins[1]))
+    lab = cv2.cvtColor(im[ya:yb, xa:xb], cv2.COLOR_BGR2LAB)
+    hst = cv2.calcHist([lab], [1, 2], None, list(bins), [0, 256, 0, 256]).ravel()
+    return hst / max(hst.sum(), 1e-9)
