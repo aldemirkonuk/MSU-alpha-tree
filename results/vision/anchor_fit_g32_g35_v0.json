@@ -70,6 +70,34 @@
     "of": 3
    }
   },
-  "reading": "all 3 clearly wrong fits fail to decompose; 6 of 9 good fits pass with roll within +-2 degrees and camera 4-10 m above the floor. Looks like a usable independent test (it uses no line pixels), but it was found after looking at these same 12 fits: it is a hypothesis to confirm on fresh frames, not a result. Camera-height sign differs between fits (near/far basket convention) and is not used."
+  "reading": "all 3 clearly wrong fits fail to decompose; 6 of 9 good fits pass with roll within +-2 degrees and camera 4-10 m above the floor. Looks like a usable independent test (it uses no line pixels), but it was found after looking at these same 12 fits: it is a hypothesis to confirm on fresh frames, not a result. Camera-height sign differs between fits (near/far basket convention) and is not used.",
+  "check_on_sequence_registrations": {
+   "method": "every 5th registered frame (flow/search) of the clip registrations; decompose and take |roll|",
+   "G30_training": {
+    "sampled": 555,
+    "decomposes": 518,
+    "roll_lt_2deg": 213,
+    "median_abs_roll_deg": 2.36
+   },
+   "G31_training": {
+    "sampled": 262,
+    "decomposes": 214,
+    "roll_lt_2deg": 99,
+    "median_abs_roll_deg": 2.13
+   },
+   "G26_holdout_not_judged": {
+    "sampled": 601,
+    "decomposes": 558,
+    "roll_lt_2deg": 42,
+    "median_abs_roll_deg": 4.0
+   },
+   "G25_holdout_not_judged": {
+    "sampled": 276,
+    "decomposes": 251,
+    "roll_lt_2deg": 141,
+    "median_abs_roll_deg": 1.83
+   },
+   "reading": "the roll < 2 degrees limit is too strict for sequence registrations (only about 40 percent of frames that looked right in G30/G31 pass); 'decomposes at all' passes about 90 percent of registered frames and failed on all 3 clearly wrong hand fits. So the hypothesis is only partly supported: a decomposition-success test may screen out collapsed fits, but it is not enough alone, and the roll limit must be loosened (not tuned on G25/G26). Holdout numbers are listed as counts only and were not used for any choice."
+  }
  }
 }
