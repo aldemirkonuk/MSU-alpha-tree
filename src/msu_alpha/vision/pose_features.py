@@ -24,7 +24,7 @@ def _angle(a, b, c) -> float:
 def frame_features(kp: np.ndarray, conf: np.ndarray | None = None, min_conf: float = 0.3) -> np.ndarray:
     """kp (17, 2) pixel keypoints (+ conf (17,)). Returns the 10 features in NAMES order; a feature is nan when a keypoint it needs is below min_conf.
     torso_lean: angle of hip-centre -> shoulder-centre from vertical (positive = leaning toward image right).
-    shoulder_tilt: angle of the shoulder line from horizontal. stance_width: ankle distance over body height. height_px: shoulder-centre to ankle-centre."""
+    shoulder_tilt: angle of the shoulder line from horizontal, folded into [-90, 90). stance_width: ankle distance over body height. height_px: shoulder-centre to ankle-centre."""
     kp = np.asarray(kp, float)
     ok = np.ones(17, bool) if conf is None else np.asarray(conf) >= min_conf
     def need(*idx):
@@ -40,7 +40,7 @@ def frame_features(kp: np.ndarray, conf: np.ndarray | None = None, min_conf: flo
         d = (kp[L_SH] + kp[R_SH]) / 2 - (kp[L_HIP] + kp[R_HIP]) / 2
         f[6] = float(np.degrees(np.arctan2(d[0], -d[1])))
     if need(L_SH, R_SH):
-        d = kp[R_SH] - kp[L_SH]; f[7] = float(np.degrees(np.arctan2(d[1], d[0])))
+        d = kp[R_SH] - kp[L_SH]; a = float(np.degrees(np.arctan2(d[1], d[0]))); f[7] = (a + 90.0) % 180.0 - 90.0  # folded: left/right swap when the player faces away
     if need(L_SH, R_SH, L_AN, R_AN):
         h = np.linalg.norm((kp[L_SH] + kp[R_SH]) / 2 - (kp[L_AN] + kp[R_AN]) / 2); f[9] = float(h)
         if h > 1e-6: f[8] = float(np.linalg.norm(kp[L_AN] - kp[R_AN]) / h)

@@ -8,13 +8,13 @@ from transformers import AutoProcessor, VitPoseForPoseEstimation
 from msu_alpha.vision import video
 
 ap = argparse.ArgumentParser(); ap.add_argument("segment"); ap.add_argument("tracks"); ap.add_argument("--repo", required=True)
-ap.add_argument("--frames", type=int, default=240); ap.add_argument("--device", default="mps"); ap.add_argument("--out", default="")
+ap.add_argument("--frames", type=int, default=240); ap.add_argument("--device", default="mps"); ap.add_argument("--out", default=""); ap.add_argument("--save-kp", default="")
 a = ap.parse_args()
 rows = json.load(open(a.tracks))["tracks"]; by = {}
 for f, tid, b, s in rows:
     by.setdefault(f, []).append((tid, b))
 proc = AutoProcessor.from_pretrained(a.repo); model = VitPoseForPoseEstimation.from_pretrained(a.repo).to(a.device).eval()
-kp_hist = {}; confs = []; t_inf = 0.0; n_ppl = 0
+kp_hist = {}; conf_hist = {}; confs = []; t_inf = 0.0; n_ppl = 0
 for i, im in video.frames(a.segment, 0, a.frames):
     items = by.get(i, [])
     if not items:
@@ -30,7 +30,7 @@ for i, im in video.frames(a.segment, 0, a.frames):
     res = proc.post_process_pose_estimation(out, boxes=boxes)[0]
     for (tid, _), r in zip(items, res):
         k = r["keypoints"].cpu().numpy(); c = r["scores"].cpu().numpy()
-        confs.append(float(c.mean())); n_ppl += 1; kp_hist.setdefault(tid, {})[i] = k
+        confs.append(float(c.mean())); n_ppl += 1; kp_hist.setdefault(tid, {})[i] = k; conf_hist.setdefault(tid, {})[i] = c
 jit = []
 for tid, h in kp_hist.items():
     fs = sorted(h)
@@ -40,4 +40,6 @@ res = {"repo": a.repo, "device": a.device, "frames": a.frames, "person_poses": n
        "mean_kp_conf": round(float(np.mean(confs)), 3), "share_conf_lt_0.5": round(float((np.array(confs) < 0.5).mean()), 3),
        "median_frame_to_frame_kp_px": round(float(np.median(jit)), 2), "p95_frame_to_frame_kp_px": round(float(np.percentile(jit, 95)), 2)}
 print(json.dumps(res, indent=1))
+if a.save_kp:  # private: per-person keypoints
+    import pickle; pickle.dump({'kp': kp_hist, 'conf': conf_hist}, open(a.save_kp, 'wb'))
 if a.out: json.dump(res, open(a.out, "w"), indent=1)
