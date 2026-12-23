@@ -1,16 +1,104 @@
 {
  "note": "M0 redo on development (training G30, G31) and holdout (G25, G26) clips; frozen settings of commit 4e206cb; read once, no tuning. Aggregates only. Anchors were hand-read per arena (one frame per clip).",
  "registration": {
-  "G30_training": {"frames": 3601, "registered": 0.77, "coast": 0.128, "unregistered": 0.102},
-  "G31_training": {"registered": 0.364, "note": "earlier gate run"},
-  "G26_holdout": {"frames": 3601, "registered": 0.835, "coast": 0.15, "unregistered": 0.015},
-  "G25_holdout": {"frames": 3601, "registered": 0.383, "coast": 0.215, "unregistered": 0.403, "ms_per_frame": 431}
+  "G30_training": {
+   "frames": 3601,
+   "registered": 0.77,
+   "coast": 0.128,
+   "unregistered": 0.102
+  },
+  "G31_training": {
+   "registered": 0.364,
+   "note": "earlier gate run"
+  },
+  "G26_holdout": {
+   "frames": 3601,
+   "registered": 0.835,
+   "coast": 0.15,
+   "unregistered": 0.015
+  },
+  "G25_holdout": {
+   "frames": 3601,
+   "registered": 0.383,
+   "coast": 0.215,
+   "unregistered": 0.403,
+   "ms_per_frame": 431
+  }
  },
  "tracking": {
-  "G30_training": {"people_mean": 10.6, "share_8_to_13": 0.84, "ids": 267, "breaks_per_min": 35},
-  "G31_training": {"people_mean": 10.6, "share_8_to_13": 0.75, "ids": 352, "breaks_per_min": 41},
-  "G26_holdout": {"people_mean": 10.08, "share_8_to_13": 0.755, "share_lt_5": 0.018, "ids": 458, "fps": 9.3},
-  "G25_holdout": {"people_mean": 8.19, "share_8_to_13": 0.688, "share_lt_5": 0.099, "ids": 365, "fps": 13.1}
+  "G30_training": {
+   "people_mean": 10.6,
+   "share_8_to_13": 0.84,
+   "ids": 267,
+   "breaks_per_min": 35
+  },
+  "G31_training": {
+   "people_mean": 10.6,
+   "share_8_to_13": 0.75,
+   "ids": 352,
+   "breaks_per_min": 41
+  },
+  "G26_holdout": {
+   "people_mean": 10.08,
+   "share_8_to_13": 0.755,
+   "share_lt_5": 0.018,
+   "ids": 458,
+   "fps": 9.3
+  },
+  "G25_holdout": {
+   "people_mean": 8.19,
+   "share_8_to_13": 0.688,
+   "share_lt_5": 0.099,
+   "ids": 365,
+   "fps": 13.1
+  }
  },
- "reading": "Registration transfers to one holdout arena (G26 83.5%) and is weak on the other (G25 38%, 40% unregistered). Tracking counts transfer reasonably (69-76% of frames with 8-13 people) but ID breaks stay high (about 50 spawns near a lost track per minute). Visual check of accepted frames on holdout not yet done."
+ "reading": "Registration transfers to one holdout arena (G26 83.5%) and is weak on the other (G25 38%, 40% unregistered). Tracking counts transfer reasonably (69-76% of frames with 8-13 people) but ID breaks stay high (about 50 spawns near a lost track per minute). Visual check of accepted frames on holdout not yet done.",
+ "tracker_v2_revival": {
+  "note": "Second reading of the holdout (first reading was tracker v1). Revival developed on training G30/G31 only, appearance threshold 0.5 fixed in advance. Revival correctness (same player) NOT verified.",
+  "G30_training": {
+   "ids": [
+    267,
+    202
+   ],
+   "near_lost_spawns_per_min": [
+    35.0,
+    5.5
+   ]
+  },
+  "G31_training": {
+   "ids": [
+    352,
+    273
+   ],
+   "near_lost_spawns_per_min": [
+    41.0,
+    7.5
+   ]
+  },
+  "G26_holdout": {
+   "ids": [
+    458,
+    373
+   ],
+   "near_lost_spawns_per_min": [
+    51.5,
+    9.5
+   ],
+   "people_mean": 9.84,
+   "share_8_to_13": 0.755
+  },
+  "G25_holdout": {
+   "ids": [
+    365,
+    295
+   ],
+   "near_lost_spawns_per_min": [
+    54.0,
+    13.5
+   ],
+   "people_mean": 8.18,
+   "share_8_to_13": 0.691
+  }
+ }
 }
