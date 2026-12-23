@@ -99,5 +99,20 @@
    },
    "reading": "the roll < 2 degrees limit is too strict for sequence registrations (only about 40 percent of frames that looked right in G30/G31 pass); 'decomposes at all' passes about 90 percent of registered frames and failed on all 3 clearly wrong hand fits. So the hypothesis is only partly supported: a decomposition-success test may screen out collapsed fits, but it is not enough alone, and the roll limit must be loosened (not tuned on G25/G26). Holdout numbers are listed as counts only and were not used for any choice."
   }
+ },
+ "temporal_consistency_check_G30": {
+  "method": "per registered frame of G30 (2,585 frames that decompose): camera pan, tilt, log focal length against an 11-frame running median; deviation score combines them (1 degree pan, 1 degree tilt, 3 percent zoom)",
+  "deviation_quantiles_50_90_99_100": [
+   0.16,
+   0.77,
+   8.02,
+   66.4
+  ],
+  "top_6_frames_visual_check": {
+   "clearly_wrong": 1,
+   "fine_but_fast_camera_motion": 5,
+   "wrong_frame": "f3445"
+  },
+  "reading": "the largest deviations are mostly genuine fast pans and zooms with a correct fit (5 of 6), so a deviation test on its own mostly flags real camera motion and has low precision as an error detector. It might help as part of a test that separates isolated one-frame spikes from sustained motion; not built. Training clip only; one clip, one visual check by me."
  }
 }
