@@ -92,7 +92,7 @@ def main():
            "spawns_near_a_lost_track_per_min": round(sum(1 for *_, near in tr.spawns if near) / (n / 30 / 60), 1),
            "ids_created_not_at_frame_edge_per_min": round(sum(1 for _, _, e in spawn if not e) / (n / 30 / 60), 1)}
     json.dump(res, open(os.path.join(a.out, "m0_track.json"), "w"), indent=1)
-    json.dump({"cuts": cuts, "spawn": spawn, "per_frame": per_frame}, open(os.path.join(a.out, "m0_track_detail.json"), "w"))
+    json.dump({"revival_log": tr.revival_log, "cuts": cuts, "spawn": spawn, "per_frame": per_frame}, open(os.path.join(a.out, "m0_track_detail.json"), "w"))
     json.dump({"tracks": rows, "balls": ball_rows, "cams": cams}, open(os.path.join(a.out, "tracks_rows.json"), "w"))  # private: per-frame boxes
     print(json.dumps(res, indent=1))
 

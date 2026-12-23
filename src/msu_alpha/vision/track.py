@@ -83,6 +83,7 @@ class Tracker:
                  revive_reach: float = 0.6, revive_grow: float = 0.04):
         self.revive, self.revive_app, self.revive_reach, self.revive_grow = revive, revive_app, revive_reach, revive_grow
         self.revivals = 0
+        self.revival_log: list[tuple[int, int, int]] = []  # (frame, track id, frames lost)
         self.hi, self.lo, self.new, self.iou_hi, self.iou_lo = hi, lo, new, iou_hi, iou_lo
         self.max_lost, self.min_hits = max_lost, min_hits
         self.tracks: list[Track] = []
@@ -157,10 +158,11 @@ class Tracker:
                 for a_, b_ in zip(r, c):
                     if cost[a_, b_] < 1e5:
                         t = tracks[lost_t[a_]]; j = cand[b_]
+                        lost_before = t.lost
                         t.kf.update(xyxy_to_z(dets[j]))
                         t.score, t.last, t.lost, t.hits = float(scores[j]), frame, 0, t.hits + 1
                         t.feat = 0.9 * t.feat + 0.1 * feats[j]
-                        matched.add(lost_t[a_]); used_det.add(j); self.revivals += 1
+                        self.revival_log.append((frame, t.tid, int(lost_before))); matched.add(lost_t[a_]); used_det.add(j); self.revivals += 1
         for j in np.where(hi)[0]:
             if j not in used_det and scores[j] >= self.new:
                 # a new id that appears where a track was just lost is most likely a break of that track, not a new player
