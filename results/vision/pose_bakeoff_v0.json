@@ -1,0 +1,5 @@
+{"note":"Pose bake-off v0 on tracked boxes of training clip G30 (150 frames, ViTPose family via HF transformers, MPS, one inference batch per frame, ~4.5 people/frame). NO ground-truth keypoints: speed, mean keypoint confidence and frame-to-frame keypoint motion only (includes real motion and camera pan). Accuracy is NOT measured. RTMPose not yet tried.",
+ "vitpose-plus-small":{"ms_per_frame":39.9,"mean_conf":0.796,"share_conf_lt_0.5":0.010,"median_kp_px":6.2},
+ "vitpose-base":{"ms_per_frame":52.4,"mean_conf":0.810,"share_conf_lt_0.5":0.004,"median_kp_px":6.63},
+ "vitpose-plus-large":{"ms_per_frame":219.8,"mean_conf":0.850,"share_conf_lt_0.5":0.001,"median_kp_px":6.07},
+ "provisional_pick":"vitpose-base for the pipeline (about 52 ms/frame, 4x cheaper than large); large for offline refinement. Revisit after a labelled keypoint check."}
