@@ -1,5 +1,59 @@
-{"note":"Hand points (anchor page, 4-6 points per frame) on one frame each of 6 clips from training games G32 (Minnesota) and G35 (Nebraska); court template fitted to the points (4 hypotheses: lane side x basket end), then line-pixel refinement. Visual check by me on overlays; aggregates only, no frames. n = 6 frames, so indicative only.",
- "frames":6,"fit_found":5,"no_plausible_fit":1,
- "visual_reading":{"G35_Nebraska":"3 of 3 overlays look right (key, circle and arc on the painted lines, small drift)","G32_Minnesota":"1 of 3 plausible (frame 3: circle and key near right, arc too wide), 1 clearly wrong (frame 6: lines nearly flat), 1 no fit (frame 9: only 5 points, none usable fit)"},
- "frozen_gate_result":{"cost_le_7_and_inl_ge_0.35_and_rec_ge_0.09":["Nebraska_3 (cost 6.36, inl 0.38)","Minnesota_6 refined (cost 6.51, inl 0.36)"],"note":"the gate would ACCEPT Minnesota_6, whose overlay is visibly wrong: a false accept in a tight near-basket view"},
- "reading":"Hand anchors work on the Nebraska arena view; the Minnesota view (tilted, lane paint merging with lettering) is much harder. The frozen quality gate is too loose for tight views; it should not be tuned on the G25 holdout, so any tightening has to be developed on these training frames and a new G32/G35 set of frames."}
+{
+ "note": "Hand points (anchor page, 4-6 points per frame) on one frame each of 6 clips from training games G32 (Minnesota) and G35 (Nebraska); court template fitted to the points (4 hypotheses: lane side x basket end), then line-pixel refinement. Visual check by me on overlays; aggregates only, no frames. n = 6 frames, so indicative only.",
+ "frames": 6,
+ "fit_found": 5,
+ "no_plausible_fit": 1,
+ "visual_reading": {
+  "G35_Nebraska": "3 of 3 overlays look right (key, circle and arc on the painted lines, small drift)",
+  "G32_Minnesota": "1 of 3 plausible (frame 3: circle and key near right, arc too wide), 1 clearly wrong (frame 6: lines nearly flat), 1 no fit (frame 9: only 5 points, none usable fit)"
+ },
+ "frozen_gate_result": {
+  "cost_le_7_and_inl_ge_0.35_and_rec_ge_0.09": [
+   "Nebraska_3 (cost 6.36, inl 0.38)",
+   "Minnesota_6 refined (cost 6.51, inl 0.36)"
+  ],
+  "note": "the gate would ACCEPT Minnesota_6, whose overlay is visibly wrong: a false accept in a tight near-basket view"
+ },
+ "reading": "Hand anchors work on the Nebraska arena view; the Minnesota view (tilted, lane paint merging with lettering) is much harder. The frozen quality gate is too loose for tight views; it should not be tuned on the G25 holdout, so any tightening has to be developed on these training frames and a new G32/G35 set of frames.",
+ "batch2": {
+  "frames": 10,
+  "fit_found": 7,
+  "no_plausible_fit": 3,
+  "reason_no_fit": "3 or 4 usable points only (Minnesota_15, Nebraska_21, Nebraska_24)",
+  "visual_reading": {
+   "plausible_or_good": [
+    "Minnesota_18",
+    "Minnesota_21 (partial)",
+    "Minnesota_24",
+    "Nebraska_12",
+    "Nebraska_18"
+   ],
+   "clearly_wrong": [
+    "Minnesota_12 (collapsed)",
+    "Nebraska_15 (flat lines)"
+   ]
+  },
+  "frozen_gate": {
+   "accepts": [
+    "Nebraska_12 (cost 6.02, inl 0.43, good)"
+   ],
+   "just_rejects": [
+    "Nebraska_18 (cost 7.08, inl 0.35, good)",
+    "Nebraska_15 (7.07, wrong)"
+   ],
+   "rejects_plausible": [
+    "Minnesota_18 (7.87)",
+    "Minnesota_24 (9.54)"
+   ]
+  }
+ },
+ "both_batches": {
+  "frames_with_a_fit": 12,
+  "visually_good_or_plausible": 9,
+  "clearly_wrong": 3,
+  "gate_accepts": 3,
+  "gate_accepts_that_are_good": 2,
+  "gate_accepts_that_are_wrong": 1,
+  "reading": "line cost and inlier share do not separate good from wrong fits in these tight views: the gate is both too loose (accepts 1 wrong) and too strict (rejects at least 5 good or plausible fits). A different acceptance test is needed (e.g. agreement between the court fit and an independent cue such as the free-throw circle shape, or temporal consistency over frames). Judgements are my visual reading of overlays; hand points carry click error; n is small."
+ }
+}
