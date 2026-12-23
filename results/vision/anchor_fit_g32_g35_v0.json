@@ -55,5 +55,21 @@
   "gate_accepts_that_are_good": 2,
   "gate_accepts_that_are_wrong": 1,
   "reading": "line cost and inlier share do not separate good from wrong fits in these tight views: the gate is both too loose (accepts 1 wrong) and too strict (rejects at least 5 good or plausible fits). A different acceptance test is needed (e.g. agreement between the court fit and an independent cue such as the free-throw circle shape, or temporal consistency over frames). Judgements are my visual reading of overlays; hand points carry click error; n is small."
+ },
+ "camera_decomposition_test": {
+  "idea": "accept a fit only if the homography decomposes into a physically sensible camera (square pixels, principal point at centre) with small roll",
+  "result_on_12_fits": {
+   "good_or_plausible": {
+    "decomposes_and_roll_lt_2deg": 6,
+    "decompose_fails": 3,
+    "of": 9
+   },
+   "clearly_wrong": {
+    "decomposes": 0,
+    "decompose_fails": 3,
+    "of": 3
+   }
+  },
+  "reading": "all 3 clearly wrong fits fail to decompose; 6 of 9 good fits pass with roll within +-2 degrees and camera 4-10 m above the floor. Looks like a usable independent test (it uses no line pixels), but it was found after looking at these same 12 fits: it is a hypothesis to confirm on fresh frames, not a result. Camera-height sign differs between fits (near/far basket convention) and is not used."
  }
 }

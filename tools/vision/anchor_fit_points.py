@@ -32,6 +32,7 @@ for name, pts in pts_all.items():
     cost, end, s, H, q = best
     Hr, cr, nr = court.refine_h(H, mask, tpl)
     ok = court.plausible(Hr, im.shape[:2]); q2 = court.quality(Hr, mask, tpl)
+    np.save(os.path.join(out, f'{name}_Hrefined.npy'), Hr); np.save(os.path.join(out, f'{name}_Hhand.npy'), H)
     for tag, HH in (("hand", H), ("refined", Hr)):
         o = court.draw(im.copy(), HH, thickness=2); cv2.imwrite(os.path.join(out, f"{name}_{tag}.jpg"), cv2.resize(o, (640, 360)))
     rows[name] = {"end": end, "side": s, "n_points": len([k for k in pts if k in near(1)]), "hand": {k: (round(float(v), 3) if isinstance(v, (int, float, np.floating)) else v) for k, v in q.items()},
