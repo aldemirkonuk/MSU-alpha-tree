@@ -35,7 +35,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("segment"); ap.add_argument("--out", required=True)
     ap.add_argument("--repo", default="PekingU/rtdetr_r18vd"); ap.add_argument("--wh", default="640,640")
-    ap.add_argument("--floor-thr", type=float, default=18.0); ap.add_argument("--foot-thr", type=float, default=0.30); ap.add_argument("--device", default="mps"); ap.add_argument("--max-frames", type=int, default=0); ap.add_argument("--revive", action="store_true"); ap.add_argument("--revive-app", type=float, default=0.5)
+    ap.add_argument("--floor-thr", type=float, default=18.0); ap.add_argument("--foot-thr", type=float, default=0.30); ap.add_argument("--device", default="mps"); ap.add_argument("--max-frames", type=int, default=0); ap.add_argument("--revive", action="store_true"); ap.add_argument("--H", default=""); ap.add_argument("--H-rows", default=""); ap.add_argument("--revive-app", type=float, default=0.5)
     a = ap.parse_args()
     global FLOOR_THR
     FLOOR_THR = a.floor_thr
@@ -43,6 +43,8 @@ def main():
     info = video.probe(a.segment); W, H = info["width"], info["height"]
     wh = tuple(int(v) for v in a.wh.split(",")) if a.wh != "default" else None
     det = HFDetector(a.repo, a.device, wh, score_thr=0.2)
+    Hs = np.load(a.H) if a.H else None
+    okf = {r[0] for r in json.load(open(a.H_rows))['rows'] if r[1] in ('flow', 'search')} if a.H_rows else set()
     tr = Tracker(revive=a.revive, revive_app=a.revive_app)
     ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", "30", "-i", "-",
                            "-c:v", "libx264", "-crf", "26", "-preset", "veryfast", "-pix_fmt", "yuv420p", os.path.join(a.out, "overlay.mp4")], stdin=subprocess.PIPE)
@@ -66,7 +68,12 @@ def main():
                 tr.tracks = []  # a cut or an unusable frame: tracks are not carried across
         t_cmc += time.perf_counter() - t0
         cams.append([i, None if A is None else [round(float(v), 5) for v in A.ravel()]])
-        t0 = time.perf_counter(); feats = np.array([torso_feat(im, b) for b in boxes]).reshape(len(boxes), -1) if a.revive and len(boxes) else None; out = tr.update(boxes, sc, i, A, feats); t_trk += time.perf_counter() - t0
+        t0 = time.perf_counter(); feats = np.array([torso_feat(im, b) for b in boxes]).reshape(len(boxes), -1) if a.revive and len(boxes) else None; courts = None
+        if Hs is not None and len(boxes):
+            courts = np.full((len(boxes), 2), np.nan)
+            if i in okf:
+                Hi = np.linalg.inv(Hs[i]); courts = court.apply_h(Hi, np.stack([(boxes[:, 0] + boxes[:, 2]) / 2, boxes[:, 3]], 1))
+        out = tr.update(boxes, sc, i, A, feats, courts); t_trk += time.perf_counter() - t0
         for tid, b, s in out:
             rows.append((i, int(tid), [round(float(v), 1) for v in b], round(float(s), 3)))
             if tid not in seen_ids:

@@ -71,6 +71,8 @@ class Track:
     confirmed: bool = False
     history: list = field(default_factory=list)
     feat: np.ndarray | None = None
+    court: np.ndarray | None = None  # last court-metre foot position (None if unregistered), with its frame in court_frame
+    court_frame: int = -1
 
     @property
     def box(self):
@@ -80,7 +82,8 @@ class Track:
 class Tracker:
     def __init__(self, hi: float = 0.4, lo: float = 0.2, new: float = 0.5, iou_hi: float = 0.25, iou_lo: float = 0.35,
                  max_lost: int = 60, min_hits: int = 2, revive: bool = False, revive_app: float = 0.5,
-                 revive_reach: float = 0.6, revive_grow: float = 0.04):
+                 revive_reach: float = 0.6, revive_grow: float = 0.04, max_speed: float = 8.0):
+        self.max_speed = max_speed
         self.revive, self.revive_app, self.revive_reach, self.revive_grow = revive, revive_app, revive_reach, revive_grow
         self.revivals = 0
         self.revival_log: list[tuple[int, int, int]] = []  # (frame, track id, frames lost)
@@ -97,7 +100,7 @@ class Tracker:
         w = pts @ A[:, :2].T + A[:, 2]
         return np.array([w[:, 0].min(), w[:, 1].min(), w[:, 0].max(), w[:, 1].max()])
 
-    def update(self, dets: np.ndarray, scores: np.ndarray, frame: int, cam: np.ndarray | None = None, feats: np.ndarray | None = None):
+    def update(self, dets: np.ndarray, scores: np.ndarray, frame: int, cam: np.ndarray | None = None, feats: np.ndarray | None = None, courts: np.ndarray | None = None):
         """dets: (n,4) xyxy; scores: (n,); cam: 2x3 affine mapping the previous frame to this one (or None)."""
         self.frame = frame
         for t in self.tracks:
@@ -124,6 +127,8 @@ class Tracker:
                     t.kf.update(xyxy_to_z(dets[det_idx[ci]]))
                     t.score, t.last, t.hits, t.lost = float(scores[det_idx[ci]]), frame, t.hits + 1, 0
                     t.confirmed = t.confirmed or t.hits >= self.min_hits
+                    if courts is not None and np.all(np.isfinite(courts[det_idx[ci]])):
+                        t.court, t.court_frame = courts[det_idx[ci]].copy(), frame
                     if feats is not None:
                         f = feats[det_idx[ci]]
                         t.feat = f if t.feat is None else 0.9 * t.feat + 0.1 * f
@@ -150,6 +155,9 @@ class Tracker:
                         d = np.linalg.norm(tc - np.array([(bj[0] + bj[2]) / 2, (bj[1] + bj[3]) / 2])) / max(hj, 1)
                         if d > min(self.revive_reach + self.revive_grow * t.lost, 2.5):
                             continue
+                        if courts is not None and t.court is not None and np.all(np.isfinite(courts[j])):
+                            if np.linalg.norm(courts[j] - t.court) / max((frame - t.court_frame) / 30.0, 1 / 30.0) > self.max_speed:
+                                continue
                         app = float(np.linalg.norm(np.sqrt(t.feat) - np.sqrt(feats[j])) / np.sqrt(2))  # Hellinger
                         if app > self.revive_app:
                             continue
@@ -162,6 +170,8 @@ class Tracker:
                         t.kf.update(xyxy_to_z(dets[j]))
                         t.score, t.last, t.lost, t.hits = float(scores[j]), frame, 0, t.hits + 1
                         t.feat = 0.9 * t.feat + 0.1 * feats[j]
+                        if courts is not None and np.all(np.isfinite(courts[j])):
+                            t.court, t.court_frame = courts[j].copy(), frame
                         self.revival_log.append((frame, t.tid, int(lost_before))); matched.add(lost_t[a_]); used_det.add(j); self.revivals += 1
         for j in np.where(hi)[0]:
             if j not in used_det and scores[j] >= self.new:
