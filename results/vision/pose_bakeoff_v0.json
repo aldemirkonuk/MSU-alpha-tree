@@ -1,5 +1,30 @@
-{"note":"Pose bake-off v0 on tracked boxes of training clip G30 (150 frames, ViTPose family via HF transformers, MPS, one inference batch per frame, ~4.5 people/frame). NO ground-truth keypoints: speed, mean keypoint confidence and frame-to-frame keypoint motion only (includes real motion and camera pan). Accuracy is NOT measured. RTMPose not yet tried.",
- "vitpose-plus-small":{"ms_per_frame":39.9,"mean_conf":0.796,"share_conf_lt_0.5":0.010,"median_kp_px":6.2},
- "vitpose-base":{"ms_per_frame":52.4,"mean_conf":0.810,"share_conf_lt_0.5":0.004,"median_kp_px":6.63},
- "vitpose-plus-large":{"ms_per_frame":219.8,"mean_conf":0.850,"share_conf_lt_0.5":0.001,"median_kp_px":6.07},
- "provisional_pick":"vitpose-base for the pipeline (about 52 ms/frame, 4x cheaper than large); large for offline refinement. Revisit after a labelled keypoint check."}
+{
+ "note": "Pose bake-off v0 on tracked boxes of training clip G30 (150 frames, ViTPose family via HF transformers, MPS, one inference batch per frame, ~4.5 people/frame). NO ground-truth keypoints: speed, mean keypoint confidence and frame-to-frame keypoint motion only (includes real motion and camera pan). Accuracy is NOT measured. RTMPose-m tried (CPU).",
+ "vitpose-plus-small": {
+  "ms_per_frame": 39.9,
+  "mean_conf": 0.796,
+  "share_conf_lt_0.5": 0.01,
+  "median_kp_px": 6.2
+ },
+ "vitpose-base": {
+  "ms_per_frame": 52.4,
+  "mean_conf": 0.81,
+  "share_conf_lt_0.5": 0.004,
+  "median_kp_px": 6.63
+ },
+ "vitpose-plus-large": {
+  "ms_per_frame": 219.8,
+  "mean_conf": 0.85,
+  "share_conf_lt_0.5": 0.001,
+  "median_kp_px": 6.07
+ },
+ "provisional_pick": "vitpose-base for the pipeline (about 52 ms/frame, 4x cheaper than large); large for offline refinement. Revisit after a labelled keypoint check.",
+ "rtmpose-m-body7": {
+  "ms_per_frame": 63.6,
+  "device": "cpu (ONNX Runtime, no GPU)",
+  "mean_conf": 0.709,
+  "share_conf_lt_0.5": 0.042,
+  "median_kp_px": 6.2,
+  "note": "confidence is a SimCC score, not comparable with ViTPose heatmap confidence; code Apache-2.0, but the body7 weights were trained on seven pose datasets whose licences are mixed (flag for the licence check before any product use). Weights fetched with curl into the private folder because python.org certificates fail here."
+ }
+}
