@@ -15,7 +15,7 @@
  },
  "mean_share_of_tracks_with_a_value_by_group": {
   "box": 1.0,
-  "court": 0.814,
+  "court": 0.795,
   "relation": 0.829,
   "pose": 0.22,
   "pose_rate": 0.208
@@ -23,23 +23,23 @@
  "parameters_with_a_value_on_half_the_tracks_or_more": 234,
  "plausibility": {
   "speed_mps": {
-   "p50": 1.08,
-   "p95": 4.57,
-   "p99": 7.25,
-   "p100": 23.87,
-   "frames": 22479
+   "p50": 0.99,
+   "p95": 3.95,
+   "p99": 5.82,
+   "p100": 14.18,
+   "frames": 20520
   },
   "accel_abs_mps2": {
-   "p50": 3.49,
-   "p95": 16.84,
-   "p99": 34.62,
-   "frames": 20036
+   "p50": 1.02,
+   "p95": 3.82,
+   "p99": 5.41,
+   "frames": 13775
   },
   "nearest_player_m": {
    "p5": 0.58,
-   "p50": 1.99,
-   "p95": 4.85,
-   "frames": 26550
+   "p50": 1.98,
+   "p95": 4.83,
+   "frames": 25962
   },
   "knee_l_deg": {
    "p5": 96.08,
@@ -59,5 +59,5 @@
    "frames": 4940
   }
  },
- "reading": "558 parameters are defined (62 signals x 9 summaries). On this clip the court and relation groups have a value for about 81-83% of tracks; the pose groups only about 21% because poses exist for the first 600 of 3,601 frames. Plausibility: speed looks human up to the 99th percentile (7.3 m/s) but the maximum (23.9 m/s) is impossible, so registration jumps leak through; the acceleration size has a median of 3.5 and a 95th percentile of 16.8 m/s^2, far above what a player can do, so acceleration parameters are noise-dominated at this smoothing and must not be used yet. No parameter is validated against truth."
+ "reading": "558 parameters are defined (62 signals x 9 summaries). After the smoothing chosen from standing players (params_noise_floor_G30.json): speed median 1.0, p99 5.8 m/s, but the maximum is still 14.2 m/s (registration jumps leak through); acceleration size median 1.0, p95 3.8 m/s^2, now in a human range but with a noise floor of about 1.2 m/s^2, so it is a coarse signal only. Pose groups cover few tracks here because poses exist for the first 600 of 3,601 frames. No parameter is validated against truth."
 }

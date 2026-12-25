@@ -1,0 +1,134 @@
+{
+ "note": "Noise floor of court kinematics on training clip G30 (113 consecutive registered segments of 2.5 s or more, 16,059 frames). 'still' = 20 segments whose 1.5 s-smoothed speed has a median under 0.25 m/s; whatever speed and acceleration they show is measurement noise (box bottom and registration jitter). k = moving-average frames, lag = half-width of the difference in frames, 30 fps. No ground truth; chosen on a training clip only.",
+ "position_scatter_on_still_segments_m": {
+  "median": 0.059,
+  "p95": 0.238
+ },
+ "sweep": {
+  "k9_lag3": {
+   "speed_p99": 5.07,
+   "speed_max": 13.6,
+   "acc_p50": 3.03,
+   "acc_p95": 13.26,
+   "still_segments": 20,
+   "still_acc_p50": 1.38,
+   "still_acc_p95": 6.03,
+   "still_speed_p95": 1.41
+  },
+  "k9_lag5": {
+   "speed_p99": 4.69,
+   "speed_max": 10.3,
+   "acc_p50": 2.04,
+   "acc_p95": 8.57,
+   "still_segments": 20,
+   "still_acc_p50": 0.87,
+   "still_acc_p95": 3.61,
+   "still_speed_p95": 1.25
+  },
+  "k9_lag8": {
+   "speed_p99": 4.29,
+   "speed_max": 7.0,
+   "acc_p50": 1.31,
+   "acc_p95": 5.21,
+   "still_segments": 20,
+   "still_acc_p50": 0.51,
+   "still_acc_p95": 2.03,
+   "still_speed_p95": 1.04
+  },
+  "k15_lag3": {
+   "speed_p99": 4.49,
+   "speed_max": 8.1,
+   "acc_p50": 1.91,
+   "acc_p95": 8.36,
+   "still_segments": 20,
+   "still_acc_p50": 0.85,
+   "still_acc_p95": 3.61,
+   "still_speed_p95": 1.13
+  },
+  "k15_lag5": {
+   "speed_p99": 4.29,
+   "speed_max": 7.1,
+   "acc_p50": 1.55,
+   "acc_p95": 6.41,
+   "still_segments": 20,
+   "still_acc_p50": 0.61,
+   "still_acc_p95": 2.5,
+   "still_speed_p95": 1.03
+  },
+  "k15_lag8": {
+   "speed_p99": 4.1,
+   "speed_max": 5.4,
+   "acc_p50": 1.17,
+   "acc_p95": 4.65,
+   "still_segments": 20,
+   "still_acc_p50": 0.45,
+   "still_acc_p95": 1.91,
+   "still_speed_p95": 0.96
+  },
+  "k21_lag3": {
+   "speed_p99": 4.15,
+   "speed_max": 6.5,
+   "acc_p50": 1.5,
+   "acc_p95": 6.33,
+   "still_segments": 20,
+   "still_acc_p50": 0.62,
+   "still_acc_p95": 2.81,
+   "still_speed_p95": 0.97
+  },
+  "k21_lag5": {
+   "speed_p99": 4.03,
+   "speed_max": 5.3,
+   "acc_p50": 1.26,
+   "acc_p95": 4.99,
+   "still_segments": 20,
+   "still_acc_p50": 0.49,
+   "still_acc_p95": 2.07,
+   "still_speed_p95": 0.9
+  },
+  "k21_lag8": {
+   "speed_p99": 3.85,
+   "speed_max": 4.8,
+   "acc_p50": 1.04,
+   "acc_p95": 4.0,
+   "still_segments": 20,
+   "still_acc_p50": 0.39,
+   "still_acc_p95": 1.63,
+   "still_speed_p95": 0.87
+  },
+  "k31_lag3": {
+   "speed_p99": 3.75,
+   "speed_max": 5.1,
+   "acc_p50": 1.14,
+   "acc_p95": 4.65,
+   "still_segments": 20,
+   "still_acc_p50": 0.45,
+   "still_acc_p95": 1.97,
+   "still_speed_p95": 0.76
+  },
+  "k31_lag5": {
+   "speed_p99": 3.69,
+   "speed_max": 4.5,
+   "acc_p50": 0.99,
+   "acc_p95": 3.76,
+   "still_segments": 20,
+   "still_acc_p50": 0.36,
+   "still_acc_p95": 1.51,
+   "still_speed_p95": 0.72
+  },
+  "k31_lag8": {
+   "speed_p99": 3.55,
+   "speed_max": 4.5,
+   "acc_p50": 0.85,
+   "acc_p95": 3.13,
+   "still_segments": 20,
+   "still_acc_p50": 0.3,
+   "still_acc_p95": 1.23,
+   "still_speed_p95": 0.68
+  }
+ },
+ "chosen": {
+  "positions_and_speed": "k15_lag5",
+  "acceleration": "k31_lag8"
+ },
+ "reading": "A standing player reads up to about 1.0 m/s (95th percentile) with 0.5 s smoothing and still 0.7 m/s with 1 s; acceleration noise at the 95th percentile is 6 m/s^2 with light smoothing and 1.2 m/s^2 with the heaviest. Speed is usable as a coarse signal; acceleration, stops and cuts need a better ground point (ankle keypoints instead of the box bottom) and a temporally filtered camera model before they mean anything."
+}

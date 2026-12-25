@@ -20,7 +20,7 @@ def _walker(speed=3.0, T=90):
 
 
 def test_constant_speed_and_positions():
-    frames, boxes, Hs, ok = _walker(3.0)
+    frames, boxes, Hs, ok = _walker(3.0, T=120)
     S = params.court_signals(frames, boxes, Hs, ok)
     v = S["speed_mps"][np.isfinite(S["speed_mps"])]
     assert len(v) > 60 and abs(np.median(v) - 3.0) < 0.05

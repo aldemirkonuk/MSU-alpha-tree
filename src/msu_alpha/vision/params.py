@@ -27,9 +27,9 @@ SIGNALS: list[tuple[str, str, str, str, str]] = [
     ("x_m", "court", "m", "registration", "Foot position across the court (0 = rim line, positive to one sideline)."),
     ("y_m", "court", "m", "registration", "Foot position along the court from the near rim."),
     ("speed_mps", "court", "m/s", "registration", "Speed of the foot point on the floor, from smoothed positions."),
-    ("accel_mps2", "court", "m/s^2", "registration", "Rate of change of speed (positive = speeding up, negative = braking)."),
-    ("accel_abs_mps2", "court", "m/s^2", "registration", "Size of the acceleration vector (speeding up, braking and turning together)."),
-    ("turn_rate_dps", "court", "deg/s", "registration", "How fast the direction of travel changes; only while moving faster than 1 m/s."),
+    ("accel_mps2", "court", "m/s^2", "registration", "Rate of change of speed (positive = speeding up, negative = braking); coarse, about 1 s resolution."),
+    ("accel_abs_mps2", "court", "m/s^2", "registration", "Size of the acceleration vector (speeding up, braking and turning together); coarse, about 1 s resolution."),
+    ("turn_rate_dps", "court", "deg/s", "registration", "How fast the direction of travel changes; only while moving faster than 1.5 m/s."),
     ("dist_near_rim_m", "court", "m", "registration", "Distance from the near rim."),
     ("dist_far_rim_m", "court", "m", "registration", "Distance from the far rim."),
     ("dist_closest_rim_m", "court", "m", "registration", "Distance from whichever rim is closer."),
@@ -161,19 +161,24 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
     lw, ft, arc, far_rim = c["lane_half_width_m"], c["free_throw_line_far_edge_y_m"], c["three_point_arc_m"], 2 * c["division_line_centre_y_m"]
     inside = (np.abs(xy[:, 0]) <= sx + 1.5) & (xy[:, 1] >= e0 - 1.5) & (xy[:, 1] <= e1 + 1.5)
     xy[~inside] = np.nan  # a foot point outside the floor is a registration or box error, not a position
-    xs, ys = _smooth(xy[:, 0]), _smooth(xy[:, 1])
-    vx, vy = _rate(xs, frames, fps), _rate(ys, frames, fps)
+    # Smoothing chosen on training clip G30 from players who stand still (results/vision/params_noise_floor_G30.json):
+    # positions and speed use 0.5 s (a standing player still reads up to about 1 m/s at the 95th percentile);
+    # acceleration needs about 1 s plus a wider difference and is still only a coarse signal (floor about 1.2 m/s^2).
+    xs, ys = _smooth(xy[:, 0], 15), _smooth(xy[:, 1], 15)
+    vx, vy = _rate(xs, frames, fps, 5), _rate(ys, frames, fps, 5)
     speed = np.hypot(vx, vy)
-    ax, ay = _rate(vx, frames, fps), _rate(vy, frames, fps)
+    xa, ya = _smooth(xy[:, 0], 31), _smooth(xy[:, 1], 31)
+    vxa, vya = _rate(xa, frames, fps, 8), _rate(ya, frames, fps, 8)
+    ax, ay = _rate(vxa, frames, fps, 8), _rate(vya, frames, fps, 8)
     head = np.unwrap(np.where(np.isfinite(vx), np.arctan2(vy, vx), 0.0))
-    turn = np.degrees(_rate(head, frames, fps)); turn[~(speed > 1.0)] = np.nan
+    turn = np.degrees(_rate(head, frames, fps, 5)); turn[~(speed > 1.5)] = np.nan
     dn, df = np.hypot(xs, ys), np.hypot(xs, ys - far_rim)
     dc = np.fmin(dn, df); dside = sx - np.abs(xs); dbase = np.fmin(ys - e0, e1 - ys)
     fin = np.isfinite(xs)
     def flag(cond):
         out = np.where(cond, 1.0, 0.0); out[~fin] = np.nan; return out
     paint = (np.abs(xs) <= lw) & (((ys >= e0) & (ys <= ft)) | ((ys <= e1) & (ys >= far_rim - ft)))
-    S.update(x_m=xs, y_m=ys, speed_mps=speed, accel_mps2=_rate(speed, frames, fps), accel_abs_mps2=np.hypot(ax, ay), turn_rate_dps=turn,
+    S.update(x_m=xs, y_m=ys, speed_mps=speed, accel_mps2=_rate(np.hypot(vxa, vya), frames, fps, 8), accel_abs_mps2=np.hypot(ax, ay), turn_rate_dps=turn,
              dist_near_rim_m=dn, dist_far_rim_m=df, dist_closest_rim_m=dc, dist_sideline_m=dside, dist_baseline_m=dbase,
              in_paint=flag(paint), beyond_arc=flag(dc > arc), in_corner=flag((dbase < 4.5) & (dside < 2.0)))
     S["moving_fast"] = np.where(np.isfinite(speed), (speed > 5.0).astype(float), np.nan)
