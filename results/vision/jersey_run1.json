@@ -1,0 +1,172 @@
+{
+ "note": "First jersey-number run (Colab, free T4, 25 Dec 2026): PARSeq scene-text recogniser on torso crops (head rows cut off) of the two TRAINING clips G30 and G31, every third frame, voted per tracklet, checked against a private roster. Aggregates only; nothing is checked against truth.",
+ "repo_commit": "c1cbffd6c73c568d148b90169b5c3730cb3a52f7",
+ "recogniser": {
+  "name": "PARSeq (parseq, pretrained)",
+  "source": "https://github.com/baudm/parseq",
+  "input_hw": [
+   32,
+   128
+  ],
+  "classes": 95,
+  "weights": {
+   "parseq-bb5792a6.pt": "bb5792a68e367476abca029cbf8699abc805f3d3dc7e57aae45c8ec4f7b7cd00"
+  },
+  "code_commit": "1902db043c029a7e03a3818c616c06600af574be"
+ },
+ "runs": {
+  "G30_rtdetr_r18_640_pass1_norevive": {
+   "tracklets": 268,
+   "status_counts": {
+    "accepted": 0,
+    "agreed_unchecked": 0,
+    "off_roster": 0,
+    "may_be_partial": 0,
+    "disagreement": 0,
+    "reads_too_close": 0,
+    "single_read": 0,
+    "no_confident_read": 268
+   },
+   "accepted_share": 0.0,
+   "crop_height_px_p10_p50_p90": [
+    27.0,
+    34.0,
+    43.0
+   ],
+   "read_confidence_p10_p50_p90": [
+    0.211,
+    0.357,
+    0.884
+   ],
+   "crops_and_frames": {
+    "boxes_on_sampled_frames": 12659,
+    "crops": 10757,
+    "crops_from_pose": 10085,
+    "crops_side_on_no": 6446,
+    "crops_covered_over_limit": 1829,
+    "crops_side_on_yes": 3639,
+    "crops_from_box": 672,
+    "crops_side_on_unknown": 672,
+    "not_read_too_small": 1902,
+    "frames_read": 1184,
+    "crops_with_marks": 10237,
+    "crops_marks_touch_an_edge": 9862
+   }
+  },
+  "G30_rtdetr_r18_640_v2_frozen": {
+   "tracklets": 200,
+   "status_counts": {
+    "accepted": 0,
+    "agreed_unchecked": 0,
+    "off_roster": 0,
+    "may_be_partial": 0,
+    "disagreement": 0,
+    "reads_too_close": 0,
+    "single_read": 0,
+    "no_confident_read": 200
+   },
+   "accepted_share": 0.0,
+   "crop_height_px_p10_p50_p90": [
+    27.0,
+    34.0,
+    43.0
+   ],
+   "read_confidence_p10_p50_p90": [
+    0.212,
+    0.357,
+    0.884
+   ],
+   "crops_and_frames": {
+    "boxes_on_sampled_frames": 12625,
+    "crops": 10714,
+    "crops_from_pose": 10160,
+    "crops_side_on_no": 6495,
+    "crops_covered_over_limit": 1802,
+    "crops_side_on_yes": 3665,
+    "crops_from_box": 554,
+    "crops_side_on_unknown": 554,
+    "not_read_too_small": 1911,
+    "frames_read": 1184,
+    "crops_with_marks": 10194,
+    "crops_marks_touch_an_edge": 9824
+   }
+  },
+  "G31_rtdetr_r18_640_pass1_norevive": {
+   "tracklets": 354,
+   "status_counts": {
+    "accepted": 0,
+    "agreed_unchecked": 0,
+    "off_roster": 0,
+    "may_be_partial": 0,
+    "disagreement": 0,
+    "reads_too_close": 0,
+    "single_read": 1,
+    "no_confident_read": 353
+   },
+   "accepted_share": 0.0,
+   "crop_height_px_p10_p50_p90": [
+    27.0,
+    35.0,
+    46.0
+   ],
+   "read_confidence_p10_p50_p90": [
+    0.189,
+    0.348,
+    0.884
+   ],
+   "crops_and_frames": {
+    "boxes_on_sampled_frames": 12731,
+    "crops": 10955,
+    "crops_from_pose": 10120,
+    "crops_side_on_no": 6180,
+    "crops_covered_over_limit": 1392,
+    "crops_from_box": 835,
+    "crops_side_on_unknown": 835,
+    "crops_side_on_yes": 3940,
+    "not_read_too_small": 1776,
+    "frames_read": 1191,
+    "crops_with_marks": 10527,
+    "crops_marks_touch_an_edge": 9987
+   }
+  },
+  "G31_rtdetr_r18_640_v2_frozen": {
+   "tracklets": 277,
+   "status_counts": {
+    "accepted": 0,
+    "agreed_unchecked": 0,
+    "off_roster": 0,
+    "may_be_partial": 0,
+    "disagreement": 0,
+    "reads_too_close": 0,
+    "single_read": 1,
+    "no_confident_read": 276
+   },
+   "accepted_share": 0.0,
+   "crop_height_px_p10_p50_p90": [
+    27.0,
+    35.0,
+    46.0
+   ],
+   "read_confidence_p10_p50_p90": [
+    0.189,
+    0.348,
+    0.884
+   ],
+   "crops_and_frames": {
+    "boxes_on_sampled_frames": 12734,
+    "crops": 10935,
+    "crops_from_pose": 10193,
+    "crops_side_on_no": 6223,
+    "crops_covered_over_limit": 1395,
+    "crops_from_box": 742,
+    "crops_side_on_unknown": 742,
+    "crops_side_on_yes": 3970,
+    "not_read_too_small": 1799,
+    "frames_read": 1191,
+    "crops_with_marks": 10508,
+    "crops_marks_touch_an_edge": 9974
+   }
+  }
+ },
+ "reading": "No number was accepted on any tracklet: 0 of 268 and 0 of 200 on G30, 0 of 354 and 0 of 277 on G31, with one confident read in total. The torso crop is a median 34 to 35 px tall at 720p in these wide views, so a digit is about 10 px, and a general scene-text recogniser does not read that (median read confidence 0.35). Jersey numbers are NOT readable with this recogniser on 720p wide broadcast views. Options left for record 03: higher-resolution footage (the 1080p training recording), close-up or free-throw moments where players are larger, super-resolution before reading, or a recogniser fine-tuned on jersey crops; each has to be tested, none is assumed to work."
+}
