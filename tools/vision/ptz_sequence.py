@@ -9,6 +9,10 @@
   ... --frames-dir DIR instead of --clip
   # the synthetic check (no footage): a rendered floor, wall and moving occluders through a known panning, zooming camera
   PYTHONPATH=src python tools/vision/ptz_sequence.py --selftest [--frames 90] [--seed 0]
+  # the fast mode on the same rendered clip against the every-frame mode (no footage, about a minute)
+  PYTHONPATH=src python tools/vision/ptz_sequence.py --anchored-selftest [--frames 90] [--seed 0] [--anchor-every 15] [--flow-scale 1.0]
+  # the fast mode on a clip: add to any of the clip commands
+  ... --mode anchored [--anchor-every 15] [--flow-scale 1.0]
   # FIRST REAL RUN (Colab, tools/vision/colab/vision_ptz_colab.ipynb): one clip whose own clicked still is left out
   ... --loo-clip STILL --game G32 --keyframes KEYFRAMES.json --clips-dir DIR --out-dir PRIVATE_OUT [--summary CLIP.json] [--step 1]
   # ... then the per-game aggregate over the private rows of those runs
@@ -32,6 +36,22 @@ summary as accepted_by_top_two_score). One source only means unaccepted. --max-k
 and is therefore refused unless --accept-pairs top2 is given. The summary holds aggregates only.
 PRIVATE_OUT must lie outside the repository (the tool refuses otherwise); the keyframe stills must be 1280x720, the size
 the clicked fits are in.
+
+Two modes (--mode). "every_frame", the default, is the tool as it was first run on real clips: every frame is matched
+to every keyframe, and its rows are unchanged to the last digit. "anchored" (ptz.AnchoredRegistrar) is the fast mode:
+keyframes only at anchors (every --anchor-every-th frame and whenever its cheap per-frame check fails), the camera carried
+between anchors by sparse optical flow on background points with the centre fixed; each row says how its camera was
+obtained (camera_from), how many frames it is from its anchor and what the check read; score and acceptance come from
+the anchor plus the drift measured at the frame, and a chain that started at an unaccepted anchor stays unaccepted.
+The anchored mode has been run on RENDERED clips only (--anchored-selftest: speed, error against the known camera,
+drift by frames since the anchor, a covered stretch and a cut). No real clip has been registered in it.
+Named settings that change what is computed, none of them a default: --sift-features (the feature budget of the SIFT
+matcher, 4000 as before), --feature-scale (features from a shrunk picture, both modes) and --flow-scale (flow on a shrunk
+picture, anchored mode). The summary's settings block names all of them. The private record of a --loo-clip run made with
+any of them (or in the anchored mode) says so (named_settings); a record without that key is the every-frame run at the
+first run's settings. --loo-report does not pool records with different named settings, and --loo-clip does not overwrite
+a record made with others: such runs go to an --out-dir of their own. The anchored mode needs consecutive frames: it
+refuses --step other than 1, and a frame after missing ones is an anchor (anchor_reason "gap"), never a carried frame.
 
 What the score cannot see (synthetic, tests/vision/test_ptz_sequence.py): an error all keyframes share. A camera centre
 3 m too far from the floor, with every keyframe refitted to its own clicks, leaves frames accepted at about 0.5 m error.
@@ -60,6 +80,8 @@ SYN_C = np.array([28.0, 12.7, -9.0])   # synthetic check: a sideline main camera
 SYN_SHAPE = (720, 1280)
 WRONG_PAN_DEG = (0.5, 2.0)             # synthetic check: the deliberate errors put on one keyframe's pan (about 0.25 m and 1 m on the floor)
 CLICK_NOISE_PX = 1.5                   # synthetic check: click noise of the 'clicked' keyframe variant
+SIFT_FEATURES = 4000                   # the SIFT matcher's feature budget unless --sift-features names another
+DRIFT_BINS = ((1, 5), (6, 10), (11, 15), (16, 20), (21, 25), (26, 29))   # anchored check: frames since the anchor, both ends included
 
 
 def training_game(game: str) -> str:
@@ -131,9 +153,18 @@ def boxes_by_frame(dets_path: str) -> dict[int, np.ndarray]:
 
 
 def register(frames, C: np.ndarray, keys: list[dict], shape: tuple[int, int], matcher, c: dict, boxes: dict | None = None,
-             base_mask: np.ndarray | None = None, **kw) -> list[dict]:
-    """Rows of ptz.SequenceRegistrar for an iterator of (frame number, picture: grey or BGR), in order."""
-    reg = ptz.SequenceRegistrar(C, keys, matcher, c, shape, **kw); rows = []
+             base_mask: np.ndarray | None = None, mode: str = "every_frame", anchor_every: int = ptz.ANCHOR_EVERY, flow_scale: float = 1.0,
+             reanchor_on_check: bool = True, **kw) -> list[dict]:
+    """Rows for an iterator of (frame number, picture: grey or BGR), in order. mode "every_frame": ptz.SequenceRegistrar,
+    every frame matched to the keyframes. mode "anchored": ptz.AnchoredRegistrar, keyframes every anchor_every-th frame and
+    when its check fails, the camera carried by optical flow in between (flow on the picture shrunk by flow_scale).
+    seconds per row: the frame's mask, its features where they are taken, and the step; reading and resizing are not in it."""
+    if mode not in ptz.MODES:
+        raise SystemExit(f"unknown mode {mode!r}; known: {', '.join(ptz.MODES)}")
+    every = mode == "every_frame"
+    reg = ptz.SequenceRegistrar(C, keys, matcher, c, shape, **kw) if every else ptz.AnchoredRegistrar(
+        C, keys, matcher, c, shape, anchor_every=anchor_every, flow_scale=flow_scale, reanchor_on_check=reanchor_on_check, **kw)
+    rows = []
     for i, im in frames:
         if im is None:
             raise SystemExit(f"frame {i} could not be read")
@@ -146,7 +177,8 @@ def register(frames, C: np.ndarray, keys: list[dict], shape: tuple[int, int], ma
             im = cv2.resize(im, (shape[1], shape[0]), interpolation=cv2.INTER_AREA if sx < 1 else cv2.INTER_LINEAR)
         b = boxes.get(int(i)) if boxes else None
         t0 = time.perf_counter()
-        row = reg.step(matcher.features(im, frame_mask(shape, None if b is None else np.asarray(b, float) * [sx, sy, sx, sy], base_mask)), int(i))
+        mask = frame_mask(shape, None if b is None else np.asarray(b, float) * [sx, sy, sx, sy], base_mask)
+        row = reg.step(matcher.features(im, mask), int(i)) if every else reg.step(im, mask, int(i))
         row["seconds"] = round(time.perf_counter() - t0, 3)
         rows.append(row)
     return rows
@@ -174,7 +206,92 @@ def summarise(rows: list[dict], accept_m: float = ptz.ACCEPT_M) -> dict:
             "accepted_although_a_pair_disagrees": sum(bool(r["accepted"]) and r["score_max_m"] is not None and r["score_max_m"] > accept_m for r in rows),
             "runtime_score_m": stats([r["score_m"] for r in two]), "runtime_score_max_pair_m": stats([r["score_max_m"] for r in two]),
             "inliers_registered_frames": stats([r["inliers"] for r in rows if r["status"] != "lost"]),
-            "keyframes_matched_per_frame": stats([r["n_sources"] for r in rows]), "seconds_per_frame": stats([r.get("seconds") for r in rows])}
+            "keyframes_matched_per_frame": stats([r["n_sources"] for r in rows]), "seconds_per_frame": stats([r.get("seconds") for r in rows]),
+            **({"anchored": summarise_anchored(rows)} if any("camera_from" in r for r in rows) else {})}
+
+
+def _mean(v) -> float | None:
+    v = [x for x in v if x is not None]
+    return round(float(np.mean(v)), 4) if v else None
+
+
+def summarise_anchored(rows: list[dict]) -> dict:
+    """What only the anchored mode has, over the frames of one clip: how each camera was obtained, why anchors were made,
+    how far frames are from their anchor, what the check read, and the time per frame by kind. On a carried frame the
+    clip-level n_sources, score and inlier aggregates of summarise() are its anchor's sources, the carried score with
+    the drift added, and the flow's inliers."""
+    anchors = [r for r in rows if r.get("camera_from") == "keyframes"]; flow = [r for r in rows if r.get("camera_from") == "flow"]
+    tried = [r for r in rows if r.get("anchor_reason")]
+    why = lambda r: r["anchor_reason"].split(":")[0]
+    fin = lambda k, rs: [r[k] for r in rs if r.get(k) is not None and np.isfinite(r[k])]
+    return {"anchors": len(anchors), "carried_by_flow": len(flow), "lost": sum(r.get("camera_from") is None for r in rows),
+            "anchor_tried_because": {k: sum(why(r) == k for r in tried) for k in ("start", "schedule", "check", "retry", "gap")},
+            "check_failed_line": {k: sum(r["anchor_reason"] == "check:" + k for r in tried)
+                                  for k in ("flow_points", "flow_inliers", "flow_share", "flow_spread", "anchor_points", "anchor_reprojection")},
+            "anchor_tried_but_no_keyframe_matched": sum(r.get("camera_from") != "keyframes" for r in tried),
+            "anchors_accepted": sum(bool(r["accepted"]) for r in anchors),
+            "carried_frames_accepted": sum(bool(r["accepted"]) for r in flow),
+            "carried_frames_of_an_unaccepted_anchor": sum(not r["anchor_accepted"] for r in flow),
+            "carried_frames_accepted_although_their_anchor_was_not": sum(bool(r["accepted"]) and not r["anchor_accepted"] for r in flow),
+            "frames_since_anchor_carried": stats([r["frames_since_anchor"] for r in flow]),
+            "drift_m_carried": stats(fin("drift_m", flow)), "anchor_reproj_px_carried": stats(fin("anchor_reproj_px", flow)),
+            "flow_inlier_share_carried": stats([r["flow"]["share"] for r in flow]),
+            "seconds_per_frame_anchor": {**stats([r.get("seconds") for r in anchors]), "mean": _mean([r.get("seconds") for r in anchors])},
+            "seconds_per_frame_carried": {**stats([r.get("seconds") for r in flow]), "mean": _mean([r.get("seconds") for r in flow])},
+            "seconds_per_frame_mean": _mean([r.get("seconds") for r in rows])}
+
+
+def build_matcher(name: str, sift_features: int = SIFT_FEATURES, feature_scale: float = 1.0):
+    """The matcher of a run: ptz.make_matcher(name) as before; a feature budget other than 4000 (SIFT only) and a feature
+    scale below 1 are named settings and change what is matched."""
+    if sift_features != SIFT_FEATURES and name != "sift":
+        raise SystemExit("--sift-features is the feature budget of the sift matcher")
+    if sift_features < 8:
+        raise SystemExit("--sift-features: a budget under 8 features can match nothing")
+    if not 0.0 < feature_scale <= 1.0:
+        raise SystemExit("--feature-scale is the size of the picture the features are taken from, above 0 and at most 1")
+    m = ptz.make_matcher(name) if sift_features == SIFT_FEATURES else ptz.make_matcher(name, n_features=sift_features)
+    return m if feature_scale == 1.0 else ptz.ScaledMatcher(m, feature_scale)
+
+
+def mode_settings(a) -> dict:
+    """The settings block entries that say which mode ran and with what; the flow and check constants only when they were used."""
+    out = {"mode": a.mode, "sift_features": a.sift_features, "feature_scale": a.feature_scale}
+    if a.mode == "anchored":
+        out.update(anchor_every=a.anchor_every, flow_scale=a.flow_scale, flow_max_points=ptz.FLOW_MAX_POINTS, flow_ransac_px=ptz.FLOW_RANSAC_PX,
+                   flow_min_inliers=ptz.FLOW_MIN_INLIERS, flow_min_share=ptz.FLOW_MIN_SHARE, anchor_check_points=ptz.ANCHOR_CHECK_POINTS,
+                   anchor_fb_px=ptz.ANCHOR_FB_PX, anchor_reproj_max_px=ptz.ANCHOR_REPROJ_MAX_PX,
+                   note_anchored="rendered clips only so far: these settings are provisional and fitted on no real clip")
+    return out
+
+
+def named_settings(a) -> dict:
+    """What a run's private record says about the named settings it was made with: nothing ({}) for the run as it was
+    first made (every_frame, 4000 SIFT features, full-size features), so that such a record is unchanged; otherwise each
+    setting that differs, and for the anchored mode its anchor_every and flow_scale as well. Records with different
+    named settings are different computations: --loo-report refuses to pool them and --loo-clip refuses to overwrite one
+    with another."""
+    out = {}
+    if a.mode != "every_frame":
+        out.update(mode=a.mode, anchor_every=a.anchor_every, flow_scale=a.flow_scale)
+    if a.sift_features != SIFT_FEATURES:
+        out["sift_features"] = a.sift_features
+    if a.feature_scale != 1.0:
+        out["feature_scale"] = a.feature_scale
+    return out
+
+
+def check_mode(a) -> dict:
+    """The mode arguments of a command line as keywords of register(); stops on a setting the chosen mode does not have."""
+    if a.mode == "every_frame":
+        if a.anchor_every != ptz.ANCHOR_EVERY or a.flow_scale != 1.0:
+            raise SystemExit("--anchor-every and --flow-scale are settings of --mode anchored")
+        return {}
+    if a.anchor_every < 1 or not 0.0 < a.flow_scale <= 1.0:
+        raise SystemExit("--anchor-every is a whole number of frames, at least 1; --flow-scale is above 0 and at most 1")
+    if a.step != 1:
+        raise SystemExit("--mode anchored carries the camera between CONSECUTIVE frames: it runs with --step 1 only")
+    return {"mode": "anchored", "anchor_every": a.anchor_every, "flow_scale": a.flow_scale}
 
 
 def homographies(rows: list[dict], C: np.ndarray, pp) -> np.ndarray:
@@ -363,6 +480,130 @@ def selftest(n_frames: int = 90, seed: int = 0, n_features: int = 4000, wrong: s
         bad = [{**k, "cam": (k["cam"][0] + np.radians(deg), k["cam"][1], k["cam"][2])} if k["name"] == wrong else k for k in exact]
         out["wrong_keyframe"].append(wrong_effect(rows["exact_keyframes"], _run(feats, bad, matcher, c, true_cams), wrong, deg))
     out["seconds_total"] = round(time.perf_counter() - t0, 1)
+    return out
+
+
+# ------------------------------------------------------------------ the anchored mode on rendered clips (no footage)
+def cover(img: np.ndarray, k: int, share: float = 0.88, seed: int = 7, v: tuple[int, int] = (6, 2)) -> np.ndarray:
+    """The picture with a textured occluder over its left `share` of the width, top to bottom: someone walking through the
+    shot, or a wipe. k counts the covered frames: the occluder's texture moves by v pixels per frame, so that flow ON the
+    occluder is a clean, coherent motion (the dangerous case: the flow itself looks healthy)."""
+    h, w = img.shape; n = int(round(share * w))
+    tex = _paint(np.random.default_rng(seed), w + 400, h + 400, 500)
+    ox, oy = 20 + (k * v[0]) % 360, 20 + (k * v[1]) % 360
+    out = img.copy(); out[:, :n] = tex[oy:oy + h, ox:ox + n]
+    return out
+
+
+def cut_path(n: int, cut_at: int, fps: float = 30.0) -> list[tuple[float, tuple[float, float, float]]]:
+    """A camera path with a cut: a slow pan near one key until frame cut_at, from there the same camera in another view
+    (further up the floor, zoomed in), as after a replay or another shot in between."""
+    a = synthetic_path(n, fps, y=(4.0, 7.0), f=(1900.0, 2000.0)); b = synthetic_path(n, fps, y=(11.0, 15.0), f=(2300.0, 2500.0))
+    return a[:cut_at] + b[cut_at:]
+
+
+def _with_error(rows: list[dict], true_cams, c: dict) -> list[dict]:
+    for r, true in zip(rows, true_cams):
+        r["error_m"] = floor_error_m((r["pan"], r["tilt"], r["f"]), true, c) if r["pan"] is not None else None
+    return rows
+
+
+def _timing(rows: list[dict]) -> dict:
+    return {**stats([r["seconds"] for r in rows]), "mean": _mean([r["seconds"] for r in rows]), "total": round(float(sum(r["seconds"] for r in rows)), 3)}
+
+
+def drift_by_frames_since_anchor(rows: list[dict], bins=DRIFT_BINS) -> list[dict]:
+    """Per bin of frames since the anchor, over carried frames with a known true error: the true error, its growth over the
+    error of the frame's own anchor, and the drift the runtime measured (drift_m), which needs no truth."""
+    at = {r["frame"]: r["error_m"] for r in rows if r.get("camera_from") == "keyframes"}
+    out = []
+    for lo, hi in bins:
+        rs = [r for r in rows if r.get("camera_from") == "flow" and lo <= r["frames_since_anchor"] <= hi and r["error_m"] is not None]
+        fin = [r["drift_m"] for r in rs if r["drift_m"] is not None and np.isfinite(r["drift_m"])]
+        out.append({"frames_since_anchor": [lo, hi], "error_m": stats([r["error_m"] for r in rs]),
+                    "error_growth_over_its_anchor_m": stats([r["error_m"] - at[r["anchor_frame"]] for r in rs]),
+                    "drift_m_measured_at_runtime": stats(fin), "frames_without_a_measured_drift": len(rs) - len(fin)})
+    return out
+
+
+def broken_stretch(rows: list[dict], first: int, last: int) -> dict:
+    """What a run did over frames first..last (a covered stretch, or the one frame of a cut) and at the first frame after.
+    carried_past_a_failed_check must be 0 in a normal run: it counts frames whose camera came from the flow although the
+    check had failed. error_m is against the known camera; lost frames have none."""
+    inside = [r for r in rows if first <= r["frame"] <= last]; after = next((r for r in rows if r["frame"] == last + 1), None)
+    cam = [r for r in inside if r["pan"] is not None]
+    return {"frames": len(inside), "check_at_the_first_frame": inside[0].get("check"), "anchor_reason_at_the_first_frame": inside[0].get("anchor_reason"),
+            "camera_from_keyframes": sum(r.get("camera_from") == "keyframes" for r in inside), "camera_from_flow": sum(r.get("camera_from") == "flow" for r in inside),
+            "lost": sum(r.get("camera_from") is None for r in inside),
+            "carried_past_a_failed_check": sum(r.get("camera_from") == "flow" and r.get("check") != "ok" for r in inside),
+            "accepted": sum(bool(r["accepted"]) for r in inside), "error_m": stats([r["error_m"] for r in cam]),
+            "error_m_accepted": stats([r["error_m"] for r in cam if r["accepted"]]),
+            "first_frame_after": None if after is None else {"camera_from": after.get("camera_from"), "anchor_reason": after.get("anchor_reason"),
+                                                              "error_m": None if after["error_m"] is None else round(after["error_m"], 4)}}
+
+
+def broken_flow_check(world: dict, keys: list[dict], matcher, anchor_every: int = ptz.ANCHOR_EVERY, flow_scale: float = 1.0, n: int = 40,
+                      first: int = 17, last: int = 24) -> dict:
+    """Two deliberately broken flow stretches on rendered clips, each run normally and with the check switched off
+    (reanchor_on_check=False, which is what silent drift would be): (1) an occluder over most of the picture for frames
+    first..last, whose own texture moves coherently; (2) a cut at frame first. The frames are chosen off the schedule."""
+    c = world["court"]; kw = dict(mode="anchored", anchor_every=anchor_every, flow_scale=flow_scale)
+    run = lambda pics, cams, **more: _with_error(register(enumerate(pics), SYN_C, keys, SYN_SHAPE, matcher, c, **kw, **more), cams, c)
+    path = synthetic_path(n, y=(4.0, 12.0), f=(1900.0, 2300.0)); cams = [cam for _, cam in path]
+    pics = [render(world, cam, t, seed=i) for i, (t, cam) in enumerate(path)]
+    out = {"what": f"rendered clips of {n} frames; anchors by the schedule would be at multiples of {anchor_every}", "occluder_over_most_of_the_picture": {}, "cut": {}}
+    for name, share in (("covers_88_percent", 0.88), ("covers_everything", 1.0)):
+        occ = [cover(p, i - first, share) if first <= i <= last else p for i, p in enumerate(pics)]
+        out["occluder_over_most_of_the_picture"][name] = {"covered_frames": [first, last], "anchored": broken_stretch(run(occ, cams), first, last),
+                                                          "check_switched_off": broken_stretch(run(occ, cams, reanchor_on_check=False), first, last)}
+    path = cut_path(n, first); cams = [cam for _, cam in path]
+    pics = [render(world, cam, t, seed=i) for i, (t, cam) in enumerate(path)]
+    out["cut"] = {"cut_at_frame": first, "anchored": broken_stretch(run(pics, cams), first, first),
+                  "note": "a cut leaves the flow with no camera at all, so there is nothing a switched-off check could carry on"}
+    return out
+
+
+def anchored_selftest(n_frames: int = 90, seed: int = 0, n_features: int = SIFT_FEATURES, anchor_every: int = ptz.ANCHOR_EVERY, flow_scale: float = 1.0,
+                      broken: bool = True) -> dict:
+    """The anchored mode against the every-frame mode on the SAME rendered clip (the clip of --selftest, exact keyframe
+    cameras): time per frame of both on this machine, error against the known camera of both, drift by frames since the
+    anchor (a run that anchors every 30 frames with the check switched off, so that nothing cuts a chain short), and the
+    broken flow stretches. Times are the mask, the features where they are taken and the step; rendering is not in them."""
+    world = synthetic_world(seed); c = world["court"]; matcher = build_matcher("sift", n_features)
+    path = synthetic_path(n_frames); cams = [cam for _, cam in path]
+    pics = [render(world, cam, t, seed=i) for i, (t, cam) in enumerate(path)]
+    keys = synthetic_keyframes(world, matcher)
+    run = lambda **kw: _with_error(register(enumerate(pics), SYN_C, keys, SYN_SHAPE, matcher, c, **kw), cams, c)
+    every = run(); anch = run(mode="anchored", anchor_every=anchor_every, flow_scale=flow_scale)
+    free = run(mode="anchored", anchor_every=30, flow_scale=flow_scale, reanchor_on_check=False)
+    flow = [r for r in anch if r["camera_from"] == "flow"]; anchors = [r for r in anch if r["camera_from"] == "keyframes"]
+    at = {r["frame"]: r["error_m"] for r in anchors}
+    both = [(e, a) for e, a in zip(every, anch) if a["camera_from"] == "keyframes"]
+    more = [(e, a) for e, a in zip(every, anch) if a["accepted"] and not e["accepted"]]; fewer = [(e, a) for e, a in zip(every, anch) if e["accepted"] and not a["accepted"]]
+    drifted = [r for r in flow if r["drift_m"] is not None and np.isfinite(r["drift_m"])]
+    side = lambda rows: {"seconds_per_frame": _timing(rows), "error_m": stats([r["error_m"] for r in rows]), "frames_with_a_camera": sum(r["pan"] is not None for r in rows),
+                         "accepted": sum(bool(r["accepted"]) for r in rows), "accepted_share": round(sum(bool(r["accepted"]) for r in rows) / len(rows), 3),
+                         "error_m_accepted": stats([r["error_m"] for r in rows if r["accepted"]])}
+    out = {"what": "rendered clip only (a painted floor, a wall and moving occluders through a known panning and zooming camera, exact keyframe cameras); "
+                   "no real clip has been registered in the anchored mode",
+           "frames": n_frames, "keyframes": len(keys), "seed": seed, "picture": list(SYN_SHAPE), "sift_features": n_features,
+           "anchor_every": anchor_every, "flow_scale": flow_scale,
+           "pan_px_per_frame": stats([float(np.linalg.norm(ptz.project(np.zeros(3), *b, ptz.rays(*a, np.array([ptz.PP])))[0] - ptz.PP)) for a, b in zip(cams, cams[1:])]),
+           "every_frame": side(every),
+           "anchored": {**side(anch), **{k: v for k, v in summarise_anchored(anch).items() if not k.startswith("seconds")},
+                        "seconds_per_frame_anchor": _timing(anchors), "seconds_per_frame_carried": _timing(flow) if flow else None,
+                        "error_m_anchor_frames": stats([r["error_m"] for r in anchors]), "error_m_carried_frames": stats([r["error_m"] for r in flow]),
+                        "anchor_frames_camera_differs_from_every_frame_m": stats([floor_error_m((a["pan"], a["tilt"], a["f"]), (e["pan"], e["tilt"], e["f"]), c) for e, a in both]),
+                        "carried_error_above_anchor_error_plus_measured_drift_m": stats([r["error_m"] - at[r["anchor_frame"]] - r["drift_m"] for r in drifted])},
+           "speed_up": {"every_frame_seconds_over_anchored_seconds": round(sum(r["seconds"] for r in every) / sum(r["seconds"] for r in anch), 2),
+                        "what": "total time of the clip in the every-frame mode over total time in the anchored mode, this machine, this rendered clip; "
+                                "it is anchor cost over anchor_every plus the cost of a carried frame, so it moves with the number of keyframes and the processor"},
+           "acceptance_differs": {"accepted_by_anchored_not_by_every_frame": len(more), "of_which_every_frame_had_one_source": sum(e["n_sources"] == 1 for e, _ in more),
+                                  "their_error_m": stats([a["error_m"] for _, a in more]), "accepted_by_every_frame_not_by_anchored": len(fewer)},
+           "drift_by_frames_since_anchor": {"what": "the same clip anchored every 30 frames with the check switched off; carried frames only",
+                                            "anchors": sum(r["camera_from"] == "keyframes" for r in free), "bins": drift_by_frames_since_anchor(free)}}
+    if broken:
+        out["broken_flow"] = broken_flow_check(world, keys, matcher, anchor_every, flow_scale)
     return out
 
 
@@ -608,6 +849,10 @@ def loo_report(recs: list[dict], accept_m: float = ptz.ACCEPT_M) -> dict:
     """Per game, over its --loo-clip records: accepted share of frames, the runtime score distribution, the rank
     correlation of runtime score and error at the truth frames, frames with one source, run time per frame. Plus the
     truth block pooled over the games (pooling arenas with different error levels inflates a rank correlation)."""
+    named = {json.dumps(r.get("named_settings", {}), sort_keys=True) for r in recs}
+    if len(named) > 1:
+        raise SystemExit("the records were made with different named settings (" + "; ".join(sorted(named)) + "): they are different computations "
+                         "and are not pooled. Keep the runs of each mode and setting in a folder of their own.")
     out = {"what": "fixed-centre registration of every frame of clips whose own clicked still is left out of the keyframes; the error is against "
                    "that one clicked frame per clip (tight views, points inside the key). Not the acceptance test of record 02.",
            "tier": "measured-dev at best: one clicked frame per clip, on the games the settings were looked at on", "accept_m": accept_m, "games": {}}
@@ -630,9 +875,12 @@ def loo_report(recs: list[dict], accept_m: float = ptz.ACCEPT_M) -> dict:
             "keyframes_matched_per_frame": s["keyframes_matched_per_frame"], "inliers_registered_frames": s["inliers_registered_frames"],
             "seconds_per_frame": {**s["seconds_per_frame"], "what": "features of the frame, matching to the keyframes and the fits; decoding is not in it"},
             "seconds_total_per_clip": stats([r["seconds"] for r in mine]),
+            **({"anchored": s["anchored"]} if "anchored" in s else {}),
             "truth": _truth_block([r["truth"] for r in mine])}
     pooled = _truth_block([r["truth"] for r in recs]); pooled.pop("frames")
     out["pooled_over_games"] = {"games": sorted(out["games"]), **pooled}
+    if recs and recs[0].get("named_settings"):
+        out["named_settings"] = recs[0]["named_settings"]                            # absent: every_frame at the first run's settings
     return out
 
 
@@ -658,17 +906,22 @@ def loo_main(a) -> dict:
         if not os.path.isfile(path(r["clip"])):
             raise SystemExit(f"clip {r['clip']} of {a.game} is not in {a.clips_dir}")
     from msu_alpha.vision import video
-    rec = loo_clip(a.game, a.loo_clip, stills, court.court_block(), ptz.make_matcher(a.matcher), lambda clip: video.frames(path(clip)),
+    stem = os.path.join(a.out_dir, f"{LOO_PREFIX}{a.game}_{a.loo_clip}"); named = named_settings(a)
+    if os.path.isfile(stem + "_rows.json") and json.load(open(stem + "_rows.json")).get("named_settings", {}) != named:
+        raise SystemExit(f"{stem}_rows.json holds this clip's run with other named settings (mode, anchor schedule, flow or feature scale, feature budget): "
+                         "it is not overwritten. Give this run an --out-dir of its own.")
+    rec = loo_clip(a.game, a.loo_clip, stills, court.court_block(), build_matcher(a.matcher, a.sift_features, a.feature_scale), lambda clip: video.frames(path(clip)),
                    lambda clip, t: grab_still(path(clip), t), lambda clip: video.probe(path(clip))["fps"], step=a.step,
-                   max_keyframes=a.max_keyframes, max_chain=a.max_chain, accept_m=a.accept_m, accept_pairs=a.accept_pairs)
+                   max_keyframes=a.max_keyframes, max_chain=a.max_chain, accept_m=a.accept_m, accept_pairs=a.accept_pairs, **check_mode(a))
+    if named:
+        rec["named_settings"] = named
     os.makedirs(a.out_dir, exist_ok=True)
-    stem = os.path.join(a.out_dir, f"{LOO_PREFIX}{a.game}_{a.loo_clip}")
     json.dump(rec, open(stem + "_rows.json", "w"))
     np.save(stem + "_H.npy", homographies(rec["rows"], np.asarray(rec["C"]), (rec["picture"][1] / 2.0, rec["picture"][0] / 2.0)))
     public = {**json_safe(loo_clip_summary(rec, a.accept_m)), "matcher": a.matcher, "people_masked": False,
               "settings": {"min_inliers": ptz.MIN_INLIERS, "max_match_rms_px": ptz.MAX_MATCH_RMS_PX, "min_spread_share": ptz.MIN_SPREAD_SHARE,
                            "accept_m": a.accept_m, "accept_pairs": a.accept_pairs, "max_chain": a.max_chain, "max_keyframes": a.max_keyframes,
-                           "truth_window_frames": TRUTH_WINDOW, "truth_max_picture_diff": TRUTH_MAX_DIFF},
+                           "truth_window_frames": TRUTH_WINDOW, "truth_max_picture_diff": TRUTH_MAX_DIFF, **mode_settings(a)},
               "note": "one clip, its own clicked still left out of the keyframes; truth_frame is ONE clicked frame, not an accuracy of the clip"}
     if a.summary:
         json.dump(public, open(a.summary, "w"), indent=1, allow_nan=False)
@@ -743,6 +996,9 @@ def main():
     ap.add_argument("--accept-m", type=float, default=ptz.ACCEPT_M); ap.add_argument("--accept-pairs", choices=ptz.ACCEPT_PAIRS, default="all")
     ap.add_argument("--loo-clip", metavar="STILL"); ap.add_argument("--keyframes"); ap.add_argument("--clips-dir")
     ap.add_argument("--loo-report", action="store_true"); ap.add_argument("--rows-dir"); ap.add_argument("--loo-selfcheck", action="store_true")
+    ap.add_argument("--mode", choices=ptz.MODES, default="every_frame"); ap.add_argument("--anchor-every", type=int, default=ptz.ANCHOR_EVERY)
+    ap.add_argument("--flow-scale", type=float, default=1.0); ap.add_argument("--sift-features", type=int, default=SIFT_FEATURES)
+    ap.add_argument("--feature-scale", type=float, default=1.0); ap.add_argument("--anchored-selftest", action="store_true")
     a = ap.parse_args()
     if a.max_keyframes > 0 and a.accept_pairs == "all":
         raise SystemExit("--max-keyframes stops the search before every keyframe is tried, so 'every pair of sources agrees' could not be said of a frame: "
@@ -752,6 +1008,9 @@ def main():
         return
     if a.loo_selfcheck:
         print(json.dumps(loo_selfcheck(a.seed), indent=1))
+        return
+    if a.anchored_selftest:
+        print(json.dumps(json_safe(anchored_selftest(a.frames, a.seed, a.sift_features, a.anchor_every, a.flow_scale)), indent=1))
         return
     if a.loo_report:
         if not (a.rows_dir and a.summary):
@@ -772,7 +1031,8 @@ def main():
     repo = Path(__file__).resolve().parents[2]
     if Path(a.out_dir).resolve().is_relative_to(repo):
         raise SystemExit("--out-dir is inside the repository: per-frame rows and homographies are private, write them outside it")
-    matcher = ptz.make_matcher(a.matcher)
+    mode_kw = check_mode(a)
+    matcher = build_matcher(a.matcher, a.sift_features, a.feature_scale)
     base = cv2.imread(a.mask, cv2.IMREAD_GRAYSCALE) if a.mask else None
     if a.mask and base is None:
         raise SystemExit(f"mask {a.mask} not found")
@@ -785,7 +1045,7 @@ def main():
         nums = [n for n in nums if n >= a.start and (a.stop is None or n < a.stop)][::a.step]
         frames = ((n, cv2.imread(str(Path(a.frames_dir) / f"{n}.png"), cv2.IMREAD_GRAYSCALE)) for n in nums)
     rows = register(frames, C, keys, shape, matcher, court.court_block(), boxes_by_frame(a.dets) if a.dets else None, base,
-                    max_keyframes=a.max_keyframes, max_chain=a.max_chain, accept_m=a.accept_m, accept_pairs=a.accept_pairs)
+                    max_keyframes=a.max_keyframes, max_chain=a.max_chain, accept_m=a.accept_m, accept_pairs=a.accept_pairs, **mode_kw)
     if not rows:
         raise SystemExit("no frames read")
     os.makedirs(a.out_dir, exist_ok=True)
@@ -793,7 +1053,7 @@ def main():
     np.save(os.path.join(a.out_dir, "H_court_to_px.npy"), homographies(rows, C, (shape[1] / 2.0, shape[0] / 2.0)))
     public = {"game": a.game, "matcher": a.matcher, "keyframes": len(keys), "picture": list(shape), "frame_step": a.step, "people_masked": bool(a.dets),
               "settings": {"min_inliers": ptz.MIN_INLIERS, "max_match_rms_px": ptz.MAX_MATCH_RMS_PX, "min_spread_share": ptz.MIN_SPREAD_SHARE,
-                           "accept_m": a.accept_m, "accept_pairs": a.accept_pairs, "max_chain": a.max_chain, "max_keyframes": a.max_keyframes},
+                           "accept_m": a.accept_m, "accept_pairs": a.accept_pairs, "max_chain": a.max_chain, "max_keyframes": a.max_keyframes, **mode_settings(a)},
               "tier": "computable", "note": "truth-free: shares, inliers and the runtime score of record 02; no error against clicked truth is in this file",
               **summarise(rows, a.accept_m)}
     if a.summary:

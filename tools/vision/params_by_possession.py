@@ -15,12 +15,17 @@ That --game-key names the game --game is stated by the caller, not checked. --ga
 unsupervised and unvalidated, and fail on clips like G31 (results/vision/team_assign_study.json): their parameters are a flagged set.
 --offense-group-of-home: which colour group is the home team. Give it only when a person has seen it on video; without it
 the offense-against-defense parameters stay defined and are not computed.
---md: replaces the context sections of the catalogue file (between two marker lines; added at the end when missing). The rest
-of that file is written by tools/vision/params_run.py --md, which rewrites the whole file: run this tool with --md after it.
-NOT APPLIED to results/vision/params_catalogue.md as it stands: tests/vision/test_params.py (test_published_catalogue_files_match_the_code)
-asks that file to equal params.markdown(...) byte for byte, so added sections make it fail. Once that test compares only the
-text above the marker line, `--md results/vision/params_catalogue.md --agg-in results/vision/params_context_G30.json` adds them
-without reading any private data. Until then the definitions are the "parameters" list of the aggregate.
+--md: writes the two things this tool owns in the catalogue file and leaves every other byte as it was:
+  1. the context sections, from the ONE marker line context.BEGIN ("<!-- context families: begin ... -->") to the closing line
+     context.END, which is the file's last line (replaced in place; added at the end when the marker is missing);
+  2. the total line, third line of the file, directly under the title: how many parameters are defined in all (per track
+     plus context), their tier, and how the file is regenerated (total_line(); an older copy of it is replaced).
+Everything else above the marker is written by tools/vision/params_run.py --md, which rewrites the WHOLE file and so drops both:
+run this tool with --md after it. tests/vision/test_params.py (test_published_catalogue_files_match_the_code) fails until that is
+done: it asks the part above the marker, without the total line, to equal params.markdown(...) byte for byte, and the file to
+equal what this tool makes of that text and --agg-in results/vision/params_context_G30.json. No private data is read for --md.
+An aggregate written before the sections were added says in its not_done list that they are not in the file; that entry
+(NOT_YET_SECTIONS) is left out of the page, where it would be false, and is no longer written into a new aggregate.
 Per-possession values go to --out (private). --agg gets aggregates only: counts, coverage and the smallest, median and largest
 value across possessions. A clip holds a handful of possessions: nothing statistical can be said, and no comparison between
 teams on offense or between results is made or written. Every parameter is tier "computable": no truth is involved."""
@@ -37,9 +42,46 @@ ap.add_argument("--clip-start", type=float, default=0.0); ap.add_argument("--cli
 a = ap.parse_args()
 
 
+TOTAL_START = "**Parameters defined in total: "   # how the total line begins; a line that begins so above the marker is this tool's
+NOT_YET_SECTIONS = "The two families are NOT yet sections of results/vision/params_catalogue.md"  # not_done entry of aggregates written before the sections were added
+
+
+def total_line():
+    """The one line under the title of the catalogue file: parameters defined in all, their tier, how to regenerate."""
+    per_track, ctx = params.catalogue(), context.catalogue(); tiers = {c["tier"] for c in per_track + ctx}
+    if tiers != {params.TIER} or context.TIER != params.TIER:
+        raise SystemExit(f"--md: the total line says every parameter is tier '{params.TIER}', but the catalogues hold {sorted(tiers)}; the line must be rewritten first")
+    n, m = len(per_track), len(ctx)
+    return (f"{TOTAL_START}{n + m}** = {n} per tracked player (the sections that follow) + {m} by possession and by player pair (the context families, from the marker line "
+            f"`<!-- context families: begin` near the end of this file). **All {n + m} are tier `{params.TIER}`**: defined and computed, none checked against truth. "
+            "To regenerate this file: `tools/vision/params_run.py --md results/vision/params_catalogue.md` writes everything above the marker line and drops the rest, then "
+            "`tools/vision/params_by_possession.py --md results/vision/params_catalogue.md --agg-in results/vision/params_context_G30.json` puts this line and the context sections back.")
+
+
+def put_total_line(text, line):
+    """text with `line` as its third line, under the title (first line when the text has no '# ' title). A total line
+    already standing above the marker is replaced, so a second copy is never added; nothing else changes."""
+    i = text.find(context.BEGIN); head, tail = (text[:i], text[i:]) if i >= 0 else (text, "")
+    rows = head.split("\n"); k = 0
+    while k < len(rows):
+        if rows[k].startswith(TOTAL_START):
+            del rows[k: k + 2 if k + 1 < len(rows) and rows[k + 1] == "" else k + 1]
+        else:
+            k += 1
+    head = "\n".join(rows)
+    if head.startswith("# ") and "\n\n" in head and head.index("\n\n") == head.index("\n"):
+        j = head.index("\n\n") + 2
+        return head[:j] + line + "\n\n" + head[j:] + tail
+    return line + "\n\n" + head.lstrip("\n") + tail
+
+
 def write_md(agg):
     text = open(a.md).read() if os.path.exists(a.md) else ""
-    open(a.md, "w").write(context.splice_markdown(text, context.markdown(agg)))
+    if agg and agg.get("not_done"):   # the page would deny its own sections
+        agg = agg | {"not_done": [t for t in agg["not_done"] if not t.startswith(NOT_YET_SECTIONS)]}
+    new = put_total_line(context.splice_markdown(text, context.markdown(agg)), total_line())   # made in full BEFORE the file is opened for writing:
+    with open(a.md, "w") as f:                                                                # a refusal in total_line() must leave the file as it was, not empty
+        f.write(new)
 
 
 if not a.tracks:  # definitions only
@@ -226,8 +268,6 @@ agg = {
         "The possession windows are the file's (padded, from the game clock read off the broadcast); their start and end were not checked against the video here.",
         "Labelled-action-window parameters (the third context of decision 04) are not built: no owner-confirmed windows exist on a training game.",
         "One clip of one game: nothing here is confirmed on a second clip.",
-        "The two families are NOT yet sections of results/vision/params_catalogue.md: a test of the per-track catalogue asks that file to equal the output of params.markdown byte for byte. "
-        "The sections are written by this tool's --md from this file alone (context.markdown), once that test reads only the generated part.",
     ] + (["Whether the court registration tells the two ends of the floor apart (see cautions): not looked into; it is an input of this tool, made elsewhere."] if cautions else []),
 }
 if a.agg:

@@ -467,7 +467,7 @@ def test_selftest_recovers_the_camera_flags_one_source_frames_and_sees_a_wrong_k
     assert two["among_the_two_scored_sources"]["accepted_wrong"] == 0 and two["among_the_two_scored_sources"]["accepted_clean"] == two["among_the_two_scored_sources"]["frames"]
 
 
-def write_game(tmp_path, n=8, small=False, game="G32"):
+def write_game(tmp_path, n=8, small=False, game="G32", y=(4.0, 14.0)):
     """A rendered clip as numbered stills, its keyframe stills and the private fits file the tool reads."""
     world = seq.synthetic_world(5); m = ptz.make_matcher("sift", n_features=8)
     stills = tmp_path / "stills"; frames = tmp_path / "frames"; stills.mkdir(); frames.mkdir()
@@ -476,7 +476,7 @@ def write_game(tmp_path, n=8, small=False, game="G32"):
         cv2.imwrite(str(stills / f"Arena_{k['name']}.png"), seq.render(world, k["true"], -30.0, seed=9))
         fits[game]["frames"][f"Arena_{k['name']}"] = {"pan": k["true"][0], "tilt": k["true"][1], "f": k["true"][2], "rms_px": 0.5}
     (tmp_path / "fits.json").write_text(json.dumps(fits))
-    path = seq.synthetic_path(n, y=(4.0, 14.0), f=(1900.0, 2400.0)); boxes = {"frame": [], "box": []}
+    path = seq.synthetic_path(n, y=y, f=(1900.0, 2400.0)); boxes = {"frame": [], "box": []}
     for i, (t, cam) in enumerate(path):
         im = seq.render(world, cam, t, seed=i)
         cv2.imwrite(str(frames / f"{100 + i}.png"), cv2.resize(im, (640, 360), interpolation=cv2.INTER_AREA) if small else im)
@@ -1193,3 +1193,556 @@ def test_notebook_leaves_nothing_half_done(tmp_path, monkeypatch):
     fake.leak = False
     with pytest.raises(RuntimeError, match="STOP: no completion record at this commit"):
         ns = fake.execute(ref="feedbeef", cells=8); exec(fake.cells[9], ns)
+
+
+# ------------------------------------------------------------------ (9) cost that changes nothing, and the "anchored" mode
+def test_the_backward_test_on_chosen_features_only_gives_the_same_matches():
+    """SiftMatcher.match asks the backward ratio test only for the features of b that a feature of a chose. Against the
+    matcher as it was (both directions over everything): the same pairs, in the same order, to the last digit."""
+    world = seq.synthetic_world(3); m = ptz.make_matcher("sift", n_features=900)
+
+    def as_it_was(a, b):
+        (pa, da), (pb, db) = a, b
+        fwd = {x.queryIdx: x.trainIdx for x, y in m._bf.knnMatch(da, db, k=2) if x.distance < m.ratio * y.distance}
+        back = {x.queryIdx: x.trainIdx for x, y in m._bf.knnMatch(db, da, k=2) if x.distance < m.ratio * y.distance}
+        keep = [(i, j) for i, j in fwd.items() if back.get(j) == i]
+        return pa[[i for i, _ in keep]].reshape(-1, 2), pb[[j for _, j in keep]].reshape(-1, 2)
+    views = [seq.render(world, cam_at(y, f), t, seed=n) for n, (y, f, t) in enumerate(((4.0, 2000.0, 0.0), (5.0, 2300.0, 1.0), (9.0, 1900.0, 2.0), (20.0, 2600.0, 3.0)))]
+    feats = [m.features(v, seq.frame_mask(SHAPE)) for v in views]
+    total = 0
+    for i in range(4):
+        for j in range(4):
+            new, old = m.match(feats[i], feats[j]), as_it_was(feats[i], feats[j])
+            assert np.array_equal(new[0], old[0]) and np.array_equal(new[1], old[1])
+            total += len(new[0])
+    assert total > 2000                                                                                # the comparison is over real matches, not empty lists
+    lone = (feats[0][0][:5], feats[0][1][:5])                                                          # nothing passes the forward test: no backward search, no match
+    none = m.match(lone, (feats[3][0][:5], feats[3][1][:5]))
+    assert none[0].shape == (0, 2) and np.array_equal(none[0], as_it_was(lone, (feats[3][0][:5], feats[3][1][:5]))[0])
+
+
+def test_scaled_matcher_is_a_named_setting_that_reports_full_size_pixels():
+    world = seq.synthetic_world(3); key, new = cam_at(4.0, 2000.0), cam_at(5.0, 2200.0)
+    a, b = seq.render(world, new, None), seq.render(world, key, None)
+    half = ptz.ScaledMatcher(ptz.make_matcher("sift", n_features=1500), 0.5)
+    assert half.name == "sift@0.5" and half.scale == 0.5
+    fa, fb = half.features(a, seq.frame_mask(SHAPE)), half.features(b, seq.frame_mask(SHAPE))
+    assert fa[0][:, 0].max() > 1000 and fa[0][:, 1].max() <= 720 * ptz.BOTTOM_CUT + 2                  # full-size pixels, the mask honoured
+    s = ptz.keyframe_source(*half.match(fa, fb), key)
+    assert s is not None and s["inliers"] >= 50 and seq.floor_error_m((s["pan"], s["tilt"], s["f"]), new, COURT) < 0.05   # the camera is the full-size picture's
+    full = ptz.make_matcher("sift", n_features=1500)
+    assert len(full.features(a, seq.frame_mask(SHAPE))[0]) > len(fa[0])                                 # it is another computation, which is why it is never a default
+    for bad in (1.0, 0.0, 1.5):
+        with pytest.raises(ValueError, match="between 0 and 1"):
+            ptz.ScaledMatcher(full, bad)
+
+
+def test_background_points_are_corners_outside_the_mask():
+    im = np.zeros((200, 300), np.uint8)
+    for x, y in ((40, 40), (140, 60), (240, 120)):
+        im[y:y + 30, x:x + 30] = 255                                                                   # three squares: twelve corners
+    p = ptz.background_points(im, None, max_points=50, min_distance=5.0)
+    corners = np.array([(x + dx, y + dy) for x, y in ((40, 40), (140, 60), (240, 120)) for dx in (0, 29) for dy in (0, 29)], float)
+    assert len(p) == 12 and all(np.linalg.norm(corners - q, axis=1).min() < 2.0 for q in p)
+    mask = np.full(im.shape, 255, np.uint8); mask[:, 120:] = 0
+    left = ptz.background_points(im, mask, max_points=50, min_distance=5.0)
+    assert len(left) == 4 and left[:, 0].max() < 120                                                   # nothing where the mask is 0
+    assert len(ptz.background_points(im, None, max_points=5, min_distance=5.0)) == 5                    # the budget
+    assert len(ptz.background_points(im, None, max_points=50, min_distance=45.0)) == 3                  # one per square at that distance
+    assert ptz.background_points(np.zeros((50, 50), np.uint8)).shape == (0, 2)
+
+
+def test_flow_follows_points_by_the_known_shift_and_the_there_and_back_test_drops_covered_ones():
+    rng = np.random.default_rng(0)
+    a = seq._paint(rng, 640, 360, 300)
+    shift = (7.0, -3.0)
+    b = cv2.warpAffine(a, np.array([[1.0, 0, shift[0]], [0, 1.0, shift[1]]]), (640, 360), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    p = ptz.background_points(a, None, max_points=120)
+    p = p[(p > 40).all(1) & (p[:, 0] < 600) & (p[:, 1] < 320)]
+    q, ok = ptz.lk_track(a, b, p)
+    assert len(p) > 60 and ok.mean() > 0.95 and np.abs(q[ok] - p[ok] - shift).max() < 0.2
+    far = np.array([[1.0, 0, 60.0], [0, 1.0, 25.0]]); c = cv2.warpAffine(a, far, (640, 360), flags=cv2.INTER_LINEAR, borderMode=cv2.BORDER_REFLECT)
+    inside = (p[:, 0] < 540) & (p[:, 1] < 290)
+    g, okg = ptz.lk_track(a, c, p[inside], guess_b=p[inside] + (58.0, 27.0))                            # a start two pixels off a large move
+    assert okg.mean() > 0.95 and np.abs(g[okg] - p[inside][okg] - (60.0, 25.0)).max() < 0.2
+    covered = b.copy(); covered[:, 320:] = seq._paint(np.random.default_rng(5), 320, 360, 200)         # the right half is something else now
+    q2, ok2 = ptz.lk_track_checked(a, covered, p)
+    right = p[:, 0] + shift[0] > 330; left = p[:, 0] + shift[0] < 300
+    assert ok2[left].mean() > 0.95 and ok2[right].mean() < 0.3                                          # most covered points fail the test, a stable wrong patch can pass
+    assert np.abs(q2[ok2 & left] - p[ok2 & left] - shift).max() < 0.3 and np.median(np.linalg.norm(q2[ok2] - p[ok2] - shift, axis=1)) < 0.3
+    e, oke = ptz.lk_track(a, b, np.zeros((0, 2)))
+    assert e.shape == (0, 2) and oke.shape == (0,) and ptz.lk_track_checked(a, b, np.zeros((0, 2)))[0].shape == (0, 2)
+
+
+def test_project_many_is_project_for_each_camera():
+    rng = np.random.default_rng(1); cams = [cam_at(4.0, 2000.0), cam_at(11.0, 2900.0, 1.0), cam_at(22.0, 1500.0, -2.0)]
+    R = ptz.rays(*cams[0], rng.uniform(0, [1280, 720], (50, 2)))
+    P = ptz.project_many(np.array([[c[0], c[1], np.log(c[2])] for c in cams]), R)
+    assert P.shape == (3, 50, 2)
+    for k, c in enumerate(cams):
+        want = ptz.project(np.zeros(3), *c, R)
+        assert np.array_equal(np.isnan(P[k]), np.isnan(want)) and np.allclose(P[k], want, atol=1e-8, equal_nan=True)
+    back = ptz.project_many(np.array([[cams[0][0] + np.pi, -cams[0][1], np.log(2000.0)]]), R)           # looking the other way: every ray is behind the camera
+    assert np.isnan(back).all()
+
+
+def test_flow_camera_fits_the_rotation_and_zoom_and_leaves_movers_out():
+    rng = np.random.default_rng(2)
+    prev, new = cam_at(6.0, 2200.0), (cam_at(6.4, 2200.0, 0.2)[0], cam_at(6.4, 2200.0, 0.2)[1], 2230.0)   # a pan, a tilt and a zoom in one frame
+    a = rng.uniform([20, 20], [1260, 580], (300, 2)); b = ptz.project(np.zeros(3), *new, ptz.rays(*prev, a))
+    assert 5.0 < np.linalg.norm(b - a, axis=1).mean() < 60.0
+    pan, tilt, f, inl, rms = ptz.flow_camera(prev, a, b)
+    assert abs(ang(pan, new[0])) < 1e-9 and abs(tilt - new[1]) < 1e-9 and f == pytest.approx(new[2], rel=1e-9) and inl.all() and rms < 1e-6
+    still = ptz.flow_camera(prev, a, a)                                                                # nothing moved: the same camera
+    assert abs(ang(still[0], prev[0])) < 1e-12 and still[2] == pytest.approx(prev[2], rel=1e-12) and still[3].all()
+    movers = rng.random(300) < 0.3; bm = b.copy(); bm[movers] += rng.uniform(5, 40, (int(movers.sum()), 2)) * rng.choice([-1, 1], (int(movers.sum()), 2))
+    r = ptz.flow_camera(prev, a, bm, rng=np.random.default_rng(0))                                     # 30 % of the points ride on players
+    assert np.array_equal(r[3], ~movers) and abs(ang(r[0], new[0])) < 1e-9 and r[2] == pytest.approx(new[2], rel=1e-9)
+    slow = np.zeros(300, bool); slow[:45] = True                                                       # 15 % move one pixel: inside the two-pixel gate
+    bs = b + rng.normal(0, 0.1, b.shape); bs[slow] += (1.0, 0.0)
+    wide, tight = ptz.flow_camera(prev, a, bs, tight=0.0), ptz.flow_camera(prev, a, bs)
+    err = lambda r: seq.floor_error_m(r[:3], new, COURT)
+    assert wide[3][slow].all() and not tight[3][slow].any() and tight[3][~slow].mean() > 0.95           # the tightened gate drops exactly the slow movers ...
+    assert err(wide) > 5 * err(tight) and err(tight) < 0.002                                           # ... which is the difference between a pull every frame and none
+    assert ptz.flow_camera(prev, a[:2], b[:2]) is None and ptz.flow_camera(prev, a, b[:10]) is None
+    bad = b.copy(); bad[0, 0] = np.nan
+    assert ptz.flow_camera(prev, a, bad) is None
+    noise = ptz.flow_camera(prev, a, rng.uniform([0, 0], [1280, 590], a.shape), rng=np.random.default_rng(0))   # a cut: the 'flow' is anything
+    assert noise is None or noise[3].sum() < ptz.FLOW_MIN_INLIERS
+    twice = [ptz.flow_camera(prev, a, bm, rng=np.random.default_rng(4))[:3] for _ in range(2)]
+    assert twice[0] == twice[1]                                                                        # the same sample gives the same camera
+
+
+def test_carried_cameras_move_with_the_frame_and_keep_their_disagreement():
+    anchor = (3.0, 0.30, 2000.0); sources = [(3.001, 0.3005, 2010.0), (2.999, 0.2990, 1990.0)]
+    cam = (3.05, 0.28, 2200.0)
+    out = ptz.carried_cameras(sources, anchor, cam)
+    assert out[0] == pytest.approx((3.051, 0.2805, 2211.0)) and out[1] == pytest.approx((3.049, 0.279, 2189.0))
+    assert ptz.carried_cameras([anchor], anchor, cam)[0] == pytest.approx(cam) and ptz.carried_cameras(sources, anchor, anchor) == [pytest.approx(s) for s in sources]
+
+
+def stub_carry(reg, cams):
+    """Replace the flow of an AnchoredRegistrar by a script: frame i is 'carried' to cams[i] with the check result and
+    drift given in script[i] (default: check passed, no drift). The decisions of step() are then known answers."""
+    script = {}
+
+    def carry(img, mask):
+        k = reg.n - 1; why, drift = script.get(k, (None, 0.0))
+        cam = cams[k]
+        return {"cam": None if why == "flow_points" else cam, "why": why, "points": 300, "inliers": 0 if why == "flow_points" else 280,
+                "share": 0.93, "rms_px": 0.2, "spread": 0.5, "pts": np.zeros((250, 2)), "found": 150, "reproj_px": 0.4, "drift_m": drift}
+    reg._carry = carry; reg._refill = lambda img, m: None
+    return script
+
+
+def anchored_oracle(specs=SPECS, cams=None, wrong=None, deg=0.5, **kw):
+    m = PictureOracle(); reg = ptz.AnchoredRegistrar(C, keys_at(m, specs, wrong, deg), m, COURT, **kw)
+    return reg, stub_carry(reg, cams), m
+
+
+def test_anchored_steps_anchor_on_schedule_and_say_how_each_camera_was_obtained():
+    cams = [cam_at(4.0 + 0.3 * i, 2000.0 + 10.0 * i) for i in range(12)]
+    reg, script, m = anchored_oracle(cams=cams + cams[:1], anchor_every=5)
+    rows = [reg.step(pic(cam, i)) for i, cam in enumerate(cams)]
+    assert [r["camera_from"] for r in rows] == ["keyframes"] + ["flow"] * 4 + ["keyframes"] + ["flow"] * 4 + ["keyframes", "flow"]
+    assert [r["status"] for r in rows] == [{"keyframes": "keyframes", "flow": "flow"}[r["camera_from"]] for r in rows]
+    assert [r["frames_since_anchor"] for r in rows] == [0, 1, 2, 3, 4, 0, 1, 2, 3, 4, 0, 1] and [r["anchor_frame"] for r in rows] == [0] * 5 + [5] * 5 + [10] * 2
+    assert [r["anchor_reason"] for r in rows] == ["start"] + [None] * 4 + ["schedule"] + [None] * 4 + ["schedule", None]
+    for r, cam in zip(rows, cams):
+        assert_cam(r, cam); assert r["accepted"] is True and r["anchor_accepted"] is True and r["chain"] == 0
+        if r["camera_from"] == "flow":
+            assert r["keyframes"] == [] and r["keyframes_tried"] == 0 and r["n_sources"] >= 2 and r["inliers"] == 280 and r["rms_px"] == 0.2
+            assert r["check"] == "ok" and r["flow"] == {"points": 300, "inliers": 280, "share": 0.93, "rms_px": 0.2, "spread": 0.5}
+            assert r["anchor_points_found"] == 150 and r["anchor_reproj_px"] == 0.4 and r["drift_m"] == 0.0
+            assert r["score_max_m"] == r["anchor_score_max_m"] and r["score_m"] == r["anchor_score_m"] and r["score_max_m"] < 1e-6
+        else:
+            assert r["keyframes_tried"] == 3 and len(r["keyframes"]) == r["n_sources"] >= 2 and r["anchor_score_max_m"] is None
+    assert rows[0]["check"] is None and rows[0]["flow"] is None and rows[5]["check"] == "ok" and rows[5]["flow"]["inliers"] == 280   # what the anchor replaced
+    features_taken = len({id(a) for a, _ in m.calls})
+    assert features_taken == 3 and len(m.calls) == 9                                                   # keyframes were matched at the three anchors only
+    json.dumps(rows)
+    assert reg.step(pic(cams[0], 0), index=250)["frame"] == 250                                        # a frame number of the caller's
+
+
+def test_anchored_with_an_anchor_at_every_frame_is_the_every_frame_mode():
+    cams = [cam_at(4.0 + 0.5 * i, 2000.0 + 40.0 * i, 0.3 * np.sin(i)) for i in range(8)]
+    reg, _, m = anchored_oracle(cams=cams, wrong="C", deg=0.2, anchor_every=1)
+    reg._carry = None                                                                                  # never called: no flow is computed at all
+    ref = ptz.SequenceRegistrar(C, keys_at(m, SPECS, "C", 0.2), m, COURT)
+    for i, cam in enumerate(cams):
+        a, e = reg.step(pic(cam, i)), ref.step(m.features(cam))
+        assert {k: a[k] for k in e} == e                                                               # every field of the every-frame row, to the last digit
+        assert a["camera_from"] == "keyframes" and a["anchor_reason"] == ("start" if i == 0 else "schedule") and a["frames_since_anchor"] == 0
+
+
+def test_a_failed_check_makes_an_anchor_and_a_camera_is_never_carried_past_it():
+    cams = [cam_at(4.0 + 0.3 * i, 2000.0) for i in range(10)]
+    reg, script, m = anchored_oracle(cams=cams, anchor_every=6)
+    wrong = (cams[3][0] + np.radians(1.0), cams[3][1], cams[3][2])                                     # the flow at frame 3 is a degree off and its check says so
+    script[3] = ("anchor_reprojection", 0.4); flowed = list(cams); flowed[3] = wrong
+    reg._carry = (lambda old: lambda img, mask: {**old(img, mask), "cam": flowed[reg.n - 1]})(reg._carry)
+    rows = [reg.step(pic(cam, i)) for i, cam in enumerate(cams)]
+    assert [r["camera_from"] for r in rows] == ["keyframes", "flow", "flow", "keyframes"] + ["flow"] * 5 + ["keyframes"]
+    assert rows[3]["anchor_reason"] == "check:anchor_reprojection" and rows[3]["check"] == "anchor_reprojection" and rows[3]["drift_m"] == 0.4
+    assert_cam(rows[3], cams[3])                                                                       # the keyframes' camera, not the flow's
+    assert rows[3]["frames_since_anchor"] == 0 and [r["frames_since_anchor"] for r in rows[4:9]] == [1, 2, 3, 4, 5] and rows[9]["anchor_reason"] == "schedule"
+    free, script2, _ = anchored_oracle(cams=cams, anchor_every=6, reanchor_on_check=False)             # the check switched off: this is what silent drift is
+    script2[3] = ("anchor_reprojection", 0.4)
+    free._carry = (lambda old: lambda img, mask: {**old(img, mask), "cam": flowed[free.n - 1]})(free._carry)
+    drifted = [free.step(pic(cam, i)) for i, cam in enumerate(cams)][3]
+    assert drifted["camera_from"] == "flow" and drifted["check"] == "anchor_reprojection" and drifted["accepted"] is False
+    assert abs(ang(drifted["pan"], cams[3][0])) == pytest.approx(np.radians(1.0))
+    for line in ("flow_inliers", "flow_share", "flow_spread", "anchor_points", "flow_points"):
+        reg, script, _ = anchored_oracle(cams=cams, anchor_every=6)
+        script[2] = (line, 0.0)
+        r = [reg.step(pic(cam, i)) for i, cam in enumerate(cams[:3])][2]
+        assert r["anchor_reason"] == "check:" + line and r["camera_from"] == "keyframes" and r["frames_since_anchor"] == 0
+
+
+def test_no_keyframe_after_a_failed_check_is_a_lost_frame_and_the_next_frame_starts_again():
+    off = cam_at(25.0, 3400.0)                                                                         # a view no keyframe of SPECS[:2] shares
+    cams = [cam_at(4.0, 2000.0), cam_at(4.3, 2000.0), off, off, cam_at(5.0, 2000.0), cam_at(5.3, 2000.0)]
+    reg, script, m = anchored_oracle(specs=SPECS[:2], cams=cams, anchor_every=6)
+    script[2] = ("flow_share", None); script[3] = ("flow_points", None)
+    rows = [reg.step(pic(cam, i)) for i, cam in enumerate(cams)]
+    assert [r["camera_from"] for r in rows] == ["keyframes", "flow", None, None, "keyframes", "flow"]
+    assert [r["status"] for r in rows[2:4]] == ["lost", "lost"] and [r["anchor_reason"] for r in rows[2:5]] == ["check:flow_share", "start", "start"]
+    for r in rows[2:4]:
+        assert r["pan"] is None and r["accepted"] is False and r["anchor_frame"] is None and r["frames_since_anchor"] is None and r["n_sources"] == 0
+    assert rows[2]["check"] == "flow_share" and rows[3]["check"] is None                               # frame 3 had no camera to carry
+    assert rows[4]["frames_since_anchor"] == 0 and rows[5]["anchor_frame"] == 4 and rows[5]["accepted"] is True
+
+
+def test_a_due_anchor_without_a_keyframe_stays_carried_unaccepted_and_is_tried_again():
+    off = cam_at(25.0, 3400.0)
+    cams = [cam_at(4.0, 2000.0), cam_at(4.3, 2000.0), cam_at(4.6, 2000.0), off, off, off, off, cam_at(5.0, 2000.0), cam_at(5.2, 2000.0)]
+    reg, script, m = anchored_oracle(specs=SPECS[:2], cams=cams, anchor_every=3, max_chain=3)
+    rows = [reg.step(pic(cam, i)) for i, cam in enumerate(cams)]
+    assert [r["camera_from"] for r in rows] == ["keyframes", "flow", "flow", "flow", "flow", "flow", None, "keyframes", "flow"]
+    assert [r["anchor_reason"] for r in rows] == ["start", None, None, "schedule", "retry", "retry", "retry", "start", None]
+    for r in rows[3:6]:                                                                                # the check passed, so the camera is carried, but nothing vouches for it
+        assert r["accepted"] is False and r["accepted_top_two"] is False and r["anchor_frame"] == 0 and r["keyframes_tried"] == 2 and r["check"] == "ok"
+    assert [r["frames_since_anchor"] for r in rows[1:6]] == [1, 2, 3, 4, 5] and rows[1]["accepted"] and rows[2]["accepted"]
+    assert rows[6]["status"] == "lost" and rows[6]["pan"] is None                                      # max_chain carried frames past the due anchor, then lost
+    assert rows[7]["frames_since_anchor"] == 0 and rows[8]["accepted"] is True
+
+
+def test_acceptance_is_carried_from_the_anchor_with_the_measured_drift_added():
+    cams = [cam_at(8.0 + 0.2 * i, 2200.0) for i in range(6)]
+    reg, script, m = anchored_oracle(cams=cams, wrong="C", deg=0.2, anchor_every=10, accept_m=0.30)    # keyframe C is 0.2 degrees off: a real score at the anchor
+    script.update({2: (None, 0.05), 3: (None, 0.5), 4: (None, None), 5: (None, float("inf"))})
+    rows = [reg.step(pic(cam, i)) for i, cam in enumerate(cams)]
+    s0 = rows[0]["score_max_m"]
+    assert rows[0]["accepted"] is True and 0.05 < s0 < 0.20
+    for r in rows[1:]:
+        assert r["anchor_score_max_m"] == pytest.approx(s0, rel=0.05) and r["anchor_accepted"] is True  # the anchor's disagreement, re-read on this frame's floor
+    ref = ptz.SequenceRegistrar(C, keys_at(m, SPECS, "C", 0.2), m, COURT)
+    assert rows[2]["anchor_score_max_m"] == pytest.approx(ref.step(m.features(cams[2]))["score_max_m"], rel=1e-3)   # what the keyframes say AT that frame
+    assert rows[1]["score_max_m"] == rows[1]["anchor_score_max_m"] and rows[1]["accepted"] is True
+    assert rows[2]["score_max_m"] == pytest.approx(rows[2]["anchor_score_max_m"] + 0.05) and rows[2]["score_m"] == pytest.approx(rows[2]["anchor_score_m"] + 0.05) and rows[2]["accepted"] is True
+    assert rows[3]["score_max_m"] == pytest.approx(rows[3]["anchor_score_max_m"] + 0.5) and rows[3]["accepted"] is False and rows[3]["accepted_top_two"] is False   # the drift alone is over the limit
+    assert rows[4]["drift_m"] is None and rows[4]["score_max_m"] is None and rows[4]["accepted"] is False      # no measured drift, no acceptance
+    assert rows[5]["score_max_m"] == float("inf") and rows[5]["accepted"] is False
+    edge, script, _ = anchored_oracle(cams=cams, wrong="C", deg=0.2, anchor_every=10, accept_m=0.30)   # the limit is inclusive of score plus drift, as at an anchor
+    first = edge.step(pic(cams[0], 0)); probe = ptz.AnchoredRegistrar(C, keys_at(m, SPECS, "C", 0.2), m, COURT, anchor_every=10); stub_carry(probe, cams)
+    probe.step(pic(cams[0], 0)); room = 0.30 - probe.step(pic(cams[1], 1))["anchor_score_max_m"]
+    script[1] = (None, room + 1e-6)
+    assert edge.step(pic(cams[1], 1))["accepted"] is False
+    tight, _, _ = anchored_oracle(cams=cams, wrong="C", deg=0.2, anchor_every=10, accept_m=0.01)       # an UNACCEPTED anchor: its whole chain is unaccepted
+    rows = [tight.step(pic(cam, i)) for i, cam in enumerate(cams[:4])]
+    assert [r["accepted"] for r in rows] == [False] * 4 and [r["anchor_accepted"] for r in rows] == [False] * 4 and rows[1]["drift_m"] == 0.0
+    one, _, _ = anchored_oracle(specs=SPECS[1:2], cams=cams, anchor_every=10)                          # one source at the anchor: no score, nothing to carry
+    rows = [one.step(pic(cam, i)) for i, cam in enumerate(cams[:3])]
+    assert [r["n_sources"] for r in rows] == [1, 1, 1] and all(r["accepted"] is False and r["score_max_m"] is None for r in rows)
+    top, script, _ = anchored_oracle(specs=SPECS + (("D", 9.0, 2100.0),), cams=cams, wrong="C", deg=2.0, anchor_every=10, accept_pairs="top2")
+    rows = [top.step(pic(cam, i)) for i, cam in enumerate(cams[:2])]                                   # under the top-two rule the carried frame follows the top two
+    assert rows[1]["accepted"] == rows[0]["accepted"] and rows[1]["accepted_top_two"] == rows[0]["accepted_top_two"]
+
+
+def test_anchored_refuses_settings_it_cannot_honour():
+    m = PictureOracle()
+    for kw, text in (({"anchor_every": 0}, "anchor_every"), ({"anchor_every": 2.5}, "anchor_every"), ({"flow_scale": 0.0}, "flow_scale"), ({"flow_scale": 1.5}, "flow_scale"),
+                     ({"accept_pairs": "most"}, "accept_pairs"), ({"max_keyframes": 2}, "max_keyframes")):
+        with pytest.raises(ValueError, match=text):
+            ptz.AnchoredRegistrar(C, keys_at(m, SPECS), m, COURT, **kw)
+    reg = ptz.AnchoredRegistrar(C, keys_at(m, SPECS), m, COURT)
+    with pytest.raises(ValueError, match="picture is"):
+        reg.step(np.zeros((360, 640), np.uint8))
+    assert ptz.MODES == ("every_frame", "anchored") and reg.anchor_every == ptz.ANCHOR_EVERY and reg.flow_scale == 1.0
+
+
+@pytest.fixture(scope="module")
+def rendered():
+    """One rendered clip for the anchored mode with real flow and SIFT: 34 frames of a pan and zoom, four keyframe stills."""
+    world = seq.synthetic_world(0); m = ptz.make_matcher("sift", n_features=1500)
+    path = seq.synthetic_path(34, y=(4.0, 12.0), f=(1900.0, 2300.0))
+    return {"world": world, "m": m, "keys": seq.synthetic_keyframes(world, m), "cams": [cam for _, cam in path],
+            "pics": [seq.render(world, cam, t, seed=i) for i, (t, cam) in enumerate(path)]}
+
+
+def run_rendered(g, **kw):
+    return seq._with_error(seq.register(enumerate(g["pics"]), C, g["keys"], SHAPE, g["m"], COURT, **kw), g["cams"], COURT)
+
+
+def test_anchored_on_a_rendered_clip_carries_the_camera_by_real_flow(rendered):
+    every = run_rendered(rendered); rows = run_rendered(rendered, mode="anchored", anchor_every=8)
+    assert [r["frame"] for r in rows if r["camera_from"] == "keyframes"] == [0, 8, 16, 24, 32] and sum(r["camera_from"] == "flow" for r in rows) == 29
+    assert all(r["anchor_reason"] in ("start", "schedule") for r in rows if r["camera_from"] == "keyframes")   # no check failed on a clean clip
+    for r, e in zip(rows, every):
+        assert r["error_m"] < 0.02 and e["error_m"] < 0.02 and r["seconds"] > 0                         # both modes on the known camera, metres on the floor
+        if r["camera_from"] == "keyframes":                                                             # an anchor is the every-frame result of that frame
+            assert r["n_sources"] == e["n_sources"] and [k["keyframe"] for k in r["keyframes"]] == [k["keyframe"] for k in e["keyframes"]]
+            assert seq.floor_error_m((r["pan"], r["tilt"], r["f"]), (e["pan"], e["tilt"], e["f"]), COURT) < 1e-4 and r["accepted"] == e["accepted"]
+            assert r["score_max_m"] == pytest.approx(e["score_max_m"], abs=1e-4)
+        else:
+            assert r["check"] == "ok" and r["flow"]["inliers"] >= ptz.FLOW_MIN_INLIERS and r["flow"]["share"] >= ptz.FLOW_MIN_SHARE
+            assert r["anchor_points_found"] >= ptz.MIN_INLIERS and r["anchor_reproj_px"] <= ptz.ANCHOR_REPROJ_MAX_PX and r["accepted"] is True
+            at = rows[r["anchor_frame"]]["error_m"]
+            assert r["error_m"] <= at + r["drift_m"] + 0.002                                            # the measured drift bounds what the carried camera lost
+            assert r["score_max_m"] == pytest.approx(r["anchor_score_max_m"] + r["drift_m"]) and r["score_max_m"] < 0.05
+    half = run_rendered(rendered, mode="anchored", anchor_every=8, flow_scale=0.5)                      # the flow on the half-size picture: a named setting
+    assert [r["camera_from"] for r in half] == [r["camera_from"] for r in rows] and max(r["error_m"] for r in half) < 0.02
+    assert any(h["pan"] != r["pan"] for h, r in zip(half, rows) if r["camera_from"] == "flow")          # ... and another computation
+    s = seq.summarise(rows)
+    assert s["registered_from_keyframes"] == 5 and s["lost"] == 0 and s["anchored"]["anchors"] == 5 and s["anchored"]["carried_by_flow"] == 29
+    assert s["anchored"]["anchor_tried_because"] == {"start": 1, "schedule": 4, "check": 0, "retry": 0, "gap": 0} and s["anchored"]["frames_since_anchor_carried"]["max"] == 7.0
+    assert "anchored" not in seq.summarise(every)                                                       # the every-frame summary has no new key
+    with pytest.raises(SystemExit, match="unknown mode"):
+        seq.register(enumerate(rendered["pics"][:1]), C, rendered["keys"], SHAPE, rendered["m"], COURT, mode="fast")
+
+
+def test_a_covered_stretch_and_a_cut_force_anchors_instead_of_silent_drift(rendered):
+    """An occluder over most of the picture whose own texture moves coherently (so the flow ON it looks healthy), and a cut:
+    with the check, no frame's camera comes from the flow in the broken stretch; without it the camera drifts by metres."""
+    b = seq.broken_flow_check(rendered["world"], rendered["keys"], rendered["m"], anchor_every=15, n=30, first=17, last=22)
+    part, whole = (b["occluder_over_most_of_the_picture"][k] for k in ("covers_88_percent", "covers_everything"))
+    for case in (part, whole):
+        a = case["anchored"]
+        assert case["covered_frames"] == [17, 22] and a["frames"] == 6 and a["anchor_reason_at_the_first_frame"].startswith("check:")   # frame 17 is off the schedule
+        assert a["camera_from_flow"] == 0 and a["carried_past_a_failed_check"] == 0 and a["camera_from_keyframes"] + a["lost"] == 6
+        assert a["first_frame_after"]["camera_from"] == "keyframes" and a["first_frame_after"]["error_m"] < 0.02
+    assert whole["anchored"]["lost"] == 6 and whole["anchored"]["accepted"] == 0                        # nothing to see: lost, not guessed
+    assert part["anchored"]["error_m"]["n"] == part["anchored"]["camera_from_keyframes"] and (part["anchored"]["error_m"]["n"] == 0 or part["anchored"]["error_m"]["max"] < 0.05)
+    off = part["check_switched_off"]                                                                    # the same clip with the check ignored
+    assert off["carried_past_a_failed_check"] >= 4 and off["error_m"]["max"] > 1.0 and off["accepted"] <= 1
+    cut = b["cut"]["anchored"]
+    assert cut["anchor_reason_at_the_first_frame"].startswith("check:") and cut["camera_from_keyframes"] == 1 and cut["error_m"]["max"] < 0.02
+    assert cut["first_frame_after"]["camera_from"] == "flow" and cut["first_frame_after"]["error_m"] < 0.02
+
+
+def test_cover_and_cut_path_are_what_they_say():
+    world = seq.synthetic_world(0); im = seq.render(world, cam_at(6.0), None)
+    c0, c1 = seq.cover(im, 0), seq.cover(im, 1)
+    n = int(round(0.88 * 1280))
+    assert np.array_equal(c0[:, n:], im[:, n:]) and (c0[:, :n] != im[:, :n]).mean() > 0.9 and c0.shape == im.shape
+    assert np.array_equal(c1[:-2, :n - 6], c0[2:, 6:n])                                                 # the occluder's texture moves 6 px left, 2 px up per frame
+    assert (seq.cover(im, 0, share=1.0) != im).mean() > 0.9
+    path = seq.cut_path(20, 8)
+    jump = lambda i: np.linalg.norm(ptz.to_floor(C, *path[i][1], np.array([ptz.PP])) - ptz.to_floor(C, *path[i - 1][1], np.array([ptz.PP])))
+    assert len(path) == 20 and jump(8) > 5.0 and max(jump(i) for i in range(1, 20) if i != 8) < 0.5     # one jump of metres, at the cut
+
+
+def test_drift_bins_and_the_anchored_summary_known_answers():
+    row = lambda frame, src, since, anchor, err, drift, **kw: {"frame": frame, "camera_from": src, "frames_since_anchor": since, "anchor_frame": anchor, "error_m": err,
+                                                             "drift_m": drift, "status": {"keyframes": "keyframes", "flow": "flow", None: "lost"}[src],
+                                                             "pan": None if src is None else 0.1, "tilt": 0.3, "f": 2000.0, "inliers": 100, "n_sources": 2, "score_m": 0.1,
+                                                             "score_max_m": 0.1, "accepted": src is not None, "anchor_accepted": True, "anchor_reason": None,
+                                                             "anchor_reproj_px": 0.5 if src == "flow" else None, "flow": {"share": 0.9} if src == "flow" else None,
+                                                             "seconds": 0.1 if src == "keyframes" else 0.01, **kw}
+    rows = [row(0, "keyframes", 0, 0, 0.010, None, anchor_reason="start"), row(1, "flow", 1, 0, 0.012, 0.004), row(2, "flow", 2, 0, 0.016, 0.008),
+            row(3, "flow", 6, 0, 0.030, None), row(4, "keyframes", 0, 4, 0.020, 0.02, anchor_reason="check:anchor_points"), row(5, "flow", 1, 4, 0.021, float("inf")),
+            row(6, None, None, None, None, None, anchor_reason="check:flow_share", accepted=False), row(7, "flow", 7, 4, 0.05, 0.03, anchor_reason="retry", accepted=False, anchor_accepted=False)]
+    bins = seq.drift_by_frames_since_anchor(rows, bins=((1, 5), (6, 10)))
+    assert bins[0]["frames_since_anchor"] == [1, 5] and bins[0]["error_m"] == {"n": 3, "median": 0.016, "p90": 0.02, "max": 0.021}
+    assert bins[0]["error_growth_over_its_anchor_m"]["max"] == 0.006 and bins[0]["drift_m_measured_at_runtime"] == {"n": 2, "median": 0.006, "p90": 0.008, "max": 0.008}
+    assert bins[0]["frames_without_a_measured_drift"] == 1 and bins[1]["error_m"]["n"] == 2 and bins[1]["error_growth_over_its_anchor_m"]["max"] == 0.03
+    a = seq.summarise(rows)["anchored"]
+    assert (a["anchors"], a["carried_by_flow"], a["lost"]) == (2, 5, 1) and a["anchor_tried_because"] == {"start": 1, "schedule": 0, "check": 2, "retry": 1, "gap": 0}
+    assert a["check_failed_line"]["anchor_points"] == 1 and a["check_failed_line"]["flow_share"] == 1 and a["anchor_tried_but_no_keyframe_matched"] == 2
+    assert a["anchors_accepted"] == 2 and a["carried_frames_accepted"] == 4 and a["carried_frames_of_an_unaccepted_anchor"] == 1
+    assert a["carried_frames_accepted_although_their_anchor_was_not"] == 0 and a["frames_since_anchor_carried"]["max"] == 7.0
+    assert a["drift_m_carried"]["n"] == 3 and a["drift_m_carried"]["max"] == 0.03                       # the missing and the unbounded drift are not averaged away as numbers
+    assert a["seconds_per_frame_anchor"]["mean"] == 0.1 and a["seconds_per_frame_carried"]["mean"] == 0.01 and a["seconds_per_frame_mean"] == pytest.approx(0.0325)
+    st = seq.broken_stretch(rows, 5, 7)
+    assert (st["frames"], st["camera_from_flow"], st["lost"], st["camera_from_keyframes"], st["accepted"]) == (3, 2, 1, 0, 1) and st["first_frame_after"] is None
+    assert seq.broken_stretch([{**r, "check": "flow_share"} for r in rows], 1, 2)["carried_past_a_failed_check"] == 2
+
+
+def test_matcher_and_mode_settings_of_the_command_line():
+    assert isinstance(seq.build_matcher("sift"), ptz.SiftMatcher) and seq.SIFT_FEATURES == 4000
+    scaled = seq.build_matcher("sift", 1200, 0.5)
+    assert isinstance(scaled, ptz.ScaledMatcher) and scaled.name == "sift@0.5" and isinstance(scaled.inner, ptz.SiftMatcher)
+    world = seq.synthetic_world(3); im = seq.render(world, cam_at(5.0), None)
+    assert len(seq.build_matcher("sift", 300).features(im)[0]) <= 310 < len(seq.build_matcher("sift").features(im)[0])   # the budget is the matcher's
+    for kw, text in (({"sift_features": 4}, "under 8"), ({"feature_scale": 0.0}, "feature-scale"), ({"feature_scale": 2.0}, "feature-scale")):
+        with pytest.raises(SystemExit, match=text):
+            seq.build_matcher("sift", **kw)
+    ptz.MATCHERS["oracle"] = Oracle
+    try:
+        assert isinstance(seq.build_matcher("oracle"), Oracle)                                          # another matcher is made as before ...
+        with pytest.raises(SystemExit, match="budget of the sift matcher"):
+            seq.build_matcher("oracle", 2000)                                                           # ... and has no SIFT budget
+    finally:
+        del ptz.MATCHERS["oracle"]
+    A = lambda **kw: type("A", (), {"mode": "every_frame", "anchor_every": ptz.ANCHOR_EVERY, "flow_scale": 1.0, "step": 1, "sift_features": 4000, "feature_scale": 1.0, **kw})()
+    assert seq.check_mode(A()) == {} and seq.mode_settings(A()) == {"mode": "every_frame", "sift_features": 4000, "feature_scale": 1.0}
+    assert seq.check_mode(A(mode="anchored", anchor_every=30, flow_scale=0.5)) == {"mode": "anchored", "anchor_every": 30, "flow_scale": 0.5}
+    st = seq.mode_settings(A(mode="anchored", anchor_every=30, flow_scale=0.5))
+    assert st["mode"] == "anchored" and st["anchor_every"] == 30 and st["flow_scale"] == 0.5 and st["anchor_reproj_max_px"] == ptz.ANCHOR_REPROJ_MAX_PX and "rendered clips only" in st["note_anchored"]
+    for bad, text in ((A(anchor_every=30), "settings of --mode anchored"), (A(flow_scale=0.5), "settings of --mode anchored"), (A(mode="anchored", anchor_every=0), "at least 1"),
+                      (A(mode="anchored", flow_scale=1.5), "at most 1"), (A(mode="anchored", step=2), "CONSECUTIVE")):
+        with pytest.raises(SystemExit, match=text):
+            seq.check_mode(bad)
+
+
+def test_tool_end_to_end_in_the_anchored_mode_and_the_default_is_still_every_frame(tmp_path):
+    cams = write_game(tmp_path, y=(4.0, 6.0))                                                          # 2 m of pan in 8 frames; write_game's own 10 m is beyond any flow
+    common = ["--frames-dir", tmp_path / "frames", "--game", "G32", "--fits", tmp_path / "fits.json", "--stills", tmp_path / "stills", "--dets", tmp_path / "dets.npz"]
+    run_main([*common, "--out-dir", tmp_path / "a", "--summary", tmp_path / "a.json", "--mode", "anchored", "--anchor-every", 4])
+    rows = json.loads((tmp_path / "a" / "ptz_sequence_rows.json").read_text())["rows"]; H = np.load(tmp_path / "a" / "H_court_to_px.npy")
+    assert [r["camera_from"] for r in rows] == ["keyframes", "flow", "flow", "flow", "keyframes", "flow", "flow", "flow"] and [r["frame"] for r in rows] == list(range(100, 108))
+    assert [r["anchor_frame"] for r in rows] == [100] * 4 + [104] * 4 and not np.isnan(H).any()
+    for r, h, cam in zip(rows, H, cams):
+        assert seq.floor_error_m((r["pan"], r["tilt"], r["f"]), cam, COURT) < 0.02 and r["accepted"]
+        assert np.abs(court.apply_h(h, np.array([[0.0, 5.0], [3.0, 9.0]])) - ptz.project(C, *cam, np.array([[0.0, 5.0], [3.0, 9.0]]))).max() < 2.0
+    s = json.loads((tmp_path / "a.json").read_text())
+    assert s["settings"]["mode"] == "anchored" and s["settings"]["anchor_every"] == 4 and s["settings"]["flow_scale"] == 1.0 and s["settings"]["sift_features"] == 4000
+    assert s["anchored"]["anchors"] == 2 and s["anchored"]["carried_by_flow"] == 6 and s["accepted"] == 8 and s["people_masked"] is True
+    text = (tmp_path / "a.json").read_text()
+    assert '"C"' not in text and "rows" not in text and str(tmp_path) not in text                       # aggregates only, as in the every-frame mode
+    run_main([*common, "--out-dir", tmp_path / "e", "--summary", tmp_path / "e.json"])                  # no --mode: the every-frame mode, with the every-frame rows
+    e = json.loads((tmp_path / "e.json").read_text()); erows = json.loads((tmp_path / "e" / "ptz_sequence_rows.json").read_text())["rows"]
+    assert e["settings"]["mode"] == "every_frame" and "anchored" not in e and "anchor_every" not in e["settings"] and all("camera_from" not in r for r in erows)
+    assert all(r["status"] == "keyframes" and r["keyframes_tried"] == 4 for r in erows)
+    for args, text in ((["--anchor-every", 4], "settings of --mode anchored"), (["--mode", "anchored", "--step", 2], "CONSECUTIVE"),
+                       (["--mode", "anchored", "--anchor-every", 0], "at least 1"), (["--sift-features", 2000, "--matcher", "nope"], "budget of the sift matcher")):
+        with pytest.raises(SystemExit, match=text):
+            run_main([*common, "--out-dir", tmp_path / "x", *args])
+    assert not (tmp_path / "x").exists()
+    run_main([*common, "--out-dir", tmp_path / "f", "--summary", tmp_path / "f.json", "--sift-features", 1500, "--feature-scale", 0.5])   # the named cost settings, every-frame mode
+    f = json.loads((tmp_path / "f.json").read_text())
+    assert f["settings"]["sift_features"] == 1500 and f["settings"]["feature_scale"] == 0.5 and f["frames"] == 8 and f["registered_from_keyframes"] == 8
+
+
+def test_anchored_selftest_compares_the_two_modes_on_the_same_rendered_clip():
+    r = seq.anchored_selftest(n_frames=48, seed=0, n_features=1500, anchor_every=8, broken=False)
+    assert "no real clip has been registered in the anchored mode" in r["what"] and r["frames"] == 48 and r["anchor_every"] == 8 and "broken_flow" not in r
+    assert 40.0 < r["pan_px_per_frame"]["median"] < 70.0                                               # a fast pan: the picture moves some 55 px per frame
+    e, a = r["every_frame"], r["anchored"]
+    assert e["frames_with_a_camera"] == a["frames_with_a_camera"] == 48 and e["error_m"]["max"] < 0.02 and a["error_m"]["max"] < 0.02
+    assert a["anchors"] == 6 and a["carried_by_flow"] == 42 and a["anchor_tried_because"]["check"] == 0 and a["lost"] == 0
+    assert a["anchor_frames_camera_differs_from_every_frame_m"]["max"] < 1e-3 and a["carried_error_above_anchor_error_plus_measured_drift_m"]["max"] < 0.002
+    assert a["seconds_per_frame_carried"]["mean"] < e["seconds_per_frame"]["mean"] and r["speed_up"]["every_frame_seconds_over_anchored_seconds"] > 1.0   # the size is a measurement, not a test
+    assert e["seconds_per_frame"]["total"] == pytest.approx(e["seconds_per_frame"]["mean"] * 48, rel=0.01)
+    d = r["acceptance_differs"]
+    assert d["accepted_by_anchored_not_by_every_frame"] == d["of_which_every_frame_had_one_source"] and a["accepted"] - e["accepted"] == d["accepted_by_anchored_not_by_every_frame"] - d["accepted_by_every_frame_not_by_anchored"]
+    bins = r["drift_by_frames_since_anchor"]["bins"]
+    assert [b["frames_since_anchor"] for b in bins] == [list(b) for b in seq.DRIFT_BINS] and sum(b["error_m"]["n"] for b in bins) == 46 and r["drift_by_frames_since_anchor"]["anchors"] == 2
+    assert max(b["error_m"]["max"] for b in bins if b["error_m"]["n"]) < 0.02
+    json.dumps(seq.json_safe(r), allow_nan=False)
+
+
+def test_the_leave_own_click_out_route_runs_in_the_anchored_mode_too():
+    """The first-real-run route with --mode anchored, on a rendered game: the clip's clicked frame is a CARRIED frame
+    (anchors at 0 and 3 of 7 frames, the click at 4), and its error against the clip's own clicks is still centimetres."""
+    g = seq.synthetic_game(0); c = g["world"]["court"]; m = ptz.make_matcher("sift", n_features=1500)
+    frames_of, grab, fps_of = seq.synthetic_sources(g)
+    own = sorted(g["stills"])[0]
+    rec = seq.loo_clip("G32", own, g["stills"], c, m, frames_of, grab, fps_of, mode="anchored", anchor_every=3)
+    assert [r["camera_from"] for r in rec["rows"]] == ["keyframes", "flow", "flow", "keyframes", "flow", "flow", "keyframes"] and own not in rec["keyframes"]
+    t = rec["truth"]
+    assert t["frame"] == 4 and t["status"] == "flow" and t["error_m_max"] < 0.05 and t["accepted"] is True
+    s = seq.loo_clip_summary(rec)
+    assert s["anchored"]["anchors"] == 3 and s["anchored"]["carried_by_flow"] == 4 and s["frames"] == 7
+    rep = seq.loo_report([rec])["games"]["G32"]
+    assert rep["anchored"]["anchors"] == 3 and rep["truth"]["truth_frames_with_an_error"] == 1 and "anchored" not in seq.loo_report([_rec("G32", "S0", [(0.1, 0.1)], {"error_m_median": None, "n_sources": 3, "score_m": 0.1, "score_max_m": 0.1, "accepted": True})])["games"]["G32"]
+
+
+# ------------------------------------------------------------------ review of the anchored mode: tests that try to break it
+def test_missing_frames_are_never_carried_over(rendered):
+    """Two frames are missing from the clip (12 and 13). The flow could bridge them (the pictures still overlap), but
+    frames_since_anchor counts steps: the frame after the hole is an anchor (reason "gap"), never a carried frame, and
+    every carried frame is as many frames from its anchor as its row says."""
+    idx = [i for i in range(22) if i not in (12, 13)]
+    rows = seq.register(((i, rendered["pics"][i]) for i in idx), C, rendered["keys"], SHAPE, rendered["m"], COURT, mode="anchored", anchor_every=8)
+    by = {r["frame"]: r for r in rows}
+    assert by[14]["camera_from"] == "keyframes" and by[14]["anchor_reason"] == "gap" and by[14]["frames_since_anchor"] == 0 and by[14]["check"] is None
+    assert [r["frame"] for r in rows if r["camera_from"] == "keyframes"] == [0, 8, 14] and by[11]["camera_from"] == "flow"
+    for r in rows:
+        assert r["frames_since_anchor"] == r["frame"] - r["anchor_frame"] and seq.floor_error_m((r["pan"], r["tilt"], r["f"]), rendered["cams"][r["frame"]], COURT) < 0.02
+    assert seq.summarise(rows)["anchored"]["anchor_tried_because"] == {"start": 1, "schedule": 1, "check": 0, "retry": 0, "gap": 1}
+    # nothing to anchor on after the hole (the picture is covered): the frame is lost, not carried over the hole
+    pics = {i: (seq.cover(rendered["pics"][i], 0, 1.0) if i == 14 else rendered["pics"][i]) for i in idx}
+    lost = {r["frame"]: r for r in seq.register(((i, pics[i]) for i in idx[:14]), C, rendered["keys"], SHAPE, rendered["m"], COURT, mode="anchored", anchor_every=8)}
+    assert lost[14]["camera_from"] is None and lost[14]["status"] == "lost" and lost[14]["anchor_reason"] == "gap" and lost[14]["pan"] is None and lost[14]["accepted"] is False
+    assert lost[15]["camera_from"] == "keyframes" and lost[15]["anchor_reason"] == "start"
+    # the registrar itself, without the tool: a repeated or earlier frame number is a gap too, and anchor_every 1 is untouched by it
+    reg = ptz.AnchoredRegistrar(C, rendered["keys"], rendered["m"], COURT, SHAPE, anchor_every=8)
+    a, b, again = reg.step(rendered["pics"][0], None, 5), reg.step(rendered["pics"][1], None, 6), reg.step(rendered["pics"][1], None, 6)
+    assert (a["anchor_reason"], b["anchor_reason"], again["anchor_reason"]) == ("start", None, "gap") and again["camera_from"] == "keyframes"
+
+
+def _slide_in(img, k, tex, speed=20, share=0.88):
+    """An occluder that slides in from the left by `speed` pixels per frame, its texture rigidly attached to its edge, until
+    it covers `share` of the width: every frame-to-frame flow ON it is a clean translation, and it grows slowly enough
+    for the followed points to be replaced by points on it."""
+    h, w = img.shape; edge = min(int(share * w), k * speed)
+    if edge <= 0:
+        return img
+    out = img.copy(); out[:, :edge] = tex[20:20 + h, 1500 - edge:1500]
+    return out
+
+
+def test_an_occluder_sliding_in_and_a_graphic_that_stands_still_never_pass_as_camera_motion(rendered):
+    """Pictures built to fool the flow, not to break it. (1) An occluder slides in over 88% of the picture and stays: the
+    flow on it is a clean translation. (2) A graphic that does not move covers 55% and 70% of every frame of a panning
+    clip (the keyframe stills do not have it): its points say 'the camera stands still'; at 70% the flow believes them
+    and only the look back at the anchor's own picture objects. In all three no carried camera is off by more than its
+    anchor's error plus the drift its own row measured, nothing is carried past a failed check, what is accepted is
+    right, and the attacks bite: the check forces anchors the schedule (frames 0 and 30) would not have made."""
+    tex = seq._paint(np.random.default_rng(11), 1280 + 2000, 720 + 400, 900); n = len(rendered["pics"])
+    clips = {"slides_in": [_slide_in(p, i - 3, tex, speed=45) for i, p in enumerate(rendered["pics"])],
+             "stands_still_55": [np.hstack([tex[50:770, 100:100 + 704], p[:, 704:]]) for p in rendered["pics"]],
+             "stands_still_70": [np.hstack([tex[50:770, 100:100 + 896], p[:, 896:]]) for p in rendered["pics"]]}
+    for name, pics in clips.items():
+        rows = seq._with_error(seq.register(enumerate(pics), C, rendered["keys"], SHAPE, rendered["m"], COURT, mode="anchored", anchor_every=30), rendered["cams"], COURT)
+        at = {r["frame"]: r["error_m"] for r in rows if r["camera_from"] == "keyframes"}
+        flow = [r for r in rows if r["camera_from"] == "flow"]; why = [r["anchor_reason"] for r in rows if (r["anchor_reason"] or "").startswith("check:")]
+        assert len(why) >= 5, name
+        assert all(r["check"] == "ok" for r in flow) and (len(flow) >= 3 or name == "stands_still_70"), name
+        for r in flow:
+            assert r["error_m"] <= at[r["anchor_frame"]] + (r["drift_m"] or 0.0) + 0.005, (name, r["frame"])
+            assert r["drift_m"] is not None or not r["accepted"]
+        assert all(r["pan"] is not None for r in rows) and max(r["error_m"] for r in rows) < 0.05, name   # every camera right, accepted or not (accept_m is 0.30)
+        if name == "stands_still_70":
+            assert "check:anchor_reprojection" in why                                                   # the flow looked healthy; the anchor's picture said no
+
+
+def test_runs_with_other_named_settings_are_not_pooled_or_overwritten(tmp_path):
+    """The private record of a --loo-clip run has one file name per clip whatever the mode. A record of the every-frame
+    run at the first run's settings carries no named_settings key (the record is as it was); any other run says what it
+    was made with; the report refuses to pool different ones; and a run does not overwrite another computation's record."""
+    import argparse
+    ns = lambda **kw: argparse.Namespace(**{"mode": "every_frame", "anchor_every": ptz.ANCHOR_EVERY, "flow_scale": 1.0, "sift_features": 4000, "feature_scale": 1.0, **kw})
+    assert seq.named_settings(ns()) == {}
+    assert seq.named_settings(ns(mode="anchored")) == {"mode": "anchored", "anchor_every": ptz.ANCHOR_EVERY, "flow_scale": 1.0}
+    assert seq.named_settings(ns(sift_features=2000, feature_scale=0.5)) == {"sift_features": 2000, "feature_scale": 0.5}
+    truth = {"error_m_median": None, "n_sources": 3, "score_m": 0.1, "score_max_m": 0.1, "accepted": True}
+    old, other = _rec("G32", "S0", [(0.1, 0.1)], truth), {**_rec("G32", "S1", [(0.1, 0.1)], truth), "named_settings": {"sift_features": 2000}}
+    assert "named_settings" not in seq.loo_report([old]) and seq.loo_report([other])["named_settings"] == {"sift_features": 2000}
+    with pytest.raises(SystemExit, match="different named settings"):
+        seq.loo_report([old, other])
+    with pytest.raises(SystemExit, match="different named settings"):
+        seq.loo_report([other, {**other, "still": "S2", "named_settings": {"sift_features": 1000}}])
+    g = seq.synthetic_game(0, 5, 2); f = tmp_path / "k.json"; f.write_text(json.dumps({"G32": g["stills"]}))
+    clips = tmp_path / "clips"; clips.mkdir(); out = tmp_path / "o"; out.mkdir()
+    for r in g["stills"].values():
+        (clips / r["clip"]).write_bytes(b"not a video")
+    mine = out / "ptzloo_G32_Syn_0_rows.json"; mine.write_text(json.dumps({"rows": [], "marker": 1}))     # an every-frame record of the first run: no key
+    base = ["--loo-clip", "Syn_0", "--game", "G32", "--keyframes", f, "--clips-dir", clips, "--out-dir", out]
+    for more in (["--mode", "anchored"], ["--sift-features", 2000], ["--feature-scale", 0.5]):
+        with pytest.raises(SystemExit, match="not overwritten"):
+            run_main(base + more)
+    assert json.loads(mine.read_text()) == {"rows": [], "marker": 1}
+    with pytest.raises(SystemExit, match="gave no picture|not installed"):                              # the same settings go on to the clips (which are no videos here)
+        run_main(base)

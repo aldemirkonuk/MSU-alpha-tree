@@ -522,13 +522,14 @@ def test_review_the_tool_end_to_end_counts_overlap_and_writes_aggregates_only(tm
     assert "1 of the 2 used possessions take more than half of their valid frames" in agg2["cautions"][1]
     assert agg2["families"]["possession_team"]["across_possessions"]["team_people_larger__mean"] == {"n": 2, "min": 3.0, "median": 3.0, "max": 3.0} and agg2["team_labels"]["tracks_in_a_colour_group"] == 6
     assert "across_possessions" not in agg2["families"]["possession_role"]                            # the labels alone do not say who has the ball
-    # ---- the sections go into a copy of the catalogue file and leave the generated part byte for byte as it was
+    # ---- the sections go into a copy of the catalogue file and leave the part above the marker byte for byte as it was
     published = (root / "results/vision/params_catalogue.md").read_text(); cat = tmp_path / "cat.md"; cat.write_text(published)
     for _ in range(2):
         r = run("--md", cat, "--agg-in", tmp_path / "agg2.json"); assert r.returncode == 0, r.stderr
-    out = cat.read_text()
-    assert out.startswith(published.rstrip("\n") + "\n\n" + cx.BEGIN) and out.count(cx.BEGIN) == 1 == out.count(cx.END) and "**Caution.** 1 of the 2 used possessions" in out
-    assert cx.BEGIN not in published                                                                  # the published file carries no context section yet (see the tool's note)
+    out = cat.read_text(); above = published[:published.index(cx.BEGIN)]
+    assert published.count(cx.BEGIN) == 1 == published.count(cx.END)                                  # the published file carries the context sections (test_params.py checks them)
+    assert out.startswith(above + cx.BEGIN) and out.count(cx.BEGIN) == 1 == out.count(cx.END) and out.endswith(cx.END + "\n") and "**Caution.** 1 of the 2 used possessions" in out
+    assert out[len(above):] == cx.markdown(agg2) and out != published                                 # the other run's sections replaced the published ones
     # ---- refusals: a game that is not a training game is refused before any file is opened; labels of another run; a key that names no game or two
     r = run("--game", "G25", "--game-key", "Alpha_at_Beta", "--clip-start", 100, "--clip-seconds", 20, "--possessions", tmp_path / "missing.js", "--tracks", tmp_path / "missing.json", "--H", "x", "--H-rows", "y", "--out", tmp_path / "refused")
     assert r.returncode != 0 and "not a development training game" in r.stderr and "missing" not in r.stderr and not (tmp_path / "refused").exists()
@@ -538,3 +539,71 @@ def test_review_the_tool_end_to_end_counts_overlap_and_writes_aggregates_only(tm
     for key, n in (("Gamma", 0), ("2025-01", 2)):
         r = run("--game", "G30", "--game-key", key, "--clip-start", 100, "--clip-seconds", 20, "--possessions", poss2, *clip2, "--out", tmp_path / "priv4", "--agg", tmp_path / "agg4.json")
         assert r.returncode != 0 and f"names {n} games" in r.stderr and not (tmp_path / "agg4.json").exists()
+
+
+def test_the_tool_md_writes_the_total_line_and_the_sections_and_nothing_else(tmp_path):
+    """--md alone (no clip, no private file). Known answers on drawn pages: the total line is the third line under a title
+    and the first line without one, it counts both catalogues, an older copy of it is replaced, a second run changes
+    nothing, and an aggregate that says the sections are not in the file does not say so on the page."""
+    import json, subprocess, sys
+    root = Path(__file__).resolve().parents[2]; tool = [sys.executable, str(root / "tools/vision/params_by_possession.py")]
+    run = lambda *more: subprocess.run(tool + [str(m) for m in more], capture_output=True, text=True, env={"PYTHONPATH": str(root / "src")})
+    n, m = len(params.catalogue()), len(cx.PARAMS); section = cx.markdown()
+    # no file yet: the total line, an empty line, the sections
+    f = tmp_path / "new.md"; r = run("--md", f); assert r.returncode == 0, r.stderr
+    text = f.read_text(); total = text.split("\n")[0]
+    assert text == total + "\n\n" + section and total.startswith(f"**Parameters defined in total: {n + m}** = {n} per tracked player")
+    assert f"+ {m} by possession and by player pair" in total and f"**All {n + m} are tier `computable`**" in total and "\n" not in total
+    assert "params_run.py --md results/vision/params_catalogue.md" in total and "params_by_possession.py --md results/vision/params_catalogue.md --agg-in results/vision/params_context_G30.json" in total
+    assert cx.BEGIN not in total and "/Users/" not in text                                           # the line names the marker without being one
+    # a page with a title: third line, the rest byte for byte; twice is once
+    page = "# A title\n\nGenerated text.\n\n## A section\n\n- a row\n"; g = tmp_path / "page.md"; g.write_text(page)
+    for _ in range(2):
+        r = run("--md", g); assert r.returncode == 0, r.stderr
+        assert g.read_text() == "# A title\n\n" + total + "\n\nGenerated text.\n\n## A section\n\n- a row\n\n" + section
+    # an older total line (another number) above the marker and older sections below it are replaced, not kept beside the new ones
+    old = "# A title\n\n**Parameters defined in total: 7** = old text.\n\nGenerated text.\n\n" + cx.BEGIN + "\nold sections\n" + cx.END + "\n"
+    g.write_text(old); r = run("--md", g); assert r.returncode == 0, r.stderr
+    assert g.read_text() == "# A title\n\n" + total + "\n\nGenerated text.\n\n" + section and "old text" not in g.read_text() and "old sections" not in g.read_text()
+    # a page with no title gets the line first
+    h = tmp_path / "plain.md"; h.write_text("no title here\n"); r = run("--md", h); assert r.returncode == 0, r.stderr
+    assert h.read_text() == total + "\n\nno title here\n\n" + section
+    # an aggregate written before the sections were in the file: that not_done entry stays off the page, the others stay on it
+    agg = {"not_done": ["The two families are NOT yet sections of results/vision/params_catalogue.md: a test asks for it.", "no error cards"]}
+    a_in = tmp_path / "agg.json"; a_in.write_text(json.dumps(agg)); k = tmp_path / "k.md"; r = run("--md", k, "--agg-in", a_in); assert r.returncode == 0, r.stderr
+    assert "NOT yet sections" not in k.read_text() and "- no error cards" in k.read_text() and k.read_text() == total + "\n\n" + cx.markdown({"not_done": ["no error cards"]})
+    assert json.loads(a_in.read_text()) == agg                                                        # the aggregate itself is not touched
+    r = run(); assert r.returncode != 0 and "nothing to do" in r.stderr
+
+
+def test_review_md_refusal_leaves_the_file_whole_and_damaged_pages_come_out_with_one_copy_of_each(tmp_path):
+    """Review. (1) When a catalogue holds a tier other than 'computable' the tool refuses, and the catalogue file is byte for
+    byte what it was (it was emptied before the refusal: the file was opened for writing before the line was made).
+    (2) Known answers on damaged pages: a title with nothing under it, two stale total lines above a section that is cut off
+    (begin marker, no end marker), and an empty file each come out with one total line and one section, and a second run
+    changes nothing."""
+    import subprocess, sys
+    root = Path(__file__).resolve().parents[2]; tool = str(root / "tools/vision/params_by_possession.py"); env = {"PYTHONPATH": str(root / "src")}
+    run = lambda f: subprocess.run([sys.executable, tool, "--md", str(f)], capture_output=True, text=True, env=env)
+    section = cx.markdown(); n = len(params.catalogue()) + len(cx.PARAMS)
+    # (1) the tool run with one context parameter at another tier
+    patched = ("import sys, runpy\nimport msu_alpha.vision.context as cx\norig = cx.catalogue\n"
+               "cx.catalogue = lambda: [dict(c, tier='measured') if i == 0 else c for i, c in enumerate(orig())]\n"
+               "tool = sys.argv[1]; sys.argv = [tool, '--md', sys.argv[2]]\nrunpy.run_path(tool, run_name='__main__')\n")
+    page = "# A title\n\nGenerated text.\n"; f = tmp_path / "kept.md"; f.write_text(page)
+    r = subprocess.run([sys.executable, "-c", patched, tool, str(f)], capture_output=True, text=True, env=env)
+    assert r.returncode != 0 and "tier 'computable'" in r.stderr and "measured" in r.stderr and f.read_text() == page
+    g = tmp_path / "absent.md"; r = subprocess.run([sys.executable, "-c", patched, tool, str(g)], capture_output=True, text=True, env=env)
+    assert r.returncode != 0 and not g.exists()                                                       # and no empty file is left where none was
+    r = run(f); assert r.returncode == 0, r.stderr                                                    # unpatched, the same page is written
+    total = f.read_text().split("\n")[2]; assert total.startswith(f"**Parameters defined in total: {n}**") and f.read_text() == "# A title\n\n" + total + "\n\nGenerated text.\n\n" + section
+    # (2) damaged pages
+    cases = {"title.md": ("# T\n", "# T\n\n" + total + "\n\n" + section),
+             "stale.md": ("# T\n\n**Parameters defined in total: 1** a\n\n**Parameters defined in total: 2** b\n\nbody\n\n" + cx.BEGIN + "\ncut off", "# T\n\n" + total + "\n\nbody\n\n" + section),
+             "empty.md": ("", total + "\n\n" + section)}
+    for name, (before, want) in cases.items():
+        h = tmp_path / name; h.write_text(before)
+        for _ in range(2):
+            r = run(h); assert r.returncode == 0, r.stderr
+            out = h.read_text(); assert out == want, name
+            assert out.count("**Parameters defined in total: ") == 1 and out.count(cx.BEGIN) == 1 == out.count(cx.END) and "cut off" not in out

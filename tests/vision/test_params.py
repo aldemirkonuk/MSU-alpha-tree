@@ -480,8 +480,130 @@ def test_the_tool_confirms_on_a_second_clip_and_writes_the_guards(tmp_path):
         assert r.returncode != 0 and want in r.stderr and not (tmp_path / "refused").exists()
 
 
+def _run_context_md(path, agg_in=None):
+    """tools/vision/params_by_possession.py --md path [--agg-in agg_in]: definitions only, no private data is read."""
+    import subprocess, sys
+    root = Path(__file__).resolve().parents[2]; cmd = [sys.executable, str(root / "tools/vision/params_by_possession.py"), "--md", str(path)] + (["--agg-in", str(agg_in)] if agg_in else [])
+    r = subprocess.run(cmd, capture_output=True, text=True, env={"PYTHONPATH": str(root / "src")}); assert r.returncode == 0, r.stderr
+    return Path(path).read_text()
+
+
+def _split_catalogue_page(text):
+    """The published page -> (per-track part with the total line taken out, the total line, the context part from the marker on).
+    ONE marker line splits the page: context.BEGIN. Above it stands what tools/vision/params_run.py --md writes
+    (params.markdown) plus one line of tools/vision/params_by_possession.py, the total line, as third line under the title."""
+    from msu_alpha.vision import context
+    redo = ("results/vision/params_catalogue.md has no context sections: tools/vision/params_run.py --md rewrites the whole file and drops them. Run "
+            "`tools/vision/params_by_possession.py --md results/vision/params_catalogue.md --agg-in results/vision/params_context_G30.json` after it.")
+    assert text.count(context.BEGIN) == 1 and text.count(context.END) == 1, redo
+    i = text.index(context.BEGIN); head, tail = text[:i], text[i:]
+    rows = head.split("\n")
+    assert rows[0].startswith("# ") and rows[1] == "" and rows[3] == "", "the total line is the third line, between two empty lines, under the title"
+    return "\n".join(rows[:2] + rows[4:]), rows[2], tail
+
+
+def _published_catalogue_page_is_generated(per_track_md):
+    """The three parts of results/vision/params_catalogue.md, each against its generator:
+    above the marker (total line apart) = params.markdown(...) byte for byte, as before the context sections were added;
+    from the marker on = what params_by_possession.py --md makes of results/vision/params_context_G30.json alone;
+    the whole page = what that tool makes of a fresh params.markdown(...) text, the order in which the file is regenerated."""
+    import tempfile
+    from msu_alpha.vision import context
+    text = (RESULTS / "params_catalogue.md").read_text(); head, total, tail = _split_catalogue_page(text)
+    assert per_track_md.endswith("\n") and not per_track_md.endswith("\n\n")
+    assert head == per_track_md + "\n"                                  # the generated per-track part, byte for byte, and one empty line before the marker
+    assert tail.endswith(context.END + "\n")                            # nothing stands below the context sections
+    n, m = len(params.catalogue()), len(context.catalogue())
+    assert f"defined in total: {n + m}**" in total and f"{n} per tracked player" in total and f"{m} by possession and by player pair" in total
+    assert f"All {n + m} are tier `computable`" in total and {c["tier"] for c in params.catalogue() + context.catalogue()} == {"computable"}
+    assert "params_run.py --md" in total and "params_by_possession.py --md results/vision/params_catalogue.md --agg-in results/vision/params_context_G30.json" in total
+    assert total.index("params_run.py --md") < total.index("params_by_possession.py --md")          # the order matters: the first drops what the second writes
+    with tempfile.TemporaryDirectory() as d:
+        alone = _run_context_md(Path(d) / "alone.md", RESULTS / "params_context_G30.json")           # no file there: the tool's own output and nothing else
+        assert alone == total + "\n\n" + tail
+        fresh = Path(d) / "fresh.md"; fresh.write_text(per_track_md)                                 # what params_run.py --md leaves behind
+        assert context.BEGIN not in per_track_md and total not in per_track_md                       # ... holds neither, so the regeneration needs the second step
+        assert _run_context_md(fresh, RESULTS / "params_context_G30.json") == text
+        assert _run_context_md(fresh, RESULTS / "params_context_G30.json") == text                   # and a second run changes nothing
+    agg = json.loads((RESULTS / "params_context_G30.json").read_text())
+    assert agg["counts"]["defined"] == m and [p["name"] for p in agg["parameters"]] == [c["name"] for c in context.catalogue()] and agg["tier"] == "computable"
+    assert all(f"| `{c['name']}` |" in tail for c in context.catalogue()) and "NOT yet sections" not in text and "are NOT yet" not in text
+
+
+def test_catalogue_page_check_fails_on_a_dropped_or_edited_part(monkeypatch, tmp_path):
+    """Known answers for the page check on copies of the published page: the page itself passes; a page as params_run.py --md leaves it
+    (no total line, no context sections), a hand edit above the marker, one below it, a stale total and text after the end
+    marker each fail."""
+    from msu_alpha.vision import context
+    good = (RESULTS / "params_catalogue.md").read_text(); head, total, tail = _split_catalogue_page(good)
+    per_track = head[:-1]; folder = tmp_path / "results"; folder.mkdir()
+    (folder / "params_context_G30.json").write_text((RESULTS / "params_context_G30.json").read_text())
+    assert head.split("\n")[0] == "# Vision parameter catalogue" and good == head[:len("# Vision parameter catalogue\n\n")] + total + "\n\n" + head[len("# Vision parameter catalogue\n\n"):] + tail
+    def check(page):
+        import sys
+        (folder / "params_catalogue.md").write_text(page)
+        with monkeypatch.context() as m:
+            m.setattr(sys.modules[__name__], "RESULTS", folder); _published_catalogue_page_is_generated(per_track)
+    check(good)
+    bad = {"as params_run.py --md leaves it": per_track,
+           "total line dropped": good.replace(total + "\n\n", "", 1),
+           "edit above the marker": good.replace("## Ground point", "## Ground point (edited)", 1),
+           "edit below the marker": good.replace("| `pair_common_s` | s |", "| `pair_common_s` | min |", 1),
+           "stale total": good.replace(total, total.replace("559", "560"), 1) if "559" in total else good.replace(total, total + " x", 1),
+           "text after the end marker": good + "\nadded by hand\n",
+           "two context sections": good + "\n" + tail}
+    for what, page in bad.items():
+        assert page != good, what
+        with pytest.raises(AssertionError):
+            check(page)
+    assert context.BEGIN in good and good.index(total) < good.index("Generated from") < good.index(context.BEGIN)   # the total stands near the top
+
+
+def test_review_catalogue_page_parts_from_independent_sources_and_more_damage(monkeypatch, tmp_path):
+    """Review. The page check above goes through the tool; here the three parts are rebuilt WITHOUT it, so a tool that
+    silently dropped or changed text would not be its own witness: the context part is context.markdown of the published
+    aggregate with at most the one stale entry taken out, and every other entry of that aggregate's not_done list is on the page.
+    Then more damaged pages that the page check must refuse: total line moved under the first paragraph, moved below the
+    marker, a trailing blank on it, the two parts in the wrong order, the end marker cut off, a context row removed, the
+    empty line before the marker removed, and an aggregate whose parameter list is not the code's."""
+    import sys
+    from msu_alpha.vision import context
+    good = (RESULTS / "params_catalogue.md").read_text(); head, total, tail = _split_catalogue_page(good); per_track = head[:-1]
+    agg = json.loads((RESULTS / "params_context_G30.json").read_text())
+    stale = [t for t in agg["not_done"] if t.startswith("The two families are NOT yet sections")]; kept = [t for t in agg["not_done"] if t not in stale]
+    assert len(stale) <= 1 and tail == context.markdown(agg | {"not_done": kept}) and all(f"- {t}\n" in tail for t in kept)
+    n, m = len(params.catalogue()), len(context.catalogue())
+    assert (n, m, n + m) == (483, 76, 559) and total.count("559") == 2 and good.count("**Parameters defined in total: ") == 1   # the numbers of the board row and of record 04
+    assert sum(1 for row in tail.split("\n") if row.startswith("| `")) == m and good.count("\n") == per_track.count("\n") + 3 + tail.count("\n")
+    assert len(total) == len(total.strip()) and "\n" not in total and good.split("\n").index(total) == 2 and "/Users/" not in good and "@" not in good
+    folder = tmp_path / "results"; folder.mkdir(); agg_text = (RESULTS / "params_context_G30.json").read_text()
+    def check(page, aggregate=agg_text):
+        (folder / "params_catalogue.md").write_text(page); (folder / "params_context_G30.json").write_text(aggregate)
+        with monkeypatch.context() as mp:
+            mp.setattr(sys.modules[__name__], "RESULTS", folder); _published_catalogue_page_is_generated(per_track)
+    check(good)
+    title = "# Vision parameter catalogue\n\n"; body = per_track[len(title):]; first, rest = body.split("\n\n", 1)
+    row = next(r for r in tail.split("\n") if r.startswith("| `pair_"))
+    bad = {"total under the first paragraph": title + first + "\n\n" + total + "\n\n" + rest + "\n" + tail,
+           "total below the marker": per_track + "\n" + tail.replace(context.BEGIN + "\n", context.BEGIN + "\n\n" + total + "\n", 1),
+           "trailing blank on the total": good.replace(total + "\n", total + " \n", 1),
+           "context part first": title + total + "\n\n" + tail + "\n" + body,
+           "end marker cut off": good[:good.index(context.END)],
+           "a context row removed": good.replace(row + "\n", "", 1),
+           "no empty line before the marker": good.replace("\n\n" + context.BEGIN, "\n" + context.BEGIN, 1)}
+    for what, page in bad.items():
+        assert page != good, what
+        with pytest.raises(AssertionError):
+            check(page)
+    other = dict(agg); other["parameters"] = agg["parameters"][:-1]; other["counts"] = dict(agg["counts"], defined=m - 1)
+    with pytest.raises(AssertionError):
+        check(good, json.dumps(other))                                                                # the aggregate must hold the code's parameters
+
+
 def test_published_catalogue_files_match_the_code():
-    """results/vision/params_catalogue.md and the G30 and G31 json files are generated; a hand edit or a stale run fails here."""
+    """results/vision/params_catalogue.md and the G30 and G31 json files are generated; a hand edit or a stale run fails here.
+    The page has two writers (see _published_catalogue_page_is_generated): the per-track part above the marker line and the
+    context sections from the marker line on."""
     run = json.loads((RESULTS / "params_catalogue_G30.json").read_text()); error = json.loads((RESULTS / "param_error_G30.json").read_text())
     test = json.loads((RESULTS / "params_catalogue_G31.json").read_text()); confirm = test["standing_speed_confirmation"]
     cat = params.catalogue()
@@ -491,7 +613,7 @@ def test_published_catalogue_files_match_the_code():
     assert sum(run["parameters_by_group"].values()) == len(cat) and run["signals"] == len(params.SIGNALS)
     assert all(isinstance(c["error"], (int, float)) and {"n", "coverage", "tier"} <= set(c) or c["error"] == "unmeasurable" for c in error["cards"].values())
     kin = json.loads((RESULTS / "kinematics_in_params.json").read_text())
-    assert (RESULTS / "params_catalogue.md").read_text() == params.markdown(run, error, test, kin)
+    _published_catalogue_page_is_generated(params.markdown(run, error, test, kin))
     assert run["court_kinematics"]["smoother"] == test["court_kinematics"]["smoother"] == params.DEFAULT_SMOOTHER == kin["default_in_code"]
     # the guards hold on both clips: no speed frame beyond the stated limit is left, and the counts by cause are there
     for r in (run, test):
@@ -695,6 +817,15 @@ def test_the_tool_compares_the_smoothers_and_confirms_without_choosing(tmp_path)
     assert kin["choice"]["choice"] in params.SMOOTHERS and kin["choice"]["checks"]["speed_frames_not_fewer_with_rts"] is True and len(st["other_rts_settings_of_the_simulation"]["settings"]) == 7
     assert kin["choice"]["matches_default_in_code"] is (kin["choice"]["choice"] == params.DEFAULT_SMOOTHER)
     assert json.loads((tmp_path / "agg.json").read_text())["court_kinematics"]["smoother"] == params.DEFAULT_SMOOTHER and "## Court kinematics" in (tmp_path / "cat.md").read_text()
+    # the page has a second writer: what this tool wrote gets the total line and the context sections from params_by_possession.py --md
+    # and keeps every byte; this tool run again on that page (it rewrites the whole file) must be followed by that step again
+    from msu_alpha.vision import context
+    written = (tmp_path / "cat.md").read_text(); assert context.BEGIN not in written and "defined in total" not in written
+    done = _run_context_md(tmp_path / "cat.md"); head, total, tail = _split_catalogue_page(done)
+    assert head == written + "\n" and total.startswith(f"**Parameters defined in total: {len(params.catalogue()) + len(context.catalogue())}**") and tail == context.markdown()
+    r = run(*fit, "--out", tmp_path / "o", "--md", tmp_path / "cat.md", "--game", "G30", "--kinematics", kinf, "--draws", 3); assert r.returncode == 0, r.stderr
+    again = (tmp_path / "cat.md").read_text(); head, total2, tail = _split_catalogue_page(_run_context_md(tmp_path / "cat.md"))
+    assert total2 == total and tail == context.markdown() and (head == again + "\n" or again.count(context.BEGIN) == 1)   # one copy of each, whatever the first step left
     text = kinf.read_text(); assert str(tmp_path) not in text and "params_per_track" not in text  # aggregates only
     conf = lambda: run(*test, "--out", tmp_path / "o2", "--agg", tmp_path / "agg2.json", "--game", "G31", "--kinematics", kinf, "--fit-game", "G30", "--draws", 3,
                        *[x.replace("--", "--fit-") if x.startswith("--") else x for x in fit[:6]])
