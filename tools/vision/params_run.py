@@ -130,14 +130,28 @@ per_track = {}; avail = collections.Counter(); pooled = collections.defaultdict(
 # has those values; the block stays to count what the rule removes.
 SPEED_HALF = 15 // 2 + 5; HOLE = 15; holes = collections.defaultdict(list); tracks_with_a_hole = 0; n_runs = 0
 # the catalogue's speed (0.5 s average, difference over +-5 frames) with the average taken over array indexes (runs=None, as
-# before the per-run rule) or inside each run of consecutive frames (runs=frames); neither knows the registration breaks
-speed_of = lambda xy, frames, runs: np.hypot(*(params._rate(params._smooth(xy[:, j], params.MA_SPEED[0], runs), frames, lag=params.MA_SPEED[1]) for j in (0, 1)))
-speed_by = collections.defaultdict(list); close = []; close_as_read = [0, 0, set()]; n_near = 0; turn_by = collections.defaultdict(list)
+# before the per-run rule) or inside each run of consecutive frames (runs=frames); neither knows the registration breaks, and
+# both take the plain mean of whatever samples a window has (gaps="mean"), as was done before params._smooth read a line there
+speed_of = lambda xy, frames, runs: np.hypot(*(params._rate(params._smooth(xy[:, j], params.MA_SPEED[0], runs, gaps="mean"), frames, lag=params.MA_SPEED[1]) for j in (0, 1)))
+speed_by = collections.defaultdict(list); close = []; close_as_read = [0, 0, set()]; n_near = 0; turn_by = collections.defaultdict(list); gap_by = collections.defaultdict(list); dropped = collections.defaultdict(lambda: [0, 0])
+
+
+def beside_gaps(xy, frames):
+    """Speed and acceleration of the moving average beside missing positions: per kind the values, which of them read a
+    window that lacks a sample, and the size of the change from the plain mean of what such a window has (used before)."""
+    out = {}
+    for kind, (k, lag) in (("speed", params.MA_SPEED), ("acceleration", params.MA_ACCEL)):
+        def read(gaps):
+            v = [params._rate(params._smooth(xy[:, j], k, frames, breaks, gaps), frames, lag=lag, breaks=breaks) for j in (0, 1)]
+            return np.stack(v if kind == "speed" else [params._rate(w, frames, lag=lag, breaks=breaks) for w in v], 1)
+        line, mean, full = read("line"), read("mean"), np.isfinite(read("drop")).all(1); fin = np.isfinite(line).all(1); near = fin & ~full
+        out[kind] = (int(fin.sum()), np.abs(np.hypot(*line[near].T) - np.hypot(*mean[near].T)))
+    return out
 
 
 def turn_with_invented_heading(xy, frames):
     """The turn rate as it was read before: a sample without velocity was given heading 0 and the difference read it."""
-    vx, vy = (params._rate(params._smooth(xy[:, j], 15, frames, breaks), frames, lag=5, breaks=breaks) for j in (0, 1))
+    vx, vy = (params._rate(params._smooth(xy[:, j], 15, frames, breaks, "mean"), frames, lag=5, breaks=breaks) for j in (0, 1))
     tr = np.degrees(params._rate(np.unwrap(np.where(np.isfinite(vx), np.arctan2(vy, vx), 0.0)), frames, lag=5, breaks=breaks)); tr[~(np.hypot(vx, vy) > 1.5)] = np.nan
     return tr[np.isfinite(tr)]
 
@@ -149,12 +163,21 @@ for tid in kept:
         S.update(params.pose_signals(frames, kp, cf))
         xb, _ = params.court_positions(frames, boxes, Hs, reg_ok)
         m = (source[tid] == params.GP_ANKLE) & np.isfinite(raw[tid]).all(1) & np.isfinite(xb).all(1); apart.append(np.hypot(*(raw[tid][m] - xb[m]).T))
+    # the rates that have no value beside a missing sample (gaps="drop"): how many the plain mean would have given, how many are left out
+    for kind, k, br, pairs in (("closing_speeds", 9, breaks, (("nearest_player_m", "closing_speed_nearest_mps"), ("nearest_opponent_m", "closing_speed_nearest_opponent_mps"))),
+                               ("pose_rates", 5, None, params.POSE_RATES)):
+        for src, dst in pairs:
+            if src in S:
+                could = np.isfinite(params._rate(params._smooth(S[src], k, frames, br, "mean"), frames, breaks=br))
+                dropped[kind][0] += int(could.sum()); dropped[kind][1] += int((could & ~np.isfinite(S[dst])).sum())
     vals = params.summarise(S); per_track[tid] = {"frames": int(len(frames)), "params": vals}
     avail.update(k for k, v in vals.items() if v is not None)
     tracks_with_a_hole += bool((np.diff(frames) > 1).any()); n_runs += len(params._runs(frames, breaks))
     old = speed_of(raw[tid], frames, None); fin = np.isfinite(old); per_run = speed_of(raw[tid], frames, frames)
     speed_by["as_before"].append(old[fin]); speed_by["per_run"].append(per_run[np.isfinite(per_run)]); speed_by["catalogue"].append(S["speed_mps"][np.isfinite(S["speed_mps"])])
     turn_by["heading_invented"].append(turn_with_invented_heading(raw[tid], frames)); turn_by["catalogue"].append(S["turn_rate_dps"][np.isfinite(S["turn_rate_dps"])])
+    for k, v in beside_gaps(raw[tid], frames).items():
+        gap_by[k].append(v)
     for k, v in (("speed", old), ("hole", param_error.gap_spanning(frames, SPEED_HALF)), ("long_hole", param_error.gap_spanning(frames, SPEED_HALF, HOLE)),
                  ("switch", param_error.near_change(np.diff(source[tid]) != 0, SPEED_HALF))):
         holes[k].append(v[fin])
@@ -190,7 +213,10 @@ if a.fit_tracks:
                     "changed_after_the_test_clip_was_first_read": "Two faults found in review on synthetic known answers, not on this clip, were fixed after its first run: the turn rate no "
                                                                   "longer reads an invented heading (turn-rate values and their share of tracks changed on both clips), and set operations on "
                                                                   "the registered frames keep the breaks (no number changed). No limit, window or rule was changed; the speed, acceleration and "
-                                                                  "distance blocks and this confirmation block were reproduced unchanged."}
+                                                                  "distance blocks and this confirmation block were reproduced unchanged. A third fault was fixed later, again found and settled without this clip: "
+                                                                  "a smoothing window that lacks samples is read by a straight line instead of their mean (guards.windows_with_missing_samples), and the closing "
+                                                                  "speeds have no value there. That one does change speeds, accelerations and distances beside a gap. Leaving out the pose rates beside "
+                                                                  "a missing keypoint was decided last, on G30 alone, after this clip had been read with the line in their place; no court value changed with it."}
     confirmation |= params.standing_transfer([sg["res"] for sg in fit_segments], segments, Hs, reg_ok, a.draws, a.seed)
 elif a.game:
     segments = param_error.still_segments(tracks, Hs, reg_ok, a.game, poses)
@@ -267,21 +293,32 @@ if a.cam:
              "at_a_new_registration": {"n": int(len(new)), "min_m": r3(new.min()), "median_m": r3(np.median(new)), "max_m": r3(new.max())} if len(new) else {"n": 0},
              "new_registrations_without_a_measurable_step": len(breaks & reg_ok) - int(len(new)),
              "between_all_other_registered_frames": {"n": int(len(old_)), "median_m": r3(np.median(old_)), "p95_m": r3(np.percentile(old_, 95)), "max_m": r3(old_.max())} if len(old_) else {"n": 0}}
+def gap_block(kind, unit):
+    v = gap_by[kind]; d = np.concatenate([x for _, x in v]) if v else np.array([]); r = lambda x: round(float(x), 3)
+    return {"values": sum(n for n, _ in v), "values_beside_a_gap": int(len(d)), "tracks": sum(1 for _, x in v if len(x)), "unit": unit,
+            "change_from_the_mean": {"median": r(np.median(d)), "p95": r(np.percentile(d, 95)), "max": r(d.max())} if len(d) else {"median": 0.0, "p95": 0.0, "max": 0.0}}
+
+
 guards = {
-    "note": "Three rules that keep measurement artefacts out of the values. Each was shown on training clip G30 and is applied unchanged to any other clip. None involves truth.",
+    "note": "Three rules that keep measurement artefacts out of the values, and how a window with missing samples is read. Each was shown on training clip G30 and is applied unchanged to any other clip. None involves truth.",
     "runs_of_consecutive_frames": {"rule": "every smoothing and every difference stays inside one run of consecutive frames of a track; the 7 samples either side of a hole "
                                            "have no court value (15 for the acceleration)", "tracks": n_tracks, "tracks_with_a_hole": tracks_with_a_hole, "runs": n_runs},
     "registration_breaks": {"rule": "a frame at which the court registration was found anew (status 'search') starts a new run: positions before and after are not on one floor map",
                             "new_registrations": len(breaks & reg_ok), "registration_step": steps or "not measured in this run (no camera-motion cache given)",
                             "consequence": "where the registration steps by metres, the positions on at least one side of the step are wrong by about that much; the rule removes "
                                            "the speed this fakes, not the wrong positions"},
+    "windows_with_missing_samples": {"rule": "where a smoothing window lacks samples (frames of the run without a court position) the value is that of the least-squares straight line through the samples "
+                                             "it has, at its centre, not their mean, which belongs to another moment; the two closing speeds and the pose rates have no value there. Moving average only; the other three rules stand unchanged",
+                                     "speed": gap_block("speed", "m/s"), "acceleration": gap_block("acceleration", "m/s^2 (size of the vector)"),
+                                     **{k: {"readable_with_the_mean": dropped[k][0], "dropped": dropped[k][1]} for k in ("closing_speeds", "pose_rates")}},
     "shared_poses": {"rule": "a pose that two tracks of one frame share (median joint distance under 0.05 heights of the smaller box: one skeleton returned for two overlapping "
                              "boxes) is dropped for both; the ground point of such a frame is the box moved by the track's own ankle offset"} | shared_report}
 count = lambda units, bad: {"frames": int(sum(bad(v).sum() for v in units)), "of_frames": int(sum(len(v) for v in units)), "tracks": sum(1 for v in units if bad(v).any())}
 iou_c = np.array([c[2] for c in close]); src_c = [(c[3] == params.GP_ANKLE) + (c[4] == params.GP_ANKLE) for c in close]
 impossible = {
     "note": "Frames beyond a stated physical limit, counted by cause. No truth involved. 'as_before' = positions averaged over array indexes, across holes in a track (the "
-            "reviewed fault); 'per_run' = averaged inside runs of consecutive frames only; 'catalogue' = per run and broken at new registrations (what the catalogue holds). "
+            "reviewed fault); 'per_run' = averaged inside runs of consecutive frames only; 'catalogue' = per run and broken at new registrations (what the catalogue holds). The first two rows take the plain mean "
+            "of the samples a window has, the catalogue a straight line where some are missing. "
             "Frames near a hole or a break have no value in the later rows, so the three rows count different frames.",
     "speed_over_10_mps": {k: count(speed_by[k], lambda v: v > 10.0) for k in ("as_before", "per_run", "catalogue")},
     "turn_rate_over_360_dps": {"note": "Not a physical limit (a hard cut can turn the direction of travel that fast): a count of what one fault added. Before, a sample without "

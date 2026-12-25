@@ -48,9 +48,11 @@ What this comparison cannot show:
 
 Three rules keep values out that the measurement itself fakes. Each was shown on training clip G30; none involves truth, and a value that passes them is still only `computable`.
 
-1. **Runs of consecutive frames.** A track whose id was lost and revived has a hole in its frame numbers (119 of 129 tracks here). Every smoothing and every difference stays inside one run of consecutive frames; the 7 samples either side of a hole have no position (12 no speed, 31 no acceleration, with the moving average), like the ends of a track. Before this rule positions were averaged over array indexes, across holes. Speed above 10 m/s: 16 of 19863 frames (7 tracks) before, 3 of 16494 frames (2 tracks) with the rule. The direction of travel follows the same rule: a sample without velocity has no heading (it was given heading 0 before, which put 309 turn-rate frames above 360 deg/s; 15 of 3907 are left).
+1. **Runs of consecutive frames.** A track whose id was lost and revived has a hole in its frame numbers (119 of 129 tracks here). Every smoothing and every difference stays inside one run of consecutive frames; the 7 samples either side of a hole have no position (12 no speed, 31 no acceleration, with the moving average), like the ends of a track. Before this rule positions were averaged over array indexes, across holes. Speed above 10 m/s: 16 of 19863 frames (7 tracks) before, 3 of 16494 frames (2 tracks) with the rule. The direction of travel follows the same rule: a sample without velocity has no heading (it was given heading 0 before, which put 309 turn-rate frames above 360 deg/s; 15 of 3910 are left).
 2. **New registrations.** A frame at which the court registration was found anew starts a new run (23 such frames here). Measured against the camera motion, the floor steps by 4.941 m at such a frame (median; smallest 0.802 m, largest 25.738 m; n = 22) against 0.014 m between all other registered frames (largest 0.291 m; n = 2748). With this rule too: 0 of 16193 frames (0 tracks) above 10 m/s. The rule removes the faked speed only: where the registration steps by metres, the positions on at least one side of the step are wrong by about that much, and which side is not known.
 3. **Shared poses.** Where two boxes overlap, the pose model can return one skeleton for both; the ankles of one track are then the other player's. A pose shared by two tracks of a frame (median joint distance under 0.05 heights of the smaller box) is dropped for both: 1268 of 37789 track-frames here. Such a frame has no pose value, and its ground point is the box moved by the track's own ankle offset. The limit is not a clean gap in the distances: 1127 track-frames would be dropped at 0.03 and 1395 at 0.1. Closest other player nearer than 0.3 m: 174 of 19370 frames (37 tracks) with the shared poses kept, 86 of 19370 frames (25 tracks) with the rule.
+
+A window that lacks samples (the track has no court position on some of its frames) is read by a straight line through the samples it has, at the window's centre: their plain mean belongs to another moment and dragged the position. This concerns 710 of 16193 speed values and 963 of 9475 acceleration values here; the speeds among them moved by 0.05 m/s (median; 95th percentile 0.683, largest 2.552). The two closing speeds have no value there instead: the distance to the nearest player steps when a track appears or ends, and a line overshoots at a step. Nor have the pose rates: on real poses the line was farther from the reading with every sample than the mean. Values left out for this: 4366 of 31132 closing speeds and 22807 of 263276 pose rates.
 
 Not guarded: the 86 frames left with another player nearer than 0.3 m. In 82 of them the two boxes overlap by 0.3 or more (one player in front of another, the feet of the one behind hidden); whether the two are then that close on the floor is not measured. The suspicion that these are one person boxed twice does not hold: of the 141 pairs of tracks whose boxes ever overlap by 0.5 or more (512 pair-frames), 8 pairs (12 pair-frames) overlap for half of the shorter track or more; the others are two tracks passing, and no pair stays at that overlap for more than 8 frames in a row. This is a count of boxes, not a check of identities against labels.
 
@@ -72,26 +74,26 @@ The same rules on G31, unchanged (confirmation only; nothing was chosen there). 
 
 | Signal | Unit | Summaries | Simulated error of the mean | Definition |
 |---|---|---|---|---|
-| `x_m` | m | 8, with `abs_mean` | 0.043 m | Ground-point position across the court (0 = rim line, positive to one sideline). |
-| `y_m` | m | 7 | 0.033 m | Ground-point position along the court from the near rim. |
-| `speed_mps` | m/s | 7 | 0.083 m/s | Speed of the ground point on the floor, from smoothed positions. |
-| `accel_mps2` | m/s^2 | 8, with `abs_mean` | 0.064 m/s^2 | Rate of change of speed (positive = speeding up, negative = braking); coarse: see Court kinematics for its noise floor. |
+| `x_m` | m | 8, with `abs_mean` | 0.042 m | Ground-point position across the court (0 = rim line, positive to one sideline). |
+| `y_m` | m | 7 | 0.034 m | Ground-point position along the court from the near rim. |
+| `speed_mps` | m/s | 7 | 0.082 m/s | Speed of the ground point on the floor, from smoothed positions. |
+| `accel_mps2` | m/s^2 | 8, with `abs_mean` | 0.065 m/s^2 | Rate of change of speed (positive = speeding up, negative = braking); coarse: see Court kinematics for its noise floor. |
 | `accel_abs_mps2` | m/s^2 | 7 | 0.12 m/s^2 | Size of the acceleration vector (speeding up, braking and turning together); coarse: see Court kinematics for its noise floor. |
 | `turn_rate_dps` | deg/s | 8, with `abs_mean` | 10 deg/s | How fast the direction of travel changes; only while moving faster than 1.5 m/s. |
-| `dist_near_rim_m` | m | 7 | 0.033 m | Distance from the near rim. |
-| `dist_far_rim_m` | m | 7 | 0.031 m | Distance from the far rim. |
+| `dist_near_rim_m` | m | 7 | 0.034 m | Distance from the near rim. |
+| `dist_far_rim_m` | m | 7 | 0.03 m | Distance from the far rim. |
 | `dist_closest_rim_m` | m | 7 | 0.029 m | Distance from whichever rim is closer. |
-| `dist_sideline_m` | m | 7 | 0.04 m | Distance from the nearer sideline. |
-| `dist_baseline_m` | m | 7 | 0.033 m | Distance from the nearer end line. |
+| `dist_sideline_m` | m | 7 | 0.039 m | Distance from the nearer sideline. |
+| `dist_baseline_m` | m | 7 | 0.034 m | Distance from the nearer end line. |
 | `in_paint` | share | `mean` only | 0.012 share | 1 while inside either lane (between the lane lines, end line to free-throw line). |
-| `beyond_arc` | share | `mean` only | 0.0099 share | 1 while farther than the three-point distance from the closer rim. |
-| `in_corner` | share | `mean` only | 0.0091 share | 1 while within 4.5 m of an end line and within 2 m of a sideline. |
-| `moving_fast` | share | `mean` only | 0.0053 share | 1 while faster than 5 m/s (sprint). |
+| `beyond_arc` | share | `mean` only | 0.0097 share | 1 while farther than the three-point distance from the closer rim. |
+| `in_corner` | share | `mean` only | 0.0082 share | 1 while within 4.5 m of an end line and within 2 m of a sideline. |
+| `moving_fast` | share | `mean` only | 0.0063 share | 1 while faster than 5 m/s (sprint). |
 | `standing` | share | `mean` only | 0.077 share | 1 while slower than 0.5 m/s. |
 
 ## Relation to other tracked players (needs court registration)
 
-7 signals, 50 parameters. In this run a parameter of this group has a value on 70% of tracks on average.
+7 signals, 50 parameters. In this run a parameter of this group has a value on 69% of tracks on average.
 
 | Signal | Unit | Summaries | Simulated error of the mean | Definition |
 |---|---|---|---|---|
@@ -101,7 +103,7 @@ The same rules on G31, unchanged (confirmation only; nothing was chosen there). 
 | `players_within_4m` | count | 7 | 0.043 count | Other tracked players within 4 m. |
 | `mean_dist_others_m` | m | 7 | 0.033 m | Mean distance to all other tracked players in the frame. |
 | `dist_group_centre_m` | m | 7 | 0.036 m | Distance from the centre of all tracked players in the frame. |
-| `closing_speed_nearest_mps` | m/s | 8, with `abs_mean` | 0.085 m/s | Rate at which the distance to the closest other player shrinks (positive = closing). |
+| `closing_speed_nearest_mps` | m/s | 8, with `abs_mean` | 0.11 m/s | Rate at which the distance to the closest other player shrinks (positive = closing). |
 
 ## Team-aware relations (needs court registration and team labels; teams come from jersey colour, unvalidated)
 
@@ -112,9 +114,9 @@ The same rules on G31, unchanged (confirmation only; nothing was chosen there). 
 | `nearest_opponent_m` | m | 7 | 0.04 m | Distance to the closest tracked player of the other team. |
 | `nearest_teammate_m` | m | 7 | 0.036 m | Distance to the closest tracked player of the same team. |
 | `opponents_within_2m` | count | 7 | 0.026 count | Players of the other team within 2 m. |
-| `opponents_within_4m` | count | 7 | 0.029 count | Players of the other team within 4 m. |
+| `opponents_within_4m` | count | 7 | 0.028 count | Players of the other team within 4 m. |
 | `teammates_within_4m` | count | 7 | 0.03 count | Players of the same team within 4 m. |
-| `closing_speed_nearest_opponent_mps` | m/s | 8, with `abs_mean` | 0.093 m/s | Rate at which the distance to the closest opponent shrinks (positive = closing). |
+| `closing_speed_nearest_opponent_mps` | m/s | 8, with `abs_mean` | 0.062 m/s | Rate at which the distance to the closest opponent shrinks (positive = closing). |
 | `dist_own_team_centre_m` | m | 7 | 0.027 m | Distance from the centre of the tracked players of the same team. |
 | `own_team_spread_m` | m | 7 | 0.015 m | Mean distance of the same team's tracked players from their centre (spacing). |
 | `opp_team_spread_m` | m | 7 | 0.018 m | Mean distance of the other team's tracked players from their centre. |
@@ -153,7 +155,7 @@ The same rules on G31, unchanged (confirmation only; nothing was chosen there). 
 
 ## Body pose rates (needs keypoints)
 
-10 signals, 80 parameters. In this run a parameter of this group has a value on 99% of tracks on average.
+10 signals, 80 parameters. In this run a parameter of this group has a value on 98% of tracks on average.
 
 | Signal | Unit | Summaries | Simulated error of the mean | Definition |
 |---|---|---|---|---|
@@ -174,14 +176,14 @@ Every parameter has a card in `results/vision/param_error_G30.json`: error, n, c
 
 How the number is made: 16 stretches (2506 frames) of people standing still on G30 show how much the ground point jitters (median 0.055 m about their own 1.5 s average). That jitter is replayed in time blocks, 50 times, on every track's smoothed path, and each parameter is recomputed. The error is the root mean square distance between the replayed and the clean value, pooled over all tracks: it is small for a running player and much larger for a standing one, whose whole reading is jitter.
 
-Check on the same clip: the replay predicts that a standing person reads 1.024 m/s at the 95th percentile; the observed value is 0.74 m/s (ratio 1.384, each stretch predicted from the others). Test on a second clip (decision 04, test 2; every setting fixed before it was read): the jitter of G30 replayed on the 5 standing stretches (637 frames) of G31 predicts 0.591 m/s against 0.589 m/s observed: ratio 1.003 (95% interval [0.881, 1.108], whole stretches redrawn), inside the 0.67 to 1.5 the test asks for. With 5 stretches that interval is too narrow to lean on; with any one stretch left out the ratio stays between 0.965 and 1.048. No truth is involved: this says the replay reproduces the standing noise of a second clip, not that any speed is right.
+Check on the same clip: the replay predicts that a standing person reads 1.028 m/s at the 95th percentile; the observed value is 0.74 m/s (ratio 1.39, each stretch predicted from the others). Test on a second clip (decision 04, test 2; every setting fixed before it was read): the jitter of G30 replayed on the 5 standing stretches (637 frames) of G31 predicts 0.592 m/s against 0.589 m/s observed: ratio 1.004 (95% interval [0.882, 1.116], whole stretches redrawn), inside the 0.67 to 1.5 the test asks for. With 5 stretches that interval is too narrow to lean on; with any one stretch left out the ratio stays between 0.968 and 1.051. No truth is involved: this says the replay reproduces the standing noise of a second clip, not that any speed is right.
 
 What the cards do not show: bias. A wrong court registration, a swapped identity or a wrong team label moves the clean and the replayed value together. Standing people are the easy frames, and jitter slower than 1.5 s is not replayed, so the real error of a running player is larger. A card never raises a tier.
 
 ## Not in the catalogue yet
 
 - Offense and defense roles per possession: need the possession's team from play-by-play joined to the team labels.
-- Player-pair, team-possession and labelled-action-window parameters: the way the catalogue is meant to grow (decision 04), not more summaries.
+- Labelled-action-window parameters (decision 04): need owner-confirmed windows on a training game. The other two contexts of that decision exist, defined by msu_alpha.vision.context in sections of their own: team-possession and player-pair parameters.
 - Ball-related parameters: need a reliable ball track.
 - Identity-level parameters (per named player): need jersey-number identity (stream C).
 - Three-dimensional pose and joint loads: no 3D parameter enters before the 3D trial of decision 04.
@@ -208,7 +210,7 @@ Words used below: *people* = tracked people with a court position inside the lin
 
 Run behind the coverage and ranges below: training clip G30, 120 s (recording seconds 580 to 700), 200 track ids, poses from the keypoint cache. 7 possessions of the play-by-play touch the clip; 6 have 5.0 s or more inside it and are used (4 whole, 2 cut by a clip edge). **With 6 possessions of one clip of one game nothing statistical can be said.** The ranges show that the parameters produce values of a believable size, no more; no difference between teams on offense or between possession results is reported, and none should be read into them.
 
-**Caution.** All 6 possessions with a reading have the tracked people at the far end of the floor, although both teams have possessions among them and the two teams attack opposite ends. So this court registration either does not tell the two ends apart or finds only one of them. What the numbers of this run show (no video was looked at): in 2528 of the 2584 frames of the used windows with a tracked person inside the lines the centre of the people is beyond the division line, and the registered share of a possession runs from 39% to 98% (per_possession). Possessions with little registration next to well registered ones fit a registration that finds one end only, with the play at the other end left unregistered; that reading is not confirmed. Until it is settled, 'near' and 'far' in these values (the two lane shares, the position along the court, the attacked end, the crossing times) name an end of the registration's floor map, not a known end of the real floor, and a possession played at the other end may be missing or mapped onto this one.
+**Caution.** All 6 possessions with a reading have the tracked people at the far end of the floor, although both teams have possessions among them and the two teams attack opposite ends. So this court registration either does not tell the two ends apart or finds only one of them. What the numbers of this run show (no video was looked at): in 2526 of the 2584 frames of the used windows with a tracked person inside the lines the centre of the people is beyond the division line, and the registered share of a possession runs from 39% to 98% (per_possession). Possessions with little registration next to well registered ones fit a registration that finds one end only, with the play at the other end left unregistered; that reading is not confirmed. Until it is settled, 'near' and 'far' in these values (the two lane shares, the position along the court, the attacked end, the crossing times) name an end of the registration's floor map, not a known end of the real floor, and a possession played at the other end may be missing or mapped onto this one.
 
 **Caution.** 3 of the 6 used possessions take more than half of their valid frames from frames that also lie in another used possession's window (the windows are padded and overlap; per_possession gives the share for each). Their values are then largely a second reading of a neighbour's frames, not of their own play, so fewer than 6 separate stretches of play stand behind every 'n = 6' of this file. Counted once, 61.0 s of the 120.0 s in any used window are valid frames; summed over the windows it is 67.9 s of 137.5 s.
 
@@ -221,30 +223,30 @@ Run behind the coverage and ranges below: training clip G30, 120 s (recording se
 | `valid_s` | s | 6 | 1.933 | 8.667 | 24.267 | Seconds of the window with at least 6 people inside the lines (the frames every other value of this family is read on). |
 | `first_valid_frame_s` | s | 6 | 0 | 2.5 | 11.067 | Seconds from the start of the window to its first valid frame. |
 | `people_in_bounds__mean` | count | 6 | 6.328 | 7.252 | 7.577 | People inside the lines per valid frame, mean. |
-| `spread_m__mean` | m | 6 | 2.93 | 3.893 | 4.338 | Mean distance of the people from their centre, mean over valid frames. |
+| `spread_m__mean` | m | 6 | 2.93 | 3.893 | 4.337 | Mean distance of the people from their centre, mean over valid frames. |
 | `spread_m__min` | m | 6 | 2.189 | 2.617 | 3.309 | Smallest value of that spread over the valid frames. |
 | `spread_m__max` | m | 6 | 3.741 | 5.32 | 5.868 | Largest value of that spread over the valid frames. |
 | `spread_change_m` | m | 2 | -0.889 | -0.559 | -0.229 | Spread over the last third of the window minus the first third (positive = spreading out). |
 | `spread_slope_mps` | m/s | 6 | -0.255 | 0.026 | 0.218 | Least-squares slope of the spread against time over the valid frames. |
-| `spread_across_m__mean` | m | 6 | 2.418 | 3.315 | 3.968 | Standard deviation of the people's positions across the court (x), mean over valid frames. |
+| `spread_across_m__mean` | m | 6 | 2.418 | 3.315 | 3.967 | Standard deviation of the people's positions across the court (x), mean over valid frames. |
 | `spread_along_m__mean` | m | 6 | 2.229 | 2.535 | 2.744 | Standard deviation of the people's positions along the court (y), mean over valid frames. |
-| `hull_area_m2__mean` | m^2 | 6 | 27.112 | 43.301 | 50.392 | Area of the convex hull of the people, mean over valid frames. |
-| `hull_area_change_m2` | m^2 | 2 | -19.026 | -10.831 | -2.635 | Hull area over the last third of the window minus the first third. |
-| `nearest_neighbour_m__mean` | m | 6 | 2.277 | 2.52 | 2.936 | Distance from each person to the closest other person, mean over people and valid frames. |
-| `top5_speed_mps__mean` | m/s | 6 | 1.425 | 1.758 | 2.499 | Mean speed of the five fastest people of a frame, mean over the valid frames with five speeds. |
+| `hull_area_m2__mean` | m^2 | 6 | 27.112 | 43.302 | 50.52 | Area of the convex hull of the people, mean over valid frames. |
+| `hull_area_change_m2` | m^2 | 2 | -19.026 | -10.83 | -2.634 | Hull area over the last third of the window minus the first third. |
+| `nearest_neighbour_m__mean` | m | 6 | 2.277 | 2.52 | 2.937 | Distance from each person to the closest other person, mean over people and valid frames. |
+| `top5_speed_mps__mean` | m/s | 6 | 1.425 | 1.758 | 2.503 | Mean speed of the five fastest people of a frame, mean over the valid frames with five speeds. |
 | `top5_speed_mps__peak` | m/s | 6 | 2.699 | 3.801 | 4.214 | Largest value over those frames of the mean speed of the five fastest. |
 | `fastest_speed_mps__p95` | m/s | 6 | 3.776 | 4.951 | 5.227 | Speed of the fastest person of a frame, 95th percentile over the valid frames with five speeds. |
-| `distance_per_person_second_m` | m/s | 6 | 1.183 | 1.559 | 2.023 | Distance covered per person and second: the mean speed over all people and valid frames with five speeds. |
-| `distance_all_per_second_m` | m/s | 6 | 7.687 | 9.243 | 13.566 | Distance covered by all people together per second: the sum of their speeds, mean over the valid frames with five speeds. Grows with the number of people tracked. |
-| `standing_share` | share | 6 | 0.038 | 0.207 | 0.332 | Share of person-frames slower than 0.5 m/s, over the valid frames with five speeds. |
-| `moving_fast_share` | share | 6 | 0 | 0.008 | 0.025 | Share of person-frames faster than 5 m/s, over the valid frames with five speeds. |
+| `distance_per_person_second_m` | m/s | 6 | 1.183 | 1.559 | 2.025 | Distance covered per person and second: the mean speed over all people and valid frames with five speeds. |
+| `distance_all_per_second_m` | m/s | 6 | 7.687 | 9.247 | 13.581 | Distance covered by all people together per second: the sum of their speeds, mean over the valid frames with five speeds. Grows with the number of people tracked. |
+| `standing_share` | share | 6 | 0.038 | 0.208 | 0.332 | Share of person-frames slower than 0.5 m/s, over the valid frames with five speeds. |
+| `moving_fast_share` | share | 6 | 0 | 0.007 | 0.025 | Share of person-frames faster than 5 m/s, over the valid frames with five speeds. |
 | `near_paint_occupied_share` | share | 6 | 0 | 0 | 0 | Share of valid frames with at least one person in the lane at the near end. |
 | `far_paint_occupied_share` | share | 6 | 0.521 | 0.826 | 1 | Share of valid frames with at least one person in the lane at the far end. |
 | `paint_people__mean` | count | 6 | 0.577 | 1.212 | 2.638 | People in either lane per valid frame, mean. |
-| `centre_along_m__mean` | m | 6 | 20.435 | 21.263 | 22.784 | Position along the court (y) of the centre of the people, mean over valid frames. |
+| `centre_along_m__mean` | m | 6 | 20.408 | 21.264 | 22.784 | Position along the court (y) of the centre of the people, mean over valid frames. |
 | `centre_travel_along_m` | m | 2 | 0.794 | 2.357 | 3.92 | That centre over the last third of the window minus the first third (positive = towards the far end). |
 | `plays_at_far_end` | 0/1 | 6 | 1 | 1 | 1 | 1 when the centre of the people over the last third of the valid frames lies beyond the division line, else 0: the attacked end as guessed from positions. |
-| `share_past_half__mean` | share | 6 | 0.969 | 0.998 | 1 | Share of the people in the half of the attacked end (the end of the floor nearer the centre of the tracked people over the last third of the valid frames; a guess from positions, not the play-by-play direction), mean over valid frames. |
+| `share_past_half__mean` | share | 6 | 0.965 | 0.998 | 1 | Share of the people in the half of the attacked end (the end of the floor nearer the centre of the tracked people over the last third of the valid frames; a guess from positions, not the play-by-play direction), mean over valid frames. |
 | `deepest_to_end_m__mean` | m | 6 | 1.147 | 2.224 | 3.061 | Distance from the end line of the attacked end (the end of the floor nearer the centre of the tracked people over the last third of the valid frames; a guess from positions, not the play-by-play direction) of the person nearest that line, mean over valid frames. |
 | `deepest_to_end_m__min` | m | 6 | 0.012 | 0.593 | 1.655 | Smallest value of that distance over the valid frames. |
 | `first_cross_half_s` | s | 0 |  |  |  | Seconds from the first valid frame until the first person is in the attacked half. No value when someone is there at the first valid frame, or nobody ever is. |
@@ -260,10 +262,10 @@ Run behind the coverage and ranges below: training clip G30, 120 s (recording se
 | `team_valid_s` | s | 6 | 0.667 | 4.75 | 13.167 | Seconds of the window with at least 3 people of each colour group inside the lines. |
 | `team_centre_gap_m__mean` | m | 6 | 1.818 | 2.116 | 3.109 | Distance between the centres of the two colour groups, mean over valid frames. |
 | `team_centre_gap_along_m__mean` | m | 6 | 0.559 | 1.064 | 2.351 | Distance along the court (y) between the two group centres, mean over valid frames. |
-| `team_spread_larger_m__mean` | m | 6 | 3.748 | 4.083 | 5.083 | Spread (mean distance from the own centre) of whichever group is more spread in a frame, mean over valid frames. |
+| `team_spread_larger_m__mean` | m | 6 | 3.747 | 4.083 | 5.083 | Spread (mean distance from the own centre) of whichever group is more spread in a frame, mean over valid frames. |
 | `team_spread_smaller_m__mean` | m | 6 | 2.375 | 2.795 | 3.227 | Spread of whichever group is less spread in a frame, mean over valid frames. |
-| `team_spread_ratio__mean` | ratio | 6 | 1.361 | 1.541 | 1.705 | Larger over smaller group spread, mean over valid frames. |
-| `cross_team_nearest_m__mean` | m | 6 | 2.54 | 3.027 | 3.373 | Distance from each person of one group to the closest person of the other, mean over both groups and valid frames. |
+| `team_spread_ratio__mean` | ratio | 6 | 1.36 | 1.541 | 1.705 | Larger over smaller group spread, mean over valid frames. |
+| `cross_team_nearest_m__mean` | m | 6 | 2.539 | 3.027 | 3.373 | Distance from each person of one group to the closest person of the other, mean over both groups and valid frames. |
 | `cross_team_within_2m__mean` | count | 6 | 0.1 | 1.536 | 2.984 | People with someone of the other group within 2 m, per valid frame, mean. |
 | `team_people_larger__mean` | count | 6 | 3.3 | 4.193 | 4.273 | People in the larger colour group of a frame, mean over valid frames. |
 | `team_people_smaller__mean` | count | 6 | 3 | 3.101 | 3.511 | People in the smaller colour group of a frame, mean over valid frames. |
@@ -296,25 +298,25 @@ Run behind the coverage and ranges below: training clip G30, 120 s (recording se
 | Parameter | Unit | Possessions with a value | Smallest | Median | Largest | Definition |
 |---|---|---|---|---|---|---|
 | `pair_common_s` | s | 6 | 1.933 | 2.333 | 3.567 | Seconds of the window in which both tracks have a court position. |
-| `pair_dist_m__mean` | m | 6 | 4.214 | 5.591 | 6.322 | Distance between the two, mean over the common frames. |
-| `pair_dist_m__std` | m | 6 | 0.705 | 0.913 | 1.184 | Standard deviation of that distance. |
-| `pair_dist_m__min` | m | 6 | 2.809 | 3.641 | 4.75 | Smallest distance. |
+| `pair_dist_m__mean` | m | 6 | 4.214 | 5.593 | 6.322 | Distance between the two, mean over the common frames. |
+| `pair_dist_m__std` | m | 6 | 0.705 | 0.913 | 1.187 | Standard deviation of that distance. |
+| `pair_dist_m__min` | m | 6 | 2.809 | 3.641 | 4.724 | Smallest distance. |
 | `pair_dist_m__p10` | m | 6 | 2.933 | 4.043 | 4.961 | 10th percentile of the distance. |
-| `pair_dist_m__median` | m | 6 | 4.338 | 5.61 | 6.654 | Median distance. |
+| `pair_dist_m__median` | m | 6 | 4.338 | 5.609 | 6.654 | Median distance. |
 | `pair_dist_m__max` | m | 6 | 5.213 | 7.564 | 8.054 | Largest distance. |
 | `pair_dist_change_m` | m | 6 | -0.584 | -0.112 | 0.294 | Median distance over the last 15 common frames minus the first 15 (negative = ended closer). |
-| `pair_closing_speed_mps__mean` | m/s | 6 | -0.185 | -0.018 | 0.15 | Rate at which the distance shrinks (positive = closing), mean; smoothed and differenced as params' closing speed, inside runs of consecutive common frames. |
-| `pair_closing_speed_mps__max` | m/s | 6 | 1.176 | 1.459 | 2.432 | Largest closing speed. |
-| `pair_opening_speed_mps__max` | m/s | 6 | 1.273 | 1.891 | 2.45 | Largest rate at which the distance grows. |
+| `pair_closing_speed_mps__mean` | m/s | 6 | -0.187 | -0.018 | 0.15 | Rate at which the distance shrinks (positive = closing), mean; smoothed and differenced as params' closing speed, inside runs of consecutive common frames. |
+| `pair_closing_speed_mps__max` | m/s | 6 | 1.185 | 1.459 | 2.432 | Largest closing speed. |
+| `pair_opening_speed_mps__max` | m/s | 6 | 1.273 | 1.891 | 2.467 | Largest rate at which the distance grows. |
 | `pair_time_within_2m_s` | s | 6 | 0 | 0 | 0 | Seconds of common time with the two within 2 m. |
 | `pair_share_within_2m` | share | 6 | 0 | 0 | 0 | Share of the common frames with the two within 2 m. |
 | `pair_longest_within_2m_s` | s | 6 | 0 | 0 | 0 | Longest unbroken stretch of consecutive frames within 2 m. |
 | `pair_entries_within_2m` | count | 6 | 0 | 0 | 0 | Times the distance drops from 2 m or more to under 2 m between two consecutive frames. |
-| `pair_bearing_change_deg` | deg | 6 | -17.551 | -1.534 | 4.11 | Net change of the direction from the first track to the second (counter-clockwise positive), summed over consecutive common frames at 0.5 m or more apart. |
-| `pair_bearing_travel_deg` | deg | 6 | 19.968 | 25.163 | 33.998 | Total turning of that direction whatever its sign, read every 15 frames inside runs of such frames. |
-| `pair_bearing_rate_dps__abs_mean` | deg/s | 6 | 12.746 | 15.164 | 16.849 | That travel over the time it was read on. |
+| `pair_bearing_change_deg` | deg | 6 | -17.551 | -1.528 | 4.11 | Net change of the direction from the first track to the second (counter-clockwise positive), summed over consecutive common frames at 0.5 m or more apart. |
+| `pair_bearing_travel_deg` | deg | 6 | 20.156 | 25.163 | 34.01 | Total turning of that direction whatever its sign, read every 15 frames inside runs of such frames. |
+| `pair_bearing_rate_dps__abs_mean` | deg/s | 6 | 12.746 | 15.164 | 16.896 | That travel over the time it was read on. |
 | `pair_relative_speed_mps__mean` | m/s | 6 | 1.625 | 1.862 | 2.793 | Size of the difference of the two velocities, mean over the common frames with both velocities. |
-| `pair_heading_alignment__mean` | -1..1 | 6 | -0.236 | 0.326 | 0.643 | Cosine of the angle between the two directions of travel while both move faster than 1.5 m/s, mean (1 = same way, -1 = opposite). |
+| `pair_heading_alignment__mean` | -1..1 | 6 | -0.236 | 0.328 | 0.643 | Cosine of the angle between the two directions of travel while both move faster than 1.5 m/s, mean (1 = same way, -1 = opposite). |
 
 For the pair family the value of a possession is the median over its pairs, so the three columns are the smallest, middle and largest of those medians. A pair is two track ids, and an id is a tracklet, not a player.
 

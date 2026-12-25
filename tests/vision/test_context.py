@@ -424,6 +424,14 @@ def test_review_every_value_survives_a_mirror_of_the_floor_and_repeated_window_p
     assert t7["nearest_neighbour_m__mean"] == pytest.approx((0 + 0 + 5 ** 0.5 + 10 ** 0.5 + 17 ** 0.5 + 2 + 2) / 7)
 
 
+def test_track_states_keep_a_runners_speed_beside_unregistered_frames():
+    """Known answer: 5 m/s along the court with boxes on every frame and no registration on frames 60 to 79."""
+    T = 140; frames = np.arange(T); H = np.array([[100.0, 0, 640], [0, 100.0, 100], [0, 0, 1]]); y = 1.0 + 5.0 / 30.0 * frames
+    u, v = 640 + 100.0, 100 + 100.0 * y; boxes = np.stack([np.full(T, u - 20), v - 180, np.full(T, u + 20), v], 1)
+    s = cx.track_states({1: (frames, boxes)}, {f: H for f in frames}, set(range(T)) - set(range(60, 80)))[1]; fin = np.isfinite(s["speed"])
+    assert np.allclose(s["speed"][fin], 5.0) and np.allclose(s["y"][np.isfinite(s["y"])], y[np.isfinite(s["y"])]) and fin[[54, 85]].all() and not fin[55:85].any()
+
+
 def test_review_a_jump_across_a_hole_is_not_a_closing_speed_and_missing_velocities_give_no_value():
     """A pair whose distance drops from 5 m to 1 m while one of them is not seen for a single frame: the drop is in the
     distance statistics, but no closing speed, entry within 2 m or bearing may be read across the hole."""

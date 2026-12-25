@@ -261,6 +261,89 @@ def test_runs_smoothing_and_differences_stay_inside_consecutive_frames():
     assert np.isnan(r[9:13]).all() and np.allclose(r[np.isfinite(r)], 30.0) and np.isfinite(r).sum() == 22 - 4 - 4
 
 
+def _mean_smooth(x, k):
+    """The moving average as it was before windows with missing samples were read by a line; kept here as the reference."""
+    ok = np.isfinite(x); num = np.convolve(np.where(ok, x, 0.0), np.ones(k), "same"); den = np.convolve(ok.astype(float), np.ones(k), "same")
+    with np.errstate(all="ignore"):
+        out = num / den
+    out[~ok | (den < k // 2 + 1)] = np.nan; out[:k // 2] = np.nan; out[len(out) - k // 2:] = np.nan
+    return out
+
+
+def test_a_full_window_keeps_the_mean_to_the_last_bit_and_a_partial_one_reads_the_fitted_line():
+    rng = np.random.default_rng(11); x = rng.normal(0, 3, 300).cumsum()
+    for k in (5, 9, 15, 31, 45):
+        assert np.array_equal(params._smooth(x, k), _mean_smooth(x, k), equal_nan=True)  # nothing missing: bit-identical
+    y = x.copy(); y[rng.random(300) < 0.12] = np.nan; y[100:140] = np.nan; y[200] = np.nan
+    for k in (5, 9, 15, 31):
+        h = k // 2; new, old, drop = params._smooth(y, k), _mean_smooth(y, k), params._smooth(y, k, gaps="drop"); full = np.convolve(np.isfinite(y).astype(float), np.ones(k), "same") == k
+        assert np.array_equal(np.isfinite(new), np.isfinite(old)) and np.array_equal(params._smooth(y, k, gaps="mean"), old, equal_nan=True)  # the nan rules and the minimum count stand
+        assert np.array_equal(new[full], old[full], equal_nan=True) and np.array_equal(np.isfinite(drop), np.isfinite(old) & full)
+        part = np.flatnonzero(np.isfinite(new) & ~full); assert len(part) > 20
+        for i in part:
+            w = np.arange(i - h, i + h + 1); m = np.isfinite(y[w])
+            assert new[i] == pytest.approx(np.polyfit(w[m] - i, y[w][m], 1)[1], abs=1e-9)  # an independent least-squares fit
+    sym = np.arange(15.0) ** 2; sym[[3, 11]] = np.nan
+    assert params._smooth(sym, 15)[7] == pytest.approx(np.nanmean(sym))  # samples missing on both sides alike: the line gives the mean
+    with pytest.raises(ValueError):
+        params._smooth(x, 9, gaps="guess")
+
+
+def test_a_runner_beside_unregistered_frames_keeps_his_speed():
+    """Known answer: 5 m/s all the way, boxes on every frame, no registration on frames 100 to 129. With the mean of what a
+    one-sided window has left the runner reads up to 1.75 m/s (35%) wrong beside the gap."""
+    T = 240; frames = np.arange(T); xy = np.stack([np.full(T, 1.0), 5.0 / 30.0 * frames], 1); xy[100:130] = np.nan
+    old = params._rate(_mean_smooth(xy[:, 1], 15), frames, lag=5); assert np.nanmax(np.abs(old - 5.0)) == pytest.approx(1.75)
+    k = params.court_kinematics(frames, xy); fin = np.isfinite(k["speed"])
+    assert np.array_equal(fin, np.isfinite(old)) and fin[[94, 135]].all() and not fin[95:135].any()  # the same frames have a speed as before
+    assert np.allclose(k["speed"][fin], 5.0) and np.nanmax(np.abs(k["accel_t"])) < 1e-9 and np.nanmax(k["accel_abs"]) < 1e-9
+    f = np.isfinite(k["y"]); assert np.allclose(k["y"][f], xy[f, 1]) and np.isfinite(k["y"][[99, 130]]).all()
+
+
+def test_the_line_costs_noise_beside_a_gap_and_still_wins_for_a_runner():
+    """Fixed seed, independent noise of 5 cm. Right beside a long gap (8 of 15 samples) the position noise is sqrt(5 / 12 * 15) = 2.5
+    times that of a full window with the line, sqrt(15 / 8) = 1.37 times with the mean; the bias it removes is 0.58 m at 5 m/s."""
+    rng = np.random.default_rng(5); s = 0.05; n = 4000; at = {"line": [], "mean": []}; full = []; v = {"line": [], "mean": []}
+    base = 5.0 / 30.0 * np.arange(60)
+    for _ in range(n):
+        y = base + rng.normal(0, s, 60); y[30:45] = np.nan
+        for g in at:
+            m = params._smooth(y, 15, gaps=g); at[g].append(m[29] - base[29]); v[g].append(params._rate(m, np.arange(60), lag=5)[24] - 5.0)
+        full.append(m[15] - base[15])
+    sd = lambda e: float(np.std(e)); rms = lambda e: float(np.sqrt(np.mean(np.square(e))))
+    assert sd(at["line"]) / sd(full) == pytest.approx(2.5, abs=0.1) and sd(at["mean"]) / sd(full) == pytest.approx(1.37, abs=0.06)
+    assert abs(np.mean(at["line"])) < 0.003 and np.mean(at["mean"]) == pytest.approx(-3.5 * 5 / 30, abs=0.003)
+    assert np.mean(v["mean"]) == pytest.approx(-1.75, abs=0.01) and abs(np.mean(v["line"])) < 0.01
+    assert sd(v["mean"]) < sd(v["line"]) < 0.13 and rms(v["line"]) < 0.1 * rms(v["mean"])  # noisier, but an order of magnitude nearer the truth
+
+
+def test_closing_speeds_have_no_value_beside_a_gap():
+    """The distance to the nearest player steps when another track appears; a line through a step overshoots the mean, so
+    the two closing speeds want a full window. Known answer: two people stand 6 m apart, a third appears 1 m away."""
+    step = np.r_[np.full(20, 6.0), np.full(4, 1.0), np.full(6, np.nan)]
+    line, mean = params._smooth(step, 9), params._smooth(step, 9, gaps="mean")
+    assert np.nanmin(line) < 1.0 < np.nanmin(mean)  # nearer than anyone ever was
+    T = 120; frames = np.arange(T); ok = set(range(T)) - set(range(60, 70)); Hs = {f: H_CM for f in frames}
+    others = {f: (np.array([1, 2]), np.array([[1.0, 4.0], [1.0, 10.0 - f / 30.0]])) for f in ok} | {"_own": 1}
+    S = params.court_signals(frames, _standing([1.0, 4.0], frames), Hs, ok, others, teams={1: "team_a", 2: "team_b"})
+    for k in ("closing_speed_nearest_mps", "closing_speed_nearest_opponent_mps"):
+        fin = np.isfinite(S[k]); assert np.allclose(S[k][fin], 1.0)
+        # position from frame 7 on; four more for a full window of the distance, three for the difference; the same beside the gap
+        assert np.flatnonzero(fin).tolist() == [*range(14, 53), *range(77, 106)]
+
+
+def test_pose_rates_have_no_value_beside_a_missing_keypoint():
+    """A knee opening at a steady 30 deg/s (1 degree a frame); the ankle is not seen on frames 30 to 34 and on frame 60. A rate reads five samples
+    three frames before and five three frames after, so it is there only where all of them are, and then it is 30."""
+    T = 100; frames = np.arange(T); kp = np.full((T, 17, 2), 100.0); a = np.radians(60.0 + frames[:, None])
+    kp[:, params.L_HIP] = [100.0, 50.0]; kp[:, params.L_KN] = [100.0, 100.0]
+    kp[:, params.L_AN] = [100.0, 100.0] + 50.0 * np.hstack([np.sin(a), -np.cos(a)]); conf = np.ones((T, 17)); conf[30:35, params.L_AN] = 0.0; conf[60, params.L_AN] = 0.0
+    S = params.pose_signals(frames, kp, conf); r = S["knee_l_rate_dps"]; bad = ~np.isfinite(S["knee_l_deg"]); assert np.flatnonzero(bad).tolist() == [30, 31, 32, 33, 34, 60]
+    want = [i for i in range(5, T - 5) if not bad[i - 5:i].any() and not bad[i + 1:i + 6].any()]  # i - 3 +- 2 and i + 3 +- 2
+    assert np.flatnonzero(np.isfinite(r)).tolist() == want and np.allclose(r[want], 30.0)
+    assert {d for _, d in params.POSE_RATES} == {s for s, g, *_ in params.SIGNALS if g == "pose_rate"}
+
+
 def test_a_track_with_a_gap_gives_no_speed_across_the_gap():
     """Known answer: a person stands at y = 4 m for 90 frames, the id is lost for 30 frames and revived on a person standing
     12 m away. Nobody moved. Averaging positions over array indexes slid the position 12 m in half a second."""
@@ -467,6 +550,8 @@ def test_the_tool_confirms_on_a_second_clip_and_writes_the_guards(tmp_path):
     assert agg["counts"]["measured"] == 0 and "speed_and_holes_in_tracks" not in agg and agg["teams"]["used"] is False
     g = agg["guards"]; sp = agg["impossible_values"]["speed_over_10_mps"]
     assert g["runs_of_consecutive_frames"]["tracks_with_a_hole"] == 1 and g["runs_of_consecutive_frames"]["runs"] == 7 * 2 + 1  # the break at frame 100 cuts every track once more
+    mw = g["windows_with_missing_samples"]; assert mw["speed"]["values"] == sp["catalogue"]["of_frames"] and mw["speed"]["values_beside_a_gap"] == 0 == mw["acceleration"]["values_beside_a_gap"]
+    assert mw["closing_speeds"]["readable_with_the_mean"] > 0 and set(mw["pose_rates"]) == {"readable_with_the_mean", "dropped"}
     assert g["registration_breaks"]["new_registrations"] == 1 and g["shared_poses"]["track_frames_with_a_shared_pose"] == 0
     assert sp["as_before"]["frames"] > 0 and sp["as_before"]["tracks"] == 1 and sp["per_run"]["frames"] == 0 == sp["catalogue"]["frames"]  # the revived id is the only sprint
     assert sp["per_run"]["of_frames"] == sp["as_before"]["of_frames"] - 14 and sp["catalogue"]["of_frames"] < sp["per_run"]["of_frames"]
@@ -619,6 +704,10 @@ def test_published_catalogue_files_match_the_code():
     for r in (run, test):
         assert r["impossible_values"]["speed_over_10_mps"]["catalogue"]["frames"] == 0 == r["outside_stated_limits"]["speed_mps"]["share"]
         assert r["guards"]["shared_poses"]["max_joint_distance_in_box_heights"] == params.SHARED_POSE_MAX
+        mw = r["guards"]["windows_with_missing_samples"]
+        for kind, sig in (("speed", "speed_mps"), ("acceleration", "accel_abs_mps2")):
+            assert 0 < mw[kind]["values_beside_a_gap"] < mw[kind]["values"] == r["plausibility"][sig]["frames"] and mw[kind]["change_from_the_mean"]["max"] > 0
+        assert all(0 < mw[k]["dropped"] < mw[k]["readable_with_the_mean"] for k in ("closing_speeds", "pose_rates"))
         assert set(r["mean_share_of_tracks_with_a_value_by_group"]) == set(params.GROUP_TITLES) and r["plausibility"]["speed_mps"]["p100"] <= 10
     # the confirmation: G30 fits, G31 tests, the verdict follows from the ratio, no error cards and no team labels on the test clip
     assert confirm["fit_game"] == "G30" and confirm["game"] == "G31" and confirm["bounds"] == [0.67, 1.5] and confirm["met"] is (0.67 <= confirm["ratio"] <= 1.5)

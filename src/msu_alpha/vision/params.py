@@ -274,18 +274,34 @@ def _runs(frames, breaks=None) -> list[slice]:
     return [slice(int(a), int(b)) for a, b in zip(np.r_[0, cut], np.r_[cut, len(frames)]) if b > a]
 
 
-def _smooth(x, k=9, frames=None, breaks=None):
-    """Centred moving average that ignores nan; nan stays nan, and so do the first and last k // 2 samples.
-    A series shorter than the window has no full window and comes back all nan.
+GAPS = ("line", "mean", "drop")  # what _smooth does with a window that lacks samples
+
+
+def _smooth(x, k=9, frames=None, breaks=None, gaps="line"):
+    """Centred moving average; nan stays nan, and so do the first and last k // 2 samples and every sample with fewer than
+    k // 2 + 1 finite samples in its window. A series shorter than the window has no full window and comes back all nan.
+    A window with every sample gives their mean. A window that LACKS samples (a track keeps its boxes on frames without a
+    registration, and has no position there) is one-sided, and the mean of what is left belongs to another moment: beside
+    a gap it dragged the position of a 5 m/s runner by up to 0.6 m and the speed read from it by up to 1.75 m/s. There
+    gaps = "line" (default) takes the least-squares straight line through the finite samples, read at the centre of the
+    window, which is exact for steady motion. It pays in noise: with independent noise the sample right beside a long gap
+    (8 of 15) has 2.5 times the noise of a full window, against 1.4 times for the mean (tests). On synthetic paths with
+    the gaps and the standing jitter of G30 the values beside a gap are then no worse than those with full windows (speed
+    error 0.22 against 0.24 m/s root mean square; 0.44 with the mean), so they are kept. The same on real paths: with the
+    gaps of G30 cut into its own fully registered stretches, the speed beside a cut lies 0.11 m/s from the reading with every
+    sample (0.22 with the mean), the acceleration 0.20 m/s^2 (0.46). "mean" = the old value, for comparisons only; "drop" = no
+    value where a sample is missing: the closing speeds (court_signals) and the pose rates (pose_signals), where the line lost.
     frames = the frame number of every sample: the average is then taken separately on every run (_runs: consecutive
     frame numbers, cut at `breaks`), so no window reaches across a hole in the track or a new registration, and the
     k // 2 samples either side of one are nan, like the ends of the track. Without frames the samples are taken to be
     consecutive in time."""
     x = np.asarray(x, float)
+    if gaps not in GAPS:
+        raise ValueError(f"gaps must be one of {GAPS}, got {gaps!r}")
     if frames is not None:
         out = np.full(len(x), np.nan)
         for r in _runs(frames, breaks):
-            out[r] = _smooth(x[r], k)
+            out[r] = _smooth(x[r], k, gaps=gaps)
         return out
     if len(x) < k:
         return np.full(len(x), np.nan)
@@ -293,6 +309,16 @@ def _smooth(x, k=9, frames=None, breaks=None):
     num = np.convolve(np.where(ok, x, 0.0), np.ones(k), "same"); den = np.convolve(ok.astype(float), np.ones(k), "same")
     with np.errstate(all="ignore"):
         out = num / den
+    part = den < k
+    if gaps == "line" and part.any():
+        o = (k - 1) // 2 - np.arange(k, dtype=float)  # time of every window sample from the centre, in np.convolve's order
+        c = lambda v, w: np.convolve(v, w, "same")
+        so, soo, soy = c(ok.astype(float), o), c(ok.astype(float), o * o), c(np.where(ok, x, 0.0), o)
+        with np.errstate(all="ignore"):
+            line = (soo * num - so * soy) / (den * soo - so * so)
+        out = np.where(part, line, out)  # full windows keep the mean to the last bit
+    elif gaps == "drop":
+        out[part] = np.nan
     out[~ok | (den < k // 2 + 1)] = np.nan
     h = k // 2
     out[:h] = np.nan; out[len(out) - h:] = np.nan  # a one-sided window would shift the value and fake an acceleration
@@ -599,7 +625,10 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
     Every smoothing and every difference stays inside one run of the track (_run_ids): consecutive frame numbers with no
     frame of `breaks` in between. With the moving average the 7 samples either side of a hole or a break therefore have no
     position (12 no speed, 31 no acceleration), like the ends of the track; with "rts" every sample of a piece has a value.
-    The two closing speeds are rates of a distance to ANOTHER player and keep their own short moving average in both."""
+    The two closing speeds are rates of a distance to ANOTHER player and keep their own short moving average in both.
+    Beside a missing sample the moving average reads a straight line through the samples there are (_smooth, gaps="line").
+    Not so the closing speeds: that distance steps when another track appears or ends, a line through a step overshoots
+    (error 4.4 m/s against 3.5 with the one-sided mean, on synthetic paths with the tracks and gaps of G30), so they have no value there."""
     T = len(frames); nan = np.full(T, np.nan); S = {}
     breaks = getattr(reg_ok, "breaks", None) if breaks is None else breaks
     w, h = boxes[:, 2] - boxes[:, 0], boxes[:, 3] - boxes[:, 1]
@@ -642,7 +671,7 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
             S["players_within_2m"][i] = float((d < 2).sum()); S["players_within_4m"][i] = float((d < 4).sum())
             S["mean_dist_others_m"][i] = d.mean()
             cen = np.vstack([pos[m], [[xs[i], ys[i]]]]).mean(0); S["dist_group_centre_m"][i] = float(np.hypot(xs[i] - cen[0], ys[i] - cen[1]))
-    S["closing_speed_nearest_mps"] = -_rate(_smooth(S["nearest_player_m"], frames=frames, breaks=breaks), frames, fps, breaks=breaks)
+    S["closing_speed_nearest_mps"] = -_rate(_smooth(S["nearest_player_m"], frames=frames, breaks=breaks, gaps="drop"), frames, fps, breaks=breaks)
     TK = ("nearest_opponent_m", "nearest_teammate_m", "opponents_within_2m", "opponents_within_4m", "teammates_within_4m", "dist_own_team_centre_m", "own_team_spread_m", "opp_team_spread_m")
     for k in TK:
         S[k] = nan.copy()
@@ -665,12 +694,20 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
                 if len(mates) >= 2:
                     team = np.vstack([mates, me]); cen = team.mean(0)
                     S["dist_own_team_centre_m"][i] = float(np.hypot(*(me - cen))); S["own_team_spread_m"][i] = float(np.hypot(*(team - cen).T).mean())
-    S["closing_speed_nearest_opponent_mps"] = -_rate(_smooth(S["nearest_opponent_m"], frames=frames, breaks=breaks), frames, fps, breaks=breaks)
+    S["closing_speed_nearest_opponent_mps"] = -_rate(_smooth(S["nearest_opponent_m"], frames=frames, breaks=breaks, gaps="drop"), frames, fps, breaks=breaks)
     return S
 
 
+POSE_RATES = (("knee_l_deg", "knee_l_rate_dps"), ("knee_r_deg", "knee_r_rate_dps"), ("hip_l_deg", "hip_l_rate_dps"), ("hip_r_deg", "hip_r_rate_dps"),
+              ("elbow_l_deg", "elbow_l_rate_dps"), ("elbow_r_deg", "elbow_r_rate_dps"), ("arm_raise_l_deg", "arm_raise_l_rate_dps"),
+              ("arm_raise_r_deg", "arm_raise_r_rate_dps"), ("torso_lean_deg", "torso_lean_rate_dps"), ("crouch_ratio", "crouch_rate_ps"))  # signal, its rate
+
+
 def pose_signals(frames: np.ndarray, kp: np.ndarray, conf: np.ndarray | None = None, min_conf: float = 0.3, fps: float = FPS) -> dict:
-    """Signals of groups pose and pose_rate. kp (T, 17, 2) pixels (nan rows where no pose), conf (T, 17). Only the 12 body joints are read."""
+    """Signals of groups pose and pose_rate. kp (T, 17, 2) pixels (nan rows where no pose), conf (T, 17). Only the 12 body joints are read.
+    A pose rate beside a missing keypoint has no value (_smooth, gaps="drop"): with the missing-keypoint patterns of G30 cut into
+    its own complete stretches, a straight line lies farther from the reading with every sample than the one-sided mean does, for
+    each of the ten signals (root mean square, 13% on average; its median error is smaller, its tail larger), and the mean is biased."""
     K = np.array(kp, float)
     if conf is not None:
         K[np.asarray(conf) < min_conf] = np.nan
@@ -703,10 +740,8 @@ def pose_signals(frames: np.ndarray, kp: np.ndarray, conf: np.ndarray | None = N
     S["knee_asym_deg"], S["elbow_asym_deg"] = S["knee_l_deg"] - S["knee_r_deg"], S["elbow_l_deg"] - S["elbow_r_deg"]
     S["arm_raise_asym_deg"] = S["arm_raise_l_deg"] - S["arm_raise_r_deg"]
     S["pose_conf"] = np.full(len(frames), np.nan) if conf is None else np.where(np.isfinite(K[:, BODY, 0]).any(1), np.asarray(conf, float)[:, BODY].mean(1), np.nan)
-    for src, dst in (("knee_l_deg", "knee_l_rate_dps"), ("knee_r_deg", "knee_r_rate_dps"), ("hip_l_deg", "hip_l_rate_dps"), ("hip_r_deg", "hip_r_rate_dps"),
-                     ("elbow_l_deg", "elbow_l_rate_dps"), ("elbow_r_deg", "elbow_r_rate_dps"), ("arm_raise_l_deg", "arm_raise_l_rate_dps"),
-                     ("arm_raise_r_deg", "arm_raise_r_rate_dps"), ("torso_lean_deg", "torso_lean_rate_dps"), ("crouch_ratio", "crouch_rate_ps")):
-        S[dst] = _rate(_smooth(S[src], 5, frames), frames, fps)
+    for src, dst in POSE_RATES:
+        S[dst] = _rate(_smooth(S[src], 5, frames, gaps="drop"), frames, fps)
     return S
 
 
@@ -725,7 +760,8 @@ GROUP_TITLES = {"box": "Image box", "court": "Court movement (needs court regist
                 "team": "Team-aware relations (needs court registration and team labels; teams come from jersey colour, unvalidated)",
                 "pose": "Body pose (needs keypoints)", "pose_rate": "Body pose rates (needs keypoints)"}
 NOT_YET = ("Offense and defense roles per possession: need the possession's team from play-by-play joined to the team labels.",
-           "Player-pair, team-possession and labelled-action-window parameters: the way the catalogue is meant to grow (decision 04), not more summaries.",
+           "Labelled-action-window parameters (decision 04): need owner-confirmed windows on a training game. The other two contexts of that decision exist, "
+           "defined by msu_alpha.vision.context in sections of their own: team-possession and player-pair parameters.",
            "Ball-related parameters: need a reliable ball track.",
            "Identity-level parameters (per named player): need jersey-number identity (stream C).",
            "Three-dimensional pose and joint loads: no 3D parameter enters before the 3D trial of decision 04.",
@@ -844,6 +880,16 @@ def markdown(run: dict | None = None, error: dict | None = None, confirm: dict |
               + (f" The limit is not a clean gap in the distances: {shp['track_frames_at_other_limits']['0.03']} track-frames would be dropped at 0.03 and {shp['track_frames_at_other_limits']['0.1']} at 0.1."
                  if shp.get("track_frames_at_other_limits") else "")
               + (f" Closest other player nearer than 0.3 m: {fr(nr['with_shared_poses_kept'])} with the shared poses kept, {fr(nr['catalogue'])} with the rule." if nr else ""), ""]
+        mw = gd.get("windows_with_missing_samples")
+        if mw:
+            v, ac = mw["speed"], mw["acceleration"]
+            L += [f"A window that lacks samples (the track has no court position on some of its frames) is read by a straight line through the samples it has, at the window's centre: their plain mean belongs to "
+                  f"another moment and dragged the position. This concerns {v['values_beside_a_gap']} of {v['values']} speed values and {ac['values_beside_a_gap']} of {ac['values']} acceleration values here; "
+                  f"the speeds among them moved by {v['change_from_the_mean']['median']} m/s (median; 95th percentile {v['change_from_the_mean']['p95']}, largest {v['change_from_the_mean']['max']}). "
+                  "The two closing speeds have no value there instead: the distance to the nearest player steps when a track appears or ends, and a line overshoots at a step. "
+                  "Nor have the pose rates: on real poses the line was farther from the reading with every sample than the mean. "
+                  f"Values left out for this: {mw['closing_speeds']['dropped']} of {mw['closing_speeds']['readable_with_the_mean']} closing speeds and "
+                  f"{mw['pose_rates']['dropped']} of {mw['pose_rates']['readable_with_the_mean']} pose rates.", ""]
         if nr and ov:
             c = nr["catalogue"]; o = c["by_box_overlap_with_that_neighbour"]
             L += [f"Not guarded: the {c['frames']} frames left with another player nearer than 0.3 m. In {o['iou_0.5_or_more'] + o['iou_0.3_to_0.5']} of them the two boxes overlap by 0.3 or more "

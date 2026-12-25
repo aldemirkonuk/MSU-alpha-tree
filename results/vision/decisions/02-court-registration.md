@@ -140,3 +140,31 @@ Built: `src/msu_alpha/vision/ptz_joint.py`, `tools/vision/ptz_joint.py`. Result:
 - Steady within a shot: 0.007 m median, 0.048 m p99. Steady is not accurate.
 - Both ends of the floor are found in both games. Two cuts between main-camera shots were found; anything smoothed must be split there.
 - Acceptance is fragmented: 427 runs, median 2 frames, though runs of 1 s or more hold 76% of accepted time.
+
+## Amendment: bridging short camera gaps (2026-12-25)
+
+Not adopted yet; one frozen test decides.
+
+**Method.** Straight line in pan (short way round), tilt and log focal length between the two accepted frames beside a gap. Accepted cameras never change. No smoother, no rescue of refused frames.
+
+**Longest gap: 5 frames.** Covers 292 of G32's 320 gaps. At an assumed 10 m/s² floor sweep the line errs 5 cm at 5 frames, 11 cm at 8.
+
+**Left open:** gaps at a clip's end, at a cut or jump, holding a lost, chained, absurd or missing frame, or where no refused source lies within 0.30 m of the line.
+
+**Marking.** `filled`, `accepted: false`, in separate files. Never counted as measured; speeds using it are flagged.
+
+**Test.** Hide accepted stretches beside refused frames or keyframe changes, matched to real gaps in length and camera movement. G32 may only lower the limit (5, 3, 2); G35 runs once.
+
+**Adoption number.** On G35, the 95th percentile of each stretch's worst floor error is at most **0.10 m**, both for the real length mix and at the longest length. Too few stretches (under 100 and 40) means not adopted.
+
+**Not shown:** accuracy (hidden cameras are accepted, not true); that refused frames behave like hidden ones; that no cut hides in a gap; other arenas.
+
+### Outcome of the gap bridge (2026-12-25)
+
+**Adopted as opt-in for measuring speeds.** `results/vision/camera_track_g32_g35.json`, G35 run once at the frozen 5 frames.
+
+- Larger 95th percentile on G35: 0.064 m against the limit of 0.10 m (real mix 0.046 m, 140 stretches; longest length 0.064 m, 51 stretches; worst stretch 0.107 m). Holding the nearest camera instead gives 0.578 m.
+- Frames that can carry a speed: G32 44% to 69%, G35 30% to 42%. Every added one uses a filled camera and is flagged. This counts the camera only, not players tracked.
+- Ruling on wording: the longest-length arm takes stretches greedily among the hard ones, as built. The other reading would leave exactly the minimum of 40 on G35; its error was not computed, because G35 runs once.
+- Weak point: 18 of 68 G35 gaps, mostly the fast camera moves, had no matching test stretch.
+- No reader uses the bridged files yet. Tools that count any status other than "none" must not be given them.

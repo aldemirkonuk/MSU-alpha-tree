@@ -252,14 +252,14 @@ def test_a_track_carried_over_a_cut_is_two_tracks_after_the_split_and_fakes_no_s
         assert len(mine) == 80 and np.nanmax(np.abs(S["y_m"] - end)) < 0.05 and np.nanmax(S["speed_mps"]) < 0.01
 
 
-def test_the_accepted_only_tracks_keep_a_runner_beside_a_gap_at_his_speed():
+def test_a_runner_beside_a_gap_keeps_his_speed_with_the_whole_and_the_accepted_only_tracks():
     ok = np.ones(120, bool); ok[50:55] = False; ok[90:] = False; fr = np.arange(120)
     rec, H = pan_record(np.full(120, 6.0), ok); Hs, out, _ = p2h.convert(rec, H); box = boxes_of(np.c_[np.ones(120), 1.0 + 5.0 * fr / 30], H)
     reg = params.Registered((r[0] for r in out["rows"] if r[1] != "none"), {r[0] for r in out["rows"] if r[1] == "search"})
     data = {"tracks": [[int(f), 1, b.tolist(), 0.9] for f, b in zip(fr, box)]}
     err = lambda d: np.abs(params.court_signals(np.array([r[0] for r in d]), np.array([r[2] for r in d]), Hs, reg)["speed_mps"] - 5.0)
     whole, kept = err(data["tracks"]), err(p2h.on_accepted(data, out["rows"])["tracks"])
-    assert np.nanmax(whole) > 1.0 and np.nanmax(kept) < 0.01 and np.isfinite(kept).sum() == (50 - 24) + (35 - 24)   # why params_run.py is given that file
+    assert np.nanmax(whole) < 0.01 and np.nanmax(kept) < 0.01 and np.isfinite(kept).sum() == (50 - 24) + (35 - 24)   # whole read up to 1.75 m/s wrong before params._smooth fitted a line beside gaps
 
 
 # ------------------------------------------------------------------ (3) params_run.py --md keeps the context sections

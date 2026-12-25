@@ -27,10 +27,8 @@ both sides of it a new id from the cut on. Where no neighbouring pair exists the
 seen to be cuts) and the next largest at 1.0 m; CUT_M = 2 m was put into that empty range AFTER reading it. A cut that falls
 into a longer stretch without an accepted camera is not seen here: m0_track.py's own cut test has to end the tracks there.
 --tracks-accepted writes the split tracks a second time with their boxes on accepted frames only. params_run.py should be given
-THAT file: a track that goes on through frames without a position is averaged there over a lopsided window (the moving average
-skips missing positions), which bends the speed of a runner beside every gap by up to 35% (a 5 m/s runner through the real gaps); a hole in the track itself ends the
-run, and params leaves the samples beside it without a value. It also keeps close-ups and other cameras out of the box and pose
-parameters."""
+THAT file: it keeps close-ups and other cameras out of the box and pose parameters. (Until 2026-12-25 the moving average of
+params.py also bent speeds beside a gap by up to 35% when a track went on through frames without a position; it now fits a line.)"""
 import argparse, json, os, re, sys
 from pathlib import Path
 import numpy as np

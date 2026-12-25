@@ -80,7 +80,7 @@ def sim_settings(path: Path) -> list[dict]:
 
 def moving_average_speed(frames: np.ndarray, xy: np.ndarray) -> np.ndarray:
     """Today's speed (params.court_signals): 15-frame average, +-5 frame difference."""
-    v = np.stack([params._rate(params._smooth(xy[:, i], 15), frames, lag=5) for i in (0, 1)], 1)
+    v = np.stack([params._rate(params._smooth(xy[:, i], 15, frames), frames, lag=5) for i in (0, 1)], 1)
     return np.hypot(v[:, 0], v[:, 1])
 
 

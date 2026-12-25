@@ -1,0 +1,1467 @@
+{
+ "what": "short gaps between accepted cameras filled with a straight line in pan, tilt and ln focal length; opt-in; the test hides accepted cameras",
+ "definitions": {
+  "error": "per hidden stretch the largest floor distance (m) between the filled and the hidden camera, over its frames and nine picture points on the court",
+  "hard": "the borders were matched to different keyframes, or a frame without an accepted camera lies within 5 frames of a border; only hard stretches decide",
+  "arm_A": "hard stretches drawn to match the real fillable gaps in length and floor movement per frame",
+  "arm_B": "all hard stretches of the longest length that do not overlap, from each clip's start",
+  "vetoes": {
+   "jump": "over half the cut limits",
+   "bad_frame_inside": "a lost, chained, absurd or missing frame inside",
+   "clip_end": "touches the clip's start or end",
+   "floor_step": "floor step off its neighbours",
+   "no_source_near": "a filled frame with no refused source near it: this can only remove fills and is no support"
+  },
+  "can_carry_a_speed": "all 25 frames of the catalogue's default speed window lie in one run with a camera and at least half are measured; said of the camera, for a person tracked throughout"
+ },
+ "what_the_test_does_not_show": [
+  "hidden cameras are accepted, not true: a bias shared by both borders is invisible",
+  "real gaps hold refused frames, refused for a reason; matching covers length, movement and trouble nearby only, so the errors are probably optimistic",
+  "veto 5 cannot be tested on hidden accepted frames; vetoes 2 and 3 cannot hold there",
+  "the fastest real gaps are the ones most often left without a matching stretch in arm A (movement_m_per_frame_of_gaps_without_a_match)",
+  "a cutaway of up to the limit that returns to the same view could pass",
+  "a line is smooth by construction: nothing here shows steadiness or speed quality on filled frames",
+  "nothing about longer gaps or other arenas; stretches of one clip are not independent"
+ ],
+ "settings": {
+  "limits_tried_in_order": [
+   5,
+   3,
+   2
+  ],
+  "pass_p95_m": 0.1,
+  "least_stretches": {
+   "arm_A": 100,
+   "arm_B": 40
+  },
+  "seed": 20261225,
+  "draws_per_real_gap": 3,
+  "veto_1_share_of_the_cut_limits": 0.5,
+  "veto_4_floor_step_m": 0.25,
+  "veto_5_source_within_m": 0.3,
+  "hard_near_frames": 5,
+  "movement_match_share_or_m_per_frame": [
+   0.25,
+   0.02
+  ],
+  "speed_window_frames": 25,
+  "speed_window_least_measured_share": 0.5
+ },
+ "choice": {
+  "game": "G32",
+  "chosen_limit_frames": 5,
+  "tried": [
+   {
+    "limit_frames": 5,
+    "larger_p95_m": 0.0566,
+    "p95_within_limit": true,
+    "enough_stretches": true,
+    "hold_nearest_camera_larger_p95_m": 0.4931,
+    "hold_nearest_camera_also_passes": false,
+    "false_speed_bound_mps_at_larger_p95": 0.113,
+    "arm_A_real_mix": {
+     "real_gaps": 279,
+     "real_gaps_by_length": {
+      "1": 174,
+      "2": 58,
+      "3": 28,
+      "4": 13,
+      "5": 6
+     },
+     "without_a_match": 43,
+     "of_them_no_stretch_moves_alike": 0,
+     "movement_m_per_frame_of_gaps_with_a_match": {
+      "n": 236,
+      "median": 0.038,
+      "max": 0.2579
+     },
+     "movement_m_per_frame_of_gaps_without_a_match": {
+      "n": 43,
+      "median": 0.1668,
+      "max": 0.268
+     },
+     "with_fewer_than_3": 50,
+     "hard": {
+      "stretches": 695,
+      "vetoed": 3,
+      "vetoed_by": {
+       "floor_step": 3
+      },
+      "error_m": {
+       "median": 0.0094,
+       "p90": 0.028,
+       "p95": 0.0411,
+       "max": 0.1232,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0416,
+       "p90": 0.1741,
+       "p95": 0.2151,
+       "max": 0.4387,
+       "not_finite": 0
+      },
+      "by_length": {
+       "1": {
+        "stretches": 457,
+        "vetoed": 1,
+        "vetoed_by": {
+         "floor_step": 1
+        },
+        "error_m": {
+         "median": 0.0079,
+         "p90": 0.0223,
+         "p95": 0.0322,
+         "max": 0.1232,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0376,
+         "p90": 0.1699,
+         "p95": 0.2014,
+         "max": 0.3,
+         "not_finite": 0
+        }
+       },
+       "2": {
+        "stretches": 136,
+        "vetoed": 0,
+        "vetoed_by": {},
+        "error_m": {
+         "median": 0.0112,
+         "p90": 0.0334,
+         "p95": 0.0493,
+         "max": 0.1157,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0388,
+         "p90": 0.1684,
+         "p95": 0.2132,
+         "max": 0.2832,
+         "not_finite": 0
+        }
+       },
+       "3": {
+        "stretches": 56,
+        "vetoed": 1,
+        "vetoed_by": {
+         "floor_step": 1
+        },
+        "error_m": {
+         "median": 0.0159,
+         "p90": 0.037,
+         "p95": 0.0588,
+         "max": 0.0875,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0609,
+         "p90": 0.296,
+         "p95": 0.358,
+         "max": 0.4387,
+         "not_finite": 0
+        }
+       },
+       "4": {
+        "stretches": 31,
+        "vetoed": 1,
+        "vetoed_by": {
+         "floor_step": 1
+        },
+        "error_m": {
+         "median": 0.0159,
+         "p90": 0.0347,
+         "p95": 0.0421,
+         "max": 0.0625,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0698,
+         "p90": 0.1301,
+         "p95": 0.1717,
+         "max": 0.2132,
+         "not_finite": 0
+        }
+       },
+       "5": {
+        "stretches": 15,
+        "vetoed": 0,
+        "vetoed_by": {},
+        "error_m": {
+         "median": 0.0234,
+         "p90": 0.0353,
+         "p95": 0.0434,
+         "max": 0.0617,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.083,
+         "p90": 0.3738,
+         "p95": 0.386,
+         "max": 0.398,
+         "not_finite": 0
+        }
+       }
+      },
+      "by_clip": {
+       "Minnesota_12": {
+        "stretches": 102,
+        "vetoed": 0,
+        "vetoed_by": {},
+        "error_m": {
+         "median": 0.0071,
+         "p90": 0.0203,
+         "p95": 0.0296,
+         "max": 0.0791,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0344,
+         "p90": 0.1843,
+         "p95": 0.1954,
+         "max": 0.3468,
+         "not_finite": 0
+        }
+       },
+       "Minnesota_15": {
+        "stretches": 34,
+        "vetoed": 0,
+        "vetoed_by": {},
+        "error_m": {
+         "median": 0.0132,
+         "p90": 0.0595,
+         "p95": 0.0707,
+         "max": 0.1157,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.2023,
+         "p90": 0.2585,
+         "p95": 0.3683,
+         "max": 0.398,
+         "not_finite": 0
+        }
+       },
+       "Minnesota_18": {
+        "stretches": 134,
+        "vetoed": 1,
+        "vetoed_by": {
+         "floor_step": 1
+        },
+        "error_m": {
+         "median": 0.0092,
+         "p90": 0.0302,
+         "p95": 0.0491,
+         "max": 0.0983,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0459,
+         "p90": 0.1634,
+         "p95": 0.191,
+         "max": 0.4387,
+         "not_finite": 0
+        }
+       },
+       "Minnesota_21": {
+        "stretches": 62,
+        "vetoed": 1,
+        "vetoed_by": {
+         "floor_step": 1
+        },
+        "error_m": {
+         "median": 0.0111,
+         "p90": 0.0254,
+         "p95": 0.0345,
+         "max": 0.0463,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0335,
+         "p90": 0.1113,
+         "p95": 0.1474,
+         "max": 0.2236,
+         "not_finite": 0
+        }
+       },
+       "Minnesota_24": {
+        "stretches": 81,
+        "vetoed": 0,
+        "vetoed_by": {},
+        "error_m": {
+         "median": 0.0126,
+         "p90": 0.0279,
+         "p95": 0.0318,
+         "max": 0.0625,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0683,
+         "p90": 0.1986,
+         "p95": 0.2797,
+         "max": 0.3809,
+         "not_finite": 0
+        }
+       },
+       "Minnesota_3": {
+        "stretches": 63,
+        "vetoed": 0,
+        "vetoed_by": {},
+        "error_m": {
+         "median": 0.0088,
+         "p90": 0.0218,
+         "p95": 0.0258,
+         "max": 0.0822,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0354,
+         "p90": 0.1215,
+         "p95": 0.1676,
+         "max": 0.1949,
+         "not_finite": 0
+        }
+       },
+       "Minnesota_6": {
+        "stretches": 180,
+        "vetoed": 1,
+        "vetoed_by": {
+         "floor_step": 1
+        },
+        "error_m": {
+         "median": 0.0082,
+         "p90": 0.0227,
+         "p95": 0.0313,
+         "max": 0.0519,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.028,
+         "p90": 0.0852,
+         "p95": 0.1147,
+         "max": 0.2053,
+         "not_finite": 0
+        }
+       },
+       "Minnesota_9": {
+        "stretches": 39,
+        "vetoed": 0,
+        "vetoed_by": {},
+        "error_m": {
+         "median": 0.0142,
+         "p90": 0.0448,
+         "p95": 0.0493,
+         "max": 0.1232,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.1361,
+         "p90": 0.2013,
+         "p95": 0.2728,
+         "max": 0.3699,
+         "not_finite": 0
+        }
+       }
+      },
+      "movement_tercile_limits_m_per_frame": [
+       0.021,
+       0.0585
+      ],
+      "by_movement_tercile": {
+       "1_slow": {
+        "stretches": 232,
+        "vetoed": 0,
+        "vetoed_by": {},
+        "error_m": {
+         "median": 0.0065,
+         "p90": 0.0226,
+         "p95": 0.0276,
+         "max": 0.0599,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0175,
+         "p90": 0.0323,
+         "p95": 0.0394,
+         "max": 0.0688,
+         "not_finite": 0
+        }
+       },
+       "2_middle": {
+        "stretches": 231,
+        "vetoed": 2,
+        "vetoed_by": {
+         "floor_step": 2
+        },
+        "error_m": {
+         "median": 0.0092,
+         "p90": 0.0251,
+         "p95": 0.0333,
+         "max": 0.0983,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0403,
+         "p90": 0.0749,
+         "p95": 0.0969,
+         "max": 0.1404,
+         "not_finite": 0
+        }
+       },
+       "3_fast": {
+        "stretches": 232,
+        "vetoed": 1,
+        "vetoed_by": {
+         "floor_step": 1
+        },
+        "error_m": {
+         "median": 0.0119,
+         "p90": 0.0439,
+         "p95": 0.0546,
+         "max": 0.1232,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.1409,
+         "p90": 0.2281,
+         "p95": 0.2754,
+         "max": 0.4387,
+         "not_finite": 0
+        }
+       }
+      }
+     }
+    },
+    "arm_B_longest": {
+     "hard": {
+      "stretches": 301,
+      "vetoed": 10,
+      "vetoed_by": {
+       "floor_step": 10
+      },
+      "error_m": {
+       "median": 0.0195,
+       "p90": 0.0421,
+       "p95": 0.0566,
+       "max": 0.083,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.081,
+       "p90": 0.3631,
+       "p95": 0.4931,
+       "max": 0.7831,
+       "not_finite": 0
+      },
+      "by_length": {
+       "5": {
+        "stretches": 301,
+        "vetoed": 10,
+        "vetoed_by": {
+         "floor_step": 10
+        },
+        "error_m": {
+         "median": 0.0195,
+         "p90": 0.0421,
+         "p95": 0.0566,
+         "max": 0.083,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.081,
+         "p90": 0.3631,
+         "p95": 0.4931,
+         "max": 0.7831,
+         "not_finite": 0
+        }
+       }
+      },
+      "by_clip": {
+       "Minnesota_12": {
+        "stretches": 39,
+        "vetoed": 3,
+        "vetoed_by": {
+         "floor_step": 3
+        },
+        "error_m": {
+         "median": 0.0161,
+         "p90": 0.0304,
+         "p95": 0.0405,
+         "max": 0.0485,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0877,
+         "p90": 0.4634,
+         "p95": 0.5481,
+         "max": 0.5844,
+         "not_finite": 0
+        }
+       },
+       "Minnesota_15": {
+        "stretches": 12,
+        "vetoed": 1,
+        "vetoed_by": {
+         "floor_step": 1
+        },
+        "error_m": {
+         "median": 0.0315,
+         "p90": 0.0604,
+         "p95": 0.0679,
+         "max": 0.0754,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.3456,
+         "p90": 0.6169,
+         "p95": 0.6389,
+         "max": 0.6583,
+         "not_finite": 0
+        }
+       },
+       "Minnesota_18": {
+        "stretches": 50,
+        "vetoed": 3,
+        "vetoed_by": {
+         "floor_step": 3
+        },
+        "error_m": {
+         "median": 0.0181,
+         "p90": 0.0535,
+         "p95": 0.0615,
+         "max": 0.0687,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0785,
+         "p90": 0.4145,
+         "p95": 0.4947,
+         "max": 0.669,
+         "not_finite": 0
+        }
+       },
+       "Minnesota_21": {
+        "stretches": 24,
+        "vetoed": 0,
+        "vetoed_by": {},
+        "error_m": {
+         "median": 0.0201,
+         "p90": 0.0416,
+         "p95": 0.0472,
+         "max": 0.0772,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0521,
+         "p90": 0.2533,
+         "p95": 0.2822,
+         "max": 0.6059,
+         "not_finite": 0
+        }
+       },
+       "Minnesota_24": {
+        "stretches": 42,
+        "vetoed": 1,
+        "vetoed_by": {
+         "floor_step": 1
+        },
+        "error_m": {
+         "median": 0.0221,
+         "p90": 0.0504,
+         "p95": 0.0565,
+         "max": 0.0783,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.1386,
+         "p90": 0.3251,
+         "p95": 0.3621,
+         "max": 0.7831,
+         "not_finite": 0
+        }
+       },
+       "Minnesota_3": {
+        "stretches": 29,
+        "vetoed": 0,
+        "vetoed_by": {},
+        "error_m": {
+         "median": 0.0157,
+         "p90": 0.0336,
+         "p95": 0.04,
+         "max": 0.0567,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.097,
+         "p90": 0.2678,
+         "p95": 0.3375,
+         "max": 0.484,
+         "not_finite": 0
+        }
+       },
+       "Minnesota_6": {
+        "stretches": 92,
+        "vetoed": 0,
+        "vetoed_by": {},
+        "error_m": {
+         "median": 0.0182,
+         "p90": 0.0367,
+         "p95": 0.0422,
+         "max": 0.083,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0589,
+         "p90": 0.1525,
+         "p95": 0.1931,
+         "max": 0.4133,
+         "not_finite": 0
+        }
+       },
+       "Minnesota_9": {
+        "stretches": 13,
+        "vetoed": 2,
+        "vetoed_by": {
+         "floor_step": 2
+        },
+        "error_m": {
+         "median": 0.0287,
+         "p90": 0.05,
+         "p95": 0.0525,
+         "max": 0.0543,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0814,
+         "p90": 0.5429,
+         "p95": 0.551,
+         "max": 0.5551,
+         "not_finite": 0
+        }
+       }
+      },
+      "movement_tercile_limits_m_per_frame": [
+       0.0176,
+       0.0385
+      ],
+      "by_movement_tercile": {
+       "1_slow": {
+        "stretches": 101,
+        "vetoed": 0,
+        "vetoed_by": {},
+        "error_m": {
+         "median": 0.0161,
+         "p90": 0.034,
+         "p95": 0.039,
+         "max": 0.0728,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0368,
+         "p90": 0.0533,
+         "p95": 0.056,
+         "max": 0.0613,
+         "not_finite": 0
+        }
+       },
+       "2_middle": {
+        "stretches": 100,
+        "vetoed": 1,
+        "vetoed_by": {
+         "floor_step": 1
+        },
+        "error_m": {
+         "median": 0.0157,
+         "p90": 0.0322,
+         "p95": 0.0392,
+         "max": 0.0772,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.0812,
+         "p90": 0.1094,
+         "p95": 0.1161,
+         "max": 0.1243,
+         "not_finite": 0
+        }
+       },
+       "3_fast": {
+        "stretches": 100,
+        "vetoed": 9,
+        "vetoed_by": {
+         "floor_step": 9
+        },
+        "error_m": {
+         "median": 0.0274,
+         "p90": 0.0566,
+         "p95": 0.064,
+         "max": 0.083,
+         "not_finite": 0
+        },
+        "hold_m": {
+         "median": 0.2163,
+         "p90": 0.5553,
+         "p95": 0.6068,
+         "max": 0.7831,
+         "not_finite": 0
+        }
+       }
+      }
+     }
+    },
+    "easy_stretches_not_deciding": {
+     "arm_A": {
+      "stretches": 651,
+      "vetoed": 1,
+      "vetoed_by": {
+       "floor_step": 1
+      },
+      "error_m": {
+       "median": 0.0088,
+       "p90": 0.0215,
+       "p95": 0.0282,
+       "max": 0.0952,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0376,
+       "p90": 0.1239,
+       "p95": 0.1534,
+       "max": 0.5013,
+       "not_finite": 0
+      }
+     },
+     "arm_B": {
+      "stretches": 465,
+      "vetoed": 8,
+      "vetoed_by": {
+       "floor_step": 8
+      },
+      "error_m": {
+       "median": 0.0175,
+       "p90": 0.0362,
+       "p95": 0.0469,
+       "max": 0.0975,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0669,
+       "p90": 0.2079,
+       "p95": 0.3278,
+       "max": 0.6314,
+       "not_finite": 0
+      }
+     }
+    }
+   }
+  ]
+ },
+ "confirmation": {
+  "game": "G35",
+  "limit_frames": 5,
+  "larger_p95_m": 0.0644,
+  "p95_within_limit": true,
+  "enough_stretches": true,
+  "hold_nearest_camera_larger_p95_m": 0.5781,
+  "hold_nearest_camera_also_passes": false,
+  "false_speed_bound_mps_at_larger_p95": 0.129,
+  "arm_A_real_mix": {
+   "real_gaps": 68,
+   "real_gaps_by_length": {
+    "1": 46,
+    "2": 10,
+    "3": 8,
+    "4": 3,
+    "5": 1
+   },
+   "without_a_match": 18,
+   "of_them_no_stretch_moves_alike": 0,
+   "movement_m_per_frame_of_gaps_with_a_match": {
+    "n": 50,
+    "median": 0.0449,
+    "max": 0.335
+   },
+   "movement_m_per_frame_of_gaps_without_a_match": {
+    "n": 18,
+    "median": 0.2093,
+    "max": 0.3533
+   },
+   "with_fewer_than_3": 23,
+   "hard": {
+    "stretches": 140,
+    "vetoed": 3,
+    "vetoed_by": {
+     "floor_step": 3
+    },
+    "error_m": {
+     "median": 0.0119,
+     "p90": 0.032,
+     "p95": 0.046,
+     "max": 0.0674,
+     "not_finite": 0
+    },
+    "hold_m": {
+     "median": 0.0587,
+     "p90": 0.2587,
+     "p95": 0.3016,
+     "max": 0.4192,
+     "not_finite": 0
+    },
+    "by_length": {
+     "1": {
+      "stretches": 101,
+      "vetoed": 1,
+      "vetoed_by": {
+       "floor_step": 1
+      },
+      "error_m": {
+       "median": 0.0098,
+       "p90": 0.0318,
+       "p95": 0.0445,
+       "max": 0.0674,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0555,
+       "p90": 0.2433,
+       "p95": 0.2922,
+       "max": 0.3493,
+       "not_finite": 0
+      }
+     },
+     "2": {
+      "stretches": 18,
+      "vetoed": 0,
+      "vetoed_by": {},
+      "error_m": {
+       "median": 0.0129,
+       "p90": 0.0309,
+       "p95": 0.0331,
+       "max": 0.0377,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.062,
+       "p90": 0.1786,
+       "p95": 0.2164,
+       "max": 0.259,
+       "not_finite": 0
+      }
+     },
+     "3": {
+      "stretches": 15,
+      "vetoed": 2,
+      "vetoed_by": {
+       "floor_step": 2
+      },
+      "error_m": {
+       "median": 0.0225,
+       "p90": 0.0486,
+       "p95": 0.0546,
+       "max": 0.0648,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0588,
+       "p90": 0.3871,
+       "p95": 0.4142,
+       "max": 0.4192,
+       "not_finite": 0
+      }
+     },
+     "4": {
+      "stretches": 3,
+      "vetoed": 0,
+      "vetoed_by": {},
+      "error_m": {
+       "median": 0.018,
+       "p90": 0.0356,
+       "p95": 0.0378,
+       "max": 0.04,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.1081,
+       "p90": 0.1367,
+       "p95": 0.1403,
+       "max": 0.1438,
+       "not_finite": 0
+      }
+     },
+     "5": {
+      "stretches": 3,
+      "vetoed": 0,
+      "vetoed_by": {},
+      "error_m": {
+       "median": 0.0249,
+       "p90": 0.0262,
+       "p95": 0.0264,
+       "max": 0.0266,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.106,
+       "p90": 0.1154,
+       "p95": 0.1165,
+       "max": 0.1177,
+       "not_finite": 0
+      }
+     }
+    },
+    "by_clip": {
+     "Nebraska_12": {
+      "stretches": 8,
+      "vetoed": 0,
+      "vetoed_by": {},
+      "error_m": {
+       "median": 0.0128,
+       "p90": 0.0222,
+       "p95": 0.0241,
+       "max": 0.026,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.2368,
+       "p90": 0.3046,
+       "p95": 0.3084,
+       "max": 0.3122,
+       "not_finite": 0
+      }
+     },
+     "Nebraska_15": {
+      "stretches": 33,
+      "vetoed": 2,
+      "vetoed_by": {
+       "floor_step": 2
+      },
+      "error_m": {
+       "median": 0.0098,
+       "p90": 0.0268,
+       "p95": 0.0293,
+       "max": 0.0445,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0456,
+       "p90": 0.2018,
+       "p95": 0.2495,
+       "max": 0.4192,
+       "not_finite": 0
+      }
+     },
+     "Nebraska_18": {
+      "stretches": 53,
+      "vetoed": 0,
+      "vetoed_by": {},
+      "error_m": {
+       "median": 0.0198,
+       "p90": 0.0448,
+       "p95": 0.0488,
+       "max": 0.0674,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0585,
+       "p90": 0.1814,
+       "p95": 0.3419,
+       "max": 0.412,
+       "not_finite": 0
+      }
+     },
+     "Nebraska_21": {
+      "stretches": 39,
+      "vetoed": 1,
+      "vetoed_by": {
+       "floor_step": 1
+      },
+      "error_m": {
+       "median": 0.0097,
+       "p90": 0.0348,
+       "p95": 0.0387,
+       "max": 0.0648,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0555,
+       "p90": 0.1987,
+       "p95": 0.2755,
+       "max": 0.279,
+       "not_finite": 0
+      }
+     },
+     "Nebraska_24": {
+      "stretches": 7,
+      "vetoed": 0,
+      "vetoed_by": {},
+      "error_m": {
+       "median": 0.0061,
+       "p90": 0.0147,
+       "p95": 0.0148,
+       "max": 0.0148,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0688,
+       "p90": 0.0794,
+       "p95": 0.0799,
+       "max": 0.0803,
+       "not_finite": 0
+      }
+     }
+    },
+    "movement_tercile_limits_m_per_frame": [
+     0.0228,
+     0.076
+    ],
+    "by_movement_tercile": {
+     "1_slow": {
+      "stretches": 47,
+      "vetoed": 1,
+      "vetoed_by": {
+       "floor_step": 1
+      },
+      "error_m": {
+       "median": 0.0102,
+       "p90": 0.0242,
+       "p95": 0.0368,
+       "max": 0.0503,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0171,
+       "p90": 0.0351,
+       "p95": 0.0433,
+       "max": 0.0568,
+       "not_finite": 0
+      }
+     },
+     "2_middle": {
+      "stretches": 46,
+      "vetoed": 0,
+      "vetoed_by": {},
+      "error_m": {
+       "median": 0.0136,
+       "p90": 0.0319,
+       "p95": 0.0539,
+       "max": 0.0674,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0587,
+       "p90": 0.0881,
+       "p95": 0.1076,
+       "max": 0.1438,
+       "not_finite": 0
+      }
+     },
+     "3_fast": {
+      "stretches": 47,
+      "vetoed": 2,
+      "vetoed_by": {
+       "floor_step": 2
+      },
+      "error_m": {
+       "median": 0.0179,
+       "p90": 0.0335,
+       "p95": 0.0457,
+       "max": 0.0478,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.1656,
+       "p90": 0.3221,
+       "p95": 0.3497,
+       "max": 0.4192,
+       "not_finite": 0
+      }
+     }
+    }
+   }
+  },
+  "arm_B_longest": {
+   "hard": {
+    "stretches": 51,
+    "vetoed": 6,
+    "vetoed_by": {
+     "floor_step": 6
+    },
+    "error_m": {
+     "median": 0.0228,
+     "p90": 0.0551,
+     "p95": 0.0644,
+     "max": 0.1068,
+     "not_finite": 0
+    },
+    "hold_m": {
+     "median": 0.0954,
+     "p90": 0.4157,
+     "p95": 0.5781,
+     "max": 0.8138,
+     "not_finite": 0
+    },
+    "by_length": {
+     "5": {
+      "stretches": 51,
+      "vetoed": 6,
+      "vetoed_by": {
+       "floor_step": 6
+      },
+      "error_m": {
+       "median": 0.0228,
+       "p90": 0.0551,
+       "p95": 0.0644,
+       "max": 0.1068,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0954,
+       "p90": 0.4157,
+       "p95": 0.5781,
+       "max": 0.8138,
+       "not_finite": 0
+      }
+     }
+    },
+    "by_clip": {
+     "Nebraska_12": {
+      "stretches": 2,
+      "vetoed": 1,
+      "vetoed_by": {
+       "floor_step": 1
+      },
+      "error_m": {
+       "median": 0.0644,
+       "p90": 0.0645,
+       "p95": 0.0645,
+       "max": 0.0645,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.6819,
+       "p90": 0.7874,
+       "p95": 0.8006,
+       "max": 0.8138,
+       "not_finite": 0
+      }
+     },
+     "Nebraska_15": {
+      "stretches": 17,
+      "vetoed": 0,
+      "vetoed_by": {},
+      "error_m": {
+       "median": 0.0205,
+       "p90": 0.0413,
+       "p95": 0.0557,
+       "max": 0.1068,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0954,
+       "p90": 0.4179,
+       "p95": 0.6124,
+       "max": 0.6381,
+       "not_finite": 0
+      }
+     },
+     "Nebraska_18": {
+      "stretches": 15,
+      "vetoed": 4,
+      "vetoed_by": {
+       "floor_step": 4
+      },
+      "error_m": {
+       "median": 0.0334,
+       "p90": 0.0598,
+       "p95": 0.0665,
+       "max": 0.0749,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.085,
+       "p90": 0.3899,
+       "p95": 0.4235,
+       "max": 0.4645,
+       "not_finite": 0
+      }
+     },
+     "Nebraska_21": {
+      "stretches": 14,
+      "vetoed": 1,
+      "vetoed_by": {
+       "floor_step": 1
+      },
+      "error_m": {
+       "median": 0.0156,
+       "p90": 0.0351,
+       "p95": 0.0432,
+       "max": 0.0549,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0359,
+       "p90": 0.29,
+       "p95": 0.3727,
+       "max": 0.4157,
+       "not_finite": 0
+      }
+     },
+     "Nebraska_24": {
+      "stretches": 3,
+      "vetoed": 0,
+      "vetoed_by": {},
+      "error_m": {
+       "median": 0.0131,
+       "p90": 0.021,
+       "p95": 0.022,
+       "max": 0.023,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.2025,
+       "p90": 0.2092,
+       "p95": 0.21,
+       "max": 0.2108,
+       "not_finite": 0
+      }
+     }
+    },
+    "movement_tercile_limits_m_per_frame": [
+     0.0184,
+     0.0499
+    ],
+    "by_movement_tercile": {
+     "1_slow": {
+      "stretches": 17,
+      "vetoed": 0,
+      "vetoed_by": {},
+      "error_m": {
+       "median": 0.0159,
+       "p90": 0.0377,
+       "p95": 0.0391,
+       "max": 0.0402,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0347,
+       "p90": 0.0502,
+       "p95": 0.052,
+       "max": 0.057,
+       "not_finite": 0
+      }
+     },
+     "2_middle": {
+      "stretches": 17,
+      "vetoed": 0,
+      "vetoed_by": {},
+      "error_m": {
+       "median": 0.023,
+       "p90": 0.0465,
+       "p95": 0.055,
+       "max": 0.0551,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.0954,
+       "p90": 0.1301,
+       "p95": 0.1332,
+       "max": 0.1435,
+       "not_finite": 0
+      }
+     },
+     "3_fast": {
+      "stretches": 17,
+      "vetoed": 6,
+      "vetoed_by": {
+       "floor_step": 6
+      },
+      "error_m": {
+       "median": 0.0309,
+       "p90": 0.0687,
+       "p95": 0.0813,
+       "max": 0.1068,
+       "not_finite": 0
+      },
+      "hold_m": {
+       "median": 0.3496,
+       "p90": 0.6188,
+       "p95": 0.6733,
+       "max": 0.8138,
+       "not_finite": 0
+      }
+     }
+    }
+   }
+  },
+  "easy_stretches_not_deciding": {
+   "arm_A": {
+    "stretches": 163,
+    "vetoed": 0,
+    "vetoed_by": {},
+    "error_m": {
+     "median": 0.0093,
+     "p90": 0.0262,
+     "p95": 0.0329,
+     "max": 0.0659,
+     "not_finite": 0
+    },
+    "hold_m": {
+     "median": 0.0691,
+     "p90": 0.1898,
+     "p95": 0.2764,
+     "max": 0.4599,
+     "not_finite": 0
+    }
+   },
+   "arm_B": {
+    "stretches": 170,
+    "vetoed": 7,
+    "vetoed_by": {
+     "floor_step": 7
+    },
+    "error_m": {
+     "median": 0.0159,
+     "p90": 0.0427,
+     "p95": 0.0547,
+     "max": 0.0866,
+     "not_finite": 0
+    },
+    "hold_m": {
+     "median": 0.0989,
+     "p90": 0.296,
+     "p95": 0.4156,
+     "max": 0.6384,
+     "not_finite": 0
+    }
+   }
+  }
+ },
+ "adoption": {
+  "adopted": true,
+  "number_m": 0.1,
+  "larger_p95_m": 0.0644,
+  "number_met": true,
+  "enough_stretches": true,
+  "why": "the larger 95th percentile is within the limit"
+ },
+ "coverage": {
+  "note": "counts, no error; measured and filled side by side; only measured frames count as accepted",
+  "games": {
+   "G32": {
+    "clips": 8,
+    "frames": 5895,
+    "measured": 4356,
+    "measured_share": 0.739,
+    "filled": 456,
+    "filled_share": 0.077,
+    "accepted_count_unchanged": true,
+    "gaps": {
+     "all": 325,
+     "longer_than_the_limit": 30,
+     "within_the_limit": 295,
+     "filled": 279,
+     "left_open_by_veto": {
+      "jump": 0,
+      "bad_frame_inside": 3,
+      "clip_end": 3,
+      "floor_step": 11,
+      "no_source_near": 3
+     },
+     "left_open_by_this_veto_alone": {
+      "jump": 0,
+      "bad_frame_inside": 0,
+      "clip_end": 3,
+      "floor_step": 10,
+      "no_source_near": 0
+     }
+    },
+    "runs": {
+     "before": {
+      "count": 332,
+      "median_frames": 2.0,
+      "seconds_in_runs_of_1_s_or_more": 108.6
+     },
+     "after": {
+      "count": 53,
+      "median_frames": 11.0,
+      "seconds_in_runs_of_1_s_or_more": 152.3
+     }
+    },
+    "smallest_measured_share_of_a_run_after": 0.25,
+    "frames_that_can_carry_a_speed": {
+     "before": 2620,
+     "before_share": 0.444,
+     "after": 4070,
+     "after_share": 0.69,
+     "after_measured_window_only": 2620,
+     "after_flagged_uses_filled": 1450,
+     "of_them_on_a_filled_frame": 234,
+     "windows_refused_under_half_measured": 69
+    }
+   },
+   "G35": {
+    "clips": 5,
+    "frames": 2940,
+    "measured": 1512,
+    "measured_share": 0.514,
+    "filled": 107,
+    "filled_share": 0.036,
+    "accepted_count_unchanged": true,
+    "gaps": {
+     "all": 97,
+     "longer_than_the_limit": 21,
+     "within_the_limit": 76,
+     "filled": 68,
+     "left_open_by_veto": {
+      "jump": 0,
+      "bad_frame_inside": 2,
+      "clip_end": 2,
+      "floor_step": 4,
+      "no_source_near": 2
+     },
+     "left_open_by_this_veto_alone": {
+      "jump": 0,
+      "bad_frame_inside": 0,
+      "clip_end": 2,
+      "floor_step": 4,
+      "no_source_near": 0
+     }
+    },
+    "runs": {
+     "before": {
+      "count": 99,
+      "median_frames": 2.0,
+      "seconds_in_runs_of_1_s_or_more": 40.7
+     },
+     "after": {
+      "count": 31,
+      "median_frames": 5.0,
+      "seconds_in_runs_of_1_s_or_more": 52.0
+     }
+    },
+    "smallest_measured_share_of_a_run_after": 0.5,
+    "frames_that_can_carry_a_speed": {
+     "before": 887,
+     "before_share": 0.302,
+     "after": 1245,
+     "after_share": 0.423,
+     "after_measured_window_only": 887,
+     "after_flagged_uses_filled": 358,
+     "of_them_on_a_filled_frame": 42,
+     "windows_refused_under_half_measured": 2
+    }
+   }
+  }
+ },
+ "arm_B_other_reading": {
+  "note": "arm B takes hard stretches greedily among the hard ones. The decision text can also be read as greedy among all stretches, then the hard ones of those; this is that count, before and after vetoes, against the least of 40 after vetoes. Counted after the confirmation; no error was computed for it on G35",
+  "hard_stretches": {
+   "G32": 210,
+   "G35": 44
+  },
+  "not_vetoed": {
+   "G32": 200,
+   "G35": 40
+  }
+ }
+}
