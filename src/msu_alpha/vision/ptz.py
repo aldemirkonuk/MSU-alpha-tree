@@ -4,6 +4,10 @@ The main camera sits at one fixed point C (court metres) and only pans, tilts an
 (pan, tilt, focal length) instead of the eight of a free homography. Court plane z = 0; the court frame's z axis points
 DOWN relative to the camera (the camera has C_z < 0), which is what the decomposition of well-registered frames returns.
 Principal point at the image centre; square pixels; no distortion (a distortion term is a later addition).
+
+Decision record results/vision/decisions/02-court-registration.md makes this the registration model: one centre per game
+solved jointly from clicked frames (solve_centre), then three numbers per frame fitted to point matches (fit_points), the
+matches coming from clicked keyframes of the same game (match_sift, fit_from_keyframe). Line pixels fit nothing here.
 """
 from __future__ import annotations
 
@@ -75,3 +79,210 @@ def fit_to_homography(H_target: np.ndarray, C: np.ndarray, x0: tuple[float, floa
         return np.nan_to_num(d.ravel(), nan=1e3, posinf=1e3, neginf=-1e3)
     sol = least_squares(res, [x0[0], x0[1], np.log(x0[2])], loss="soft_l1", f_scale=5.0)
     return float(sol.x[0]), float(sol.x[1]), float(np.exp(sol.x[2])), float(np.sqrt(np.mean(sol.fun ** 2)))
+
+
+# ------------------------------------------------------------------ point matches (decision record 02, first step)
+def project(C: np.ndarray, pan: float, tilt: float, f: float, X: np.ndarray, pp=PP) -> np.ndarray:
+    """World points (N x 2 on the floor, or N x 3) -> pixels for the upright camera at C; points behind it give NaN."""
+    X = np.asarray(X, float)
+    if X.shape[1] == 2:
+        X = np.hstack([X, np.zeros((len(X), 1))])
+    p = (X - np.asarray(C, float)) @ rotation(pan, tilt).T
+    z = np.where(p[:, 2] > 1e-9, p[:, 2], np.nan)
+    return np.stack([pp[0] + f * p[:, 0] / z, pp[1] + f * p[:, 1] / z], 1)
+
+
+def rays(pan: float, tilt: float, f: float, px: np.ndarray, pp=PP) -> np.ndarray:
+    """Unit world directions of pixels seen by a camera with these angles and focal length (no centre needed: a camera
+    that only rotates sees the same ray for the same scene point, which is what carries a keyframe's fit to a new frame)."""
+    px = np.asarray(px, float)
+    d = np.stack([(px[:, 0] - pp[0]) / f, (px[:, 1] - pp[1]) / f, np.ones(len(px))], 1) @ rotation(pan, tilt)
+    return d / np.linalg.norm(d, axis=1, keepdims=True)
+
+
+def _aim(C: np.ndarray, X: np.ndarray, img: np.ndarray, pp=PP) -> tuple[float, float, float]:
+    """Closed-form start for fit_points: focal length from pixel distance over angle of point pairs, then pan and tilt
+    that put the mean direction on the mean pixel."""
+    d = X - C; d = d / np.linalg.norm(d, axis=1, keepdims=True)
+    i, j = np.triu_indices(len(d), 1)
+    ang = np.arccos(np.clip((d[i] * d[j]).sum(1), -1, 1)); pix = np.linalg.norm(img[i] - img[j], axis=1)
+    ok = ang > 1e-6
+    f = float(np.clip(np.median(pix[ok] / ang[ok]), 200.0, 2e4)) if ok.any() else 2000.0
+    m = d.mean(0); m /= np.linalg.norm(m)
+    pan, tilt = np.arctan2(m[1], m[0]), np.arcsin(np.clip(m[2], -1, 1))
+    u, v = img.mean(0)
+    return float(pan - np.arctan((u - pp[0]) / f) / max(np.cos(tilt), 0.2)), float(tilt - np.arctan((v - pp[1]) / f)), f
+
+
+def fit_points(C: np.ndarray, world_pts: np.ndarray, img_pts: np.ndarray, x0: tuple[float, float, float] | None = None,
+               loss: str = "linear", f_scale: float = 2.0, pp=PP) -> tuple[float, float, float, float]:
+    """Pan, tilt and focal length of the camera at the known centre C that best put world points on their pixels
+    (>= 2 matches; court points N x 2 or world points N x 3). Returns (pan, tilt, f, rms pixel residual).
+
+    Three unknowns per frame against the eight of a free homography: with 4 to 6 clicks a homography has almost no
+    redundancy and swings outside the clicked area, the fixed-centre fit cannot."""
+    C = np.asarray(C, float); X = np.asarray(world_pts, float); img = np.asarray(img_pts, float)
+    if len(X) < 2 or len(X) != len(img) or not (np.isfinite(X).all() and np.isfinite(img).all()):
+        raise ValueError("fit_points needs at least 2 finite matches, one pixel per point (one match leaves the focal length free)")
+    if X.shape[1] == 2:
+        X = np.hstack([X, np.zeros((len(X), 1))])
+    p0 = x0 if x0 is not None else _aim(C, X, img, pp)
+
+    def res(x):
+        return np.nan_to_num((project(C, x[0], x[1], np.exp(x[2]), X, pp) - img).ravel(), nan=1e4)
+    sol = least_squares(res, [p0[0], p0[1], np.log(p0[2])], loss=loss, f_scale=f_scale, x_scale=[0.01, 0.01, 0.05])
+    r = res(sol.x)
+    return float(sol.x[0]), float(sol.x[1]), float(np.exp(sol.x[2])), float(np.sqrt(np.mean(r ** 2)))
+
+
+def _dlt(X: np.ndarray, img: np.ndarray) -> np.ndarray:
+    """Least-squares homography floor -> pixels (normalised direct linear transform), >= 4 points."""
+    def norm(p):
+        m, s = p.mean(0), max(p.std(), 1e-9)
+        return np.array([[1 / s, 0, -m[0] / s], [0, 1 / s, -m[1] / s], [0, 0, 1.0]])
+    Tx, Ti = norm(X), norm(img)
+    a = np.hstack([X, np.ones((len(X), 1))]) @ Tx.T; b = np.hstack([img, np.ones((len(img), 1))]) @ Ti.T
+    A = np.vstack([np.hstack([a, np.zeros_like(a), -b[:, :1] * a]), np.hstack([np.zeros_like(a), a, -b[:, 1:2] * a])])
+    H = np.linalg.inv(Ti) @ np.linalg.svd(A)[2][-1].reshape(3, 3) @ Tx
+    return H / H[2, 2]
+
+
+def fit_camera(court_pts: np.ndarray, img_pts: np.ndarray, min_height: float = 1.0, pp=PP):
+    """Full camera of ONE frame from >= 4 floor points: centre, pan, tilt, focal length (zero roll, square pixels), with the
+    centre held above the floor (C_z <= -min_height; z points down). Returns (C, pan, tilt, f, rms px) or None.
+
+    Used only to start solve_centre and to tell a mirrored point naming from the true one: a mirrored floor is the view
+    from below the floor, so it cannot be fitted by a camera above it. One frame fixes the depth of C poorly."""
+    X = np.asarray(court_pts, float); img = np.asarray(img_pts, float)
+    if len(X) < 4:
+        return None
+    starts = []
+    d = decompose(_dlt(X, img), pp)
+    if d is not None and d[1][2] < 0:
+        starts.append(d[1])
+    mid = X.mean(0)
+    starts += [np.array([mid[0] + sx * r, mid[1] + dy, -h]) for sx in (1, -1) for r, h in ((25.0, 8.0), (40.0, 12.0)) for dy in (-8.0, 8.0)]
+
+    def res(x):
+        return np.nan_to_num((project(x[:3], x[3], x[4], np.exp(x[5]), X, pp) - img).ravel(), nan=1e4)
+    lo, hi = np.array([-200, -200, -60, -np.inf, -np.inf, 4.0]), np.array([200, 200, -min_height, np.inf, np.inf, 11.0])
+    best = None
+    for C0 in starts:
+        C0 = np.clip(C0, lo[:3] + 0.1, hi[:3] - 0.1)
+        pan, tilt, f, _ = fit_points(C0, X, img, pp=pp)
+        sol = least_squares(res, [*C0, pan, tilt, np.clip(np.log(f), 4.1, 10.9)], bounds=(lo, hi),
+                            x_scale=[1, 1, 1, 0.01, 0.01, 0.05])
+        rms = float(np.sqrt(np.mean(sol.fun ** 2)))
+        if best is None or rms < best[4] - 1e-9:
+            best = (sol.x[:3].copy(), float(sol.x[3]), float(sol.x[4]), float(np.exp(sol.x[5])), rms)
+    return best
+
+
+def solve_centre(frames: list[tuple[np.ndarray, np.ndarray]], C0: np.ndarray | None = None, min_height: float = 1.0, pp=PP):
+    """One camera centre for a game from several clicked frames: joint least squares over C and each frame's pan, tilt and
+    focal length on the pixel positions of the clicked floor points. frames: [(court N x 2, pixels N x 2), ...], each
+    with >= 2 points, at least 4 points in one of them. Returns (C, params n x 3 as pan, tilt, f, rms px).
+
+    Why joint: a single frame trades distance against focal length; frames at different pan and zoom share one centre and
+    pin it down together. Start: C0, or the median of the single-frame centres (fit_camera) of the frames with >= 4 points."""
+    fr = [(np.asarray(X, float), np.asarray(i, float)) for X, i in frames]
+    if C0 is None:
+        one = [c for c in (fit_camera(X, i, min_height, pp) for X, i in fr if len(X) >= 4) if c is not None]
+        if not one:
+            raise ValueError("solve_centre needs a start centre or a frame with at least 4 points")
+        C0 = np.median([c[0] for c in one], axis=0)
+    C0 = np.array([C0[0], C0[1], min(C0[2], -min_height - 0.1)])
+    x0 = np.concatenate([C0] + [[p, t, np.log(f)] for p, t, f, _ in (fit_points(C0, X, i, pp=pp) for X, i in fr)])
+
+    def res(x):
+        return np.nan_to_num(np.concatenate([(project(x[:3], *x[3 + 3 * k:5 + 3 * k], np.exp(x[5 + 3 * k]), X, pp) - i).ravel()
+                                             for k, (X, i) in enumerate(fr)]), nan=1e4)
+    lo = np.full(len(x0), -np.inf); hi = np.full(len(x0), np.inf); hi[2] = -min_height
+    sol = least_squares(res, x0, bounds=(lo, hi), x_scale=np.concatenate([[1, 1, 1]] + [[0.01, 0.01, 0.05]] * len(fr)))
+    par = sol.x[3:].reshape(-1, 3).copy(); par[:, 2] = np.exp(par[:, 2])
+    return sol.x[:3].copy(), par, float(np.sqrt(np.mean(sol.fun ** 2)))
+
+
+# ------------------------------------------------------------------ clicked landmark names (anchor page)
+def landmarks(c: dict, end: str = "near", s_ft: int = 1, s_base: int = 1) -> dict[str, tuple[float, float]]:
+    """Court metres of the anchor page's six point names for one reading of the names. The page cannot say which lane
+    side its "A" is, and it asks that separately for the free-throw line ends (s_ft) and for the lane corners on the end
+    line (s_base): the two pairs are independent. end "far" is the same key at the other basket (the floor turned by
+    180 degrees about its centre, not mirrored). c: court block of rules_edition.yaml (court.court_block())."""
+    lw, ft, e0, arc, div = c["lane_half_width_m"], c["free_throw_line_far_edge_y_m"], c["end_line_y_m"], c["three_point_arc_m"], c["division_line_centre_y_m"]
+    near = {"FT_end_A": (-s_ft * lw, ft), "FT_end_B": (s_ft * lw, ft), "FT_circle_top": (0.0, ft + lw), "Arc_axis": (0.0, arc),
+            "Base_corner_A": (-s_base * lw, e0), "Base_corner_B": (s_base * lw, e0)}
+    return near if end == "near" else {k: (-x, 2 * div - y) for k, (x, y) in near.items()}
+
+
+def resolve_names(clicks: dict[str, tuple[float, float]], c: dict, C: np.ndarray | None = None, camera_side: int = 1, pp=PP):
+    """Pick the reading of the clicked names (end, s_ft, s_base) that a real camera can have seen; None under 4 usable points
+    without a centre (3 with one).
+
+    Without a centre: each reading of the two name pairs gets its own single-frame camera above the floor (fit_camera); the
+    lowest pixel residual wins. The basket end cannot be told from one frame (both ends look alike from opposite sides),
+    so it follows the convention that the main camera stands at x of sign camera_side. With the game's centre C all eight
+    readings are fitted with three unknowns each (fit_points), which also decides the end.
+    Returns end, s_ft, s_base, names, court (N x 2), img (N x 2), pan, tilt, f, C, rms_px and runner_up_px (the residual of
+    the best OTHER reading: close to rms_px means the clicks do not decide the naming)."""
+    div = c["division_line_centre_y_m"]
+    names = [k for k in clicks if k in landmarks(c) and np.isfinite(np.asarray(clicks[k], float)).all()]
+    img = np.array([clicks[k] for k in names], float)
+    if len(names) < (4 if C is None else 3):
+        return None
+    ft_opts = (1, -1) if any(k.startswith("FT_end") for k in names) else (1,)
+    base_opts = (1, -1) if any(k.startswith("Base_corner") for k in names) else (1,)
+    cands = []
+    for end in (("near",) if C is None else ("near", "far")):
+        for s_ft in ft_opts:
+            for s_base in base_opts:
+                L = landmarks(c, end, s_ft, s_base); X = np.array([L[k] for k in names]); seen = end
+                if C is None:
+                    fit = fit_camera(X, img, pp=pp)
+                    if fit is None:
+                        continue
+                    Cf, pan, tilt, f, rms = fit
+                    if np.sign(Cf[0]) == -camera_side:  # same picture from the other side of the floor: it is the other basket
+                        seen, X = "far", np.stack([-X[:, 0], 2 * div - X[:, 1]], 1)
+                        Cf, pan = np.array([-Cf[0], 2 * div - Cf[1], Cf[2]]), pan + np.pi
+                else:
+                    Cf = np.asarray(C, float); pan, tilt, f, rms = fit_points(Cf, X, img, pp=pp)
+                cands.append({"end": seen, "s_ft": s_ft, "s_base": s_base, "names": names, "court": X, "img": img, "pan": pan, "tilt": tilt,
+                              "f": f, "C": Cf, "rms_px": rms})
+    if not cands:
+        return None
+    cands.sort(key=lambda d: d["rms_px"])
+    return {**cands[0], "runner_up_px": cands[1]["rms_px"] if len(cands) > 1 else float("nan")}
+
+
+# ------------------------------------------------------------------ keyframe matching (decision record 02, item 4)
+def match_sift(gray_a: np.ndarray, gray_b: np.ndarray, mask_a: np.ndarray | None = None, mask_b: np.ndarray | None = None,
+               ratio: float = 0.75, n_features: int = 4000) -> tuple[np.ndarray, np.ndarray]:
+    """SIFT matches between two grey pictures that pass Lowe's ratio test in both directions. Returns pixels (N x 2, N x 2)."""
+    import cv2
+    sift = cv2.SIFT_create(nfeatures=n_features)
+    ka, da = sift.detectAndCompute(gray_a, mask_a); kb, db = sift.detectAndCompute(gray_b, mask_b)
+    if da is None or db is None or len(ka) < 2 or len(kb) < 2:
+        return np.zeros((0, 2)), np.zeros((0, 2))
+    bf = cv2.BFMatcher(cv2.NORM_L2)
+    fwd = {m.queryIdx: m.trainIdx for m, n in bf.knnMatch(da, db, k=2) if m.distance < ratio * n.distance}
+    back = {m.queryIdx: m.trainIdx for m, n in bf.knnMatch(db, da, k=2) if m.distance < ratio * n.distance}
+    keep = [(i, j) for i, j in fwd.items() if back.get(j) == i]
+    return (np.array([ka[i].pt for i, _ in keep], float).reshape(-1, 2), np.array([kb[j].pt for _, j in keep], float).reshape(-1, 2))
+
+
+def fit_from_keyframe(px_new: np.ndarray, px_key: np.ndarray, key: tuple[float, float, float], ransac_px: float = 3.0, pp=PP):
+    """Pan, tilt and focal length of a new frame from pixel matches to a keyframe whose (pan, tilt, f) is known, same
+    camera centre. Each keyframe pixel is a fixed world ray (rays()); the new frame's three numbers are fitted to put those
+    rays on the matched pixels. Outliers (players, crowd, graphics) are removed first with a RANSAC homography, which a
+    rotating camera obeys for the whole scene, not only the floor. Returns (pan, tilt, f, inliers, rms px) or None under 8 inliers."""
+    import cv2
+    a = np.asarray(px_new, float); b = np.asarray(px_key, float)
+    if len(a) < 8:
+        return None
+    _, inl = cv2.findHomography(b, a, cv2.RANSAC, ransac_px)
+    if inl is None or int(inl.sum()) < 8:
+        return None
+    k = inl.ravel().astype(bool)
+    pan, tilt, f, rms = fit_points(np.zeros(3), rays(*key, b[k], pp), a[k], pp=pp)
+    return pan, tilt, f, int(k.sum()), rms

@@ -251,5 +251,37 @@
    }
   ],
   "reading": "In these tight near-basket views the line-pixel refinement usually moves the fit AWAY from the clicked points (worse in most frames, median about 10 px against about 1 px for the hand fit), and neither line cost, inlier share nor decomposition tracks the click error: one frame that passes the frozen gate is 125 px off. My earlier visual 'looks right' calls were too generous for at least two frames (Nebraska_6, Nebraska_9). Consequence: for this view type, refinement on line pixels should be switched off or constrained to stay near the anchor, and acceptance needs clicked keypoints (or a keypoint detector) as its reference. Small n; clicks carry a few pixels of error."
+ },
+ "correction_2026-12-25": {
+  "what": "The 'clearly wrong' fits in this file were a naming bug in tools/vision/anchor_fit_points.py, not bad clicks and not hard views. The tool swapped the lane-side names of the free-throw line ends and of the baseline lane corners only together and picked the reading by line cost; the two pairs are clicked separately and are independent. Fixed on 2026-12-25 (decision record results/vision/decisions/02-court-registration.md, first step item 1): each pair is resolved on its own, by the reading a camera above the floor fits best; line pixels no longer choose or refine.",
+  "numbers_after_the_fix": {
+   "frames_with_4_or_more_points": 14,
+   "median_click_distance_free_homography_px": 1.0,
+   "max_px": 2.3,
+   "frames_with_5_or_more_points_within_5px": [
+    11,
+    11
+   ],
+   "Minnesota_6_px": {
+    "before": 43.5,
+    "after": 1.6
+   },
+   "Nebraska_15_px": {
+    "before": 30.0,
+    "after": 1.4
+   },
+   "Minnesota_12_px": {
+    "before": 3.7,
+    "after": 0.3
+   },
+   "single_camera_fit_rms_px": {
+    "median": 1.5,
+    "max": 2.2
+   },
+   "next_best_reading_rms_px_min": 13.7,
+   "frames_where_the_two_pairs_differ": 4
+  },
+  "what_this_overturns": "Everything above that rests on those fits being wrong is withdrawn: the counts of 'clearly wrong' frames (visual_reading, batch2, both_batches), 'no fit' for Minnesota_9, the claim that the Minnesota view is much harder than the Nebraska view, the false accept of Minnesota_6 by the frozen gate (the gate was shown a fit made from wrongly named points), the camera_decomposition_test reading (the 3 fits that failed to decompose were the mis-named ones) and the 'hand' column of click_error_check for those frames. Not overturned: line-pixel refinement moves fits away from the clicks (median about 10 px against about 1 px); the refined fits were started from the old hand fits, so their exact numbers are stale too.",
+  "also": "Nebraska_24 is not a main-camera frame (a floor-level replay camera: its own fit puts the camera 1.4 m above the floor); it should not have been in this set. The history above is kept as written. New numbers: results/vision/ptz_from_clicks_g32_g35.json. The old private outputs (out/, out2/) were not regenerated or overwritten; the corrected fits are in the build scratch folder."
  }
 }

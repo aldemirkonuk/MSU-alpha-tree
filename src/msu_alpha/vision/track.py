@@ -220,3 +220,37 @@ def torso_feat(im, box, bins=(8, 8)):
     lab = cv2.cvtColor(im[ya:yb, xa:xb], cv2.COLOR_BGR2LAB)
     hst = cv2.calcHist([lab], [1, 2], None, list(bins), [0, 256, 0, 256]).ravel()
     return hst / max(hst.sum(), 1e-9)
+
+
+def torso_lab(im, box) -> np.ndarray:
+    """Kit colour of the torso region WITH lightness: (median L, median a, median b, spread of L) in OpenCV 8-bit Lab.
+    Same region as torso_feat (box rows 18-50 percent, columns 25-75 percent; no face, skin or hair region), but
+    lightness is kept, because a white kit, a dark kit and a referee's grey differ mostly in L and torso_feat drops it.
+    Returns four NaN when the region is too small to trust (under 12 pixels)."""
+    import cv2
+    x1, y1, x2, y2 = box; w, h = x2 - x1, y2 - y1
+    xa, xb = int(max(0, x1 + 0.25 * w)), int(min(im.shape[1], x1 + 0.75 * w)); ya, yb = int(max(0, y1 + 0.18 * h)), int(min(im.shape[0], y1 + 0.50 * h))
+    if xb <= xa or yb <= ya or (xb - xa) * (yb - ya) < 12:
+        return np.full(4, np.nan)
+    p = cv2.cvtColor(im[ya:yb, xa:xb], cv2.COLOR_BGR2LAB).reshape(-1, 3).astype(float)
+    return np.r_[np.median(p, 0), p[:, 0].std()]
+
+
+def save_dets(path, rows: list, cams: list) -> None:
+    """Write the raw detection cache of one segment as a compressed npz (private: boxes of a specific game).
+    rows: one (frame, box xyxy, score, label, on_floor, lab4) per raw detection, before any filter;
+    cams: one (frame, 2x3 camera affine or None at a cut) per processed frame, so that tracking can be re-run and
+    shots can be told apart from the cache alone. Read it back with load_dets."""
+    cam = np.array([np.full(6, np.nan) if A is None else np.asarray(A, float).ravel() for _, A in cams], np.float32).reshape(-1, 6)
+    with open(path, "wb") as fh:  # a file handle keeps the name exactly as given (numpy would append .npz)
+        np.savez_compressed(fh, frame=np.array([r[0] for r in rows], np.int32), box=np.array([r[1] for r in rows], np.float32).reshape(-1, 4),
+                            score=np.array([r[2] for r in rows], np.float32), label=np.array([r[3] for r in rows], dtype="U16"),
+                            floor=np.array([r[4] for r in rows], bool), lab=np.array([r[5] for r in rows], np.float32).reshape(-1, 4),
+                            cam_frame=np.array([f for f, _ in cams], np.int32), cam=cam)
+
+
+def load_dets(path) -> dict:
+    """Read a detection cache written by save_dets: arrays frame, box, score, label, floor, lab (one row per detection)
+    and cam_frame, cam (one row per frame; a row of NaN marks a cut)."""
+    with np.load(path, allow_pickle=False) as z:
+        return {k: z[k] for k in ("frame", "box", "score", "label", "floor", "lab", "cam_frame", "cam")}

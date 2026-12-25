@@ -1,0 +1,295 @@
+{
+ "about": {
+  "date": "2026-12-25",
+  "what": "First step of decision record results/vision/decisions/02-court-registration.md, items 1 to 4, on the owner's clicked stills of training games G32 and G35 (16 stills, 8 per game, 3 to 6 clicked points each, all points on the key). Aggregates only; per-frame rows and the camera centres are private.",
+  "code": "src/msu_alpha/vision/ptz.py (fit_points, fit_camera, solve_centre, resolve_names, match_sift, fit_from_keyframe), tools/vision/ptz_from_clicks.py, tests/vision/test_ptz_points.py (synthetic, known camera)",
+  "command": "PYTHONPATH=src python tools/vision/ptz_from_clicks.py --points points_1.json points_2.json --frames STILLS --game Minnesota=G32 --game Nebraska=G35 --out results/vision/ptz_from_clicks_g32_g35.json",
+  "fields": {
+   "click_fit_px": "rms pixel distance of a frame's clicks to its fit: with the game's one centre (3 numbers per frame), with the frame's own centre (6 numbers), and for the best OTHER reading of the point names (how clearly the naming is decided)",
+   "held_out_point_m": "each clicked point of a frame with 6 or more points left out in turn; metres between the back-projected click and its court point. ptz_joint: centre and all frames solved again without the point. ptz_centre_from_other_frames: the centre never saw the frame at all. free_homography: the method this replaces, through the 5 remaining points",
+   "held_out_point_m_all_frames_4plus": "the same on every frame with 4 or more points (3 or more remain), the set the decision record quoted; the free homography needs 4 remaining points, so frames with 5 or more",
+   "sift_keyframe_test": "each still's pan, tilt and focal length predicted from another still of the same game by SIFT matches; the centre and the keyframe fits are solved without the still's own clicks; error = median metres over the still's own clicks. A pair counts as matched with at least 15 RANSAC inliers that the three-number camera fits within 3 px rms (both set before the first run, not changed after). negative_pairs: stills of another camera (the other arena; one floor-level still) against every keyframe; any match there is a false accept",
+   "disagreement_m": "the record's runtime score: mean metres between the predictions of the two best keyframes, where two matched",
+   "disagreement_vs_error": "Spearman rank correlation of disagreement_m with the error over the stills that two keyframes matched, per arena and pooled"
+  },
+  "review": "2026-12-25, second agent: the tool re-run gives this file number for number (the per-arena disagreement_vs_error entries were added in review). The held-out numbers (frames with 6 or more and with 4 or more points, both methods, per arena and pooled) were recomputed with separate code (OpenCV projection and homographies, own joint solve from a grid of 27 start centres) and agree to three decimals; the joint centre agrees to under 1 mm. A separate keyframe check (cross-checked SIFT matches, RANSAC homography chained onto the keyframe's click fit, 30 or more inliers) matches 15 of 15 stills with median error 0.09 m, p90 0.16 m, max 0.33 m. The floor-level still and the game clocks were checked by eye."
+ },
+ "reading": {
+  "naming_fix": "With the two name pairs resolved independently and the camera held above the floor, all 14 stills with 4 or more points (the floor-level still below included) get a reading that a single camera fits to 0.6 to 2.2 px rms, while the next-best reading is 13.7 px or worse; on the 4 stills where points of both pairs were clicked and the pairs differ, the old tool had no correct reading to choose from. The two fits the old result file called clearly wrong (43.5 and 30.0 px median off their clicks) are 1.6 and 1.4 px with the same free homography; a third (3.7 px, called collapsed) is 0.3 px. All 11 stills with 5 or more points are within 2.3 px.",
+  "one_still_is_another_camera": "One G35 still fits its own camera at 1.4 m above the floor and misses the common centre by 75 px; I opened it and it is a floor-level replay camera, not the main camera. The tool drops it (gate 6 px; the kept frames are at 1.1 to 3.2 px, so the gate value is not delicate) and uses it as a negative for the matcher. So 15 main-camera stills: 13 with 4 or more points fix the centres (7 in G32, 35 points; 6 in G35, 32 points), 2 with 3 points are fitted afterwards.",
+  "held_out_error": "Frames with 6 or more points: 4 frames only (1 in G32, 3 in G35), 24 held-out points. Fixed-centre fit: median 0.10 m, p90 0.18 m, max 0.21 m (G32 0.09 / 0.13 on 6 points; G35 0.10 / 0.18 on 18). Free homography on the same points: median 0.20 m, p90 0.61 m, max 1.29 m. Taking the centre from the other frames only changes nothing (0.09 / 0.18). On all 13 frames with 4 or more points (67 points) the fixed-centre fit is 0.10 / 0.17 m (G32) and 0.10 / 0.20 m (G35), max 0.33 m, against 0.25 to 0.30 m median and 1.2 m p90 for the free homography: this reproduces the numbers in the decision record (its G35 p90 was 0.29; mine is 0.20). Measured on the fitted cameras, one pixel at a clicked point is worth 0.03 m (G32) and 0.05 m (G35) on the floor (median over the clicks, worse picture axis; at most 0.07 m), so 0.10 m is 2 to 3 px: the same size as the 2.0 to 2.5 px that the common-centre fit leaves on the clicks. These numbers are therefore at the level of click noise plus whatever the model misses and cannot show the method to be better than that.",
+  "centre": "Depth is weakly fixed, as the record warned: single frames put the camera 18 to 23 m (G32) and 30 to 58 m (G35) from the court centre. The joint centre moves by a median 0.03 to 0.06 m when one point is left out, at most 0.19 m (G32) and 0.82 m (G35, on a 4-point frame). The floor error stays small because distance and focal length trade off inside the key; that says nothing yet about points far from the key.",
+  "sift_keyframe_test": "PASSES the record's item 4 rule on these stills (at least half matched, median at most 0.5 m): 15 of 15 main-camera stills are matched by at least one other still of their game; median error 0.12 m, p90 0.18 m, max 0.21 m (G32 0.11 m on 8 stills, G35 0.13 m on 7), about the size of the held-out click error above. 0 of 104 negative pairs matched. 12 of 15 stills are matched by two or more keyframes; the other 3 have one source and would count as unaccepted under the record's runtime rule. Keyframe disagreement against error: rank correlation 0.85 pooled over those 12 stills, but 0.31 in G32 and 0.83 in G35 (6 stills each): the pooled figure is partly the difference between the two arenas, so it does not yet show that the score would meet the record's 0.6 bar. By the rule, plain SIFT is enough to start with and a stronger matcher is not needed first. The rule's thresholds are not delicate for the negatives: over a grid of 8 to 60 minimum inliers and 1.5 to 6 px, no negative pair is accepted except 3 of 127 at the loosest corner (8 inliers, 6 px); matched same-game pairs have 22 to 278 inliers (median 92) and the three-number model fits their matches to a median 1.8 px. Six same-game pairs with 28 to 110 inliers are rejected only because that fit is 3.2 to 3.9 px, above the 3 px limit: unexplained (lens distortion, a centre that is not quite fixed, or matches the RANSAC homography let through), worth a look before the limit is trusted.",
+  "limits": "Small and easy: 2 arenas, 15 stills, all from the first 8.2 game minutes of the first half (20:00 to 11:48) (31 to 82 s of game clock between neighbouring stills, read off the score graphic), all tight views of a key (fitted focal lengths 2,200 to 3,500 px, so a frame and its keyframe differ in zoom by at most a factor 1.5), and every error is measured at clicked points inside the key, against clicks that carry 1 to 2 px of noise themselves. 42 of 98 ordered pairs matched: stills of opposite baskets share no picture, and the two near-basket stills of G32 have only each other. No player mask was used (no detector may run on this Mac); RANSAC rejected players here, a crowded tight view may not allow that. Point names were resolved once on all clicks, also for held-out points (the naming margins are 14 px or more, so this should not matter). Same broadcast, same half: a keyframe from another half, another camera position or changed lighting is untested. The negatives are easy ones: the other arena with another floor, and one floor-level still; no still from a second high camera in the same arena was available, which is the case a runtime check has to catch. Matches that moved less than 1.5 px between two stills are dropped to remove broadcast graphics, so in this tool a keyframe taken at the same pan, tilt and zoom as the frame would not match; no pair here is that close (the closest moves about 6 px), but a runtime matcher needs a graphics mask instead. Which thresholds were fixed before the first run cannot be checked afterwards; the builder's first saved run has the same keyframe numbers as this file.",
+  "not_done": "This is not the acceptance test of record 02 (120 fresh frames, 3 arenas, 8 or more landmarks with 3 outside the key, tight and wide separately); nothing here may be called accepted. Not built: optical flow between keyframes, pooling several keyframes into one fit, a player mask, lens distortion, wide views, points outside the key. The board row is left to the stream owner."
+ },
+ "G32": {
+  "frames_clicked": 8,
+  "frames_in_centre_solve": 7,
+  "points_in_centre_solve": 35,
+  "frames_with_3_points_fitted_after": 1,
+  "frames_dropped_not_main_camera": [],
+  "click_fit_px": {
+   "common_centre": {
+    "n": 7,
+    "median": 2.458,
+    "p90": 2.862,
+    "max": 3.149
+   },
+   "own_centre_per_frame": {
+    "n": 7,
+    "median": 1.358,
+    "p90": 1.908,
+    "max": 2.221
+   },
+   "runner_up_naming_own_centre": {
+    "n": 7,
+    "median": 33.146,
+    "p90": 40.591,
+    "max": 43.291
+   }
+  },
+  "single_frame_camera_distance_from_court_centre_m": {
+   "min": 18,
+   "max": 23
+  },
+  "held_out_point_m": {
+   "min_points_per_frame": 6,
+   "frames": 1,
+   "ptz_joint": {
+    "n": 6,
+    "median": 0.09,
+    "p90": 0.13,
+    "max": 0.139
+   },
+   "ptz_centre_from_other_frames": {
+    "n": 6,
+    "median": 0.094,
+    "p90": 0.117,
+    "max": 0.123
+   },
+   "free_homography": {
+    "n": 6,
+    "median": 0.171,
+    "p90": 0.518,
+    "max": 0.645
+   },
+   "centre_shift_m": {
+    "n": 6,
+    "median": 0.061,
+    "p90": 0.132,
+    "max": 0.159
+   }
+  },
+  "held_out_point_m_all_frames_4plus": {
+   "frames": 7,
+   "ptz_joint": {
+    "n": 35,
+    "median": 0.097,
+    "p90": 0.168,
+    "max": 0.223
+   },
+   "ptz_centre_from_other_frames": {
+    "n": 35,
+    "median": 0.095,
+    "p90": 0.166,
+    "max": 0.229
+   },
+   "free_homography_frames_5plus": {
+    "n": 31,
+    "median": 0.297,
+    "p90": 1.236,
+    "max": 1.514
+   },
+   "centre_shift_m": {
+    "n": 35,
+    "median": 0.027,
+    "p90": 0.147,
+    "max": 0.189
+   }
+  },
+  "sift_keyframe_test": {
+   "disagreement_vs_error": {
+    "n": 6,
+    "spearman": 0.31
+   },
+   "frames": 8,
+   "frames_matched": 8,
+   "matched_share": 1.0,
+   "pairs": 56,
+   "pairs_matched": 21,
+   "error_m_matched_frames": {
+    "n": 8,
+    "median": 0.109,
+    "p90": 0.158,
+    "max": 0.189
+   },
+   "frames_with_two_keyframes": 6,
+   "disagreement_m": {
+    "n": 6,
+    "median": 0.07,
+    "p90": 0.127,
+    "max": 0.155
+   },
+   "negative_pairs": 48,
+   "negative_pairs_matched": 0
+  }
+ },
+ "G35": {
+  "frames_clicked": 8,
+  "frames_in_centre_solve": 6,
+  "points_in_centre_solve": 32,
+  "frames_with_3_points_fitted_after": 1,
+  "frames_dropped_not_main_camera": [
+   {
+    "fit_px_at_common_centre": 75.1,
+    "own_camera_height_m": 1.4
+   }
+  ],
+  "click_fit_px": {
+   "common_centre": {
+    "n": 6,
+    "median": 1.998,
+    "p90": 2.42,
+    "max": 2.697
+   },
+   "own_centre_per_frame": {
+    "n": 6,
+    "median": 1.503,
+    "p90": 1.782,
+    "max": 1.984
+   },
+   "runner_up_naming_own_centre": {
+    "n": 6,
+    "median": 22.019,
+    "p90": 26.63,
+    "max": 28.839
+   }
+  },
+  "single_frame_camera_distance_from_court_centre_m": {
+   "min": 30,
+   "max": 58
+  },
+  "held_out_point_m": {
+   "min_points_per_frame": 6,
+   "frames": 3,
+   "ptz_joint": {
+    "n": 18,
+    "median": 0.097,
+    "p90": 0.184,
+    "max": 0.205
+   },
+   "ptz_centre_from_other_frames": {
+    "n": 18,
+    "median": 0.093,
+    "p90": 0.182,
+    "max": 0.187
+   },
+   "free_homography": {
+    "n": 18,
+    "median": 0.205,
+    "p90": 0.583,
+    "max": 1.287
+   },
+   "centre_shift_m": {
+    "n": 18,
+    "median": 0.04,
+    "p90": 0.147,
+    "max": 0.216
+   }
+  },
+  "held_out_point_m_all_frames_4plus": {
+   "frames": 6,
+   "ptz_joint": {
+    "n": 32,
+    "median": 0.096,
+    "p90": 0.203,
+    "max": 0.33
+   },
+   "ptz_centre_from_other_frames": {
+    "n": 32,
+    "median": 0.096,
+    "p90": 0.199,
+    "max": 0.35
+   },
+   "free_homography_frames_5plus": {
+    "n": 28,
+    "median": 0.247,
+    "p90": 1.2,
+    "max": 2.4
+   },
+   "centre_shift_m": {
+    "n": 32,
+    "median": 0.06,
+    "p90": 0.211,
+    "max": 0.818
+   }
+  },
+  "sift_keyframe_test": {
+   "disagreement_vs_error": {
+    "n": 6,
+    "spearman": 0.83
+   },
+   "frames": 7,
+   "frames_matched": 7,
+   "matched_share": 1.0,
+   "pairs": 42,
+   "pairs_matched": 21,
+   "error_m_matched_frames": {
+    "n": 7,
+    "median": 0.131,
+    "p90": 0.189,
+    "max": 0.214
+   },
+   "frames_with_two_keyframes": 6,
+   "disagreement_m": {
+    "n": 6,
+    "median": 0.184,
+    "p90": 0.417,
+    "max": 0.454
+   },
+   "negative_pairs": 56,
+   "negative_pairs_matched": 0
+  }
+ },
+ "pooled": {
+  "held_out_point_m": {
+   "min_points_per_frame": 6,
+   "ptz_joint": {
+    "n": 24,
+    "median": 0.097,
+    "p90": 0.18,
+    "max": 0.205
+   },
+   "ptz_centre_from_other_frames": {
+    "n": 24,
+    "median": 0.093,
+    "p90": 0.179,
+    "max": 0.187
+   },
+   "free_homography": {
+    "n": 24,
+    "median": 0.204,
+    "p90": 0.609,
+    "max": 1.287
+   }
+  },
+  "sift_keyframe_test": {
+   "frames": 15,
+   "frames_matched": 15,
+   "matched_share": 1.0,
+   "error_m_matched_frames": {
+    "n": 15,
+    "median": 0.122,
+    "p90": 0.182,
+    "max": 0.214
+   },
+   "negative_pairs": 104,
+   "negative_pairs_matched": 0,
+   "disagreement_vs_error": {
+    "n": 12,
+    "spearman": 0.85
+   }
+  }
+ }
+}

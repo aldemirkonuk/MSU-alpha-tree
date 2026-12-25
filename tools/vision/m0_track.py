@@ -3,6 +3,9 @@
 Court registration is M0b. Aggregates (no frames, no per-player rows) may be copied to results/vision/.
 
   PYTHONPATH=src python tools/vision/m0_track.py SEGMENT.mp4 --out PRIVATE_DIR [--repo PekingU/rtdetr_r18vd] [--wh 640,640]
+      [--save-dets PRIVATE_DIR/dets.npz] [--no-overlay] [--revive]
+--save-dets writes every raw detection (before the floor filter) with its floor flag and torso Lab colour, so that
+tracking and linking can be redone offline without the video (decision record 03). Online revival is off unless --revive.
 """
 import argparse, json, os, resource, subprocess, time
 import cv2
@@ -10,7 +13,7 @@ import numpy as np
 import torch
 from msu_alpha.vision import court, video
 from msu_alpha.vision.detect import HFDetector
-from msu_alpha.vision.track import Tracker, camera_motion, torso_feat
+from msu_alpha.vision.track import Tracker, camera_motion, save_dets, torso_feat, torso_lab
 
 
 FLOOR_THR = 18.0
@@ -36,6 +39,8 @@ def main():
     ap.add_argument("segment"); ap.add_argument("--out", required=True)
     ap.add_argument("--repo", default="PekingU/rtdetr_r18vd"); ap.add_argument("--wh", default="640,640")
     ap.add_argument("--floor-thr", type=float, default=18.0); ap.add_argument("--foot-thr", type=float, default=0.30); ap.add_argument("--device", default="mps"); ap.add_argument("--max-frames", type=int, default=0); ap.add_argument("--revive", action="store_true"); ap.add_argument("--H", default=""); ap.add_argument("--H-rows", default=""); ap.add_argument("--revive-app", type=float, default=0.5)
+    ap.add_argument("--save-dets", default="", help="write every raw detection per frame to this compressed npz (private)")
+    ap.add_argument("--no-overlay", action="store_true", help="skip the overlay video encode")
     a = ap.parse_args()
     global FLOOR_THR
     FLOOR_THR = a.floor_thr
@@ -46,15 +51,19 @@ def main():
     Hs = np.load(a.H) if a.H else None
     okf = {r[0] for r in json.load(open(a.H_rows))['rows'] if r[1] in ('flow', 'search')} if a.H_rows else set()
     tr = Tracker(revive=a.revive, revive_app=a.revive_app)
-    ff = subprocess.Popen(["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", "30", "-i", "-",
-                           "-c:v", "libx264", "-crf", "26", "-preset", "veryfast", "-pix_fmt", "yuv420p", os.path.join(a.out, "overlay.mp4")], stdin=subprocess.PIPE)
+    ff = None if a.no_overlay else subprocess.Popen(
+        ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", "30", "-i", "-",
+         "-c:v", "libx264", "-crf", "26", "-preset", "veryfast", "-pix_fmt", "yuv420p", os.path.join(a.out, "overlay.mp4")], stdin=subprocess.PIPE)
     t_det = t_cmc = t_trk = t_floor = 0.0
-    prev = None; n = 0; cuts = []; per_frame = []; spawn = []; seen_ids = {}; rows = []; ball_rows = []; cams = []
+    prev = None; n = 0; cuts = []; per_frame = []; spawn = []; seen_ids = {}; rows = []; ball_rows = []; cams = []; det_rows = []
     t_all = time.time()
     for i, im in video.frames(a.segment, 0, a.max_frames or None):
         t0 = time.perf_counter(); d = det([im])[0]; t_det += time.perf_counter() - t0
         t0 = time.perf_counter(); fm = floor_mask(im); t_floor += time.perf_counter() - t0
-        ppl = [x for x in d if x.label == "person" and foot_on_floor(fm, (x.x1, x.y1, x.x2, x.y2), a.foot_thr)]
+        on_floor = [(bool(a.save_dets) or x.label == "person") and foot_on_floor(fm, (x.x1, x.y1, x.x2, x.y2), a.foot_thr) for x in d]  # other labels are only tested for the cache
+        ppl = [x for x, fl in zip(d, on_floor) if x.label == "person" and fl]
+        if a.save_dets:  # before anything is drawn on the frame
+            det_rows += [(i, (x.x1, x.y1, x.x2, x.y2), x.score, x.label, fl, torso_lab(im, (x.x1, x.y1, x.x2, x.y2))) for x, fl in zip(d, on_floor)]
         boxes = np.array([[x.x1, x.y1, x.x2, x.y2] for x in ppl]).reshape(-1, 4); sc = np.array([x.score for x in ppl])
         gray = cv2.cvtColor(im, cv2.COLOR_BGR2GRAY)
         t0 = time.perf_counter(); A = None; inl = 0
@@ -87,8 +96,13 @@ def main():
                 ball_rows.append((i, [round(x.x1, 1), round(x.y1, 1), round(x.x2, 1), round(x.y2, 1)], round(x.score, 3)))
                 cv2.circle(im, (int((x.x1 + x.x2) / 2), int((x.y1 + x.y2) / 2)), 10, (0, 165, 255), 2)
         cv2.putText(im, f"f{i} tracked {len(out)}", (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255), 2)
-        ff.stdin.write(im.tobytes()); per_frame.append(len(out)); prev = gray; n += 1
-    ff.stdin.close(); ff.wait()
+        if ff is not None:
+            ff.stdin.write(im.tobytes())
+        per_frame.append(len(out)); prev = gray; n += 1
+    if ff is not None:
+        ff.stdin.close(); ff.wait()
+    if a.save_dets:
+        save_dets(a.save_dets, det_rows, cams)  # private: raw boxes of a specific game
     wall = time.time() - t_all
     pf = np.array(per_frame)
     res = {"model": a.repo, "input": a.wh, "device": a.device, "frames": n, "wall_s": round(wall, 1), "fps_end_to_end": round(n / wall, 1),

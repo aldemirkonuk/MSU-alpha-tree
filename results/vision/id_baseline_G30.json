@@ -1,0 +1,332 @@
+{
+ "note": "Truth-free baseline of pass 2 (decision record 03). No identity labels exist for any clip, so IDF1, AssA, purity and the true wrong-link share are NOT reportable; tools/vision/id_score.py computes them once labels exist. Fewer ids is not better by itself: a wrong link also removes an id. Teams are unsupervised and unvalidated. The gap limit was chosen with the cut test on training clip G30; no other setting is tuned. The cut test has few cuts per setting (see its counts) and cuts away from occlusions, so its shares are rough and optimistic. Aggregates only.",
+ "clip": "training clip G30, 120 s (tracker v2 run trk3, online revival on, 97 revivals)",
+ "frames": 3601,
+ "registered_frame_share": 0.77,
+ "boxes": 37987,
+ "share_of_boxes_with_a_confident_team": 0.989,
+ "settings": {
+  "fps": 30.0,
+  "max_gap_frames": 15,
+  "max_speed_m_s": 10.0,
+  "slack_m": 1.0,
+  "body_height_m_for_reach": 1.9,
+  "per_team_cap": 5,
+  "cap_premise_tolerance": 0.01,
+  "cut_iou": 0.3,
+  "resume_iou": 0.25
+ },
+ "ids": {
+  "tracks_as_they_are": {
+   "ids": 202,
+   "shots": 6,
+   "shots_rated": 2,
+   "ids_in_rated_shots": [
+    61,
+    137
+   ],
+   "most_boxes_in_one_frame": [
+    15,
+    18
+   ],
+   "ids_per_most_boxes_in_one_frame": [
+    4.07,
+    7.61
+   ]
+  },
+  "tracks_as_they_are_after_pass_2": {
+   "ids": 170,
+   "shots": 6,
+   "shots_rated": 2,
+   "ids_in_rated_shots": [
+    52,
+    114
+   ],
+   "most_boxes_in_one_frame": [
+    15,
+    18
+   ],
+   "ids_per_most_boxes_in_one_frame": [
+    3.47,
+    6.33
+   ]
+  },
+  "split_tracklets": {
+   "ids": 1982,
+   "shots": 6,
+   "shots_rated": 2,
+   "ids_in_rated_shots": [
+    569,
+    1409
+   ],
+   "most_boxes_in_one_frame": [
+    15,
+    18
+   ],
+   "ids_per_most_boxes_in_one_frame": [
+    37.93,
+    78.28
+   ]
+  },
+  "split_tracklets_after_pass_2": {
+   "ids": 256,
+   "shots": 6,
+   "shots_rated": 2,
+   "ids_in_rated_shots": [
+    81,
+    171
+   ],
+   "most_boxes_in_one_frame": [
+    15,
+    18
+   ],
+   "ids_per_most_boxes_in_one_frame": [
+    5.4,
+    9.5
+   ]
+  }
+ },
+ "split": {
+  "cuts_by_reason": {
+   "overlap": 1609,
+   "resumes_far_from_last_box": 171
+  },
+  "tracklets": 1982,
+  "tracklets_under_1_s": 1671,
+  "share_of_boxes_in_tracklets_under_1_s": 0.2102,
+  "share_of_boxes_in_overlap_tracklets": 0.0727
+ },
+ "cap_rule": {
+  "share_of_frames_with_more_than_cap_seen": {
+   "team_a": 0.1529,
+   "team_b": 0.089
+  },
+  "used_for_shot_team_pairs": 9,
+  "of_shot_team_pairs": 12,
+  "meaning": "the 5-per-team rule is switched off for a team in a shot whose labels show more than 5 at once in over 1 percent of frames"
+ },
+ "pass_2_on_tracks_as_they_are": {
+  "tracklets": 202,
+  "links": 32,
+  "chains": 170,
+  "links_kinematic": 31,
+  "links_forced_by_5_per_team": 1,
+  "share_of_links_where_the_rule_could_act": {
+   "speed_both_ends_registered": 0.5625,
+   "reach_an_end_not_registered": 0.4375,
+   "team_both_confident": 0.5938,
+   "cap_team_of_five_known_and_gap_over_1_frame": 0.75
+  },
+  "link_gap_frames": {
+   "median": 9.0,
+   "p90": 14.9,
+   "max": 115
+  },
+  "candidate_pairs": {
+   "pairs_close_in_time": 2300,
+   "removed_by_time_overlap": 2158,
+   "pairs_after_time": 142,
+   "both_ends_registered": 83,
+   "both_teams_confident": 86,
+   "broken_reach": 34,
+   "broken_team": 54,
+   "pass_every_rule": 36,
+   "broken_speed": 56,
+   "share_of_pairs_after_time_broken_by": {
+    "team": 0.3803,
+    "speed": 0.3944,
+    "reach": 0.2394,
+    "cap": 0.0
+   },
+   "share_broken_by_speed_among_both_ends_registered": 0.6747,
+   "share_broken_by_team_among_both_teams_confident": 0.6279
+  }
+ },
+ "pass_2_on_split_tracklets": {
+  "tracklets": 1982,
+  "links": 1726,
+  "chains": 256,
+  "links_kinematic": 1726,
+  "links_forced_by_5_per_team": 0,
+  "share_of_links_where_the_rule_could_act": {
+   "speed_both_ends_registered": 0.7601,
+   "reach_an_end_not_registered": 0.2399,
+   "team_both_confident": 0.967,
+   "cap_team_of_five_known_and_gap_over_1_frame": 0.1559
+  },
+  "link_gap_frames": {
+   "median": 1.0,
+   "p90": 4.0,
+   "max": 15
+  },
+  "candidate_pairs": {
+   "pairs_close_in_time": 42692,
+   "removed_by_time_overlap": 19842,
+   "pairs_after_time": 22850,
+   "both_ends_registered": 17152,
+   "both_teams_confident": 21413,
+   "pass_every_rule": 9111,
+   "broken_team": 9742,
+   "broken_speed": 6897,
+   "broken_reach": 1503,
+   "broken_cap": 764,
+   "refused_team_through_chain": 2,
+   "share_of_pairs_after_time_broken_by": {
+    "team": 0.4263,
+    "speed": 0.3018,
+    "reach": 0.0658,
+    "cap": 0.0334
+   },
+   "share_broken_by_speed_among_both_ends_registered": 0.4021,
+   "share_broken_by_team_among_both_teams_confident": 0.455
+  }
+ },
+ "pass_2_at_the_cuts_of_the_split": {
+  "on_consecutive_frames": {
+   "cuts": 1442,
+   "linked_straight_back": 1384,
+   "same_chain_by_another_route": 0,
+   "both_ends_registered": 1128,
+   "refused_by_speed": 36
+  },
+  "after_missing_frames": {
+   "cuts": 338,
+   "linked_straight_back": 228,
+   "same_chain_by_another_route": 7,
+   "both_ends_registered": 235,
+   "refused_by_speed": 17
+  }
+ },
+ "wrong_links_the_speed_rule_can_see": {
+  "joins_inside_the_input_tracks": {
+   "joins": 1335,
+   "both_ends_registered": 1025,
+   "share_over_max_speed_no_slack": 0.1015,
+   "share_breaking_speed_rule_with_slack": 0.0351
+  },
+  "pass_2_on_tracks_as_they_are_speed_rule_off": {
+   "links_without_speed_rule": 50,
+   "both_ends_registered": 36,
+   "share_breaking_speed_rule": 0.5278
+  },
+  "pass_2_on_split_tracklets_speed_rule_off": {
+   "links_without_speed_rule": 1791,
+   "both_ends_registered": 1376,
+   "share_breaking_speed_rule": 0.0603
+  }
+ },
+ "cut_test_on_split_tracklets": {
+  "max_gap_10_frames": {
+   "cut_of_5_frames": {
+    "cuts": 71,
+    "relinked_to_own_half": 1.0,
+    "linked_to_something_else": 0.0,
+    "left_open": 0.0
+   },
+   "cut_of_10_frames": {
+    "cuts": 69,
+    "relinked_to_own_half": 1.0,
+    "linked_to_something_else": 0.0,
+    "left_open": 0.0
+   }
+  },
+  "max_gap_15_frames": {
+   "cut_of_7_frames": {
+    "cuts": 71,
+    "relinked_to_own_half": 1.0,
+    "linked_to_something_else": 0.0,
+    "left_open": 0.0
+   },
+   "cut_of_15_frames": {
+    "cuts": 67,
+    "relinked_to_own_half": 0.9851,
+    "linked_to_something_else": 0.0149,
+    "left_open": 0.0
+   }
+  },
+  "max_gap_20_frames": {
+   "cut_of_10_frames": {
+    "cuts": 69,
+    "relinked_to_own_half": 0.9855,
+    "linked_to_something_else": 0.0145,
+    "left_open": 0.0
+   },
+   "cut_of_20_frames": {
+    "cuts": 58,
+    "relinked_to_own_half": 0.8966,
+    "linked_to_something_else": 0.0517,
+    "left_open": 0.0517
+   }
+  },
+  "max_gap_30_frames": {
+   "cut_of_15_frames": {
+    "cuts": 67,
+    "relinked_to_own_half": 0.9701,
+    "linked_to_something_else": 0.0299,
+    "left_open": 0.0
+   },
+   "cut_of_30_frames": {
+    "cuts": 40,
+    "relinked_to_own_half": 0.9,
+    "linked_to_something_else": 0.1,
+    "left_open": 0.0
+   }
+  },
+  "max_gap_60_frames": {
+   "cut_of_30_frames": {
+    "cuts": 40,
+    "relinked_to_own_half": 0.85,
+    "linked_to_something_else": 0.15,
+    "left_open": 0.0
+   },
+   "cut_of_60_frames": {
+    "cuts": 26,
+    "relinked_to_own_half": 0.7692,
+    "linked_to_something_else": 0.2308,
+    "left_open": 0.0
+   }
+  }
+ },
+ "chains_after_pass_2_if_max_gap_frames": {
+  "10": {
+   "split_tracklets": 285,
+   "tracks_as_they_are": 179
+  },
+  "15": {
+   "split_tracklets": 256,
+   "tracks_as_they_are": 170
+  },
+  "20": {
+   "split_tracklets": 217,
+   "tracks_as_they_are": 157
+  },
+  "30": {
+   "split_tracklets": 182,
+   "tracks_as_they_are": 136
+  },
+  "60": {
+   "split_tracklets": 128,
+   "tracks_as_they_are": 104
+  },
+  "120": {
+   "split_tracklets": 98,
+   "tracks_as_they_are": 74
+  }
+ },
+ "chains_after_pass_2_on_split_tracklets_if": {
+  "slack_m": {
+   "0.0": 382,
+   "0.5": 286,
+   "1.0": 256,
+   "2.0": 227
+  },
+  "rule_off": {
+   "team": 224,
+   "speed": 191,
+   "reach": 242,
+   "cap": 252,
+   "forced": 256
+  },
+  "cap_rule_used_whatever_its_premise": 316
+ }
+}

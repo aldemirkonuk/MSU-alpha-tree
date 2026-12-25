@@ -1,0 +1,566 @@
+{
+ "note": "Scorer of decision record 06, first step: court error against hand-clicked points on training games G32 and G35. Aggregates only. With four frames of 6 points the leave-one-out number tests the harness; it is not a result. Tiers: computable < checked < measured-dev < validated < gold-confirmed.",
+ "frames": {
+  "clicked": 16,
+  "with_4_or_more_points": 14,
+  "naming_resolved_5_or_more_points": 9,
+  "leave_one_out_6_or_more_points": 4,
+  "naming_not_resolved": 4,
+  "naming_opposite_sides": 4,
+  "rule": "the wrong relative naming must fit 3 times worse in reprojection RMS; chosen after seeing these frames"
+ },
+ "view_class_rule": "tight when the middle row of the picture spans less than one half-court length (14.33 m); a scorer proposal, not an owner definition",
+ "lines": [
+  {
+   "name": "court_old_hand_fit_click_error_median",
+   "value": 1.3096,
+   "unit": "px",
+   "tier": "computable",
+   "interval": [
+    0.576,
+    2.991
+   ],
+   "n": 12,
+   "games": [
+    "G32",
+    "G35"
+   ],
+   "view_class": "mixed",
+   "coverage": 0.75,
+   "read_count": 4,
+   "note": "in-sample: the fit used these clicks; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 3 of these frames carry the naming bug"
+  },
+  {
+   "name": "court_old_line_refined_click_error_median",
+   "value": 10.2857,
+   "unit": "px",
+   "tier": "computable",
+   "interval": [
+    3.5466,
+    28.2599
+   ],
+   "n": 12,
+   "games": [
+    "G32",
+    "G35"
+   ],
+   "view_class": "mixed",
+   "coverage": 0.75,
+   "read_count": 4,
+   "note": "the earlier check again, not a measured error: line refinement starts from the hand fit, which used these clicks, and the click names are wrong where the naming bug applies; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 3 of these frames carry the naming bug"
+  },
+  {
+   "name": "court_old_hand_fit_click_error_median",
+   "value": 0.0437,
+   "unit": "m",
+   "tier": "computable",
+   "interval": [
+    0.0136,
+    0.1382
+   ],
+   "n": 12,
+   "games": [
+    "G32",
+    "G35"
+   ],
+   "view_class": "mixed",
+   "coverage": 0.75,
+   "read_count": 4,
+   "note": "in-sample; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 3 of these frames carry the naming bug"
+  },
+  {
+   "name": "court_old_line_refined_click_error_median",
+   "value": 0.1675,
+   "unit": "m",
+   "tier": "computable",
+   "interval": [
+    0.0695,
+    0.5621
+   ],
+   "n": 12,
+   "games": [
+    "G32",
+    "G35"
+   ],
+   "view_class": "mixed",
+   "coverage": 0.75,
+   "read_count": 4,
+   "note": "the earlier check again, not a measured error: line refinement starts from the hand fit, which used these clicks, and the click names are wrong where the naming bug applies; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 3 of these frames carry the naming bug"
+  },
+  {
+   "name": "court_fit_click_error_in_sample_median",
+   "value": 1.4251,
+   "unit": "px",
+   "tier": "computable",
+   "interval": [
+    0.3458,
+    1.9866
+   ],
+   "n": 9,
+   "games": [
+    "G32",
+    "G35"
+   ],
+   "view_class": "mixed",
+   "coverage": 0.5625,
+   "read_count": 4,
+   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = frames (per-frame median over its points)"
+  },
+  {
+   "name": "court_fit_error_in_sample_median",
+   "value": 0.042,
+   "unit": "m",
+   "tier": "computable",
+   "interval": [
+    0.0184,
+    0.0653
+   ],
+   "n": 49,
+   "games": [
+    "G32",
+    "G35"
+   ],
+   "view_class": "mixed",
+   "coverage": 0.5625,
+   "read_count": 4,
+   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = clicked points on 9 frames"
+  },
+  {
+   "name": "court_fit_error_in_sample_p90",
+   "value": 0.1085,
+   "unit": "m",
+   "tier": "computable",
+   "interval": null,
+   "n": 49,
+   "games": [
+    "G32",
+    "G35"
+   ],
+   "view_class": "mixed",
+   "coverage": 0.5625,
+   "read_count": 4,
+   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = clicked points on 9 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_median",
+   "value": 0.2043,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 24,
+   "games": [
+    "G32",
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.25,
+   "read_count": 4,
+   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 4 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_p90",
+   "value": 0.6087,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 24,
+   "games": [
+    "G32",
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.25,
+   "read_count": 4,
+   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 4 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_max",
+   "value": 1.2873,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 24,
+   "games": [
+    "G32",
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.25,
+   "read_count": 4,
+   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 4 frames"
+  },
+  {
+   "name": "court_old_hand_fit_click_error_median",
+   "value": 1.1695,
+   "unit": "px",
+   "tier": "computable",
+   "interval": [
+    0.1729,
+    23.6248
+   ],
+   "n": 6,
+   "games": [
+    "G32"
+   ],
+   "view_class": "mixed",
+   "coverage": 0.75,
+   "read_count": 4,
+   "note": "in-sample: the fit used these clicks; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 2 of these frames carry the naming bug"
+  },
+  {
+   "name": "court_old_line_refined_click_error_median",
+   "value": 7.572,
+   "unit": "px",
+   "tier": "computable",
+   "interval": [
+    3.5466,
+    70.9561
+   ],
+   "n": 6,
+   "games": [
+    "G32"
+   ],
+   "view_class": "mixed",
+   "coverage": 0.75,
+   "read_count": 4,
+   "note": "the earlier check again, not a measured error: line refinement starts from the hand fit, which used these clicks, and the click names are wrong where the naming bug applies; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 2 of these frames carry the naming bug"
+  },
+  {
+   "name": "court_old_hand_fit_click_error_median",
+   "value": 0.0437,
+   "unit": "m",
+   "tier": "computable",
+   "interval": [
+    0.0028,
+    2.4995
+   ],
+   "n": 6,
+   "games": [
+    "G32"
+   ],
+   "view_class": "mixed",
+   "coverage": 0.75,
+   "read_count": 4,
+   "note": "in-sample; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 2 of these frames carry the naming bug"
+  },
+  {
+   "name": "court_old_line_refined_click_error_median",
+   "value": 0.1388,
+   "unit": "m",
+   "tier": "computable",
+   "interval": [
+    0.0542,
+    5.6828
+   ],
+   "n": 6,
+   "games": [
+    "G32"
+   ],
+   "view_class": "mixed",
+   "coverage": 0.75,
+   "read_count": 4,
+   "note": "the earlier check again, not a measured error: line refinement starts from the hand fit, which used these clicks, and the click names are wrong where the naming bug applies; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 2 of these frames carry the naming bug"
+  },
+  {
+   "name": "court_fit_click_error_in_sample_median",
+   "value": 0.8062,
+   "unit": "px",
+   "tier": "computable",
+   "interval": null,
+   "n": 5,
+   "games": [
+    "G32"
+   ],
+   "view_class": "mixed",
+   "coverage": 0.625,
+   "read_count": 4,
+   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = frames (per-frame median over its points)"
+  },
+  {
+   "name": "court_fit_error_in_sample_median",
+   "value": 0.0215,
+   "unit": "m",
+   "tier": "computable",
+   "interval": null,
+   "n": 26,
+   "games": [
+    "G32"
+   ],
+   "view_class": "mixed",
+   "coverage": 0.625,
+   "read_count": 4,
+   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = clicked points on 5 frames"
+  },
+  {
+   "name": "court_fit_error_in_sample_p90",
+   "value": 0.0866,
+   "unit": "m",
+   "tier": "computable",
+   "interval": null,
+   "n": 26,
+   "games": [
+    "G32"
+   ],
+   "view_class": "mixed",
+   "coverage": 0.625,
+   "read_count": 4,
+   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = clicked points on 5 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_median",
+   "value": 0.1706,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 6,
+   "games": [
+    "G32"
+   ],
+   "view_class": "wide",
+   "coverage": 0.125,
+   "read_count": 4,
+   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 1 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_p90",
+   "value": 0.5181,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 6,
+   "games": [
+    "G32"
+   ],
+   "view_class": "wide",
+   "coverage": 0.125,
+   "read_count": 4,
+   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 1 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_max",
+   "value": 0.6449,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 6,
+   "games": [
+    "G32"
+   ],
+   "view_class": "wide",
+   "coverage": 0.125,
+   "read_count": 4,
+   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 1 frames"
+  },
+  {
+   "name": "court_old_hand_fit_click_error_median",
+   "value": 1.3702,
+   "unit": "px",
+   "tier": "computable",
+   "interval": [
+    0.4961,
+    16.1355
+   ],
+   "n": 6,
+   "games": [
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.75,
+   "read_count": 4,
+   "note": "in-sample: the fit used these clicks; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 1 of these frames carry the naming bug"
+  },
+  {
+   "name": "court_old_line_refined_click_error_median",
+   "value": 18.7272,
+   "unit": "px",
+   "tier": "computable",
+   "interval": [
+    1.9944,
+    37.3388
+   ],
+   "n": 6,
+   "games": [
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.75,
+   "read_count": 4,
+   "note": "the earlier check again, not a measured error: line refinement starts from the hand fit, which used these clicks, and the click names are wrong where the naming bug applies; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 1 of these frames carry the naming bug"
+  },
+  {
+   "name": "court_old_hand_fit_click_error_median",
+   "value": 0.0535,
+   "unit": "m",
+   "tier": "computable",
+   "interval": [
+    0.0108,
+    5.2202
+   ],
+   "n": 6,
+   "games": [
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.75,
+   "read_count": 4,
+   "note": "in-sample; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 1 of these frames carry the naming bug"
+  },
+  {
+   "name": "court_old_line_refined_click_error_median",
+   "value": 0.2457,
+   "unit": "m",
+   "tier": "computable",
+   "interval": [
+    0.0568,
+    5.4692
+   ],
+   "n": 6,
+   "games": [
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.75,
+   "read_count": 4,
+   "note": "the earlier check again, not a measured error: line refinement starts from the hand fit, which used these clicks, and the click names are wrong where the naming bug applies; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 1 of these frames carry the naming bug"
+  },
+  {
+   "name": "court_fit_click_error_in_sample_median",
+   "value": 1.5394,
+   "unit": "px",
+   "tier": "computable",
+   "interval": null,
+   "n": 4,
+   "games": [
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.5,
+   "read_count": 4,
+   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = frames (per-frame median over its points)"
+  },
+  {
+   "name": "court_fit_error_in_sample_median",
+   "value": 0.0653,
+   "unit": "m",
+   "tier": "computable",
+   "interval": null,
+   "n": 23,
+   "games": [
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.5,
+   "read_count": 4,
+   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = clicked points on 4 frames"
+  },
+  {
+   "name": "court_fit_error_in_sample_p90",
+   "value": 0.1268,
+   "unit": "m",
+   "tier": "computable",
+   "interval": null,
+   "n": 23,
+   "games": [
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.5,
+   "read_count": 4,
+   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = clicked points on 4 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_median",
+   "value": 0.2049,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 18,
+   "games": [
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.375,
+   "read_count": 4,
+   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 3 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_p90",
+   "value": 0.5826,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 18,
+   "games": [
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.375,
+   "read_count": 4,
+   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 3 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_max",
+   "value": 1.2873,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 18,
+   "games": [
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.375,
+   "read_count": 4,
+   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 3 frames"
+  }
+ ],
+ "acceptance": {
+  "old_check_reproduced_px": {
+   "hand": 1.31,
+   "line_refined": 10.29,
+   "expected": [
+    1.3,
+    10.2
+   ],
+   "passed": true,
+   "note": "passes within 0.1 px: the earlier 10.2 is the median of per-frame values that had been rounded to 0.1 px (9.4 and 11.1)"
+  },
+  "injected_shift_m": {
+   "injected": 0.5,
+   "median_rise_m": {
+    "in_sample": 0.459,
+    "leave_one_out": 0.338
+   },
+   "passed_in_sample": true,
+   "passed_leave_one_out": false,
+   "passed": false,
+   "median_error_before_m": {
+    "in_sample": 0.042,
+    "leave_one_out": 0.204
+   },
+   "note": "the shift adds to each error as a vector, so the median rises by the shift minus at most twice the median error before it; the line can only hold where that error is under 0.025 m, and is exact on clean synthetic clicks (tests/vision/test_score.py); as record 06 words it the line is not met on the real leave-one-out errors, and the record owner has to decide where it applies"
+  },
+  "catalogue_tiers": {
+   "n": 483,
+   "per_tier": {
+    "computable": 483,
+    "checked": 0,
+    "measured-dev": 0,
+    "validated": 0,
+    "gold-confirmed": 0
+   },
+   "highest": "computable",
+   "feeding_analytics": 0,
+   "n_in_record_06": 639,
+   "count_matches_record": false,
+   "passed": true,
+   "note": "n is the catalogue as it stood when this ran; the pass is on the tiers, not on the count"
+  },
+  "game_guard": {
+   "holdout_without_flag_refused": true,
+   "gold_with_flag_refused": true,
+   "passed": true
+  },
+  "identity_swap_lowers_AssA": "not scored here (id_score.py)"
+ }
+}
