@@ -80,3 +80,7 @@ Dry run on the tracked G30 clip (120 s). The aggregate is private; no results fi
 Acceptance test: not yet run. Nothing is fitted or scored: no owner-confirmed labels, the 120 windows are not cut.
 
 No text of the record is contradicted. Open: with n = 7 the first step's 50% rule is undecided.
+
+## Later note (2026-12-25)
+
+Nothing in this record's outcome changed; no results file exists for it yet. One result elsewhere bears on its acceptance test: the colour groups on G31, the scoring clip, are not two teams of five (more than 5 confident players of one team on 50% of frames, 9% on G30; `results/vision/team_assign_G31.json`). The risk "a wrong team call picks a teammate as defender" is therefore live on G31: team assignment has to be fixed or clicked there before the rule is scored.

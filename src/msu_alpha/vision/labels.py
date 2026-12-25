@@ -4,7 +4,8 @@ The owner labels in three private web pages; each exports one JSON file. This mo
 the event code can read, and refuses everything that may not be read:
 
   msu_screen_tags_v1      screen tags, plus a per-possession state with the hustle counts (closeouts, bumps, ...)
-  msu_closeout_review_v1  the owner's yes / no / unsure on each suggested closeout or other shot of one game
+  msu_closeout_review_v1  the owner's yes / no (already there, open, or plain) / unsure on each suggested closeout or other
+                          shot of one game
   msu_court_truth_v1      clicked court landmarks on still frames
 
 Rules, all enforced here and tested:
@@ -14,7 +15,8 @@ Rules, all enforced here and tested:
     is read at run time and is never copied into the repository. The guard trusts the register it is given: a forged register
     could rename a game, so the private one is the default and any other is the caller's responsibility.
   - A label is only what the owner answered. "unsure", "unclear" and an answer that was never given are not labels: such rows
-    are counted and left out. The AI suggestion a row answered is kept apart, under "suggestion", and never becomes a label.
+    are counted and left out. The AI suggestion a row answered is kept apart, under "suggestion", and never becomes a label;
+    how often the two agree is reported as a description, never as an accuracy.
   - Clip seconds become recording seconds through the possession's segments ([[recording start, duration], ...]: dead time is
     cut out of a possession clip), and recording seconds become frames of the recording at a stated frame rate.
   - Label files are written under the private folder only: a path inside the repository, or anywhere outside the private
@@ -54,6 +56,10 @@ VT_TOLERANCE_S = 0.05   # a tag stores the recording time it was made at; farthe
 HUSTLE_TYPES = ("co", "cont", "bump", "dbl", "stunt", "rot", "defl", "chg", "dive", "box")  # the tagger's keys; co = closeout
 TAG_FIELDS = ("fam", "type", "exit", "read", "action", "cov", "scr", "usr", "team")           # the owner's choices on a screen tag
 ANSWERS = ("yes", "no", "unsure")
+SUGGESTION_KINDS = ("suggested", "contest", "uncontested", "not_seen")   # the review page's kinds of AI-suggested rows
+NO_KINDS = ("already_there", "open")                                     # which "no" the owner gave (page of 25 Dec 2026)
+SUGGESTED_LABEL = {"suggested": "closeout", "contest": "already_there", "uncontested": "open"}   # a suggestion kind read as a three-way label
+NOT_CLOSEOUT = "not_closeout"                                            # a plain "no": not a closeout, and no more is said
 DERIVED_COUNTS = ("closeout_attempts", "points")  # counted per game, but not labels of their own: the attempts file repeats the
                                                   # closeout answers, and points lie inside the frames already counted
 
@@ -340,27 +346,118 @@ def from_screen_tags(export: dict, reg: Register, possessions: Callable[[str], d
 
 
 # ------------------------------------------------------------------------------------------ (b) the closeout review
+def review_answer(r: dict) -> dict | None:
+    """What one answered review row says, with the owner's answer and the AI suggestion read apart. None when malformed.
+
+    The page changed on 25 Dec 2026. Before, a stored answer held "a" and, only when he pressed them, "shot", "d", "o".
+    Since, every answer also stores "kind" (None, or for a "no" which no: "already_there" / "open") and "shot" (the shot
+    state the page showed when he answered: the suggestion's unless he had pressed the other button). The export lays the
+    stored answer OVER the suggestion's fields, and both use the key "kind": in a row answered since the change the
+    suggestion's kind is overwritten by the owner's. The two value sets do not overlap, so the value tells them apart:
+      "kind" absent or one of SUGGESTION_KINDS -> answered before the change ("before_kind"); kind is the suggestion's
+      "kind" None, "already_there" or "open"   -> answered since ("kind_recorded"); kind is the owner's, and the suggestion's
+                                                  kind is known only as far as the row id gives it (cI rows are the
+                                                  suggested closeouts; an sM:SS row is another shot, which kind is lost)
+    Should the page export the suggestion's kind under a key of its own, "suggested_kind" (one of SUGGESTION_KINDS), that
+    value is read in either format wherever the row's "kind" does not already give the suggestion's.
+    Returns {"format", "label", "no_kind", "suggestion_kind", "suggestion_kind_from"}; label is "closeout", "already_there",
+    "open", NOT_CLOSEOUT (a plain no: no subtype is invented) or None for "unsure", which is never a label."""
+    a = r.get("a"); k = r.get("kind")
+    if a not in ANSWERS or not isinstance(r.get("id"), str):
+        return None
+    by_id = "suggested" if re.search(r"\|c\d+$", r["id"]) else None
+    if "kind" not in r or (isinstance(k, str) and k in SUGGESTION_KINDS):
+        fmt, no_kind, s_kind, s_from = "before_kind", None, (k if "kind" in r else by_id), ("export" if "kind" in r else "row_id" if by_id else None)
+    elif k is None or (isinstance(k, str) and k in NO_KINDS):
+        if k is not None and a != "no":
+            return None                 # the page clears the kind of a yes or an unsure: this row was not written by it
+        fmt, no_kind, s_kind, s_from = "kind_recorded", k, by_id, ("row_id" if by_id else None)
+    else:
+        return None
+    sk = r.get("suggested_kind")
+    if s_from != "export" and isinstance(sk, str) and sk in SUGGESTION_KINDS:
+        s_kind, s_from = sk, "export"
+    label = None if a == "unsure" else "closeout" if a == "yes" else (no_kind or NOT_CLOSEOUT)
+    return {"format": fmt, "label": label, "no_kind": no_kind, "suggestion_kind": s_kind, "suggestion_kind_from": s_from}
+
+
+def _share(k: int, n: int) -> dict:
+    iv = events.wilson(k, n)
+    return {"n": n, "n_agree": k, "share": round(k / n, 3) if n else None, "interval_95": [round(x, 3) for x in iv] if iv else None}
+
+
+def agreement(rows: list[dict]) -> dict:
+    """How often the owner's answer and the AI suggestion say the same, over review rows as from_closeout_review writes
+    them. A DESCRIPTION only: the owner saw the suggestion while answering, the rows he answered are a selection, and since
+    25 Dec the shot answer starts from the suggested one, so none of these shares is an accuracy of the suggestions and
+    none validates anything. Counts with Wilson 95% intervals; a question is compared only on rows where both sides hold it:
+      closeout_yes_no  owner's yes / no against "the row was suggested as a closeout"; a row whose suggestion is known to
+                       be "not_seen" made no call and is left out and counted. Where the suggestion's kind is not in
+                       the export (other shots answered since the page change) a "not_seen" cannot be told from a
+                       contest or an open shot, and the row is compared as "not suggested as a closeout".
+      three_way        closeout / already_there / open on both sides (rows where he gave a three-way label and the
+                       suggestion's kind is known and is not "not_seen"); the rest is counted as not comparable
+      shot             both hold a shot value. On rows answered since the page change his value STARTS as the suggested
+                       one and differs only where he pressed the other button, so agreement there is the default, not a
+                       finding; those rows are counted (n_owner_value_started_from_the_suggestion).
+      defender_number  he typed one and one was suggested. A suggested number he left untouched is not stored by the page,
+                       so the rows where he accepted it silently are missing and this share reads low."""
+    yn = [(x["answer"]["closeout"], x["suggestion"]["says_closeout"]) for x in rows if x["suggestion"]["kind"] != "not_seen"]
+    tw = [(x["answer"]["label"], x["suggestion"]["label"]) for x in rows if x["answer"]["label"] in events.CALLS and x["suggestion"]["label"] in events.CALLS]
+    shr = [x for x in rows if isinstance(x["answer"]["shot"], bool) and isinstance(x["suggestion"]["shot"], bool)]
+    sh = [(x["answer"]["shot"], x["suggestion"]["shot"]) for x in shr]
+    df = [(x["answer"]["defender"], x["suggestion"]["defender"]) for x in rows if x["answer"]["defender"] and x["suggestion"]["defender"]]
+    table: dict = {}
+    for x in rows:
+        t = table.setdefault(_kind_name(x["suggestion"]), {}); t[x["answer"]["label"]] = t.get(x["answer"]["label"], 0) + 1
+    def cmp(pairs):
+        return _share(sum(p == q for p, q in pairs), len(pairs))
+    return {"note": "Description only: the owner answered with the suggestion in view, on rows he chose; not an accuracy of the suggestions, nothing is validated by it.",
+            "caveats": ["shot: on rows answered since the page change the owner's value starts as the suggested one; agreement there is the default, not a finding.",
+                        "defender_number: only rows where he typed a number; a suggested number he left untouched is not stored, so this share reads low.",
+                        "closeout_yes_no: where the suggestion's kind is not in the export, a 'not seen' suggestion is compared as 'not suggested as a closeout'."],
+            "closeout_yes_no": {**cmp(yn), "n_suggestion_not_seen_left_out": len(rows) - len(yn)},
+            "three_way": {**cmp(tw), "n_not_comparable": len(rows) - len(tw)},
+            "shot": {**cmp(sh), "n_owner_value_started_from_the_suggestion": sum(x["answer"]["shot_from"] == "shown_when_owner_answered" for x in shr)},
+            "defender_number": cmp(df),
+            "n_owner_label_by_suggestion_kind": {k: dict(sorted(v.items())) for k, v in sorted(table.items())}}
+
+
+def _kind_name(suggestion: dict) -> str:
+    return suggestion["kind"] or "other_shot_kind_not_in_export"
+
+
 def from_closeout_review(export: dict, reg: Register, possessions: Callable[[str], dict], fps: float = FPS,
                          not_closeout_as: str | None = None, accept_unchanged_shot: bool = False) -> Converted:
-    """The owner's answers on suggested closeouts and other shots: closeout_review_<game>.json, and with not_closeout_as also
-    closeout_attempts_<game>.json in the format of events.load_labels.
+    """The owner's answers on suggested closeouts and other shots: closeout_review_<game>.json, and when every attempt has
+    a label the event code knows also closeout_attempts_<game>.json in the format of events.load_labels.
 
     A review row is "<game key>#NNN|cI" (the I-th suggested closeout of possession NNN, with or without a shot) or
-    "<game key>#NNN|sM:SS" (a shot of the play-by-play, named by its clock). The label is the owner's answer alone:
-    yes -> closeout true, no -> closeout false; "unsure" is not a label and is left out. What the AI suggested (kind, shot,
-    defender number) is copied under "suggestion" and decides nothing. The row's time is the suggested moment, read from
-    stills: it is kept under "anchor" as a time to look at, not as an answer.
+    "<game key>#NNN|sM:SS" (a shot of the play-by-play, named by its clock). The label is the owner's answer alone
+    (review_answer): yes -> "closeout"; no with a kind -> "already_there" or "open", the three-way label of record 05;
+    a plain no -> "not_closeout", with no subtype invented; "unsure" is not a label and is left out. What the AI suggested
+    (kind, three-way reading of the kind, shot, defender and player numbers) is copied under "suggestion" and decides
+    nothing; a suggested player that is not a number (a name) is not copied. agreement() of the two is added as a description.
+    The row's time is the suggested moment, read from stills: it is kept under "anchor" as a time to look at, not as an answer.
 
-    The attempts file holds field-goal attempts only (record 05 leaves closeouts without a shot out). A row is an attempt
-    when the owner marked the shot, or when it is a play-by-play shot row he did not mark as "no shot". A suggested closeout
-    whose shot question he did not touch is NOT an attempt unless accept_unchanged_shot, which takes the pre-filled
-    suggestion for the shot question only (never for the label) and says so in the file.
-    The review asks a yes / no question, while the event code wants one of three labels. A "no" does not say whether a
-    defender was already there or the shot was open, so the caller must name the label a "no" is written as
-    (not_closeout_as = "already_there" or "open"); the score treats both the same. Without it no attempts file is written."""
+    Shot question. The attempts file holds field-goal attempts only (record 05 leaves closeouts without a shot out). The
+    shot answer is the row's own boolean "shot" and nothing else decides it by default:
+      - row answered since the page change (review_answer format "kind_recorded"): the page stored the shot state it showed
+        when he answered, so the value is taken as his ("shown_when_owner_answered"); no switch is needed.
+      - row answered before: "shot" exists only if he pressed a shot button ("owner").
+    Taking a boolean "shot" is safe in both formats because only the page writes it, from his session, and never copies
+    suggested_shot into it except at the moment he answers with it in view; the format (the VALUE of "kind", see
+    review_answer) only names where the value came from and what a missing one means. Without a "shot": a play-by-play shot
+    row is an attempt ("play_by_play_shot_row"); a suggested closeout is NOT an attempt unless accept_unchanged_shot, the
+    switch for old exports, which takes suggested_shot for the shot question only (never for the label) and says so.
+
+    Attempts file. events.load_labels knows closeout / already_there / open (and not_seen), not "not_closeout". So the file
+    is written when every attempt of the game has a three-way label, or when not_closeout_as ("already_there" or "open")
+    names the label a plain no is written as (the score treats both the same; the file counts the stand-ins). Otherwise
+    it is not written and the plain no's are counted under attempts_file_not_written_plain_no_without_stand_in."""
     if export.get("schema") != REVIEW:
         raise LabelRefused(f"not a {REVIEW} export")
-    if not_closeout_as not in (None, "already_there", "open"):
+    if not_closeout_as not in (None, *NO_KINDS):
         raise ValueError("not_closeout_as must be 'already_there' or 'open'")
     tally = _Tally(REVIEW, export.get("exported")); poss_of: dict[str, dict] = {}; rows_of: dict[str, list] = {}
     rows = export.get("rows") or []
@@ -373,10 +470,10 @@ def from_closeout_review(export: dict, reg: Register, possessions: Callable[[str
         code, grow = tally.game(reg, m.group(1) if m else None); grow["rows_in_export"]["review_rows"] += 1
         if code is None:
             continue
-        a = r.get("a")
-        if ids[r["id"]] > 1 or a not in ANSWERS:
+        ra = review_answer(r)
+        if ids[r["id"]] > 1 or ra is None:
             tally.left_out["row_malformed_or_repeated"] += 1; continue
-        if a == "unsure":
+        if ra["label"] is None:
             tally.left_out["answer_unsure_is_not_a_label"] += 1; unsure_of[code] += 1; continue
         key, num, suffix = m.group(1), m.group(2), m.group(3)
         if code not in poss_of:
@@ -386,47 +483,63 @@ def from_closeout_review(export: dict, reg: Register, possessions: Callable[[str
         if at is None:
             tally.left_out["row_possession_unknown_or_time_outside_clip"] += 1; continue
         own_shot = r.get("shot") if isinstance(r.get("shot"), bool) else None
+        shot_from = None if own_shot is None else "shown_when_owner_answered" if ra["format"] == "kind_recorded" else "owner"
         if own_shot is not None:
-            attempt, src = own_shot, "owner"
+            attempt, src = own_shot, shot_from
         elif suffix.startswith("s"):
             attempt, src = True, "play_by_play_shot_row"
         elif accept_unchanged_shot and isinstance(r.get("suggested_shot"), bool):
             attempt, src = r["suggested_shot"], "suggestion_left_unchanged_by_owner"
         else:
             attempt, src = None, "not_answered"
+        s_player = _num(r.get("suggested_player"))
         rows_of.setdefault(code, []).append({
-            "row": f"{num}|{suffix}", "attempt": f"{num}-{suffix}", "possession": num,
-            "answer": {"closeout": a == "yes", "shot": own_shot, "defender": _num(r.get("d")), "player": _num(r.get("o"))},
+            "row": f"{num}|{suffix}", "attempt": f"{num}-{suffix}", "possession": num, "answered": ra["format"],
+            "answer": {"closeout": ra["label"] == "closeout", "label": ra["label"], "shot": own_shot, "shot_from": shot_from,
+                       "defender": _num(r.get("d")), "player": _num(r.get("o"))},
             "is_field_goal_attempt": attempt, "is_field_goal_attempt_from": src,
-            "suggestion": {"kind": r.get("kind"), "shot": r.get("suggested_shot"), "defender": _num(r.get("suggested_defender"))},
+            "suggestion": {"kind": ra["suggestion_kind"], "kind_from": ra["suggestion_kind_from"], "says_closeout": ra["suggestion_kind"] == "suggested",
+                           "label": SUGGESTED_LABEL.get(ra["suggestion_kind"]), "shot": r.get("suggested_shot") if isinstance(r.get("suggested_shot"), bool) else None, "defender": _num(r.get("suggested_defender")),
+                           "player": s_player if s_player and re.fullmatch(r"\d{1,2}", s_player) else None},
             "anchor": {**at, "from": "suggested moment read from stills; a time to look at, not an owner answer"}})
         grow["labels_written"]["closeout_answers"] += 1
-    res = Converted()
+    res = Converted(); agree: dict[str, dict] = {}
     for code, rs in sorted(rows_of.items()):
         rs.sort(key=lambda x: (x["possession"], x["anchor"]["clip_t"]))
         n_unknown = sum(x["is_field_goal_attempt"] is None for x in rs)
         # Which rows the owner answered is itself a selection: the page opens on the suggested closeouts only.
-        coverage = {"n_answers_by_suggestion_kind": dict(sorted(Counter(str(x["suggestion"]["kind"]) for x in rs).items())), "n_unsure_left_out": unsure_of[code],
+        coverage = {"n_answers_by_suggestion_kind": dict(sorted(Counter(_kind_name(x["suggestion"]) for x in rs).items())), "n_unsure_left_out": unsure_of[code],
                     "note": "Only rows the owner answered are here; the export does not say how many attempts the game has. Record 05 scores against a "
                             "label for every attempt: if mostly suggested closeouts were answered, the set was selected by the suggestion, and "
                             "precision or recall on it is not the record's."}
+        agree[code] = agreement(rs)
         res.files[f"closeout_review_{code}.json"] = {**_head("closeout_review", code, export, fps), "coverage": coverage, "rows": rs,
                                                      "n_closeout_yes": sum(x["answer"]["closeout"] for x in rs), "n_closeout_no": sum(not x["answer"]["closeout"] for x in rs),
-                                                     "n_shot_question_not_answered": n_unknown}
+                                                     "n_answers_by_label": dict(sorted(Counter(x["answer"]["label"] for x in rs).items())),
+                                                     "n_answers_by_page_format": dict(sorted(Counter(x["answered"] for x in rs).items())),
+                                                     "n_shot_question_not_answered": n_unknown, "owner_vs_suggestion": agree[code]}
         attempts = [x for x in rs if x["is_field_goal_attempt"]]
         tally.left_out["answer_outside_attempts_file_no_shot"] += sum(x["is_field_goal_attempt"] is False for x in rs)
         tally.left_out["answer_outside_attempts_file_shot_not_answered"] += n_unknown
-        if not_closeout_as and attempts:
+        n_plain = sum(x["answer"]["label"] == NOT_CLOSEOUT for x in attempts)
+        if n_plain and not not_closeout_as:
+            tally.left_out["attempts_file_not_written_plain_no_without_stand_in"] += n_plain
+        elif attempts:
+            stand_in = (f"{n_plain} plain 'no' answers are written as '{not_closeout_as}', which stands for 'not a closeout' and does not say more. " if n_plain else
+                        "Every 'no' here says which: already_there or open, as the owner answered. ")
             res.files[f"closeout_attempts_{code}.json"] = {
                 "game": code, "confirmed_by_owner": True, "schema": OUT_SCHEMA, "kind": "closeout_attempts", "source": {"schema": REVIEW, "exported": export.get("exported")},
-                "note": f"The owner answered closeout yes or no. '{not_closeout_as}' stands for 'not a closeout' and does not say more; "
-                        "'unsure' rows are left out. Attempt ids are the review rows (possession-row), not the ids of an older anchors file.",
-                "coverage": {**coverage, "n_attempts_by_suggestion_kind": dict(sorted(Counter(str(x["suggestion"]["kind"]) for x in attempts).items()))},
+                "note": stand_in + "'unsure' rows are left out. Attempt ids are the review rows (possession-row), not the ids of an older anchors file.",
+                "coverage": {**coverage, "n_attempts_by_suggestion_kind": dict(sorted(Counter(_kind_name(x["suggestion"]) for x in attempts).items()))},
+                "n_plain_no_written_as_stand_in": n_plain, "plain_no_stand_in": not_closeout_as if n_plain else None,
+                "n_attempts_by_owner_label": dict(sorted(Counter(x["answer"]["label"] for x in attempts).items())),
+                "n_attempts_by_shot_source": dict(sorted(Counter(x["is_field_goal_attempt_from"] for x in attempts).items())),
                 "shot_question_taken_from_unchanged_suggestion": bool(accept_unchanged_shot and any(x["is_field_goal_attempt_from"].startswith("suggestion") for x in attempts)),
-                "attempts": [{"attempt": x["attempt"], "label": "closeout" if x["answer"]["closeout"] else not_closeout_as} for x in attempts]}
+                "attempts": [{"attempt": x["attempt"], "label": not_closeout_as if x["answer"]["label"] == NOT_CLOSEOUT else x["answer"]["label"]} for x in attempts]}
             tally.games[code]["labels_written"]["closeout_attempts"] += len(attempts)
     tally.left_out = Counter({k: v for k, v in tally.left_out.items() if v})
     res.report = tally.report()
+    res.report["owner_vs_suggestion"] = agree          # per game code; a description only, see agreement()
     return res
 
 

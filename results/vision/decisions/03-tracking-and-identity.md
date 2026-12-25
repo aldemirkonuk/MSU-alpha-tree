@@ -57,13 +57,28 @@ Eight minutes, about 100 player-minutes. Per tracklet of 1 s or more: team and n
 
 ## Outcome of the first step (2026-12-25)
 
-Built (Mac part): `tools/vision/id_score.py`, the pass-2 linker `tools/vision/link_tracklets.py`, detection-saving flags in `m0_track.py`. Results: `results/vision/id_baseline_G30.json`, without truth.
+Built (Mac part): `tools/vision/id_score.py`, the pass-2 linker `tools/vision/link_tracklets.py`, detection-saving flags in `m0_track.py`. Measured on the older Mac tracks, without truth. `results/vision/id_baseline_G30.json` has since been rewritten by the second step and no longer holds these numbers; the headline (202 ids to 170) is on the board row of 2026-12-25T15:00Z.
 
 - G30, 120 s, 37,987 boxes, tracker v2: 202 ids.
 - Pass 2 on those tracks, 15-frame gap limit: 32 links, 170 chains. Not halved.
 - About half (104 chains) needs a 60-frame gap. There the cut test joins 23% of cuts to the wrong track (n = 26). At 15 frames: 1.5% (n = 67).
 - Stand-in for pass 1 (tracks cut at overlaps): 1,982 tracklets, 256 chains after pass 2.
 - Joins inside tracker v2 ids: 10.2% imply over 10 m/s (n = 1,025).
-- Acceptance test: not yet run. No identity labels exist, so IDF1, AssA, purity and wrong links are not reportable. Saved detections and crop sheets: not yet made.
+- Acceptance test: not yet run. No identity labels exist, so IDF1, AssA, purity and wrong links are not reportable.
 
 No text of the record is contradicted. Open: hard rules alone do not halve ids at a safe gap. The 15-frame gap, 1.0 m speed slack and reach rule are builder additions.
+
+## Outcome of the second step and the first jersey run (2026-12-25 and 2026-12-26)
+
+Results: `results/vision/id_baseline_G30.json`, `id_baseline_G31.json`, `team_assign_G30.json`, `team_assign_G31.json`, `jersey_run1.json`. Saved detections and pass-1 tracklets now exist (Colab cache); no results file shows the first step's crop sheets made. No identity labels: nothing here is scored against truth.
+
+- Ids per 120 s clip: tracker v2 with revival 200 (G30) and 277 (G31); pass 1 alone 268 and 354; pass 1 plus offline linking at the 15-frame gap 204 and 254.
+- Offline linking does not clearly beat online revival on G30; G31 confirms that reading.
+- Cut test at the 15-frame gap, 40 draws: 4.2% wrong relinks on G30 (41 of 981), 4.8% on G31 (51 of 1,073). With every long tracklet counted once the intervals are 1.6 to 9.8% and 2.0 to 10.3%, so the record's 3% lies inside both: above the limit as a tendency, not a finding.
+- Team groups on G31 are not two teams of five: more than 5 confident players of one team on 50% of frames (9% on G30). The same-team and 5-per-team rules must not be trusted on G31.
+- Jersey numbers, first run (Colab T4, commit c1cbffd; PARSeq, a general scene-text recogniser, on torso crops of every third frame, voted per tracklet, checked against a private roster): NEGATIVE. No number accepted on any tracklet: 0 of 268 (pass 1) and 0 of 200 (tracker v2) on G30, 0 of 354 and 0 of 277 on G31; one confident read in total. Torso crops are a median 34 to 35 px tall (p10 27, p90 43 to 46), so a digit is about 10 px; median read confidence 0.35 to 0.36.
+- What that changes: the naming rule (team plus jersey number, read twice) has no input yet. At 720p in wide views with this reader no player can be named, across shots or within one; every chain stays anonymous or "unknown", and identity rests on tracking alone, about 200 ids per 2 minutes. The naming line of the acceptance test (zero wrong among locked labels) cannot be run: there are no locks.
+- Untested levers, none assumed to work: the 1080p training recording, moments with larger players (free throws, close-ups), super-resolution before reading, a recogniser trained on jersey crops.
+- Acceptance test: not run.
+
+Amended: the assumption "digits of about 10 px will name few boxes" is measured: they name none with this reader. Pure pass-1 tracklets did not make numbers readable (0 of 268 and 0 of 354). The team veto holds only where the colour groups look like two teams of five, which G31's do not.

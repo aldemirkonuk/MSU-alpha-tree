@@ -56,17 +56,18 @@ All on training games; Claude pre-labels, the owner confirms.
 - Team, motion and event marks are panel proposals, not project requirements.
 - Every report line prints value, unit, tier, interval, n, games, view class, coverage and read count.
 
-## Outcome of the first step (2026-12-25)
+## Outcome of the first step (2026-12-25; numbers as `validation.json` stands after round two)
 
-Built: `src/msu_alpha/vision/score.py`, `tools/vision/score_run.py`, `tests/vision/test_score.py`, tiers in `params.py`. Results: `results/vision/validation.json` (G32, G35; 16 clicked frames).
+Built: `src/msu_alpha/vision/score.py`, `tools/vision/score_run.py`, `tests/vision/test_score.py`, tiers in `params.py`. Results: `results/vision/validation.json` (G32, G35; 16 clicked stills, 15 scored). Since round two the scorer makes every fit itself from the clicks, with the fixed-centre camera of record 02; it reads no saved fit.
 
 Acceptance lines:
-- 0.5 m shift: the median rises 0.459 m in-sample (met) and 0.338 m on leave-one-out (not met; 4 frames, 24 points). The rise falls short by up to twice the error already there (0.204 m).
+- 0.5 m shift (asked: a rise of 0.5 ± 0.05 m): the median rises 0.441 m in-sample (73 points, 15 stills) and 0.424 m on leave-one-out (24 points, 4 stills). Not met on either. The error before the shift is 0.069 and 0.097 m, and the line can only hold where that is under 0.025 m. It is exact on clean synthetic clicks (`tests/vision/test_score.py`). (First version, from saved fits: 0.459 and 0.338 m.)
 - Identity swap lowers AssA: shown on synthetic tracks in `tests/vision/test_id_score.py`; not in `validation.json`.
-- Old check: 1.31 and 10.29 px on 12 frames (met within 0.1 px); 0.044 and 0.168 m.
+- Old check (1.3 and 10.2 px): not run any more. Those were the clicks against the hand fits and line-refined fits saved before the naming fix, and the scorer no longer reads saved fits. The last run that did gave 1.31 and 10.29 px (earlier version of the file, in the git history). The line is neither met nor failed.
 - Tiers: all 483 parameters are computable, none higher (met).
 - Guard: holdout without a flag refused, gold always refused (met).
+- Added self-check: the scorer's leave-one-out equals the reviewed `ptz_from_clicks_g32_g35.json` (n = 24, every figure within 0.0015 m): passed.
 
-Leave-one-out court error, free homography: 0.20 m median, 0.61 m p90 (24 points). A harness test, not a result. Layer pass marks: not yet run; no holdout read was made.
+Leave-one-out court error (24 points, 4 stills): fixed-centre camera 0.097 m median, 0.18 m p90, 0.205 m worst; free homography 0.204, 0.609 and 1.287 m. The file tags these lines "measured-dev" and "wide"; the view class is right by the scorer's rule (record 02, later outcomes). With 4 stills this tests the harness; it is not a result. Layer pass marks: not yet run; no holdout read was made.
 
-Amended: read "all 639 parameters" as "all 483". The shift line holds on clean or in-sample clicks only; the owner decides where it applies.
+Amended: read "all 639 parameters" as "all 483". The shift line holds on clean synthetic clicks only; the owner decides where it applies. The third acceptance line cannot be run as written; the owner decides whether to drop or replace it. Under "Why", "The gate passed a fit 125 px off" is withdrawn by `results/vision/anchor_fit_g32_g35_v0.json` (correction of 2026-12-25): the gate was shown a fit made from mis-named points, and with the names fixed that still's fit is 1.6 px off its clicks. Not withdrawn: line refinement moves fits off the clicks (about 10 px against 1), though the exact 10.2 and 1.3 px are stale, since the refined fits started from the old hand fits.

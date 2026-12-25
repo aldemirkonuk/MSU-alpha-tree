@@ -1,0 +1,6291 @@
+{
+ "note": "Study of the team assignment from jersey colour on two 120 s training clips, from cached detections and tracks only (no video). Truth-free: there are no team or identity labels, so nothing here is validated; a variant that 'passes' gives groups that COULD be two teams of five and a few others, no more. The variant list was written after the current method's failure on the second clip had been looked at (its colours and positions), so the list is informed by that clip; the choice among the variants is made by the rule on the fitting clip alone, and the code scores the second clip only after the choice. One clip per game, two games: intervals resample 5 s blocks of one clip and say nothing about other games. The pile-up and nothing-below conditions of picture_bottom were added after the first run of the study, to keep the function from inventing a limit on a clip without a bar; they changed no number here. The limits of the rule were written knowing the current method's earlier numbers on both clips (for (a) about 0.09 on the first and 0.50 on the second, against the limit 0.10): that the current method meets them on the first clip and not on the second is how the limits were set, not a finding of this study. The picture's lower limit is inferred from where the lower edges of the boxes pile up; no frame was looked at, so that a graphic bar is what hides the floor there is an assumption. Counts and summaries only.",
+ "clips": [
+  "G30",
+  "G31"
+ ],
+ "rule": "Written before any variant was run on either clip. Checks on a clip, pass-1 tracklets, counted over all track boxes: (a) the share of frames with a box that have more than 5 confident tracks (margin at least 0.3) of one team is at most 0.10; (b) the share of track boxes on a confident track of one of the two teams is at least 0.60; (c) in frames with 8 to 13 tracked, the mean number of tracks per frame is 3.5 to 5.25 for each team (all labelled tracks) and 1.5 to 4.5 for the rest groups together. A variant passes on a clip when all three hold in every one of the seeds 0 to 4. Choice, on the fitting clip alone: among the variants that pass there, the lowest median over seeds of (a); variants within 0.01 of the lowest are tied and the highest median (b) wins; still tied, the earliest in the listed order (the current method is first). The second clip confirms when the chosen variant passes there in every seed; if it does not, nothing is chosen again on the second clip. Thresholds are conventions set beforehand, not fitted values.",
+ "rule_numbers": {
+  "max_share_of_frames_with_more_than_5_confident_of_one_team": 0.1,
+  "min_share_of_track_boxes_on_a_confident_team": 0.6,
+  "team_mean_per_full_frame": [
+   3.5,
+   5.25
+  ],
+  "rest_mean_per_full_frame": [
+   1.5,
+   4.5
+  ],
+  "seeds": [
+   0,
+   1,
+   2,
+   3,
+   4
+  ],
+  "tie_width": 0.01
+ },
+ "variants_in_listed_order": [
+  "L_a_b_spread|k3|track|all",
+  "L_a_b|k3|track|all",
+  "L|k3|track|all",
+  "a_b|k3|track|all",
+  "L_a_b_spread|k4|track|all",
+  "L_a_b|k4|track|all",
+  "L|k4|track|all",
+  "a_b|k4|track|all",
+  "L_a_b_spread|k5|track|all",
+  "L_a_b|k5|track|all",
+  "L|k5|track|all",
+  "a_b|k5|track|all",
+  "L_a_b_spread|k3|detection|all",
+  "L_a_b|k3|detection|all",
+  "L|k3|detection|all",
+  "a_b|k3|detection|all",
+  "L_a_b_spread|k4|detection|all",
+  "L_a_b|k4|detection|all",
+  "L|k4|detection|all",
+  "a_b|k4|detection|all",
+  "L_a_b_spread|k5|detection|all",
+  "L_a_b|k5|detection|all",
+  "L|k5|detection|all",
+  "a_b|k5|detection|all",
+  "L_a_b_spread|k3|track|feet_in_picture",
+  "L_a_b|k3|track|feet_in_picture",
+  "L|k3|track|feet_in_picture",
+  "a_b|k3|track|feet_in_picture",
+  "L_a_b_spread|k4|track|feet_in_picture",
+  "L_a_b|k4|track|feet_in_picture",
+  "L|k4|track|feet_in_picture",
+  "a_b|k4|track|feet_in_picture",
+  "L_a_b_spread|k5|track|feet_in_picture",
+  "L_a_b|k5|track|feet_in_picture",
+  "L|k5|track|feet_in_picture",
+  "a_b|k5|track|feet_in_picture",
+  "L_a_b_spread|k3|detection|feet_in_picture",
+  "L_a_b|k3|detection|feet_in_picture",
+  "L|k3|detection|feet_in_picture",
+  "a_b|k3|detection|feet_in_picture",
+  "L_a_b_spread|k4|detection|feet_in_picture",
+  "L_a_b|k4|detection|feet_in_picture",
+  "L|k4|detection|feet_in_picture",
+  "a_b|k4|detection|feet_in_picture",
+  "L_a_b_spread|k5|detection|feet_in_picture",
+  "L_a_b|k5|detection|feet_in_picture",
+  "L|k5|detection|feet_in_picture",
+  "a_b|k5|detection|feet_in_picture"
+ ],
+ "current_method": "L_a_b_spread|k3|track|all",
+ "fitting_clip": "G30",
+ "tracks_file_of_the_rule": "pass_1_tracklets",
+ "scores": {
+  "G30": {
+   "pass_1_tracklets": {
+    "L_a_b_spread|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0893,
+      "least": 0.0482,
+      "most": 0.0893,
+      "interval_95_of_the_median_seed": [
+       0.043,
+       0.1415
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6706,
+      "least": 0.6609,
+      "most": 0.6706
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.64,
+      "team_b": 3.72,
+      "rest": 2.43
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 5,
+      "c": 5,
+      "passes": 5
+     },
+     "passes_in_every_seed": true
+    },
+    "L_a_b|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.067,
+      "least": 0.067,
+      "most": 0.067,
+      "interval_95_of_the_median_seed": [
+       0.0311,
+       0.1093
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6823,
+      "least": 0.6823,
+      "most": 0.6823
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.6,
+      "team_b": 3.7,
+      "rest": 2.48
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 5,
+      "c": 5,
+      "passes": 5
+     },
+     "passes_in_every_seed": true
+    },
+    "L|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3944,
+      "least": 0.3944,
+      "most": 0.4068,
+      "interval_95_of_the_median_seed": [
+       0.2522,
+       0.5363
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7262,
+      "least": 0.7134,
+      "most": 0.7262
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.42,
+      "team_b": 3.05,
+      "rest": 2.31
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0538,
+      "least": 0.0538,
+      "most": 0.0924,
+      "interval_95_of_the_median_seed": [
+       0.0156,
+       0.1015
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.591,
+      "least": 0.591,
+      "most": 0.6574
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.2,
+      "team_b": 3.48,
+      "rest": 3.1
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 2,
+      "c": 2,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0896,
+      "least": 0.087,
+      "most": 0.0896,
+      "interval_95_of_the_median_seed": [
+       0.0433,
+       0.1417
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.67,
+      "least": 0.6633,
+      "most": 0.67
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.65,
+      "team_b": 3.7,
+      "rest": 2.43
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 5,
+      "c": 5,
+      "passes": 5
+     },
+     "passes_in_every_seed": true
+    },
+    "L_a_b|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0076,
+      "least": 0.0076,
+      "most": 0.0076,
+      "interval_95_of_the_median_seed": [
+       0.0006,
+       0.0183
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5036,
+      "least": 0.5036,
+      "most": 0.5036
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.05,
+      "team_b": 2.38,
+      "rest": 4.35
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0225,
+      "least": 0.0225,
+      "most": 0.0555,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0567
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5201,
+      "least": 0.5182,
+      "most": 0.5361
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.44,
+      "team_b": 3.47,
+      "rest": 3.88
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0797,
+      "least": 0.0648,
+      "most": 0.0969,
+      "interval_95_of_the_median_seed": [
+       0.026,
+       0.1472
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5855,
+      "least": 0.5695,
+      "most": 0.5953
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.28,
+      "team_b": 2.76,
+      "rest": 3.74
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0031,
+      "least": 0.0025,
+      "most": 0.0079,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0083
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4884,
+      "least": 0.4154,
+      "most": 0.5099
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.66,
+      "team_b": 2.82,
+      "rest": 4.16
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0025,
+      "least": 0.0,
+      "most": 0.0025,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.007
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.452,
+      "least": 0.4388,
+      "most": 0.452
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.79,
+      "team_b": 2.34,
+      "rest": 4.64
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2234,
+      "least": 0.2234,
+      "most": 0.2234,
+      "interval_95_of_the_median_seed": [
+       0.1108,
+       0.3477
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6359,
+      "least": 0.6359,
+      "most": 0.6359
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.43,
+      "team_b": 3.02,
+      "rest": 3.33
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0256,
+      "least": 0.0256,
+      "most": 0.0256,
+      "interval_95_of_the_median_seed": [
+       0.0014,
+       0.06
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4567,
+      "least": 0.4567,
+      "most": 0.4567
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.15,
+      "team_b": 2.46,
+      "rest": 5.17
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0203,
+      "least": 0.0203,
+      "most": 0.0203,
+      "interval_95_of_the_median_seed": [
+       0.0008,
+       0.0481
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5463,
+      "least": 0.5463,
+      "most": 0.5463
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.6,
+      "team_b": 3.89,
+      "rest": 2.29
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0068,
+      "least": 0.0068,
+      "most": 0.0068,
+      "interval_95_of_the_median_seed": [
+       0.0006,
+       0.0183
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5479,
+      "least": 0.5479,
+      "most": 0.5479
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.71,
+      "team_b": 3.89,
+      "rest": 2.18
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3048,
+      "least": 0.1777,
+      "most": 0.3727,
+      "interval_95_of_the_median_seed": [
+       0.1859,
+       0.4403
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5481,
+      "least": 0.5157,
+      "most": 0.575
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.44,
+      "team_b": 2.56,
+      "rest": 1.71
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1454,
+      "least": 0.1454,
+      "most": 0.1454,
+      "interval_95_of_the_median_seed": [
+       0.0623,
+       0.2513
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4564,
+      "least": 0.4564,
+      "most": 0.4564
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.82,
+      "team_b": 2.67,
+      "rest": 2.29
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0138,
+      "least": 0.0138,
+      "most": 0.0138,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0351
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5147,
+      "least": 0.5147,
+      "most": 0.5147
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.53,
+      "team_b": 3.89,
+      "rest": 2.36
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0008,
+      "least": 0.0008,
+      "most": 0.0008,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0026
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3777,
+      "least": 0.3777,
+      "most": 0.3777
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.81,
+      "team_b": 3.22,
+      "rest": 3.75
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1051,
+      "least": 0.1051,
+      "most": 0.1279,
+      "interval_95_of_the_median_seed": [
+       0.0301,
+       0.1885
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4601,
+      "least": 0.4601,
+      "most": 0.4645
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.92,
+      "team_b": 3.17,
+      "rest": 1.69
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0025,
+      "least": 0.0025,
+      "most": 0.0025,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0056
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3755,
+      "least": 0.3755,
+      "most": 0.3755
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 2.97,
+      "team_b": 2.66,
+      "rest": 5.15
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.325,
+      "least": 0.325,
+      "most": 0.325
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.76,
+      "team_b": 2.88,
+      "rest": 4.14
+     },
+     "most_confident_of_one_team_in_a_frame": 4,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0008,
+      "least": 0.0008,
+      "most": 0.0008,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0026
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.351,
+      "least": 0.351,
+      "most": 0.351
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 2.65,
+      "team_b": 2.0,
+      "rest": 6.13
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0031,
+      "least": 0.0031,
+      "most": 0.0031,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0094
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3536,
+      "least": 0.3536,
+      "most": 0.3633
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.91,
+      "team_b": 2.86,
+      "rest": 3.04
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0014,
+      "least": 0.0014,
+      "most": 0.0014,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0033
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3581,
+      "least": 0.3581,
+      "most": 0.3645
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 2.68,
+      "team_b": 2.86,
+      "rest": 5.25
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0482,
+      "least": 0.0482,
+      "most": 0.0482,
+      "interval_95_of_the_median_seed": [
+       0.0164,
+       0.0854
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.641,
+      "least": 0.641,
+      "most": 0.6472
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.54,
+      "team_b": 3.65,
+      "rest": 2.51
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 5,
+      "c": 5,
+      "passes": 5
+     },
+     "passes_in_every_seed": true
+    },
+    "L_a_b|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0961,
+      "least": 0.0961,
+      "most": 0.0961,
+      "interval_95_of_the_median_seed": [
+       0.0439,
+       0.1592
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6882,
+      "least": 0.6882,
+      "most": 0.6882
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.56,
+      "team_b": 3.74,
+      "rest": 2.39
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 5,
+      "c": 5,
+      "passes": 5
+     },
+     "passes_in_every_seed": true
+    },
+    "L|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.6346,
+      "least": 0.6346,
+      "most": 0.6346,
+      "interval_95_of_the_median_seed": [
+       0.4978,
+       0.7686
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8595,
+      "least": 0.8595,
+      "most": 0.8595
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.09,
+      "team_b": 3.71,
+      "rest": 0.9
+     },
+     "most_confident_of_one_team_in_a_frame": 12,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0989,
+      "least": 0.0989,
+      "most": 0.0989,
+      "interval_95_of_the_median_seed": [
+       0.0265,
+       0.1931
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6007,
+      "least": 0.6007,
+      "most": 0.6007
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.82,
+      "team_b": 3.48,
+      "rest": 3.4
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0668,
+      "least": 0.0482,
+      "most": 0.0668,
+      "interval_95_of_the_median_seed": [
+       0.0172,
+       0.1296
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6453,
+      "least": 0.6377,
+      "most": 0.646
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.59,
+      "team_b": 3.73,
+      "rest": 2.37
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 5,
+      "c": 5,
+      "passes": 5
+     },
+     "passes_in_every_seed": true
+    },
+    "L_a_b|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0085,
+      "least": 0.0085,
+      "most": 0.0085,
+      "interval_95_of_the_median_seed": [
+       0.0014,
+       0.0192
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4964,
+      "least": 0.4964,
+      "most": 0.4964
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.06,
+      "team_b": 2.31,
+      "rest": 4.33
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2476,
+      "least": 0.0501,
+      "most": 0.2476,
+      "interval_95_of_the_median_seed": [
+       0.1462,
+       0.3503
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6543,
+      "least": 0.5433,
+      "most": 0.6556
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.93,
+      "team_b": 3.45,
+      "rest": 2.31
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 2,
+      "b": 3,
+      "c": 1,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0403,
+      "least": 0.0403,
+      "most": 0.0583,
+      "interval_95_of_the_median_seed": [
+       0.0097,
+       0.0806
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5566,
+      "least": 0.5337,
+      "most": 0.5662
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.28,
+      "team_b": 2.7,
+      "rest": 3.72
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0079,
+      "least": 0.0025,
+      "most": 0.031,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0211
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4858,
+      "least": 0.4422,
+      "most": 0.5132
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.5,
+      "team_b": 3.23,
+      "rest": 4.08
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3222,
+      "least": 0.2934,
+      "most": 0.3305
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 2.39,
+      "team_b": 2.39,
+      "rest": 5.92
+     },
+     "most_confident_of_one_team_in_a_frame": 5,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1862,
+      "least": 0.1665,
+      "most": 0.1862,
+      "interval_95_of_the_median_seed": [
+       0.0772,
+       0.3093
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6013,
+      "least": 0.5834,
+      "most": 0.6013
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.03,
+      "team_b": 3.34,
+      "rest": 3.33
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 3,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0008,
+      "least": 0.0,
+      "most": 0.0008,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0026
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4385,
+      "least": 0.4294,
+      "most": 0.4385
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 2.9,
+      "team_b": 2.84,
+      "rest": 4.95
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0211,
+      "least": 0.0211,
+      "most": 0.0211,
+      "interval_95_of_the_median_seed": [
+       0.0014,
+       0.0493
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5453,
+      "least": 0.5453,
+      "most": 0.5453
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.62,
+      "team_b": 3.89,
+      "rest": 2.18
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0076,
+      "least": 0.0076,
+      "most": 0.0076,
+      "interval_95_of_the_median_seed": [
+       0.0011,
+       0.0191
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5468,
+      "least": 0.5468,
+      "most": 0.5468
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.82,
+      "team_b": 3.92,
+      "rest": 1.95
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2761,
+      "least": 0.1997,
+      "most": 0.2966,
+      "interval_95_of_the_median_seed": [
+       0.158,
+       0.4081
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5316,
+      "least": 0.5101,
+      "most": 0.5597
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.37,
+      "team_b": 2.61,
+      "rest": 1.71
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1332,
+      "least": 0.1332,
+      "most": 0.1332,
+      "interval_95_of_the_median_seed": [
+       0.0469,
+       0.2395
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4596,
+      "least": 0.4596,
+      "most": 0.4596
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.75,
+      "team_b": 2.73,
+      "rest": 2.22
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0138,
+      "least": 0.0138,
+      "most": 0.0138,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0351
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5147,
+      "least": 0.5147,
+      "most": 0.5147
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.53,
+      "team_b": 3.89,
+      "rest": 2.28
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0008,
+      "least": 0.0008,
+      "most": 0.0008,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0026
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3827,
+      "least": 0.3827,
+      "most": 0.3827
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.83,
+      "team_b": 3.35,
+      "rest": 3.51
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0704,
+      "least": 0.0704,
+      "most": 0.0868,
+      "interval_95_of_the_median_seed": [
+       0.0181,
+       0.1348
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4278,
+      "least": 0.4278,
+      "most": 0.4549
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.84,
+      "team_b": 3.04,
+      "rest": 1.82
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0014,
+      "least": 0.0014,
+      "most": 0.0014,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0033
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3647,
+      "least": 0.3647,
+      "most": 0.3647
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.01,
+      "team_b": 2.55,
+      "rest": 5.13
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3028,
+      "least": 0.3028,
+      "most": 0.3028
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.79,
+      "team_b": 2.86,
+      "rest": 4.05
+     },
+     "most_confident_of_one_team_in_a_frame": 4,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0008,
+      "least": 0.0008,
+      "most": 0.0008,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0026
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3301,
+      "least": 0.3301,
+      "most": 0.3301
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 2.58,
+      "team_b": 1.93,
+      "rest": 6.18
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0017,
+      "least": 0.0017,
+      "most": 0.0017,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0051
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3558,
+      "least": 0.3558,
+      "most": 0.3622
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.67,
+      "team_b": 2.85,
+      "rest": 3.17
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0014,
+      "least": 0.0014,
+      "most": 0.0014,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0033
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3602,
+      "least": 0.3602,
+      "most": 0.363
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 2.56,
+      "team_b": 2.88,
+      "rest": 5.25
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    }
+   },
+   "tracker_v2_tracks": {
+    "L_a_b_spread|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1769,
+      "least": 0.1704,
+      "most": 0.1769,
+      "interval_95_of_the_median_seed": [
+       0.0903,
+       0.2603
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7021,
+      "least": 0.7004,
+      "most": 0.7021
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.35,
+      "team_b": 4.08,
+      "rest": 2.33
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2349,
+      "least": 0.2349,
+      "most": 0.2349,
+      "interval_95_of_the_median_seed": [
+       0.1439,
+       0.33
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7402,
+      "least": 0.7402,
+      "most": 0.7402
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.39,
+      "team_b": 4.21,
+      "rest": 2.16
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.7023,
+      "least": 0.7023,
+      "most": 0.7023,
+      "interval_95_of_the_median_seed": [
+       0.5908,
+       0.7997
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8665,
+      "least": 0.8665,
+      "most": 0.8665
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.24,
+      "team_b": 3.63,
+      "rest": 0.89
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0375,
+      "least": 0.0375,
+      "most": 0.1282,
+      "interval_95_of_the_median_seed": [
+       0.0078,
+       0.0806
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5624,
+      "least": 0.5624,
+      "most": 0.6184
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.13,
+      "team_b": 3.66,
+      "rest": 2.97
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 4,
+      "b": 1,
+      "c": 4,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1485,
+      "least": 0.1485,
+      "most": 0.1485,
+      "interval_95_of_the_median_seed": [
+       0.0689,
+       0.2355
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6886,
+      "least": 0.6886,
+      "most": 0.6886
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.3,
+      "team_b": 4.06,
+      "rest": 2.39
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0856,
+      "least": 0.0738,
+      "most": 0.0868,
+      "interval_95_of_the_median_seed": [
+       0.0339,
+       0.1535
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.625,
+      "least": 0.5944,
+      "most": 0.629
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.21,
+      "team_b": 3.37,
+      "rest": 3.23
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 4,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3485,
+      "least": 0.258,
+      "most": 0.4048,
+      "interval_95_of_the_median_seed": [
+       0.2355,
+       0.4543
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6987,
+      "least": 0.6858,
+      "most": 0.7375
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.07,
+      "team_b": 3.48,
+      "rest": 2.31
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 2,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0276,
+      "least": 0.0276,
+      "most": 0.0324,
+      "interval_95_of_the_median_seed": [
+       0.0076,
+       0.0561
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5825,
+      "least": 0.5665,
+      "most": 0.5913
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.9,
+      "team_b": 3.43,
+      "rest": 3.43
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0496,
+      "least": 0.0141,
+      "most": 0.0732,
+      "interval_95_of_the_median_seed": [
+       0.0048,
+       0.1136
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5601,
+      "least": 0.451,
+      "most": 0.5756
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.12,
+      "team_b": 2.95,
+      "rest": 3.69
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0352,
+      "least": 0.0352,
+      "most": 0.0358,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0935
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.486,
+      "least": 0.4714,
+      "most": 0.486
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.51,
+      "team_b": 2.67,
+      "rest": 4.58
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2755,
+      "least": 0.2755,
+      "most": 0.2755,
+      "interval_95_of_the_median_seed": [
+       0.1552,
+       0.3995
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6894,
+      "least": 0.6894,
+      "most": 0.6912
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.76,
+      "team_b": 3.27,
+      "rest": 2.73
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0025,
+      "least": 0.002,
+      "most": 0.0025,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0061
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.451,
+      "least": 0.451,
+      "most": 0.467
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.13,
+      "team_b": 2.77,
+      "rest": 4.86
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0428,
+      "least": 0.0428,
+      "most": 0.0428,
+      "interval_95_of_the_median_seed": [
+       0.0132,
+       0.0811
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5713,
+      "least": 0.5713,
+      "most": 0.5713
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.43,
+      "team_b": 4.07,
+      "rest": 2.26
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0546,
+      "least": 0.0546,
+      "most": 0.0546,
+      "interval_95_of_the_median_seed": [
+       0.0142,
+       0.1078
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5621,
+      "least": 0.5621,
+      "most": 0.5621
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.43,
+      "team_b": 4.14,
+      "rest": 2.18
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3285,
+      "least": 0.1761,
+      "most": 0.353,
+      "interval_95_of_the_median_seed": [
+       0.2063,
+       0.456
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5361,
+      "least": 0.5348,
+      "most": 0.5874
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.45,
+      "team_b": 3.19,
+      "rest": 1.12
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1352,
+      "least": 0.1352,
+      "most": 0.1352,
+      "interval_95_of_the_median_seed": [
+       0.0514,
+       0.2335
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4508,
+      "least": 0.4508,
+      "most": 0.4508
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.41,
+      "team_b": 3.26,
+      "rest": 2.09
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0552,
+      "least": 0.0552,
+      "most": 0.0552,
+      "interval_95_of_the_median_seed": [
+       0.0068,
+       0.1167
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5153,
+      "least": 0.5153,
+      "most": 0.5153
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.29,
+      "team_b": 4.11,
+      "rest": 2.36
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3145,
+      "least": 0.3145,
+      "most": 0.3145
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.59,
+      "team_b": 3.4,
+      "rest": 3.77
+     },
+     "most_confident_of_one_team_in_a_frame": 5,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1454,
+      "least": 0.1389,
+      "most": 0.1656,
+      "interval_95_of_the_median_seed": [
+       0.0571,
+       0.2388
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4779,
+      "least": 0.46,
+      "most": 0.4885
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.65,
+      "team_b": 3.14,
+      "rest": 1.91
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0006,
+      "least": 0.0006,
+      "most": 0.0006,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0014
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3644,
+      "least": 0.3644,
+      "most": 0.3644
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.32,
+      "team_b": 2.58,
+      "rest": 4.86
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.2755,
+      "least": 0.2755,
+      "most": 0.2755
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.55,
+      "team_b": 3.0,
+      "rest": 4.21
+     },
+     "most_confident_of_one_team_in_a_frame": 4,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0008,
+      "least": 0.0008,
+      "most": 0.0008,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0026
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3375,
+      "least": 0.3375,
+      "most": 0.3375
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 2.32,
+      "team_b": 2.02,
+      "rest": 6.42
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0056,
+      "least": 0.0056,
+      "most": 0.0056,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0144
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3693,
+      "least": 0.3693,
+      "most": 0.3791
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.87,
+      "team_b": 3.14,
+      "rest": 2.75
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0003,
+      "least": 0.0003,
+      "most": 0.0003,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0009
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.358,
+      "least": 0.358,
+      "most": 0.358
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 2.58,
+      "team_b": 3.22,
+      "rest": 4.97
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1704,
+      "least": 0.1704,
+      "most": 0.1704,
+      "interval_95_of_the_median_seed": [
+       0.0896,
+       0.2515
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6961,
+      "least": 0.6961,
+      "most": 0.6961
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.34,
+      "team_b": 3.99,
+      "rest": 2.36
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2276,
+      "least": 0.2276,
+      "most": 0.2276,
+      "interval_95_of_the_median_seed": [
+       0.138,
+       0.325
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7397,
+      "least": 0.7397,
+      "most": 0.7397
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.38,
+      "team_b": 4.18,
+      "rest": 2.13
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.7,
+      "least": 0.7,
+      "most": 0.7034,
+      "interval_95_of_the_median_seed": [
+       0.5937,
+       0.7934
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8816,
+      "least": 0.8816,
+      "most": 0.8926
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.17,
+      "team_b": 3.8,
+      "rest": 0.73
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1214,
+      "least": 0.1214,
+      "most": 0.1214,
+      "interval_95_of_the_median_seed": [
+       0.048,
+       0.218
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5952,
+      "least": 0.5952,
+      "most": 0.5952
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.92,
+      "team_b": 3.44,
+      "rest": 3.33
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1456,
+      "least": 0.1456,
+      "most": 0.1456,
+      "interval_95_of_the_median_seed": [
+       0.0662,
+       0.2332
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6718,
+      "least": 0.6718,
+      "most": 0.6718
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.29,
+      "team_b": 4.06,
+      "rest": 2.34
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0814,
+      "least": 0.0623,
+      "most": 0.0814,
+      "interval_95_of_the_median_seed": [
+       0.0303,
+       0.1492
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6215,
+      "least": 0.5343,
+      "most": 0.6215
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.15,
+      "team_b": 3.65,
+      "rest": 2.9
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 4,
+      "c": 4,
+      "passes": 4
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3138,
+      "least": 0.3138,
+      "most": 0.3262,
+      "interval_95_of_the_median_seed": [
+       0.2077,
+       0.4181
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7298,
+      "least": 0.7298,
+      "most": 0.7335
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.02,
+      "team_b": 3.79,
+      "rest": 1.89
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0124,
+      "least": 0.0045,
+      "most": 0.0276,
+      "interval_95_of_the_median_seed": [
+       0.0008,
+       0.0289
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5768,
+      "least": 0.5199,
+      "most": 0.6016
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.72,
+      "team_b": 3.56,
+      "rest": 3.4
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 2,
+      "c": 4,
+      "passes": 2
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0335,
+      "least": 0.0335,
+      "most": 0.0431,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0766
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4849,
+      "least": 0.4601,
+      "most": 0.5359
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.68,
+      "team_b": 2.9,
+      "rest": 4.11
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0485,
+      "least": 0.018,
+      "most": 0.049,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.1064
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5027,
+      "least": 0.4711,
+      "most": 0.5036
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.69,
+      "team_b": 2.65,
+      "rest": 4.36
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2465,
+      "least": 0.2465,
+      "most": 0.2465,
+      "interval_95_of_the_median_seed": [
+       0.1448,
+       0.369
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.68,
+      "least": 0.68,
+      "most": 0.68
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.6,
+      "team_b": 3.23,
+      "rest": 2.86
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0245,
+      "least": 0.0025,
+      "most": 0.0524,
+      "interval_95_of_the_median_seed": [
+       0.0006,
+       0.0592
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4792,
+      "least": 0.4659,
+      "most": 0.5423
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.29,
+      "team_b": 2.74,
+      "rest": 4.65
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0468,
+      "least": 0.0468,
+      "most": 0.0468,
+      "interval_95_of_the_median_seed": [
+       0.01,
+       0.0944
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5587,
+      "least": 0.5587,
+      "most": 0.5587
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.4,
+      "team_b": 4.12,
+      "rest": 2.17
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0597,
+      "least": 0.0597,
+      "most": 0.0597,
+      "interval_95_of_the_median_seed": [
+       0.0122,
+       0.1206
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5633,
+      "least": 0.5633,
+      "most": 0.5633
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.48,
+      "team_b": 4.25,
+      "rest": 1.96
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.311,
+      "least": 0.162,
+      "most": 0.311,
+      "interval_95_of_the_median_seed": [
+       0.1884,
+       0.4378
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5253,
+      "least": 0.5247,
+      "most": 0.561
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.55,
+      "team_b": 1.79,
+      "rest": 2.36
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1583,
+      "least": 0.1583,
+      "most": 0.1583,
+      "interval_95_of_the_median_seed": [
+       0.0586,
+       0.2652
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4583,
+      "least": 0.4583,
+      "most": 0.4583
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.36,
+      "team_b": 3.32,
+      "rest": 2.02
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.042,
+      "least": 0.042,
+      "most": 0.042,
+      "interval_95_of_the_median_seed": [
+       0.0053,
+       0.092
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5126,
+      "least": 0.5126,
+      "most": 0.5126
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.29,
+      "team_b": 4.11,
+      "rest": 2.3
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3421,
+      "least": 0.3421,
+      "most": 0.3421
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.75,
+      "team_b": 3.53,
+      "rest": 3.41
+     },
+     "most_confident_of_one_team_in_a_frame": 5,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.098,
+      "least": 0.098,
+      "most": 0.1028,
+      "interval_95_of_the_median_seed": [
+       0.0296,
+       0.1755
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4493,
+      "least": 0.4472,
+      "most": 0.4534
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.68,
+      "team_b": 3.23,
+      "rest": 1.78
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 3,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0003,
+      "least": 0.0003,
+      "most": 0.0003,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0009
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.365,
+      "least": 0.365,
+      "most": 0.3697
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.37,
+      "team_b": 2.47,
+      "rest": 4.85
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.2573,
+      "least": 0.2573,
+      "most": 0.2573
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.55,
+      "team_b": 2.98,
+      "rest": 4.16
+     },
+     "most_confident_of_one_team_in_a_frame": 5,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0008,
+      "least": 0.0008,
+      "most": 0.0008,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0026
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3191,
+      "least": 0.3191,
+      "most": 0.3191
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 2.26,
+      "team_b": 1.96,
+      "rest": 6.47
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3774,
+      "least": 0.3774,
+      "most": 0.3774
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.75,
+      "team_b": 3.13,
+      "rest": 2.81
+     },
+     "most_confident_of_one_team_in_a_frame": 5,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0003,
+      "least": 0.0003,
+      "most": 0.0003,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0009
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3633,
+      "least": 0.3633,
+      "most": 0.3633
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 2.47,
+      "team_b": 3.22,
+      "rest": 5.0
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    }
+   }
+  },
+  "G31": {
+   "pass_1_tracklets": {
+    "L_a_b_spread|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.4958,
+      "least": 0.4958,
+      "most": 0.4958,
+      "interval_95_of_the_median_seed": [
+       0.3667,
+       0.6418
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8454,
+      "least": 0.8454,
+      "most": 0.8454
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.59,
+      "team_b": 4.83,
+      "rest": 0.41
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.5922,
+      "least": 0.5137,
+      "most": 0.5922,
+      "interval_95_of_the_median_seed": [
+       0.4825,
+       0.712
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8685,
+      "least": 0.8534,
+      "most": 0.8685
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.38,
+      "team_b": 5.03,
+      "rest": 0.41
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3762,
+      "least": 0.3762,
+      "most": 0.3826,
+      "interval_95_of_the_median_seed": [
+       0.2605,
+       0.515
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7645,
+      "least": 0.7645,
+      "most": 0.7645
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.07,
+      "team_b": 3.66,
+      "rest": 2.09
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.5319,
+      "least": 0.5319,
+      "most": 0.5319,
+      "interval_95_of_the_median_seed": [
+       0.413,
+       0.6722
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7865,
+      "least": 0.7865,
+      "most": 0.7865
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.86,
+      "team_b": 3.56,
+      "rest": 0.41
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2126,
+      "least": 0.2101,
+      "most": 0.2126,
+      "interval_95_of_the_median_seed": [
+       0.1133,
+       0.3198
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6185,
+      "least": 0.6179,
+      "most": 0.6185
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.57,
+      "team_b": 3.09,
+      "rest": 3.17
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2846,
+      "least": 0.2846,
+      "most": 0.2846,
+      "interval_95_of_the_median_seed": [
+       0.1845,
+       0.3994
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6849,
+      "least": 0.6849,
+      "most": 0.6849
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.38,
+      "team_b": 4.07,
+      "rest": 2.38
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1303,
+      "least": 0.1303,
+      "most": 0.1303,
+      "interval_95_of_the_median_seed": [
+       0.0581,
+       0.2228
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5725,
+      "least": 0.5725,
+      "most": 0.5725
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.66,
+      "team_b": 3.09,
+      "rest": 4.08
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.719,
+      "least": 0.719,
+      "most": 0.7272,
+      "interval_95_of_the_median_seed": [
+       0.6042,
+       0.8308
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8223,
+      "least": 0.8223,
+      "most": 0.8344
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 7.33,
+      "team_b": 2.94,
+      "rest": 0.56
+     },
+     "most_confident_of_one_team_in_a_frame": 13,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0471,
+      "least": 0.0468,
+      "most": 0.0473,
+      "interval_95_of_the_median_seed": [
+       0.0042,
+       0.115
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5124,
+      "least": 0.4985,
+      "most": 0.5345
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.55,
+      "team_b": 3.08,
+      "rest": 4.2
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3423,
+      "least": 0.3101,
+      "most": 0.3459,
+      "interval_95_of_the_median_seed": [
+       0.219,
+       0.5048
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6968,
+      "least": 0.6865,
+      "most": 0.6983
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.51,
+      "team_b": 4.14,
+      "rest": 2.17
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0213,
+      "least": 0.0213,
+      "most": 0.0213,
+      "interval_95_of_the_median_seed": [
+       0.0005,
+       0.0521
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4773,
+      "least": 0.4773,
+      "most": 0.4773
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 2.89,
+      "team_b": 2.66,
+      "rest": 5.27
+     },
+     "most_confident_of_one_team_in_a_frame": 6,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2543,
+      "least": 0.2045,
+      "most": 0.2543,
+      "interval_95_of_the_median_seed": [
+       0.1632,
+       0.3597
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6573,
+      "least": 0.6168,
+      "most": 0.6781
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.28,
+      "team_b": 4.3,
+      "rest": 2.25
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 4,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.479,
+      "least": 0.479,
+      "most": 0.479,
+      "interval_95_of_the_median_seed": [
+       0.3586,
+       0.6225
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8298,
+      "least": 0.8298,
+      "most": 0.8298
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.15,
+      "team_b": 5.27,
+      "rest": 0.41
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.428,
+      "least": 0.428,
+      "most": 0.428,
+      "interval_95_of_the_median_seed": [
+       0.3132,
+       0.555
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7762,
+      "least": 0.7762,
+      "most": 0.7762
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.57,
+      "team_b": 4.84,
+      "rest": 0.41
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1462,
+      "least": 0.1462,
+      "most": 0.1462,
+      "interval_95_of_the_median_seed": [
+       0.0828,
+       0.2209
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6172,
+      "least": 0.6172,
+      "most": 0.6172
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.03,
+      "team_b": 3.97,
+      "rest": 1.82
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.4244,
+      "least": 0.4244,
+      "most": 0.4244,
+      "interval_95_of_the_median_seed": [
+       0.2919,
+       0.5678
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6722,
+      "least": 0.6722,
+      "most": 0.6722
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.94,
+      "team_b": 3.48,
+      "rest": 0.41
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1832,
+      "least": 0.1832,
+      "most": 0.1832,
+      "interval_95_of_the_median_seed": [
+       0.0997,
+       0.2678
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5625,
+      "least": 0.5625,
+      "most": 0.5625
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.53,
+      "team_b": 2.84,
+      "rest": 3.45
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1563,
+      "least": 0.1563,
+      "most": 0.1563,
+      "interval_95_of_the_median_seed": [
+       0.0698,
+       0.2575
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5477,
+      "least": 0.5477,
+      "most": 0.5477
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.73,
+      "team_b": 3.47,
+      "rest": 2.63
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4136,
+      "least": 0.3819,
+      "most": 0.4136
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.73,
+      "team_b": 3.09,
+      "rest": 4.01
+     },
+     "most_confident_of_one_team_in_a_frame": 5,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.519,
+      "least": 0.519,
+      "most": 0.519,
+      "interval_95_of_the_median_seed": [
+       0.3826,
+       0.6623
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6535,
+      "least": 0.6535,
+      "most": 0.6535
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 7.32,
+      "team_b": 3.01,
+      "rest": 0.5
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.188,
+      "least": 0.188,
+      "most": 0.188,
+      "interval_95_of_the_median_seed": [
+       0.1006,
+       0.2769
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5694,
+      "least": 0.5694,
+      "most": 0.5694
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.48,
+      "team_b": 2.96,
+      "rest": 3.38
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1501,
+      "least": 0.1501,
+      "most": 0.1501,
+      "interval_95_of_the_median_seed": [
+       0.0638,
+       0.253
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5386,
+      "least": 0.5386,
+      "most": 0.5386
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.55,
+      "team_b": 3.45,
+      "rest": 2.82
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3059,
+      "least": 0.3059,
+      "most": 0.3062
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.03,
+      "team_b": 2.29,
+      "rest": 5.51
+     },
+     "most_confident_of_one_team_in_a_frame": 5,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1238,
+      "least": 0.0459,
+      "most": 0.1238,
+      "interval_95_of_the_median_seed": [
+       0.0372,
+       0.2373
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4591,
+      "least": 0.346,
+      "most": 0.4614
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.69,
+      "team_b": 2.55,
+      "rest": 2.58
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 1,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.4812,
+      "least": 0.4812,
+      "most": 0.484,
+      "interval_95_of_the_median_seed": [
+       0.3521,
+       0.6281
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.814,
+      "least": 0.814,
+      "most": 0.8207
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.3,
+      "team_b": 4.73,
+      "rest": 0.41
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.5485,
+      "least": 0.5485,
+      "most": 0.5485,
+      "interval_95_of_the_median_seed": [
+       0.4483,
+       0.6572
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8229,
+      "least": 0.8229,
+      "most": 0.8229
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.34,
+      "team_b": 4.68,
+      "rest": 0.41
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.388,
+      "least": 0.388,
+      "most": 0.388,
+      "interval_95_of_the_median_seed": [
+       0.2717,
+       0.5233
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7278,
+      "least": 0.7278,
+      "most": 0.7278
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.68,
+      "team_b": 3.66,
+      "rest": 2.1
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.4611,
+      "least": 0.4611,
+      "most": 0.4611,
+      "interval_95_of_the_median_seed": [
+       0.3277,
+       0.6028
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7546,
+      "least": 0.7546,
+      "most": 0.7546
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.62,
+      "team_b": 3.4,
+      "rest": 0.41
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2154,
+      "least": 0.2154,
+      "most": 0.2154,
+      "interval_95_of_the_median_seed": [
+       0.109,
+       0.3253
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6059,
+      "least": 0.6059,
+      "most": 0.6059
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.56,
+      "team_b": 2.74,
+      "rest": 3.13
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3073,
+      "least": 0.3073,
+      "most": 0.3118,
+      "interval_95_of_the_median_seed": [
+       0.1994,
+       0.4336
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6779,
+      "least": 0.6779,
+      "most": 0.6836
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.38,
+      "team_b": 3.61,
+      "rest": 2.45
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1003,
+      "least": 0.1003,
+      "most": 0.1003,
+      "interval_95_of_the_median_seed": [
+       0.0342,
+       0.1932
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5447,
+      "least": 0.5447,
+      "most": 0.5447
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.41,
+      "team_b": 2.99,
+      "rest": 4.04
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.6644,
+      "least": 0.6644,
+      "most": 0.6644,
+      "interval_95_of_the_median_seed": [
+       0.5461,
+       0.7894
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8131,
+      "least": 0.8131,
+      "most": 0.8131
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.88,
+      "team_b": 3.0,
+      "rest": 0.56
+     },
+     "most_confident_of_one_team_in_a_frame": 13,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0476,
+      "least": 0.0476,
+      "most": 0.0476,
+      "interval_95_of_the_median_seed": [
+       0.0048,
+       0.115
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5307,
+      "least": 0.5307,
+      "most": 0.5307
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.8,
+      "team_b": 2.74,
+      "rest": 3.9
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3092,
+      "least": 0.3092,
+      "most": 0.3095,
+      "interval_95_of_the_median_seed": [
+       0.2014,
+       0.4397
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6877,
+      "least": 0.6877,
+      "most": 0.6903
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.37,
+      "team_b": 3.66,
+      "rest": 2.4
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0902,
+      "least": 0.0902,
+      "most": 0.0902,
+      "interval_95_of_the_median_seed": [
+       0.0231,
+       0.184
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4518,
+      "least": 0.4518,
+      "most": 0.4518
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.41,
+      "team_b": 1.96,
+      "rest": 5.07
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2451,
+      "least": 0.2451,
+      "most": 0.2451,
+      "interval_95_of_the_median_seed": [
+       0.1503,
+       0.36
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6769,
+      "least": 0.6769,
+      "most": 0.6769
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.28,
+      "team_b": 3.58,
+      "rest": 2.58
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3289,
+      "least": 0.3289,
+      "most": 0.3289,
+      "interval_95_of_the_median_seed": [
+       0.2044,
+       0.4575
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7339,
+      "least": 0.7339,
+      "most": 0.7339
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.45,
+      "team_b": 4.58,
+      "rest": 0.41
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3796,
+      "least": 0.3796,
+      "most": 0.3796,
+      "interval_95_of_the_median_seed": [
+       0.2675,
+       0.5037
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7383,
+      "least": 0.7383,
+      "most": 0.7383
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.75,
+      "team_b": 4.28,
+      "rest": 0.41
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1182,
+      "least": 0.1182,
+      "most": 0.1182,
+      "interval_95_of_the_median_seed": [
+       0.0633,
+       0.1861
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5915,
+      "least": 0.5915,
+      "most": 0.5915
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.64,
+      "team_b": 3.89,
+      "rest": 1.9
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3675,
+      "least": 0.3675,
+      "most": 0.3675,
+      "interval_95_of_the_median_seed": [
+       0.2481,
+       0.507
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6555,
+      "least": 0.6555,
+      "most": 0.6555
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.62,
+      "team_b": 3.4,
+      "rest": 0.41
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1303,
+      "least": 0.1303,
+      "most": 0.1303,
+      "interval_95_of_the_median_seed": [
+       0.0669,
+       0.2031
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5383,
+      "least": 0.5383,
+      "most": 0.5383
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.51,
+      "team_b": 2.73,
+      "rest": 3.2
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1171,
+      "least": 0.1171,
+      "most": 0.1171,
+      "interval_95_of_the_median_seed": [
+       0.0446,
+       0.2076
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5225,
+      "least": 0.5225,
+      "most": 0.5225
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.04,
+      "team_b": 3.5,
+      "rest": 2.9
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3594,
+      "least": 0.3579,
+      "most": 0.3594
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.83,
+      "team_b": 3.18,
+      "rest": 3.43
+     },
+     "most_confident_of_one_team_in_a_frame": 5,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3871,
+      "least": 0.3871,
+      "most": 0.3871,
+      "interval_95_of_the_median_seed": [
+       0.2504,
+       0.5331
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6296,
+      "least": 0.6296,
+      "most": 0.6296
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.88,
+      "team_b": 3.06,
+      "rest": 0.5
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1006,
+      "least": 0.1006,
+      "most": 0.1006,
+      "interval_95_of_the_median_seed": [
+       0.0459,
+       0.16
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5155,
+      "least": 0.5155,
+      "most": 0.5155
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.44,
+      "team_b": 3.3,
+      "rest": 2.7
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.13,
+      "least": 0.13,
+      "most": 0.13,
+      "interval_95_of_the_median_seed": [
+       0.0482,
+       0.2302
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4978,
+      "least": 0.4978,
+      "most": 0.4978
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.11,
+      "team_b": 3.5,
+      "rest": 2.83
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3011,
+      "least": 0.2973,
+      "most": 0.3011
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.0,
+      "team_b": 2.42,
+      "rest": 5.01
+     },
+     "most_confident_of_one_team_in_a_frame": 5,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2118,
+      "least": 0.1361,
+      "most": 0.2263,
+      "interval_95_of_the_median_seed": [
+       0.114,
+       0.3232
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4848,
+      "least": 0.4221,
+      "most": 0.4948
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.85,
+      "team_b": 2.4,
+      "rest": 2.1
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    }
+   },
+   "tracker_v2_tracks": {
+    "L_a_b_spread|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.5081,
+      "least": 0.5081,
+      "most": 0.5081,
+      "interval_95_of_the_median_seed": [
+       0.3842,
+       0.6512
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8421,
+      "least": 0.8421,
+      "most": 0.8421
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.69,
+      "team_b": 4.76,
+      "rest": 0.39
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.5518,
+      "least": 0.5518,
+      "most": 0.5518,
+      "interval_95_of_the_median_seed": [
+       0.4291,
+       0.6773
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8669,
+      "least": 0.8669,
+      "most": 0.8669
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.4,
+      "team_b": 5.05,
+      "rest": 0.39
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3826,
+      "least": 0.3826,
+      "most": 0.3826,
+      "interval_95_of_the_median_seed": [
+       0.2616,
+       0.5325
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7478,
+      "least": 0.7478,
+      "most": 0.7478
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.09,
+      "team_b": 3.59,
+      "rest": 2.16
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3815,
+      "least": 0.3815,
+      "most": 0.4697,
+      "interval_95_of_the_median_seed": [
+       0.2487,
+       0.5228
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7437,
+      "least": 0.7437,
+      "most": 0.7915
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.67,
+      "team_b": 4.78,
+      "rest": 0.39
+     },
+     "most_confident_of_one_team_in_a_frame": 12,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2179,
+      "least": 0.2179,
+      "most": 0.2202,
+      "interval_95_of_the_median_seed": [
+       0.113,
+       0.3297
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5662,
+      "least": 0.5662,
+      "most": 0.5986
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.29,
+      "team_b": 3.06,
+      "rest": 3.49
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3527,
+      "least": 0.3308,
+      "most": 0.3658,
+      "interval_95_of_the_median_seed": [
+       0.2251,
+       0.507
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6934,
+      "least": 0.6814,
+      "most": 0.7085
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.06,
+      "team_b": 3.4,
+      "rest": 2.33
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 2,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1527,
+      "least": 0.1527,
+      "most": 0.1527,
+      "interval_95_of_the_median_seed": [
+       0.0717,
+       0.2577
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5959,
+      "least": 0.5959,
+      "most": 0.5959
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.04,
+      "team_b": 3.36,
+      "rest": 3.43
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.5084,
+      "least": 0.5084,
+      "most": 0.5084,
+      "interval_95_of_the_median_seed": [
+       0.3766,
+       0.6639
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.776,
+      "least": 0.776,
+      "most": 0.776
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.75,
+      "team_b": 3.65,
+      "rest": 0.44
+     },
+     "most_confident_of_one_team_in_a_frame": 12,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0711,
+      "least": 0.0711,
+      "most": 0.0711,
+      "interval_95_of_the_median_seed": [
+       0.0028,
+       0.1728
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5533,
+      "least": 0.5421,
+      "most": 0.5533
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.84,
+      "team_b": 3.42,
+      "rest": 3.6
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3022,
+      "least": 0.2924,
+      "most": 0.3331,
+      "interval_95_of_the_median_seed": [
+       0.1853,
+       0.4555
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6905,
+      "least": 0.6765,
+      "most": 0.6995
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.07,
+      "team_b": 3.52,
+      "rest": 2.37
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 3,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1182,
+      "least": 0.1182,
+      "most": 0.1272,
+      "interval_95_of_the_median_seed": [
+       0.0358,
+       0.2325
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4835,
+      "least": 0.4772,
+      "most": 0.4835
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.83,
+      "team_b": 1.92,
+      "rest": 5.09
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|track|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.4014,
+      "least": 0.3176,
+      "most": 0.5146,
+      "interval_95_of_the_median_seed": [
+       0.2716,
+       0.55
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6911,
+      "least": 0.6393,
+      "most": 0.6911
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.7,
+      "team_b": 4.13,
+      "rest": 2.01
+     },
+     "most_confident_of_one_team_in_a_frame": 12,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 3,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.528,
+      "least": 0.528,
+      "most": 0.528,
+      "interval_95_of_the_median_seed": [
+       0.4075,
+       0.6623
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8442,
+      "least": 0.8442,
+      "most": 0.8442
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.06,
+      "team_b": 5.39,
+      "rest": 0.39
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.4723,
+      "least": 0.4723,
+      "most": 0.4723,
+      "interval_95_of_the_median_seed": [
+       0.3512,
+       0.5997
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7942,
+      "least": 0.7942,
+      "most": 0.7942
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.51,
+      "team_b": 4.94,
+      "rest": 0.39
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1905,
+      "least": 0.1905,
+      "most": 0.1905,
+      "interval_95_of_the_median_seed": [
+       0.1083,
+       0.2901
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6353,
+      "least": 0.6353,
+      "most": 0.6353
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.11,
+      "team_b": 3.81,
+      "rest": 1.92
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3829,
+      "least": 0.3829,
+      "most": 0.3829,
+      "interval_95_of_the_median_seed": [
+       0.2528,
+       0.539
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6313,
+      "least": 0.6313,
+      "most": 0.6313
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.8,
+      "team_b": 3.65,
+      "rest": 0.39
+     },
+     "most_confident_of_one_team_in_a_frame": 12,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1168,
+      "least": 0.1168,
+      "most": 0.1168,
+      "interval_95_of_the_median_seed": [
+       0.0528,
+       0.1908
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5453,
+      "least": 0.5453,
+      "most": 0.5453
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.39,
+      "team_b": 2.99,
+      "rest": 3.46
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1129,
+      "least": 0.1129,
+      "most": 0.1129,
+      "interval_95_of_the_median_seed": [
+       0.0445,
+       0.2028
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5311,
+      "least": 0.5311,
+      "most": 0.5311
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.85,
+      "team_b": 3.27,
+      "rest": 2.72
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3864,
+      "least": 0.3547,
+      "most": 0.3864
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.87,
+      "team_b": 3.09,
+      "rest": 3.88
+     },
+     "most_confident_of_one_team_in_a_frame": 5,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.4812,
+      "least": 0.4812,
+      "most": 0.4812,
+      "interval_95_of_the_median_seed": [
+       0.3559,
+       0.6325
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6111,
+      "least": 0.6111,
+      "most": 0.6111
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 7.26,
+      "team_b": 3.14,
+      "rest": 0.44
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1095,
+      "least": 0.1095,
+      "most": 0.1095,
+      "interval_95_of_the_median_seed": [
+       0.0465,
+       0.1829
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5361,
+      "least": 0.5361,
+      "most": 0.5361
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.38,
+      "team_b": 3.05,
+      "rest": 3.42
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1098,
+      "least": 0.1098,
+      "most": 0.1098,
+      "interval_95_of_the_median_seed": [
+       0.0411,
+       0.2003
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5251,
+      "least": 0.5251,
+      "most": 0.5251
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.79,
+      "team_b": 3.31,
+      "rest": 2.74
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.303,
+      "least": 0.303,
+      "most": 0.3066
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 2.95,
+      "team_b": 2.47,
+      "rest": 5.42
+     },
+     "most_confident_of_one_team_in_a_frame": 5,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|detection|all": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1277,
+      "least": 0.1277,
+      "most": 0.1277,
+      "interval_95_of_the_median_seed": [
+       0.0359,
+       0.2455
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4221,
+      "least": 0.4197,
+      "most": 0.4221
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.06,
+      "team_b": 2.3,
+      "rest": 2.48
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.5031,
+      "least": 0.5031,
+      "most": 0.5031,
+      "interval_95_of_the_median_seed": [
+       0.3757,
+       0.6529
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8269,
+      "least": 0.8269,
+      "most": 0.8269
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.4,
+      "team_b": 4.69,
+      "rest": 0.39
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.5246,
+      "least": 0.5246,
+      "most": 0.5311,
+      "interval_95_of_the_median_seed": [
+       0.4068,
+       0.6504
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8272,
+      "least": 0.8259,
+      "most": 0.8305
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.24,
+      "team_b": 4.85,
+      "rest": 0.39
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3885,
+      "least": 0.3885,
+      "most": 0.3885,
+      "interval_95_of_the_median_seed": [
+       0.2658,
+       0.5367
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.728,
+      "least": 0.728,
+      "most": 0.728
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.79,
+      "team_b": 3.6,
+      "rest": 2.1
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.4613,
+      "least": 0.4613,
+      "most": 0.4613,
+      "interval_95_of_the_median_seed": [
+       0.3336,
+       0.6075
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7487,
+      "least": 0.7487,
+      "most": 0.7487
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.62,
+      "team_b": 3.47,
+      "rest": 0.39
+     },
+     "most_confident_of_one_team_in_a_frame": 12,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2322,
+      "least": 0.2303,
+      "most": 0.2322,
+      "interval_95_of_the_median_seed": [
+       0.1277,
+       0.3418
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6121,
+      "least": 0.6116,
+      "most": 0.6121
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.4,
+      "team_b": 2.7,
+      "rest": 3.39
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3235,
+      "least": 0.3235,
+      "most": 0.3235,
+      "interval_95_of_the_median_seed": [
+       0.1966,
+       0.4776
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6713,
+      "least": 0.6713,
+      "most": 0.6713
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.18,
+      "team_b": 4.19,
+      "rest": 2.11
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1409,
+      "least": 0.1359,
+      "most": 0.1409,
+      "interval_95_of_the_median_seed": [
+       0.058,
+       0.2513
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5842,
+      "least": 0.5769,
+      "most": 0.5842
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.57,
+      "team_b": 3.37,
+      "rest": 3.54
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.6535,
+      "least": 0.6535,
+      "most": 0.6535,
+      "interval_95_of_the_median_seed": [
+       0.5155,
+       0.7868
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.8066,
+      "least": 0.8066,
+      "most": 0.8066
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 7.1,
+      "team_b": 2.96,
+      "rest": 0.44
+     },
+     "most_confident_of_one_team_in_a_frame": 14,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0838,
+      "least": 0.0838,
+      "most": 0.0838,
+      "interval_95_of_the_median_seed": [
+       0.0136,
+       0.1846
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5496,
+      "least": 0.5496,
+      "most": 0.5496
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.78,
+      "team_b": 2.7,
+      "rest": 4.01
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3266,
+      "least": 0.3266,
+      "most": 0.3266,
+      "interval_95_of_the_median_seed": [
+       0.1989,
+       0.4813
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6811,
+      "least": 0.6811,
+      "most": 0.6811
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.18,
+      "team_b": 4.15,
+      "rest": 2.16
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1042,
+      "least": 0.1042,
+      "most": 0.1042,
+      "interval_95_of_the_median_seed": [
+       0.0241,
+       0.2203
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4333,
+      "least": 0.4333,
+      "most": 0.4575
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.35,
+      "team_b": 1.99,
+      "rest": 5.14
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|track|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.4479,
+      "least": 0.4479,
+      "most": 0.4479,
+      "interval_95_of_the_median_seed": [
+       0.3061,
+       0.6092
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6701,
+      "least": 0.6701,
+      "most": 0.6701
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.3,
+      "team_b": 2.35,
+      "rest": 1.83
+     },
+     "most_confident_of_one_team_in_a_frame": 12,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3157,
+      "least": 0.3157,
+      "most": 0.3157,
+      "interval_95_of_the_median_seed": [
+       0.1938,
+       0.4419
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7265,
+      "least": 0.7265,
+      "most": 0.7265
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.36,
+      "team_b": 4.74,
+      "rest": 0.39
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.4129,
+      "least": 0.4129,
+      "most": 0.4129,
+      "interval_95_of_the_median_seed": [
+       0.2846,
+       0.5478
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.7478,
+      "least": 0.7478,
+      "most": 0.7478
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.61,
+      "team_b": 4.48,
+      "rest": 0.39
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1078,
+      "least": 0.1078,
+      "most": 0.1078,
+      "interval_95_of_the_median_seed": [
+       0.0395,
+       0.2017
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6003,
+      "least": 0.6003,
+      "most": 0.6003
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.81,
+      "team_b": 3.76,
+      "rest": 1.92
+     },
+     "most_confident_of_one_team_in_a_frame": 7,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 5,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k3|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.2669,
+      "least": 0.2669,
+      "most": 0.2669,
+      "interval_95_of_the_median_seed": [
+       0.1518,
+       0.3995
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6065,
+      "least": 0.6065,
+      "most": 0.6065
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.62,
+      "team_b": 3.47,
+      "rest": 0.39
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0989,
+      "least": 0.0989,
+      "most": 0.0989,
+      "interval_95_of_the_median_seed": [
+       0.0413,
+       0.161
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.5113,
+      "least": 0.5113,
+      "most": 0.5113
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.35,
+      "team_b": 2.82,
+      "rest": 3.32
+     },
+     "most_confident_of_one_team_in_a_frame": 9,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0431,
+      "least": 0.0431,
+      "most": 0.0431,
+      "interval_95_of_the_median_seed": [
+       0.0043,
+       0.0975
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.502,
+      "least": 0.502,
+      "most": 0.502
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.22,
+      "team_b": 3.24,
+      "rest": 3.03
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.3228,
+      "least": 0.3218,
+      "most": 0.3233
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.14,
+      "team_b": 3.52,
+      "rest": 3.83
+     },
+     "most_confident_of_one_team_in_a_frame": 5,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k4|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.3599,
+      "least": 0.3599,
+      "most": 0.3599,
+      "interval_95_of_the_median_seed": [
+       0.2407,
+       0.4903
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.6049,
+      "least": 0.6049,
+      "most": 0.6049
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 6.93,
+      "team_b": 3.12,
+      "rest": 0.44
+     },
+     "most_confident_of_one_team_in_a_frame": 10,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 5,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b_spread|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0927,
+      "least": 0.0,
+      "most": 0.0927,
+      "interval_95_of_the_median_seed": [
+       0.0401,
+       0.1478
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4988,
+      "least": 0.3586,
+      "most": 0.4988
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.33,
+      "team_b": 3.36,
+      "rest": 2.8
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L_a_b|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0409,
+      "least": 0.0409,
+      "most": 0.0409,
+      "interval_95_of_the_median_seed": [
+       0.0022,
+       0.0952
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4899,
+      "least": 0.4899,
+      "most": 0.4899
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 4.1,
+      "team_b": 3.26,
+      "rest": 3.13
+     },
+     "most_confident_of_one_team_in_a_frame": 8,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "L|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.0,
+      "least": 0.0,
+      "most": 0.0,
+      "interval_95_of_the_median_seed": [
+       0.0,
+       0.0
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.2967,
+      "least": 0.2967,
+      "most": 0.2967
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 3.01,
+      "team_b": 2.12,
+      "rest": 5.38
+     },
+     "most_confident_of_one_team_in_a_frame": 5,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 5,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    },
+    "a_b|k5|detection|feet_in_picture": {
+     "a_share_of_frames_over_5": {
+      "median": 0.1266,
+      "least": 0.1266,
+      "most": 0.2852,
+      "interval_95_of_the_median_seed": [
+       0.0445,
+       0.2222
+      ]
+     },
+     "b_share_of_boxes_on_a_confident_team": {
+      "median": 0.4127,
+      "least": 0.4127,
+      "most": 0.4959
+     },
+     "c_mean_per_full_frame_median_over_seeds": {
+      "team_a": 5.89,
+      "team_b": 2.69,
+      "rest": 1.91
+     },
+     "most_confident_of_one_team_in_a_frame": 11,
+     "seeds": 5,
+     "seeds_meeting": {
+      "a": 0,
+      "b": 0,
+      "c": 0,
+      "passes": 0
+     },
+     "passes_in_every_seed": false
+    }
+   }
+  }
+ },
+ "choice_on_the_fitting_clip_alone": {
+  "passing": [
+   "L_a_b_spread|k3|track|all",
+   "L_a_b|k3|track|all",
+   "L_a_b_spread|k4|track|all",
+   "L_a_b_spread|k3|track|feet_in_picture",
+   "L_a_b|k3|track|feet_in_picture",
+   "L_a_b_spread|k4|track|feet_in_picture"
+  ],
+  "chosen": "L_a_b_spread|k3|track|feet_in_picture",
+  "tied_on_a": [
+   "L_a_b_spread|k3|track|feet_in_picture"
+  ],
+  "variants_passing": 6
+ },
+ "confirmation": {
+  "G31": {
+   "chosen": "L_a_b_spread|k3|track|feet_in_picture",
+   "chosen_on_this_clip": {
+    "a_share_of_frames_over_5": {
+     "median": 0.4812,
+     "least": 0.4812,
+     "most": 0.484,
+     "interval_95_of_the_median_seed": [
+      0.3521,
+      0.6281
+     ]
+    },
+    "b_share_of_boxes_on_a_confident_team": {
+     "median": 0.814,
+     "least": 0.814,
+     "most": 0.8207
+    },
+    "c_mean_per_full_frame_median_over_seeds": {
+     "team_a": 5.3,
+     "team_b": 4.73,
+     "rest": 0.41
+    },
+    "most_confident_of_one_team_in_a_frame": 10,
+    "seeds": 5,
+    "seeds_meeting": {
+     "a": 0,
+     "b": 5,
+     "c": 0,
+     "passes": 0
+    },
+    "passes_in_every_seed": false
+   },
+   "confirms": false,
+   "variants_passing_on_this_clip": [],
+   "variants_passing_on_both": [],
+   "note": "Variants that pass here are reported, not chosen: picking one of them now would be a choice made on this clip."
+  }
+ },
+ "diagnosis_of_the_current_method": {
+  "G30": {
+   "picture_lower_limit_px": 620.0,
+   "share_of_track_boxes_cut_by_it": 0.0346,
+   "frames": 3601,
+   "track_boxes_per_frame": 10.52,
+   "share_of_frames_with_more_than_13_tracked": 0.0727,
+   "most_tracked_in_a_frame": 17,
+   "share_of_track_boxes_overlapping_another_track_box_by_half": 0.027,
+   "lower_edge_of_the_boxes_of_each_group_px_percentiles_5_50_95": {
+    "team_a": [
+     261,
+     420,
+     567
+    ],
+    "team_b": [
+     252,
+     415,
+     596
+    ],
+    "other": [
+     206,
+     291,
+     611
+    ]
+   },
+   "person_detections_by_kind_and_the_group_their_own_colour_is_nearest_to": {
+    "not_floor_flagged": {
+     "detections": 91785,
+     "per_frame": 25.49,
+     "share_with_a_usable_colour": 1.0,
+     "share_by_nearest_group": {
+      "team_a": 0.3338,
+      "team_b": 0.1499,
+      "other": 0.5163
+     },
+     "share_confident_by_group": {
+      "team_a": 0.1162,
+      "team_b": 0.0523,
+      "other": 0.2109
+     }
+    },
+    "floor_flagged_in_no_track": {
+     "detections": 18018,
+     "per_frame": 5.0,
+     "share_with_a_usable_colour": 1.0,
+     "share_by_nearest_group": {
+      "team_a": 0.383,
+      "team_b": 0.1214,
+      "other": 0.4956
+     },
+     "share_confident_by_group": {
+      "team_a": 0.2042,
+      "team_b": 0.0737,
+      "other": 0.2959
+     }
+    },
+    "in_a_track_cut_by_the_picture_bottom": {
+     "detections": 1309,
+     "per_frame": 0.36,
+     "share_with_a_usable_colour": 1.0,
+     "share_by_nearest_group": {
+      "team_a": 0.3231,
+      "team_b": 0.2895,
+      "other": 0.3873
+     },
+     "share_confident_by_group": {
+      "team_a": 0.139,
+      "team_b": 0.2376,
+      "other": 0.2972
+     }
+    },
+    "in_a_track_feet_in_the_picture": {
+     "detections": 36509,
+     "per_frame": 10.14,
+     "share_with_a_usable_colour": 1.0,
+     "share_by_nearest_group": {
+      "team_a": 0.3892,
+      "team_b": 0.3524,
+      "other": 0.2584
+     },
+     "share_confident_by_group": {
+      "team_a": 0.2833,
+      "team_b": 0.306,
+      "other": 0.1519
+     }
+    }
+   },
+   "current_method_groups": {
+    "team_a": {
+     "tracks": 98,
+     "boxes": 15977,
+     "colour_L_a_b_spread_weighted_by_boxes": [
+      135.3,
+      130.2,
+      134.2,
+      46.8
+     ]
+    },
+    "team_b": {
+     "tracks": 74,
+     "boxes": 12905,
+     "colour_L_a_b_spread_weighted_by_boxes": [
+      74.9,
+      147.0,
+      141.8,
+      39.1
+     ]
+    },
+    "other": {
+     "tracks": 53,
+     "boxes": 8870,
+     "colour_L_a_b_spread_weighted_by_boxes": [
+      61.1,
+      129.9,
+      126.7,
+      51.8
+     ]
+    }
+   },
+   "distance_between_the_two_team_centres": {
+    "L": 60.4,
+    "a": 16.8,
+    "b": 7.6,
+    "spread_of_L": 7.7
+   },
+   "spread_over_track_boxes": {
+    "L": 39.0,
+    "a": 9.2,
+    "b": 6.7,
+    "spread_of_L": 11.3
+   },
+   "lightness_of_track_boxes_by_track_median": {
+    "bin_edges": [
+     0,
+     20,
+     40,
+     60,
+     80,
+     100,
+     120,
+     140,
+     160,
+     180,
+     200,
+     220,
+     240
+    ],
+    "share_of_boxes": [
+     0.0,
+     0.0576,
+     0.0753,
+     0.2692,
+     0.1695,
+     0.1041,
+     0.1399,
+     0.1381,
+     0.0206,
+     0.0224,
+     0.0032,
+     0.0
+    ]
+   },
+   "frames_and_teams_with_more_than_5_confident": {
+    "cases_frame_and_team": 317,
+    "mean_members_cut_by_the_picture_bottom": 0.13,
+    "mean_members_with_feet_in_the_picture": 5.91,
+    "share_still_more_than_5_counting_only_feet_in_the_picture": 0.8864
+   }
+  },
+  "G31": {
+   "picture_lower_limit_px": 620.0,
+   "share_of_track_boxes_cut_by_it": 0.1413,
+   "frames": 3601,
+   "track_boxes_per_frame": 10.6,
+   "share_of_frames_with_more_than_13_tracked": 0.1336,
+   "most_tracked_in_a_frame": 17,
+   "share_of_track_boxes_overlapping_another_track_box_by_half": 0.019,
+   "lower_edge_of_the_boxes_of_each_group_px_percentiles_5_50_95": {
+    "team_a": [
+     219,
+     425,
+     618
+    ],
+    "team_b": [
+     207,
+     393,
+     617
+    ],
+    "other": [
+     141,
+     218,
+     280
+    ]
+   },
+   "person_detections_by_kind_and_the_group_their_own_colour_is_nearest_to": {
+    "not_floor_flagged": {
+     "detections": 112369,
+     "per_frame": 31.2,
+     "share_with_a_usable_colour": 1.0,
+     "share_by_nearest_group": {
+      "team_a": 0.4949,
+      "team_b": 0.3867,
+      "other": 0.1184
+     },
+     "share_confident_by_group": {
+      "team_a": 0.2491,
+      "team_b": 0.1767,
+      "other": 0.1048
+     }
+    },
+    "floor_flagged_in_no_track": {
+     "detections": 25151,
+     "per_frame": 6.98,
+     "share_with_a_usable_colour": 1.0,
+     "share_by_nearest_group": {
+      "team_a": 0.5228,
+      "team_b": 0.4263,
+      "other": 0.0509
+     },
+     "share_confident_by_group": {
+      "team_a": 0.3531,
+      "team_b": 0.2731,
+      "other": 0.0463
+     }
+    },
+    "in_a_track_cut_by_the_picture_bottom": {
+     "detections": 5376,
+     "per_frame": 1.49,
+     "share_with_a_usable_colour": 1.0,
+     "share_by_nearest_group": {
+      "team_a": 0.6066,
+      "team_b": 0.3934,
+      "other": 0.0
+     },
+     "share_confident_by_group": {
+      "team_a": 0.4993,
+      "team_b": 0.2874,
+      "other": 0.0
+     }
+    },
+    "in_a_track_feet_in_the_picture": {
+     "detections": 32696,
+     "per_frame": 9.08,
+     "share_with_a_usable_colour": 1.0,
+     "share_by_nearest_group": {
+      "team_a": 0.4584,
+      "team_b": 0.5005,
+      "other": 0.0411
+     },
+     "share_confident_by_group": {
+      "team_a": 0.3271,
+      "team_b": 0.3982,
+      "other": 0.0404
+     }
+    }
+   },
+   "current_method_groups": {
+    "team_a": {
+     "tracks": 132,
+     "boxes": 19094,
+     "colour_L_a_b_spread_weighted_by_boxes": [
+      55.6,
+      131.7,
+      131.6,
+      57.2
+     ]
+    },
+    "team_b": {
+     "tracks": 155,
+     "boxes": 17446,
+     "colour_L_a_b_spread_weighted_by_boxes": [
+      161.9,
+      132.0,
+      132.8,
+      48.3
+     ]
+    },
+    "other": {
+     "tracks": 18,
+     "boxes": 1441,
+     "colour_L_a_b_spread_weighted_by_boxes": [
+      87.9,
+      95.3,
+      148.5,
+      19.3
+     ]
+    }
+   },
+   "distance_between_the_two_team_centres": {
+    "L": 106.3,
+    "a": 0.3,
+    "b": 1.2,
+    "spread_of_L": 8.9
+   },
+   "spread_over_track_boxes": {
+    "L": 57.5,
+    "a": 7.2,
+    "b": 5.6,
+    "spread_of_L": 12.9
+   },
+   "lightness_of_track_boxes_by_track_median": {
+    "bin_edges": [
+     0,
+     20,
+     40,
+     60,
+     80,
+     100,
+     120,
+     140,
+     160,
+     180,
+     200,
+     220,
+     240
+    ],
+    "share_of_boxes": [
+     0.0136,
+     0.1152,
+     0.1902,
+     0.127,
+     0.0608,
+     0.0636,
+     0.078,
+     0.0915,
+     0.1346,
+     0.1002,
+     0.0246,
+     0.0006
+    ]
+   },
+   "frames_and_teams_with_more_than_5_confident": {
+    "cases_frame_and_team": 2152,
+    "mean_members_cut_by_the_picture_bottom": 0.88,
+    "mean_members_with_feet_in_the_picture": 5.92,
+    "share_still_more_than_5_counting_only_feet_in_the_picture": 0.6719
+   }
+  }
+ },
+ "not_done": [
+  "No team labels exist: neither the old method nor any variant is checked against truth on either clip.",
+  "Who the extra people are (referees, bench, staff, track duplicates) is read from the floor flag and box position only; the far-side bench cannot be told from far-side players without a court registration, which is not used here.",
+  "A third training clip to choose or confirm on; with two clips a variant that fails on the second cannot be replaced without choosing on it.",
+  "Supervised or semi-supervised alternatives (a few labelled kit colours per game, the roster kit colours, a learned embedding) are outside this study."
+ ],
+ "chosen_against_the_current_method_on_the_fitting_clip": {
+  "chosen": {
+   "median": 0.0482,
+   "least": 0.0482,
+   "most": 0.0482,
+   "interval_95_of_the_median_seed": [
+    0.0164,
+    0.0854
+   ]
+  },
+  "current_method": {
+   "median": 0.0893,
+   "least": 0.0482,
+   "most": 0.0893,
+   "interval_95_of_the_median_seed": [
+    0.043,
+    0.1415
+   ]
+  },
+  "intervals_overlap": true,
+  "interval_reaches_the_limit_of_a": {
+   "limit": 0.1,
+   "chosen": false,
+   "current_method": true,
+   "note": "true = that method's pass of (a) on the fitting clip is not told apart from the limit by this clip's own interval"
+  },
+  "note": "Where the intervals overlap, or the chosen median lies inside the current method's range over seeds, the rule's choice is not a measured improvement on the fitting clip."
+ },
+ "verdict": {
+  "chosen_on_the_fitting_clip": "L_a_b_spread|k3|track|feet_in_picture",
+  "confirmed_on": [],
+  "not_confirmed_on": [
+   "G31"
+  ],
+  "variants_passing_on_every_clip": []
+ }
+}

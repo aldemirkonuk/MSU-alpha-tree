@@ -19,8 +19,15 @@ refused with its role, its rows are counted, and nothing of it is written. --dry
 What is printed is counts only (per game code, role and reason): no row, no recording name, no path of a private file.
 Label files go to --out-dir, by default the private labels folder; a folder inside the repository or outside the private
 folder is refused.
---not-closeout-as names the label a "no" of the closeout review is written as in the file for events.load_labels (the
-review asks yes or no; the event code wants one of three). Without it that one file is not written."""
+Closeout review (record 05). A row's label is the owner's answer: "closeout", "already_there", "open", or "not_closeout" for
+a plain no; "unsure" is never a label. The AI suggestion stays in its own fields, and "owner_vs_suggestion" in the summary
+counts how often the two agree: a description only (he answered with the suggestion in view), not an accuracy.
+The shot answer is the row's own "shot" value: rows answered on the page since 25 Dec 2026 always carry it (the page
+stores the shot state shown when he answers), so no switch is needed for them.
+--accept-unchanged-shot is for OLD exports only, where an untouched shot button left no value: it takes the suggested shot
+for the shot question (never for the label).
+--not-closeout-as names the label a PLAIN no is written as in the file for events.load_labels, which knows only closeout /
+already_there / open. Without it that file is written only for a game whose every attempt has a three-way label."""
 import argparse, json, sys
 from pathlib import Path
 from msu_alpha.vision import labels

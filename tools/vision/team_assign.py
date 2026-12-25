@@ -23,7 +23,17 @@ Writes into PRIVATE_DIR (all three are per-track and stay private):
   teams.json          {track id: group}                       the old file, labels only, for the readers that exist
   teams_v2.json       {track id: {"team": group, "margin": m}} the new file; read either one with load_teams()
   team_features.json  the per-track features and sample counts, so a rerun needs no video (--features)
---agg gets counts and margin summaries only. Unsupervised and not validated against labels."""
+--agg gets counts and margin summaries only. Unsupervised and not validated against labels.
+
+Variants (the default is the behaviour described above, unchanged): --feature-set {L_a_b_spread,L_a_b,L,a_b}, --k N colour
+groups (the two with the most boxes are the teams), --unit detection (cluster every box, a track takes the group most of
+its boxes fall in, margin = that share minus the runner-up's) and --boxes feet_in_picture (colour only from boxes above the
+picture's lower limit, where a graphic bar cuts people off; every box is still counted; give --frame-height for a
+clip that is not 720 lines high). A variant adds its name and the rule's truth-free checks to --agg.
+  PYTHONPATH=src python tools/vision/team_assign.py --study results/vision/team_assign_study.json --study-clip G30 DETS PASS1_TRACKS V2_TRACKS --study-clip G31 DETS PASS1_TRACKS V2_TRACKS
+scores all 48 variants on both clips, chooses on the first clip alone by RULE and lets the second confirm or not. On the
+two training clips of 2026-12-25 the variant chosen on G30 (--boxes feet_in_picture) is NOT confirmed by G31 and no variant
+passes on both, so the default stays the old behaviour and the team groups of a clip like G31 must not be used as a veto."""
 import argparse, collections, json, os, re
 import numpy as np
 
@@ -319,6 +329,8 @@ REST_GROUP_FACTOR = 2.0  # the rest groups are "alike" when their head count per
 RULE_REVIEW = ("added in review after the confirmation clip's result had been seen; not blind. Rule: the mean number of rest-group tracks per frame with 8 to 13 "
                f"tracked differs by less than a factor of {REST_GROUP_FACTOR:g} between the two clips. Where it does not, the 'rest group' of the two clips is not the same "
                "kind of group (on the fitting clip it was read as the referees), and a lightness distance to it is not the same finding")
+VARIANT_NOT_BLIND = ("This block is a variant of the method. The variants were devised after the confirmation clip had been looked at, so 'set before the confirmation "
+                     "clip was read' holds for the reading rules only, not for the variant: its comparison is not a blind confirmation.")
 CONFIRM_RULES = ("Reading rules of the confirmation, written before the confirmation clip was read; conventions, not fitted values and not intervals. "
                  "Margins look the same: per tracks file, the share of track boxes on a confident group differs by at most 0.05, the share of confident "
                  "tracks by at most 0.10 and the median margin by at most 0.10 between the two clips; all three = confirms, some = confirms in part. "
@@ -390,12 +402,281 @@ def team_confirmation(ref: dict, new: dict, ref_name: str = "reference", new_nam
                                  "lightness_separates_the_lighter_kit_from_the_rest_group": {"verdict": light, "by_the_rule_set_first_alone": first, "rule_set": RULE_FIRST, new_name: b["lightness"], ref_name: a["lightness"]},
                                  "five_per_team_check_looks_the_same": {"verdict": five, "rule_set": RULE_LATER, new_name: b["five_per_team"], ref_name: a["five_per_team"]},
                                  "rest_group_looks_the_same": {"verdict": alike, "rule_set": RULE_REVIEW, new_name: rb, ref_name: ra}}
-    out["disagreements"] = [f"{key}: {h}{': ' + m if m else ''}" for key, H in out["headlines"].items() for h, v in H.items()
+        named = {n: d.get("variant") for n, d in ((ref_name, ref[key]), (new_name, new[key])) if d.get("variant")}
+        if named:
+            out["headlines"][key]["variant"] = {**named, "not_blind": VARIANT_NOT_BLIND}
+    out["disagreements"] = [f"{key}: {h}{': ' + m if m else ''}" for key, H in out["headlines"].items() for h, v in H.items() if h != "variant"
                             for m in ([n for n, r in v["numbers"].items() if r["within"] is False] if "numbers" in v else ([""] if v["verdict"] == "does not confirm" else []))]
     out["reading"] = ("The margin says how clearly a track sits in its colour group, not that the groups are the two teams and a rest group: where the five-per-team "
                       "check or the rest-group check does not confirm, alike margins do not make the team labels alike, and the 0.3 margin does not protect a rule "
                       "that needs teams of five.")
     out["note"] = (f"Settings and thresholds are those of the {ref_name} run; nothing was chosen on {new_name}. No team labels on either clip. One clip each, one game each.")
+    if any("variant" in h for h in out["headlines"].values()):
+        out["note"] += " Blocks with a 'variant' entry are of a variant of the method and are not blind: see that entry."
+    return out
+
+
+# ---- study of the failure on a second clip (decision record 03, risks) and the variants it compares ------------------
+FEATURE_SETS = {"L_a_b_spread": (0, 1, 2, 3), "L_a_b": (0, 1, 2), "L": (0,), "a_b": (1, 2)}  # columns of (L, a, b, spread of L)
+STUDY_K, UNITS, BOXES = (3, 4, 5), ("track", "detection"), ("all", "feet_in_picture")
+CURRENT_VARIANT = ("L_a_b_spread", 3, "track", "all")  # what this tool has done since its first version
+RULE = {"max_share_of_frames_with_more_than_5_confident_of_one_team": 0.10, "min_share_of_track_boxes_on_a_confident_team": 0.60,
+        "team_mean_per_full_frame": [3.5, 5.25], "rest_mean_per_full_frame": [1.5, 4.5], "seeds": [0, 1, 2, 3, 4], "tie_width": 0.01}
+RULE_TEXT = ("Written before any variant was run on either clip. Checks on a clip, pass-1 tracklets, counted over all track boxes: (a) the share of frames with a box "
+             "that have more than 5 confident tracks (margin at least 0.3) of one team is at most 0.10; (b) the share of track boxes on a confident track of one of "
+             "the two teams is at least 0.60; (c) in frames with 8 to 13 tracked, the mean number of tracks per frame is 3.5 to 5.25 for each team (all labelled "
+             "tracks) and 1.5 to 4.5 for the rest groups together. A variant passes on a clip when all three hold in every one of the seeds 0 to 4. Choice, on the "
+             "fitting clip alone: among the variants that pass there, the lowest median over seeds of (a); variants within 0.01 of the lowest are tied and the highest "
+             "median (b) wins; still tied, the earliest in the listed order (the current method is first). The second clip confirms when the chosen variant passes "
+             "there in every seed; if it does not, nothing is chosen again on the second clip. Thresholds are conventions set beforehand, not fitted values.")
+
+
+def variant_list() -> list:
+    """The 48 variants in the listed order of the rule, the current method first: (features, k, unit, boxes)."""
+    return [(f, k, u, b) for b in BOXES for u in UNITS for k in STUDY_K for f in FEATURE_SETS]
+
+
+def variant_name(v) -> str:
+    return "{}|k{}|{}|{}".format(*v)
+
+
+def picture_bottom(y2, height: float = 720.0, bin_px: float = 4.0, cliff: float = 4.0, pile: float = 1.5, below: float = 0.05) -> float:
+    """Lower limit of the picture, from where box bottoms pile up: a graphic bar across the bottom hides the floor, the
+    boxes of people standing behind it all end on its upper edge, and almost none end below it. The lower edges y2 of
+    the boxes in the lower half are counted in bins of bin_px; the limit is the upper end of the bin with the largest
+    drop to the next bin, when that next bin holds at most 1/cliff of it (a cliff) and the bin itself holds at least
+    `pile` times the mean of the five bins above it (a pile-up: where boxes merely stop, the counts taper instead),
+    and at most the share `below` of these boxes end under the limit (a limit in mid-picture is none).
+    Without all three (or with under 50 boxes) the picture is taken to reach the frame's own lower edge, `height`.
+    cliff, pile and below are conventions; on the two clips of the study the bin is 1.9 and 9.9 times the five above
+    it and about 1 percent of the boxes end under the limit.
+    `height` must be the frame's height. A tracker's predicted box may end a little below the frame, so single boxes
+    prove nothing; but when more than the share `below` of all boxes end under `height`, it is not the frame's height
+    (a 1080-line clip read with 720) and the function raises instead of answering 720, which would cut every person
+    in the lower third of such a clip."""
+    y = np.asarray(y2, float).ravel(); y = y[np.isfinite(y)]
+    if len(y) >= 50 and (y > height + 1.0).mean() > below:
+        raise ValueError(f"{(y > height + 1.0).mean():.0%} of the boxes end below the frame height {height:g} given: give the clip's frame height (--frame-height)")
+    y = y[(y >= height / 2) & (y <= height)]
+    if len(y) < 50:
+        return float(height)
+    e = np.arange(height / 2, height + bin_px, bin_px); h = np.histogram(y, e)[0].astype(float); i = int((h[:-1] - h[1:]).argmax())
+    ok = i >= 5 and h[i] > 0 and h[i + 1] * cliff <= h[i] and h[i] >= pile * h[i - 5:i].mean() and (y >= e[i + 1]).mean() <= below
+    return float(e[i + 1]) if ok else float(height)
+
+
+def feet_in_picture(by_f: dict, bottom: float, margin: float = 12.0) -> dict:
+    """by_f = {frame: [(track id, box xyxy), ...]} without the boxes whose lower edge is within `margin` pixels of the
+    picture's lower limit or below it: those people are cut off, their feet are not seen, and the 'torso region' of the
+    box is not their torso. Frames that lose every box are left out."""
+    out = {f: [(t, b) for t, b in L if b[3] < bottom - margin] for f, L in by_f.items()}
+    return {f: L for f, L in out.items() if L}
+
+
+def vote_teams(rows: list, cols, k: int = 3, seed: int = 0) -> tuple[list, np.ndarray]:
+    """Per-detection clustering. rows: per track its (n, 4) colour rows. All finite rows of all tracks are clustered
+    together on the columns `cols` (each box counts once; the two groups with the most boxes are the teams, every
+    other group is "other"); a track takes the group most of its boxes fall in (ties: team_a, team_b, other in that
+    order) and its margin is that group's share of the track's boxes minus the runner-up's share: 1 = every box in one
+    group, 0 = a tie. This margin is a vote share, not the distance margin of cluster_teams. A track without a finite
+    row, or any track when there are fewer rows than groups, is "unassigned" with margin 0."""
+    cols = list(cols); R = [np.asarray(r, float).reshape(-1, 4) for r in rows]; R = [r[np.isfinite(r).all(1)][:, cols] for r in R]
+    n = len(R); labels, margins = [UNASSIGNED] * n, np.zeros(n)
+    model = fit_teams(np.vstack(R) if n else np.zeros((0, len(cols))), None, k, seed) if sum(len(r) for r in R) else None
+    if model is None:
+        return labels, margins
+    name = np.array(model["names"], object)[model["labels"]]; at = np.cumsum([0] + [len(r) for r in R])
+    for i in range(n):
+        if at[i + 1] > at[i]:
+            share = np.array([(name[at[i]:at[i + 1]] == g).mean() for g in GROUPS]); o = np.argsort(-share, kind="stable")
+            labels[i] = GROUPS[int(o[0])]; margins[i] = float(share[o[0]] - share[o[1]])
+    return labels, margins
+
+
+def assign_variant(samples: dict, features: str = "L_a_b_spread", k: int = 3, unit: str = "track", min_samples: int = 6, seed: int = 0):
+    """One variant of the assignment on colour samples {track id: rows of (L, a, b, spread of L)}. features: a key of
+    FEATURE_SETS; k: number of colour groups (the two with the most boxes are the teams, the others "other"); unit:
+    "track" (k-means on per-track medians, distance margin: the old behaviour) or "detection" (vote_teams).
+    Returns (ids, X, weights, too_short, labels, margins) with X the per-track medians of all four columns."""
+    if features not in FEATURE_SETS or unit not in UNITS:
+        raise ValueError(f"unknown variant: features {features!r}, unit {unit!r}")
+    ids, X, w, short = track_features(samples, min_samples); X = X.round(3); cols = list(FEATURE_SETS[features])
+    if unit == "track":
+        labels, margins = cluster_teams(X[:, cols], w, k=k, seed=seed)
+    else:
+        labels, margins = vote_teams([samples[t] if t in samples else samples[str(t)] for t in ids], cols, k, seed)
+    return ids, X, w, short, labels, margins
+
+
+def block_interval(flags, block: int = 150, n_boot: int = 1000, seed: int = 0) -> list | None:
+    """95 percent interval of the mean of a per-frame 0/1 series by resampling blocks of `block` consecutive frames
+    (5 s at 30 fps) with replacement: frames of one clip are not independent, neighbouring blocks nearly are. The last
+    block may be shorter. None with fewer than 2 blocks. One clip only: it says nothing about other games."""
+    x = np.asarray(flags, float).ravel(); parts = [x[i:i + block] for i in range(0, len(x), block)]
+    if len(parts) < 2:
+        return None
+    s = np.array([p.sum() for p in parts]); m = np.array([len(p) for p in parts]); rng = np.random.default_rng(seed)
+    pick = rng.integers(0, len(parts), (n_boot, len(parts))); v = s[pick].sum(1) / m[pick].sum(1)
+    return [round(float(np.percentile(v, 2.5)), 4), round(float(np.percentile(v, 97.5)), 4)]
+
+
+def truth_free_checks(by_f: dict, v2: dict, min_margin: float = CONFIDENT_MARGIN, cap: int = 5) -> dict:
+    """The numbers the rule reads, for labels with a margin. by_f = {frame: [track id, ...]} with ALL track boxes.
+    (a) share of frames with more than `cap` confident tracks of one team, with a block-bootstrap interval; (b) share
+    of track boxes on a confident track of a team; (c) mean tracks per frame of team_a, team_b (all labelled tracks)
+    and of the rest group in frames with 8 to 13 tracked. No labels: these say whether the groups could be two teams
+    of five and a few others, not that they are."""
+    grp = {t: r["team"] for t, r in v2.items() if r["team"] in GROUPS}; conf = {t: g for t, g in grp.items() if v2[t]["margin"] >= min_margin}
+    rows = np.array([[len(by_f[f])] + [sum(conf.get(t) == g for t in by_f[f]) for g in GROUPS[:2]] + [sum(grp.get(t) == g for t in by_f[f]) for g in GROUPS]
+                     for f in sorted(by_f) if by_f[f]], float).reshape(-1, 6)
+    n_box = int(rows[:, 0].sum())
+    if not n_box:
+        return {"frames": 0, "track_boxes": 0}
+    over = (rows[:, 1] > cap) | (rows[:, 2] > cap); full = rows[(rows[:, 0] >= 8) & (rows[:, 0] <= 13)]
+    return {"frames": len(rows), "track_boxes": n_box,
+            "share_of_frames_with_more_than_5_confident_of_one_team": round(float(over.mean()), 4), "interval_95_blocks_of_150_frames": block_interval(over),
+            "most_confident_of_one_team_in_a_frame": int(rows[:, 1:3].max()),
+            "share_of_track_boxes_on_a_confident_team": round(float(rows[:, 1:3].sum()) / n_box, 4),
+            "frames_with_8_to_13_tracked": len(full),
+            "mean_per_full_frame": {g: round(float(full[:, 3 + i].mean()), 2) for i, g in enumerate(("team_a", "team_b", "rest"))} if len(full) else None}
+
+
+def rule_pass(c: dict, rule: dict = RULE) -> dict:
+    """Do the checks of one run meet (a), (b), (c) of the rule? A run without boxes or without full frames passes none."""
+    m = c.get("mean_per_full_frame"); lo, hi = rule["team_mean_per_full_frame"]; rlo, rhi = rule["rest_mean_per_full_frame"]
+    a = bool(c.get("track_boxes")) and c["share_of_frames_with_more_than_5_confident_of_one_team"] <= rule["max_share_of_frames_with_more_than_5_confident_of_one_team"]
+    b = bool(c.get("track_boxes")) and c["share_of_track_boxes_on_a_confident_team"] >= rule["min_share_of_track_boxes_on_a_confident_team"]
+    cc = bool(m) and lo <= m["team_a"] <= hi and lo <= m["team_b"] <= hi and rlo <= m["rest"] <= rhi
+    return {"a": bool(a), "b": bool(b), "c": bool(cc), "passes": bool(a and b and cc)}
+
+
+def summarise_seeds(runs: list, rule: dict = RULE) -> dict:
+    """One variant on one tracks file: the checks of its seeds in a few numbers (median, least and most over seeds)."""
+    if not runs or not all(c.get("track_boxes") for c in runs):  # a tracks file without boxes: nothing to read, nothing passes
+        return {"a_share_of_frames_over_5": None, "b_share_of_boxes_on_a_confident_team": None, "c_mean_per_full_frame_median_over_seeds": None, "most_confident_of_one_team_in_a_frame": None,
+                "seeds": len(runs), "seeds_meeting": {k: 0 for k in ("a", "b", "c", "passes")}, "passes_in_every_seed": False}
+    P = [rule_pass(c, rule) for c in runs]; a = [c["share_of_frames_with_more_than_5_confident_of_one_team"] for c in runs]; b = [c["share_of_track_boxes_on_a_confident_team"] for c in runs]
+    mid = runs[int(np.argsort(a, kind="stable")[len(a) // 2])]; M = [c["mean_per_full_frame"] for c in runs if c.get("mean_per_full_frame")]
+    return {"a_share_of_frames_over_5": {"median": round(float(np.median(a)), 4), "least": min(a), "most": max(a), "interval_95_of_the_median_seed": mid["interval_95_blocks_of_150_frames"]},
+            "b_share_of_boxes_on_a_confident_team": {"median": round(float(np.median(b)), 4), "least": min(b), "most": max(b)},
+            "c_mean_per_full_frame_median_over_seeds": {g: round(float(np.median([m[g] for m in M])), 2) for g in ("team_a", "team_b", "rest")} if M else None,
+            "most_confident_of_one_team_in_a_frame": max(c["most_confident_of_one_team_in_a_frame"] for c in runs),
+            "seeds": len(runs), "seeds_meeting": {k: sum(p[k] for p in P) for k in ("a", "b", "c", "passes")}, "passes_in_every_seed": all(p["passes"] for p in P)}
+
+
+def choose_variant(summaries: dict, order: list, rule: dict = RULE) -> dict:
+    """The choice of the rule from the summaries of ONE clip ({variant name: summarise_seeds(...)}): among the variants
+    that pass in every seed, the lowest median (a); those within tie_width of it are tied, the highest median (b) wins,
+    then the earliest in `order`. chosen is None when nothing passes."""
+    ok = [v for v in order if v in summaries and summaries[v]["passes_in_every_seed"]]
+    if not ok:
+        return {"passing": [], "chosen": None, "tied_on_a": []}
+    A = lambda v: summaries[v]["a_share_of_frames_over_5"]["median"]; B = lambda v: summaries[v]["b_share_of_boxes_on_a_confident_team"]["median"]
+    best = min(A(v) for v in ok); tied = [v for v in ok if A(v) <= best + rule["tie_width"] + 1e-12]
+    return {"passing": ok, "chosen": max(tied, key=lambda v: (B(v), -order.index(v))), "tied_on_a": tied}
+
+
+def _ids(by_f: dict) -> dict:
+    return {f: [t for t, _ in L] for f, L in by_f.items()}
+
+
+def score_variants(cache: dict, by_f: dict, seeds=None, min_iou: float = 0.5, min_samples: int = 6, which: list | None = None, height: float = 720.0) -> dict:
+    """Every variant (or those in `which`) on one tracks file of one clip: {variant name: summarise_seeds(...)}. The
+    colour of each track box comes from the detection cache; the feet_in_picture variants take their colour only from
+    boxes above the picture's lower limit, but every variant is counted over all track boxes."""
+    seeds = RULE["seeds"] if seeds is None else seeds; ids_f = _ids(by_f)
+    bottom = picture_bottom([b[3] for L in by_f.values() for _, b in L], height)
+    S = {"all": match_detections(by_f, cache, min_iou)[0], "feet_in_picture": match_detections(feet_in_picture(by_f, bottom), cache, min_iou)[0]}
+    S = {k: {t: [row for _, row in v] for t, v in s.items()} for k, s in S.items()}; out = {}
+    for v in (variant_list() if which is None else which):
+        runs = []
+        for seed in seeds:
+            ids, X, w, short, labels, margins = assign_variant(S[v[3]], v[0], v[1], v[2], min_samples, seed)
+            runs.append(truth_free_checks(ids_f, teams_v2(ids, labels, margins)))
+        out[variant_name(v)] = summarise_seeds(runs)
+    return out
+
+
+def diagnose_clip(cache: dict, by_f: dict, min_iou: float = 0.5, min_samples: int = 6, seed: int = 0, height: float = 720.0) -> dict:
+    """Why the current method does what it does on a clip, in aggregates: the picture's lower limit and how many track
+    boxes it cuts; person detections per frame by kind (not floor-flagged, floor-flagged but in no track, in a track
+    and cut, in a track with feet in the picture) and the group each kind lands in by its own colour (nearest centre
+    of the current method's groups, and the confident share); the colour of the groups and how far the two teams are
+    apart on each axis; the lightness of the track boxes; and where the members stand in frames with more than 5
+    confident of one team. Nothing here knows who is a player: 'not a player' is read from the floor flag and the box."""
+    from msu_alpha.vision.track import iou_matrix
+    bottom = picture_bottom([b[3] for L in by_f.values() for _, b in L], height); n_frames = int(len(cache["cam_frame"])) or len(by_f) or 1
+    samples = {t: [row for _, row in v] for t, v in match_detections(by_f, cache, min_iou)[0].items()}
+    ids, X, w, short = track_features(samples, min_samples); X = X.round(3); model = fit_teams(X, w, 3, seed)
+    labels, margins = cluster_teams(X, w, seed=seed); v2 = teams_v2(ids, labels, margins); lab = np.array(labels, object)
+    person = cache["label"] == "person"; idx = np.where(person)[0]; order = idx[np.argsort(cache["frame"][idx], kind="stable")]; fr = cache["frame"][order]
+    kind = np.zeros(len(cache["frame"]), int)  # 0 not a person, 1 not floor-flagged, 2 floor-flagged in no track, 3 in a track and cut, 4 in a track with feet in the picture
+    kind[person] = np.where(cache["floor"][person], 2, 1)
+    for f, L in by_f.items():
+        sel = order[np.searchsorted(fr, f, "left"):np.searchsorted(fr, f, "right")]; sel = sel[cache["floor"][sel]]
+        if len(L) and len(sel):
+            iou = iou_matrix(np.array([b for _, b in L], float).reshape(-1, 4), cache["box"][sel].astype(float)); j, v = iou.argmax(1), iou.max(1)
+            for (t, b), jj, vv in zip(L, j, v):
+                if vv >= min_iou:
+                    kind[sel[jj]] = 3 if b[3] >= bottom - 12.0 else 4
+    g_det, m_det = apply_teams(model, cache["lab"].astype(float)); g_det = np.array(g_det, object)
+    names = {1: "not_floor_flagged", 2: "floor_flagged_in_no_track", 3: "in_a_track_cut_by_the_picture_bottom", 4: "in_a_track_feet_in_the_picture"}
+
+    def landing(sel):
+        n = int(sel.sum()); ok = sel & (g_det != UNASSIGNED); k = max(int(ok.sum()), 1)
+        return {"detections": n, "per_frame": round(n / n_frames, 2), "share_with_a_usable_colour": round(int(ok.sum()) / n, 4) if n else None,
+                "share_by_nearest_group": {g: round(float((g_det[ok] == g).mean()), 4) for g in GROUPS} if ok.any() else None,
+                "share_confident_by_group": {g: round(float(((g_det[ok] == g) & (m_det[ok] >= CONFIDENT_MARGIN)).sum()) / k, 4) for g in GROUPS} if ok.any() else None}
+    teams = [g for g in GROUPS[:2] if (lab == g).any()]; cen = {g: (X[lab == g] * w[lab == g, None]).sum(0) / w[lab == g].sum() for g in GROUPS if (lab == g).any()}
+    wstd = lambda c: float(np.sqrt(((X[:, c] - (X[:, c] * w).sum() / w.sum()) ** 2 * w).sum() / w.sum())) if len(X) else float("nan")
+    conf = {t: r["team"] for t, r in v2.items() if r["team"] in GROUPS[:2] and r["margin"] >= CONFIDENT_MARGIN}; ex = []
+    for f, L in by_f.items():
+        for g in GROUPS[:2]:
+            mine = [b[3] >= bottom - 12.0 for t, b in L if conf.get(t) == g]
+            if len(mine) > 5:
+                ex.append((sum(mine), len(mine) - sum(mine)))
+    ex = np.array(ex, float).reshape(-1, 2); boxes = np.array([b[3] for L in by_f.values() for _, b in L], float)
+    per = np.array([len(L) for L in by_f.values() if L], float); dup = 0
+    for L in by_f.values():
+        if len(L) > 1:
+            B = np.array([b for _, b in L], float).reshape(-1, 4); dup += int(((iou_matrix(B, B) >= 0.5).sum(1) > 1).sum())
+    grp = {t: r["team"] for t, r in v2.items()}; y_of = collections.defaultdict(list)
+    for L in by_f.values():
+        for t, b in L:
+            y_of[grp.get(t, UNASSIGNED)].append(b[3])
+    return {"picture_lower_limit_px": bottom, "share_of_track_boxes_cut_by_it": round(float((boxes >= bottom - 12.0).mean()), 4) if len(boxes) else None,
+            "frames": n_frames, "track_boxes_per_frame": round(len(boxes) / n_frames, 2),
+            "share_of_frames_with_more_than_13_tracked": round(float((per > 13).mean()), 4) if len(per) else None, "most_tracked_in_a_frame": int(per.max()) if len(per) else None,
+            "share_of_track_boxes_overlapping_another_track_box_by_half": round(dup / max(len(boxes), 1), 4),
+            "lower_edge_of_the_boxes_of_each_group_px_percentiles_5_50_95": {g: [round(float(q)) for q in np.percentile(y_of[g], [5, 50, 95])] for g in GROUPS if y_of.get(g)},
+            "person_detections_by_kind_and_the_group_their_own_colour_is_nearest_to": {names[k]: landing(kind == k) for k in names},
+            "current_method_groups": {g: {"tracks": int((lab == g).sum()), "boxes": int(w[lab == g].sum()), "colour_L_a_b_spread_weighted_by_boxes": [round(float(x), 1) for x in cen[g]]} for g in cen},
+            "distance_between_the_two_team_centres": {n: round(abs(float(cen[teams[0]][c] - cen[teams[1]][c])), 1) for c, n in enumerate(("L", "a", "b", "spread_of_L"))} if len(teams) == 2 else None,
+            "spread_over_track_boxes": {n: round(wstd(c), 1) for c, n in enumerate(("L", "a", "b", "spread_of_L"))},
+            "lightness_of_track_boxes_by_track_median": {"bin_edges": list(range(0, 260, 20)), "share_of_boxes": [round(float(x), 4) for x in np.histogram(X[:, 0], np.arange(0, 260, 20), weights=w)[0] / max(w.sum(), 1e-9)]},
+            "frames_and_teams_with_more_than_5_confident": {"cases_frame_and_team": len(ex), "mean_members_cut_by_the_picture_bottom": round(float(ex[:, 0].mean()), 2) if len(ex) else None,
+                                                             "mean_members_with_feet_in_the_picture": round(float(ex[:, 1].mean()), 2) if len(ex) else None,
+                                                             "share_still_more_than_5_counting_only_feet_in_the_picture": round(float((ex[:, 1] > 5).mean()), 4) if len(ex) else None}}
+
+
+def study(clips: list, seeds=None, height: float = 720.0) -> dict:
+    """The whole study. clips = [(name, cache, {tracks file key: by_f}), ...]: the FIRST clip is the fitting clip and
+    the first tracks file of each clip is the one the rule reads (pass-1 tracklets). The choice is made from the
+    first clip's summaries before any other clip is scored; the other clips then confirm it or not, by RULE."""
+    order = [variant_name(v) for v in variant_list()]; (name0, cache0, tracks0) = clips[0]; key = next(iter(tracks0))
+    out = {"rule": RULE_TEXT, "rule_numbers": RULE, "variants_in_listed_order": order, "current_method": variant_name(CURRENT_VARIANT), "fitting_clip": name0, "tracks_file_of_the_rule": key,
+           "scores": {name0: {k: score_variants(cache0, b, seeds, height=height) for k, b in tracks0.items()}}}
+    choice = choose_variant(out["scores"][name0][key], order); out["choice_on_the_fitting_clip_alone"] = {**choice, "variants_passing": len(choice["passing"])}
+    out["confirmation"] = {}
+    for name, cache, tracks in clips[1:]:
+        out["scores"][name] = {k: score_variants(cache, b, seeds, height=height) for k, b in tracks.items()}; S = out["scores"][name][key]
+        both = [v for v in choice["passing"] if S[v]["passes_in_every_seed"]]
+        out["confirmation"][name] = {"chosen": choice["chosen"], "chosen_on_this_clip": S.get(choice["chosen"]) if choice["chosen"] else None,
+                                     "confirms": bool(choice["chosen"] and S[choice["chosen"]]["passes_in_every_seed"]),
+                                     "variants_passing_on_this_clip": [v for v in order if S[v]["passes_in_every_seed"]],
+                                     "variants_passing_on_both": both,
+                                     "note": "Variants that pass here are reported, not chosen: picking one of them now would be a choice made on this clip."}
+    out["diagnosis_of_the_current_method"] = {name: diagnose_clip(cache, tracks[next(iter(tracks))], height=height) for name, cache, tracks in clips}
     return out
 
 
@@ -414,9 +695,55 @@ def sample_video(segment: str, by_f: dict, every: int) -> dict:
     return feat
 
 
+STUDY_NOTE = ("Study of the team assignment from jersey colour on two 120 s training clips, from cached detections and tracks only (no video). Truth-free: there are no team "
+              "or identity labels, so nothing here is validated; a variant that 'passes' gives groups that COULD be two teams of five and a few others, no more. The variant "
+              "list was written after the current method's failure on the second clip had been looked at (its colours and positions), so the list is informed by that clip; "
+              "the choice among the variants is made by the rule on the fitting clip alone, and the code scores the second clip only after the choice. One clip per game, "
+              "two games: intervals resample 5 s blocks of one clip and say nothing about other games. The pile-up and nothing-below conditions of picture_bottom were added after "
+              "the first run of the study, to keep the function from inventing a limit on a clip without a bar; they changed no number here. The limits of the rule were "
+              "written knowing the current method's earlier numbers on both clips (for (a) about 0.09 on the first and 0.50 on the second, against the limit 0.10): that the "
+              "current method meets them on the first clip and not on the second is how the limits were set, not a finding of this study. The picture's lower limit is inferred from where the lower edges "
+              "of the boxes pile up; no frame was looked at, so that a graphic bar is what hides the floor there is an assumption. Counts and summaries only.")
+STUDY_NOT_DONE = ["No team labels exist: neither the old method nor any variant is checked against truth on either clip.",
+                  "Who the extra people are (referees, bench, staff, track duplicates) is read from the floor flag and box position only; the far-side bench cannot be told from "
+                  "far-side players without a court registration, which is not used here.",
+                  "A third training clip to choose or confirm on; with two clips a variant that fails on the second cannot be replaced without choosing on it.",
+                  "Supervised or semi-supervised alternatives (a few labelled kit colours per game, the roster kit colours, a learned embedding) are outside this study."]
+
+
+def run_study(ap, argv) -> None:
+    """--study: read the clips' caches and tracks, run study(), add the notes and write the aggregates."""
+    from msu_alpha.vision.track import load_dets
+    if len(argv.study_clip) < 2 or len({c[0] for c in argv.study_clip}) != len(argv.study_clip):
+        ap.error("--study needs --study-clip twice or more with different names, the fitting clip first")
+    refuse_other_games(*[p for c in argv.study_clip for p in c])
+
+    def rows(path):
+        by_f = collections.defaultdict(list)
+        for row in json.load(open(path))["tracks"]:
+            by_f[row[0]].append((row[1], row[2]))
+        return dict(by_f)
+    clips = [(name, load_dets(dets), {"pass_1_tracklets": rows(p1), "tracker_v2_tracks": rows(p2)}) for name, dets, p1, p2 in argv.study_clip]
+    out = {"note": STUDY_NOTE, "clips": [c[0] for c in clips], **study(clips, height=argv.frame_height), "not_done": STUDY_NOT_DONE}
+    c = out["choice_on_the_fitting_clip_alone"]; conf = out["confirmation"]
+    S0 = out["scores"][out["fitting_clip"]][out["tracks_file_of_the_rule"]]; ia, ib = ((S0[v]["a_share_of_frames_over_5"] or {}).get("interval_95_of_the_median_seed") if v else None for v in (c["chosen"], out["current_method"]))
+    out["chosen_against_the_current_method_on_the_fitting_clip"] = None if not c["chosen"] else {
+        "chosen": S0[c["chosen"]]["a_share_of_frames_over_5"], "current_method": S0[out["current_method"]]["a_share_of_frames_over_5"],
+        "intervals_overlap": bool(ia and ib and ia[0] <= ib[1] and ib[0] <= ia[1]),
+        "interval_reaches_the_limit_of_a": {"limit": RULE["max_share_of_frames_with_more_than_5_confident_of_one_team"],
+                                            "chosen": bool(ia and ia[1] > RULE["max_share_of_frames_with_more_than_5_confident_of_one_team"]),
+                                            "current_method": bool(ib and ib[1] > RULE["max_share_of_frames_with_more_than_5_confident_of_one_team"]),
+                                            "note": "true = that method's pass of (a) on the fitting clip is not told apart from the limit by this clip's own interval"},
+        "note": "Where the intervals overlap, or the chosen median lies inside the current method's range over seeds, the rule's choice is not a measured improvement on the fitting clip."}
+    out["verdict"] = {"chosen_on_the_fitting_clip": c["chosen"], "confirmed_on": [n for n, v in conf.items() if v["confirms"]], "not_confirmed_on": [n for n, v in conf.items() if not v["confirms"]],
+                      "variants_passing_on_every_clip": [v for v in c["passing"] if all(v in x["variants_passing_on_both"] for x in conf.values())]}
+    os.makedirs(os.path.dirname(os.path.abspath(argv.study)), exist_ok=True); json.dump(out, open(argv.study, "w"), indent=1)
+    print(json.dumps({"choice": c, "verdict": out["verdict"]}, indent=1))
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
-    ap.add_argument("segment", nargs="?", default=""); ap.add_argument("tracks"); ap.add_argument("--out", required=True)
+    ap.add_argument("segment", nargs="?", default=""); ap.add_argument("tracks", nargs="?", default=None); ap.add_argument("--out", default="")
     ap.add_argument("--features", default="", help="team_features.json of an earlier run: cluster again without the video")
     ap.add_argument("--every", type=int, default=5); ap.add_argument("--agg", default=""); ap.add_argument("--min-samples", type=int, default=6)
     ap.add_argument("--clip", default=""); ap.add_argument("--seed", type=int, default=0)
@@ -425,7 +752,25 @@ def main() -> None:
     ap.add_argument("--agg-key", default="", help="write the aggregates under this key of the --agg file and keep its other keys")
     ap.add_argument("--confirm-of", default="", help="with --dets and --agg: the --agg file of the fitting clip; adds the looks the same / does not reading to the --agg file")
     ap.add_argument("--confirm-names", default="G30,G31", help="with --confirm-of: short names of the fitting clip and of this clip")
+    ap.add_argument("--feature-set", default=CURRENT_VARIANT[0], choices=sorted(FEATURE_SETS), help="colour columns to cluster on")
+    ap.add_argument("--k", type=int, default=CURRENT_VARIANT[1], help="number of colour groups; the two with the most boxes are the teams")
+    ap.add_argument("--unit", default=CURRENT_VARIANT[2], choices=UNITS, help="cluster per-track medians, or all boxes with a vote per track")
+    ap.add_argument("--boxes", default=CURRENT_VARIANT[3], choices=BOXES, help="feet_in_picture: colour only from boxes above the picture's lower limit")
+    ap.add_argument("--frame-height", type=float, default=720.0, help="with --boxes feet_in_picture and --study: the clip's frame height in pixels")
+    ap.add_argument("--study", default="", help="write the variant study to this file; give --study-clip twice, the fitting clip first; nothing else is run")
+    ap.add_argument("--study-clip", nargs=4, action="append", default=[], metavar=("NAME", "DETS", "PASS1_TRACKS", "V2_TRACKS"))
     argv = ap.parse_args()
+    if argv.study:
+        return run_study(ap, argv)
+    if argv.tracks is None:
+        argv.tracks, argv.segment = argv.segment, ""
+    if not argv.tracks or not argv.out:
+        ap.error("give the tracks file and --out")
+    if argv.k < 2:
+        ap.error("--k must be at least 2")
+    if argv.features and (argv.unit != "track"):
+        ap.error("--features holds per-track medians only: --unit detection needs the video or --dets")
+    variant = (argv.feature_set, argv.k, argv.unit, argv.boxes)
     if argv.confirm_of and not (argv.dets and argv.agg and argv.agg_key):
         ap.error("--confirm-of needs --dets, --agg and --agg-key (the blocks of the two files are matched by their key)")
     if argv.dets and (argv.segment or argv.features):
@@ -440,30 +785,45 @@ def main() -> None:
         boxes_f[row[0]].append((row[1], row[2]))
     if argv.features:
         c = json.load(open(argv.features)); ids = [int(t) for t in c["ids"]]; X = np.array(c["features"], float).reshape(-1, 4)
+        if c.get("boxes", "all") != argv.boxes:
+            ap.error(f"the feature cache was made with --boxes {c.get('boxes', 'all')}, not {argv.boxes}")
         w = np.array(c["samples"], float); short = int(c["tracks_too_short"])
         seen = {t for L in boxes_f.values() for t, _ in L}; strangers = [t for t in ids if t not in seen]
         if strangers or len(set(ids)) != len(ids) or not (len(ids) == len(X) == len(w)):
             ap.error(f"the feature cache does not belong to this tracks file ({len(strangers)} of its {len(ids)} track ids are not in it, "
                      f"{len(X)} feature rows, {len(w)} sample counts): track ids change when tracks are made or linked again")
     else:
-        match = None
+        match = None; colour_f = boxes_f
+        if argv.boxes == "feet_in_picture":  # colour only from boxes whose feet are in the picture; every box is still counted
+            bottom = picture_bottom([b[3] for L in boxes_f.values() for _, b in L], argv.frame_height); colour_f = feet_in_picture(boxes_f, bottom)
         if argv.dets:
             from msu_alpha.vision.track import load_dets
-            found, match = match_detections(boxes_f, load_dets(argv.dets), argv.match_iou)
+            found, match = match_detections(colour_f, load_dets(argv.dets), argv.match_iou)
             samples = {t: [row for _, row in v] for t, v in found.items()}
         else:
-            samples = sample_video(argv.segment, boxes_f, argv.every)
+            samples = sample_video(argv.segment, colour_f, argv.every)
         ids, X, w, short = track_features(samples, argv.min_samples)
-        short += len({t for L in boxes_f.values() for t, _ in L} - set(samples)) if argv.dets else 0  # tracks none of whose boxes found a detection
+        short += len({t for L in boxes_f.values() for t, _ in L} - set(samples)) if (argv.dets or argv.boxes != "all") else 0  # tracks none of whose boxes gave a colour
         X = X.round(3)  # cluster on exactly what the cache stores, so a rerun from the cache gives the same file
-        json.dump({"ids": ids, "features": X.tolist(), "samples": [int(v) for v in w], "tracks_too_short": short,
+        json.dump({"ids": ids, "features": X.tolist(), "samples": [int(v) for v in w], "tracks_too_short": short, "boxes": argv.boxes,
                    "columns": ["L", "a", "b", "spread_L"], "every": 1 if argv.dets else argv.every, "min_samples": argv.min_samples},
                   open(os.path.join(argv.out, "team_features.json"), "w"))
-    labels, margins = cluster_teams(X, w, seed=argv.seed); v2 = teams_v2(ids, labels, margins)
+    if variant == CURRENT_VARIANT:
+        labels, margins = cluster_teams(X, w, seed=argv.seed)  # the old behaviour, unchanged
+    elif argv.unit == "track":
+        labels, margins = cluster_teams(X[:, list(FEATURE_SETS[argv.feature_set])], w, k=argv.k, seed=argv.seed)
+    else:
+        labels, margins = vote_teams([samples[t] for t in ids], FEATURE_SETS[argv.feature_set], argv.k, argv.seed)
+    v2 = teams_v2(ids, labels, margins)
     json.dump({str(t): g for t, g in labels_only(v2).items()}, open(os.path.join(argv.out, "teams.json"), "w"))
     json.dump({str(t): r for t, r in v2.items()}, open(os.path.join(argv.out, "teams_v2.json"), "w"))
     ids_f = {f: [t for t, _ in L] for f, L in boxes_f.items()}
     agg = aggregate(ids, X, w, short, v2, ids_f, argv.clip)
+    if variant != CURRENT_VARIANT:  # the old behaviour writes exactly the old aggregates
+        agg["variant"] = variant_name(variant)
+        if argv.boxes == "feet_in_picture" and not argv.features:
+            agg["picture_lower_limit_px"] = bottom; agg["share_of_track_boxes_that_gave_no_colour_because_cut_by_it"] = round(1 - sum(len(L) for L in colour_f.values()) / max(sum(len(L) for L in boxes_f.values()), 1), 4)
+        agg["truth_free_checks"] = {**truth_free_checks(ids_f, v2), "note": "read by the rule of results/vision/team_assign_study.json; no labels"}
     if argv.dets:
         boxes_of = collections.Counter(t for L in ids_f.values() for t in L)
         agg["note"] = ("Unsupervised team assignment from the torso colour of the cached detections (Lab with lightness); NOT validated against labels: "

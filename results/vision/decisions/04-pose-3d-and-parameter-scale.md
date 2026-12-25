@@ -64,15 +64,18 @@ Then Colab T4: full-clip poses for G30 and G31, both models.
 - The 3D trial (40 labelled windows, bone-length spread) follows test 3.
 - RTMPose data and SAM 3D Body licences: read before product use.
 
-## Outcome of the first step (2026-12-25)
+## Outcome of the first step (2026-12-25; numbers as the result files stand after the rerun on whole-clip poses)
 
-Built: `src/msu_alpha/vision/param_error.py`; in `params.py` the summary whitelist, ankle ground point with box fallback, tiers; `head_offset_ratio` removed. Results: `params_catalogue.md`, `params_catalogue_G30.json`, `param_error_G30.json`.
+Built: `src/msu_alpha/vision/param_error.py`; in `params.py` the summary whitelist, ankle ground point with box fallback, tiers; `head_offset_ratio` removed. Results: `params_catalogue.md`, `params_catalogue_G30.json`, `params_catalogue_G31.json`, `param_error_G30.json`, `kinematics_in_params.json`.
 
-- Catalogue: 70 signals, 483 parameters defined, 199 measured, 0 resolved. All tier computable. Run: G30, 131 tracks.
-- "Measured" is a simulated precision: 50 replays of standing jitter from 16 segments (2,463 frames). No truth is involved. 284 box and pose parameters are "unmeasurable".
-- Ground point on 29,206 registered track-frames: ankles 16%, box with ankle offset 18%, box alone 66%. Poses cover the first 600 frames only.
-- Ankle point and box bottom of one frame lie 0.78 m apart (median; 4,534 frames). Which is right is unmeasured.
-- Standing speed p95: predicted 0.96, observed 1.05 m/s, ratio 0.92. Same clip: a consistency check only.
-- Acceptance: line 1 met in form. Line 2 needs G31: not yet run. Lines 3 to 6: not yet run.
+- Catalogue: 70 signals, 483 parameters defined, 199 measured, 0 resolved. All tier computable. Run: G30, 200 tracks; the 129 of 60 frames or more get values and error cards. (First version: 131 tracks.)
+- "Measured" is a simulated precision: 50 replays of standing jitter from 16 segments (2,506 frames). No truth is involved. 284 parameters are "unmeasurable".
+- Ground point on 29,091 registered track-frames: ankles 84.4%, box with ankle offset 15.6%, box alone 0%. (First version, with poses on the first 600 frames only: 16%, 18%, 66%.)
+- Ankle point and box bottom of one frame lie 0.76 m apart on G30 (median; 23,027 frames) and 0.60 m on G31 (11,068 frames). Which is right is unmeasured.
+- Standing speed p95 on G30: predicted 1.02, observed 0.74 m/s, ratio 1.38 (interval 0.97 to 1.81; 16 segments). Same clip: a consistency check only. (First version: 0.96, 1.05, ratio 0.92.)
+- Line 2, on G31 with every setting fixed on G30: predicted 0.591, observed 0.589 m/s, ratio 1.00 (interval 0.88 to 1.11; allowed 0.67 to 1.5). Met, on 5 standing segments (637 frames). It says the replay reproduces the standing noise of a second clip, not that any speed is right.
+- Guards added in review: smoothing and differences stay inside one run of consecutive frames and stop at a new registration. G30 then has no speed above 10 m/s (0 of 16,193 frames, maximum 7.19 m/s; 16 frames before).
+- Smoother: the moving average stays the default; RTS failed 2 of 5 checks fixed beforehand (record 01).
+- Acceptance: line 1 met in form; line 2 met on 5 segments; lines 3 to 6 not run. Line 3 asks 30 standing segments; G30 has 16, G31 2.
 
-Amended: the catalogue is 483 parameters (70 signals with 1, 7 or 8 summaries), not 639 (71 x 9).
+Amended: the catalogue is 483 parameters (70 signals with 1, 7 or 8 summaries), not 639 (71 x 9). Under "Why", "Pose values: 22% of tracks" no longer holds (poses cover every track-frame), and the 2-segment ankle hint is replaced by the 16-segment reading of record 01, which does not decide between the ground points.

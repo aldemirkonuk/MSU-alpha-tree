@@ -493,3 +493,360 @@ def test_committed_team_confirmation_is_what_the_code_gives_on_the_two_files():
     assert all("G31" in r31[k]["clip"] and set(r31[k]) == set(r30[k]) and r31[k]["margins"]["confident_margin"] == r30[k]["margins"]["confident_margin"] == ta.CONFIDENT_MARGIN
                and r31[k]["detection_match"]["min_iou"] == r30[k]["detection_match"]["min_iou"] for k in r30)
     assert r31["confirmation"] == ta.team_confirmation(r30, {k: v for k, v in r31.items() if k != "confirmation"}, "G30", "G31")
+
+
+# ---- the variant study (record 03, risks): why the groups fail on a second clip, and what was tried ------------------
+def test_picture_bottom_finds_a_pile_up_with_a_cliff_and_nothing_else():
+    rng = np.random.default_rng(0); feet = rng.uniform(380, 600, 2000)
+    assert ta.picture_bottom(np.r_[feet, rng.uniform(616.5, 619.5, 400)]) == 620.0  # boxes cut by a bar at 620 pile up just above it
+    assert ta.picture_bottom(feet) == 720.0  # boxes that merely stop at 600 are no pile-up: the picture reaches the frame's edge
+    assert ta.picture_bottom(np.r_[feet, np.full(400, 719.0)]) == 720.0  # cut by the frame itself
+    assert ta.picture_bottom(np.r_[feet, rng.uniform(616.5, 619.5, 400), rng.uniform(620, 640, 1500)]) == 720.0  # as many boxes end below it: no cliff
+    rows = np.repeat(380.0 + 16.0 * np.arange(13), 100)  # thirteen people each on a row of their own: the first row is a pile with a cliff, but nearly all boxes end below it
+    assert ta.picture_bottom(rows) == 720.0 and ta.picture_bottom(np.r_[rows, np.full(200, 618.0)]) == 620.0
+    assert ta.picture_bottom([618.0] * 49) == 720.0 and ta.picture_bottom([]) == 720.0 and ta.picture_bottom([np.nan, 100.0]) == 720.0
+    assert ta.picture_bottom(np.r_[feet, rng.uniform(616.5, 619.5, 400)] / 2, height=360.0, bin_px=2.0) == 310.0  # another frame size
+
+
+def test_feet_in_picture_drops_the_boxes_cut_by_the_lower_limit():
+    by_f = {0: [(1, [0, 100, 20, 400.0]), (2, [0, 500, 20, 618.0])], 1: [(2, [0, 500, 20, 609.0])], 2: [(3, [0, 0, 5, 607.9])]}
+    assert ta.feet_in_picture(by_f, 620.0) == {0: [(1, [0, 100, 20, 400.0])], 2: [(3, [0, 0, 5, 607.9])]}  # 608 and below the limit are cut, a frame left empty goes
+    assert ta.feet_in_picture(by_f, 720.0) == by_f and ta.feet_in_picture({}, 620.0) == {}
+
+
+def test_variant_list_has_48_variants_and_the_current_method_first():
+    V = ta.variant_list()
+    assert len(V) == len(set(V)) == 48 and V[0] == ta.CURRENT_VARIANT and ta.variant_name(V[0]) == "L_a_b_spread|k3|track|all"
+    assert ta.variant_name(("L", 5, "detection", "feet_in_picture")) == "L|k5|detection|feet_in_picture"
+
+
+def test_vote_teams_takes_the_plurality_of_a_tracks_boxes_and_its_vote_margin():
+    rng = np.random.default_rng(1); box = lambda c, n: np.array(c) + rng.normal(0, 1.0, (n, 4))
+    rows = [box(LIGHT, 40), box(LIGHT, 40), box(DARK, 30), box(GREY, 10), np.vstack([box(LIGHT, 15), box(DARK, 5)]), np.vstack([box(DARK, 6), box(GREY, 6)]), np.full((3, 4), np.nan)]
+    labels, margins = ta.vote_teams(rows, (0, 1, 2, 3))
+    # boxes: light 95, dark 41, grey 16 -> team_a light, team_b dark, other grey; a tie goes to the group named first
+    assert labels == ["team_a", "team_a", "team_b", "other", "team_a", "team_b", ta.UNASSIGNED]
+    assert np.allclose(margins, [1, 1, 1, 1, 0.5, 0.0, 0.0])
+    assert ta.vote_teams(rows, (0,))[0] == labels  # lightness alone tells these three apart as well
+    assert ta.vote_teams([], (0, 1))[0] == [] and ta.vote_teams([np.full((2, 4), np.nan)], (0,)) == ([ta.UNASSIGNED], pytest.approx(np.zeros(1)))
+    assert ta.vote_teams([box(LIGHT, 1), box(DARK, 1)], (0, 1, 2, 3), k=3)[0] == [ta.UNASSIGNED] * 2  # fewer boxes than groups
+
+
+def test_assign_variant_runs_the_old_method_by_default_and_each_other_variant():
+    rng = np.random.default_rng(4); kit = [LIGHT] * 6 + [DARK] * 5 + [GREY] * 3
+    samples = {t + 1: [np.array(c) + rng.normal(0, 1.0, 4) for _ in range(20)] for t, c in enumerate(kit)}; samples[99] = [np.array(LIGHT)] * 3
+    truth = ["team_a"] * 6 + ["team_b"] * 5 + ["other"] * 3
+    ids, X, w, short, labels, margins = ta.assign_variant(samples)
+    _, X0, w0, _ = ta.track_features(samples); old = ta.cluster_teams(X0.round(3), w0)
+    assert ids == list(range(1, 15)) and short == 1 and labels == truth == old[0] and np.allclose(margins, old[1]) and X.shape == (14, 4)
+    for f in ("L_a_b", "L", "a_b"):
+        for unit in ta.UNITS:
+            assert ta.assign_variant(samples, f, 3, unit)[4] == truth, (f, unit)
+    # a fourth colour, pure green, on 2 tracks: with 4 groups the two heaviest are still the teams and both small groups are "other"
+    green = (120.0, 80.0, 160.0, 5.0); samples.update({20: [np.array(green) + rng.normal(0, 1.0, 4) for _ in range(20)], 21: [np.array(green) + rng.normal(0, 1.0, 4) for _ in range(20)]})
+    for unit in ta.UNITS:
+        assert ta.assign_variant(samples, "L_a_b_spread", 4, unit)[4] == truth + ["other"] * 2
+    with pytest.raises(ValueError):
+        ta.assign_variant(samples, "hue")
+    with pytest.raises(ValueError):
+        ta.assign_variant(samples, unit="pixel")
+
+
+def test_block_interval_resamples_whole_blocks():
+    assert ta.block_interval(np.ones(600)) == [1.0, 1.0] and ta.block_interval(np.zeros(600)) == [0.0, 0.0] and ta.block_interval(np.ones(100)) is None
+    x = np.r_[np.ones(150), np.zeros(150)]; lo, hi = ta.block_interval(x)  # two blocks, one all 1 and one all 0: a resample is 0, 0.5 or 1
+    assert (lo, hi) == (0.0, 1.0)
+    rng = np.random.default_rng(0); y = (rng.random(3000) < 0.3).astype(float); lo, hi = ta.block_interval(y)
+    assert lo < y.mean() < hi and hi - lo < 0.1 and ta.block_interval(y) == [lo, hi]  # independent frames: a narrow interval, the same each time
+    z = np.repeat((rng.random(20) < 0.3).astype(float), 150); lo2, hi2 = ta.block_interval(z)
+    assert hi2 - lo2 > 3 * (hi - lo)  # the same number of frames in runs of 150 alike: far wider, which frames taken as independent would hide
+
+
+def _frames(n, people):
+    """by_f of n frames in which every track id of `people` has one box."""
+    return {f: list(people) for f in range(n)}
+
+
+def test_truth_free_checks_count_frames_boxes_and_group_sizes():
+    v2 = {**{t: {"team": "team_a", "margin": 0.9} for t in range(1, 7)}, **{t: {"team": "team_b", "margin": 0.9} for t in range(7, 11)},
+          11: {"team": "team_b", "margin": 0.1}, 12: {"team": "other", "margin": 0.9}, 13: {"team": "other", "margin": 0.9}}
+    by_f = {**_frames(300, range(1, 14)), **{f: list(range(2, 14)) + [77] for f in range(300, 400)}}  # 300 frames with six of team_a, then 100 with five and an unlabelled track
+    c = ta.truth_free_checks(by_f, v2)
+    assert c["frames"] == 400 and c["track_boxes"] == 400 * 13 and c["share_of_frames_with_more_than_5_confident_of_one_team"] == 0.75 and c["most_confident_of_one_team_in_a_frame"] == 6
+    assert c["share_of_track_boxes_on_a_confident_team"] == round((300 * 10 + 100 * 9) / 5200, 4)  # the unconfident team_b track and the rest do not count
+    assert c["frames_with_8_to_13_tracked"] == 400 and c["mean_per_full_frame"] == {"team_a": 5.75, "team_b": 5.0, "rest": 2.0}
+    lo, hi = c["interval_95_blocks_of_150_frames"]; assert lo <= 0.75 <= hi and hi - lo > 0.3  # three blocks, two of them all over: wide
+    assert ta.truth_free_checks({}, v2) == {"frames": 0, "track_boxes": 0}
+    assert ta.truth_free_checks(_frames(10, range(1, 4)), v2)["mean_per_full_frame"] is None  # no frame with 8 to 13 tracked
+
+
+def _checks(a=0.05, b=0.7, ta_=4.5, tb=4.0, rest=2.5):
+    return {"frames": 100, "track_boxes": 1000, "share_of_frames_with_more_than_5_confident_of_one_team": a, "interval_95_blocks_of_150_frames": [a, a], "most_confident_of_one_team_in_a_frame": 6,
+            "share_of_track_boxes_on_a_confident_team": b, "frames_with_8_to_13_tracked": 90, "mean_per_full_frame": {"team_a": ta_, "team_b": tb, "rest": rest}}
+
+
+def test_rule_pass_reads_each_threshold_at_its_edge():
+    assert ta.rule_pass(_checks()) == {"a": True, "b": True, "c": True, "passes": True}
+    assert ta.rule_pass(_checks(a=0.10, b=0.60, ta_=5.25, tb=3.5, rest=1.5))["passes"] and ta.rule_pass(_checks(rest=4.5))["passes"]
+    assert ta.rule_pass(_checks(a=0.1001)) == {"a": False, "b": True, "c": True, "passes": False}
+    assert ta.rule_pass(_checks(b=0.5999)) == {"a": True, "b": False, "c": True, "passes": False}
+    for kw in ({"ta_": 5.26}, {"tb": 3.49}, {"rest": 1.49}, {"rest": 4.51}):
+        assert ta.rule_pass(_checks(**kw)) == {"a": True, "b": True, "c": False, "passes": False}
+    assert ta.rule_pass({"frames": 0, "track_boxes": 0}) == {"a": False, "b": False, "c": False, "passes": False}
+    assert not ta.rule_pass({**_checks(), "mean_per_full_frame": None})["passes"]
+
+
+def test_summarise_seeds_needs_every_seed_and_choose_variant_follows_the_rule():
+    s = ta.summarise_seeds([_checks(a=0.02), _checks(a=0.08), _checks(a=0.04), _checks(a=0.09), _checks(a=0.03)])
+    assert s["a_share_of_frames_over_5"] == {"median": 0.04, "least": 0.02, "most": 0.09, "interval_95_of_the_median_seed": [0.04, 0.04]}
+    assert s["seeds"] == 5 and s["seeds_meeting"] == {"a": 5, "b": 5, "c": 5, "passes": 5} and s["passes_in_every_seed"] and s["c_mean_per_full_frame_median_over_seeds"] == {"team_a": 4.5, "team_b": 4.0, "rest": 2.5}
+    one_bad = ta.summarise_seeds([_checks()] * 4 + [_checks(a=0.5)])
+    assert one_bad["seeds_meeting"]["passes"] == 4 and not one_bad["passes_in_every_seed"]
+    S = lambda a, b=0.7: ta.summarise_seeds([_checks(a=a, b=b)] * 5); order = ["cur", "v1", "v2", "v3", "bad"]
+    # v1 is lowest on (a); v2 is within 0.01 of it and has more boxes on a team: v2 wins. The current method passes but is 0.03 higher.
+    pick = ta.choose_variant({"cur": S(0.06), "v1": S(0.03, 0.65), "v2": S(0.04, 0.75), "v3": S(0.041, 0.9), "bad": one_bad}, order)
+    assert pick == {"passing": ["cur", "v1", "v2", "v3"], "chosen": "v2", "tied_on_a": ["v1", "v2"]}
+    assert ta.choose_variant({"cur": S(0.04), "v1": S(0.04)}, order)["chosen"] == "cur"  # a full tie goes to the earliest in the listed order
+    assert ta.choose_variant({"cur": one_bad, "bad": S(0.5)}, order) == {"passing": [], "chosen": None, "tied_on_a": []}
+    assert ta.choose_variant({"v9": S(0.01), "cur": S(0.05)}, order)["chosen"] == "cur"  # a variant outside the listed order cannot be chosen
+
+
+def court_world(n=320, seed=0, grey_refs=True, cut=2):
+    """A clip in which the answer is known: per frame 5 light and 5 dark players and 3 referees with their feet in the picture,
+    and `cut` people in the dark kit behind a graphic bar whose upper edge is at 620 (box bottoms at 618). The referees are grey
+    with a colour of their own (grey_refs); or the dark kit has no colour, two referees look exactly like it and the thirteenth
+    person wears green (the second clip of the study in small). Returns (cache as load_dets gives it, by_f)."""
+    rng = np.random.default_rng(seed); dark = DARK if grey_refs else (60.0, 128.0, 128.0, 6.0); green = (120.0, 80.0, 160.0, 5.0)
+    kit = [LIGHT] * 5 + [dark] * 5 + ([GREY] * 3 if grey_refs else [dark] * 2 + [green]) + [dark] * cut; frame, box, lab, by_f = [], [], [], {}
+    for f in range(n):
+        by_f[f] = []
+        for t, c in enumerate(kit):
+            y2 = 618.0 if t >= 13 else 380.0 + 16.0 * t + rng.uniform(0, 4); b = [60.0 * t, y2 - 120.0, 60.0 * t + 40.0, y2]
+            frame.append(f); box.append(b); lab.append(np.array(c) + rng.normal(0, 1.0, 4)); by_f[f].append((t + 1, b))
+        frame.append(f); box.append([1000.0, 10.0, 1030.0, 80.0]); lab.append(np.array(GREY))  # a fan off the floor, in no track
+    m = len(frame); fan = np.arange(m) % (len(kit) + 1) == len(kit)
+    return {"frame": np.array(frame), "box": np.array(box, np.float32), "score": np.full(m, 0.9, np.float32), "label": np.array(["person"] * m), "floor": ~fan,
+            "lab": np.array(lab, np.float32), "cam_frame": np.arange(n), "cam": np.zeros((n, 6), np.float32)}, by_f
+
+
+def test_score_variants_knows_what_the_feet_filter_does_and_does_not_fix():
+    pytest.importorskip("scipy")
+    cache, by_f = court_world(); V = [ta.CURRENT_VARIANT, ("L_a_b_spread", 3, "track", "feet_in_picture"), ("L_a_b_spread", 3, "detection", "feet_in_picture")]
+    S = ta.score_variants(cache, by_f, seeds=[0, 1], which=V)
+    cur, feet, det = (S[ta.variant_name(v)] for v in V)
+    # all boxes: the two people behind the bar are dark, so seven confident tracks of the dark kit in every frame
+    assert cur["a_share_of_frames_over_5"]["median"] == 1.0 and cur["most_confident_of_one_team_in_a_frame"] == 7 and not cur["passes_in_every_seed"] and cur["seeds"] == 2
+    # colour only from boxes with feet in the picture: those two tracks get no colour and no team; 5 + 5 + 3 are left
+    for s in (feet, det):
+        assert s["a_share_of_frames_over_5"]["median"] == 0.0 and s["most_confident_of_one_team_in_a_frame"] == 5 and s["seeds_meeting"] == {"a": 2, "b": 2, "c": 0, "passes": 0}
+        assert s["b_share_of_boxes_on_a_confident_team"]["median"] == round(10 / 15, 4) and s["c_mean_per_full_frame_median_over_seeds"] is None  # 15 tracked: no frame with 8 to 13
+    # referees that look exactly like the dark kit: no variant of the colour clustering can take them out of that team
+    cache, by_f = court_world(grey_refs=False, cut=0)
+    S = ta.score_variants(cache, by_f, seeds=[0], which=[ta.CURRENT_VARIANT, ("L", 3, "track", "all"), ("L_a_b", 4, "detection", "all")])
+    for v in (ta.CURRENT_VARIANT, ("L", 3, "track", "all")):
+        s = S[ta.variant_name(v)]
+        assert s["a_share_of_frames_over_5"]["median"] == 1.0 and s["most_confident_of_one_team_in_a_frame"] == 7 and s["c_mean_per_full_frame_median_over_seeds"] == {"team_a": 7.0, "team_b": 5.0, "rest": 1.0}
+    assert not any(s["passes_in_every_seed"] for s in S.values())
+
+
+def test_diagnose_clip_counts_kinds_of_detection_and_where_the_extra_members_stand():
+    pytest.importorskip("scipy")
+    cache, by_f = court_world(n=60); d = ta.diagnose_clip(cache, by_f)
+    assert d["picture_lower_limit_px"] == 620.0 and d["share_of_track_boxes_cut_by_it"] == round(2 / 15, 4) and d["frames"] == 60 and d["track_boxes_per_frame"] == 15.0
+    K = d["person_detections_by_kind_and_the_group_their_own_colour_is_nearest_to"]
+    assert [K[k]["per_frame"] for k in ("not_floor_flagged", "floor_flagged_in_no_track", "in_a_track_cut_by_the_picture_bottom", "in_a_track_feet_in_the_picture")] == [1.0, 0.0, 2.0, 13.0]
+    assert K["not_floor_flagged"]["share_by_nearest_group"] == {"team_a": 0.0, "team_b": 0.0, "other": 1.0}  # the grey fan looks like the referees
+    assert K["in_a_track_cut_by_the_picture_bottom"]["share_confident_by_group"] == {"team_a": 1.0, "team_b": 0.0, "other": 0.0}  # the people behind the bar look like the dark kit, here the larger team
+    assert K["floor_flagged_in_no_track"]["share_by_nearest_group"] is None
+    g = d["current_method_groups"]; assert {k: v["tracks"] for k, v in g.items()} == {"team_a": 7, "team_b": 5, "other": 3} and g["team_a"]["boxes"] == 7 * 60  # the dark kit has more boxes here
+    assert abs(d["distance_between_the_two_team_centres"]["L"] - 140) < 2 and abs(d["distance_between_the_two_team_centres"]["a"] - 37) < 2
+    e = d["frames_and_teams_with_more_than_5_confident"]
+    assert e == {"cases_frame_and_team": 60, "mean_members_cut_by_the_picture_bottom": 2.0, "mean_members_with_feet_in_the_picture": 5.0, "share_still_more_than_5_counting_only_feet_in_the_picture": 0.0}
+    assert d["share_of_frames_with_more_than_13_tracked"] == 1.0 and d["most_tracked_in_a_frame"] == 15 and d["share_of_track_boxes_overlapping_another_track_box_by_half"] == 0.0
+    assert d["lower_edge_of_the_boxes_of_each_group_px_percentiles_5_50_95"]["team_a"][2] == 618 and abs(sum(d["lightness_of_track_boxes_by_track_median"]["share_of_boxes"]) - 1) < 1e-3
+    assert "/" not in json.dumps(d) and len(json.dumps(d)) < 4000  # aggregates only
+
+
+def test_study_chooses_on_the_first_clip_alone_and_the_second_confirms_or_not(monkeypatch):
+    pytest.importorskip("scipy")
+    few = [ta.CURRENT_VARIANT, ("L_a_b", 3, "track", "all"), ("L_a_b_spread", 3, "track", "feet_in_picture")]
+    monkeypatch.setattr(ta, "variant_list", lambda: few); monkeypatch.setitem(ta.RULE, "seeds", [0, 1])
+
+    def clip(name, **kw):  # 13 tracked per frame, so that the group sizes can be read: 5 + 5 + 3
+        cache, by_f = court_world(n=320, **kw); return name, cache, {"pass_1_tracklets": by_f, "tracker_v2_tracks": by_f}
+    a = clip("first", cut=0); b_ok = clip("second", cut=0, seed=5); b_bad = clip("second", cut=0, grey_refs=False, seed=5)
+    out = ta.study([a, b_ok])
+    assert out["fitting_clip"] == "first" and out["tracks_file_of_the_rule"] == "pass_1_tracklets" and out["current_method"] == "L_a_b_spread|k3|track|all"
+    c = out["choice_on_the_fitting_clip_alone"]
+    assert c["variants_passing"] == 3 and c["chosen"] == "L_a_b_spread|k3|track|all"  # all three are perfect on the first clip: the tie goes to the current method
+    assert out["confirmation"]["second"]["confirms"] and out["confirmation"]["second"]["variants_passing_on_both"] == c["passing"]
+    assert sorted(out["scores"]) == ["first", "second"] and sorted(out["diagnosis_of_the_current_method"]) == ["first", "second"]
+    bad = ta.study([a, b_bad])  # the second clip's referees cannot be told from its dark team
+    assert bad["choice_on_the_fitting_clip_alone"] == c  # the choice does not depend on the second clip
+    k = bad["confirmation"]["second"]
+    assert not k["confirms"] and k["chosen"] == c["chosen"] and k["variants_passing_on_this_clip"] == [] and k["variants_passing_on_both"] == []
+    assert k["chosen_on_this_clip"]["a_share_of_frames_over_5"]["median"] == 1.0 and k["chosen_on_this_clip"]["most_confident_of_one_team_in_a_frame"] == 7
+
+
+def _study_files(tmp_path, names=("G30", "G31")):
+    from msu_alpha.vision.track import save_dets
+    args = []
+    for i, name in enumerate(names):
+        cache, by_f = court_world(n=200, seed=i, cut=0)
+        rows = [(int(f), tuple(map(float, b)), 0.9, "person", bool(fl), l) for f, b, fl, l in zip(cache["frame"], cache["box"], cache["floor"], cache["lab"])]
+        save_dets(tmp_path / f"dets_{name}.npz", rows, [(f, None) for f in range(200)])
+        (tmp_path / f"tracks_{name}.json").write_text(json.dumps({"tracks": [[f, t, list(map(float, b)), 0.9] for f, L in by_f.items() for t, b in L]}))
+        args += ["--study-clip", name, str(tmp_path / f"dets_{name}.npz"), str(tmp_path / f"tracks_{name}.json"), str(tmp_path / f"tracks_{name}.json")]
+    return args
+
+
+def test_main_writes_the_study_and_refuses_a_game_outside_training(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("scipy")
+    monkeypatch.setattr(ta, "variant_list", lambda: [ta.CURRENT_VARIANT, ("L", 3, "detection", "feet_in_picture")]); monkeypatch.setitem(ta.RULE, "seeds", [0])
+    monkeypatch.setattr(sys, "argv", ["team_assign.py", "--study", str(tmp_path / "study.json"), *_study_files(tmp_path)]); ta.main()
+    text = (tmp_path / "study.json").read_text(); s = json.loads(text)
+    assert str(tmp_path) not in text and s["clips"] == ["G30", "G31"] and s["rule"] == ta.RULE_TEXT and "nothing here is validated" in s["note"] and s["not_done"]
+    assert s["verdict"] == {"chosen_on_the_fitting_clip": "L_a_b_spread|k3|track|all", "confirmed_on": ["G31"], "not_confirmed_on": [], "variants_passing_on_every_clip": s["choice_on_the_fitting_clip_alone"]["passing"]}
+    assert s["chosen_against_the_current_method_on_the_fitting_clip"]["intervals_overlap"] is True  # the chosen one is the current method
+    with pytest.raises(SystemExit):  # one clip cannot both choose and confirm
+        monkeypatch.setattr(sys, "argv", ["team_assign.py", "--study", str(tmp_path / "x.json"), *_study_files(tmp_path)[:5]]); ta.main()
+    with pytest.raises(PermissionError):
+        monkeypatch.setattr(sys, "argv", ["team_assign.py", "--study", str(tmp_path / "x.json"), *_study_files(tmp_path, ("G30", "G27"))]); ta.main()
+    assert not (tmp_path / "x.json").exists()
+
+
+def test_main_keeps_the_old_behaviour_by_default_and_runs_a_variant_on_request(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("scipy")
+    from msu_alpha.vision.track import save_dets
+    cache, by_f = court_world(n=200)
+    save_dets(tmp_path / "dets_G30.npz", [(int(f), tuple(map(float, b)), 0.9, "person", bool(fl), l) for f, b, fl, l in zip(cache["frame"], cache["box"], cache["floor"], cache["lab"])], [(f, None) for f in range(200)])
+    (tmp_path / "tracks.json").write_text(json.dumps({"tracks": [[f, t, list(map(float, b)), 0.9] for f, L in by_f.items() for t, b in L]}))
+    run = lambda out, *extra: (monkeypatch.setattr(sys, "argv", ["team_assign.py", "--dets", str(tmp_path / "dets_G30.npz"), str(tmp_path / "tracks.json"), "--out", str(tmp_path / out),
+                                                                 "--agg", str(tmp_path / "agg.json"), "--agg-key", out, *extra]), ta.main())
+    run("old"); run("feet", "--boxes", "feet_in_picture"); run("vote", "--unit", "detection", "--feature-set", "L_a_b", "--k", "4", "--boxes", "feet_in_picture")
+    agg = json.load(open(tmp_path / "agg.json")); teams = lambda d: json.load(open(tmp_path / d / "teams_v2.json"))
+    assert "variant" not in agg["old"] and "truth_free_checks" not in agg["old"] and agg["old"]["tracks_assigned"] == 15 and agg["old"]["tracks_too_short"] == 0
+    assert [teams("old")[str(t)]["team"] for t in (14, 15)] == ["team_a", "team_a"]  # the two behind the bar count for the dark kit, here the larger team
+    assert agg["old"]["confident_teams_by_box_and_frame"]["share_of_frames_with_more_than_5_confident_of_one_team"]["all_frames_with_a_box"]["either_team"] == 1.0
+    for key, name in (("feet", "L_a_b_spread|k3|track|feet_in_picture"), ("vote", "L_a_b|k4|detection|feet_in_picture")):
+        a = agg[key]; assert a["variant"] == name and a["picture_lower_limit_px"] == 620.0 and a["share_of_track_boxes_that_gave_no_colour_because_cut_by_it"] == round(2 / 15, 4)
+        assert a["tracks_assigned"] == 13 and a["tracks_too_short"] == 2 and sorted(teams(key)) == sorted(str(t) for t in range(1, 14))  # the two cut tracks have no team
+        assert a["truth_free_checks"]["share_of_frames_with_more_than_5_confident_of_one_team"] == 0.0 and a["truth_free_checks"]["track_boxes"] == 200 * 15  # counted over all boxes
+        assert set(agg["old"]) | {"variant", "picture_lower_limit_px", "share_of_track_boxes_that_gave_no_colour_because_cut_by_it", "truth_free_checks"} == set(a)
+    # the feature cache remembers which boxes it was made from; per-detection clustering cannot run from per-track medians
+    again = lambda *extra: (monkeypatch.setattr(sys, "argv", ["team_assign.py", "--features", str(tmp_path / "feet" / "team_features.json"), str(tmp_path / "tracks.json"), "--out", str(tmp_path / "again"), *extra]), ta.main())
+    again("--boxes", "feet_in_picture"); assert teams("again") == teams("feet")
+    for extra in ((), ("--boxes", "feet_in_picture", "--unit", "detection"), ("--boxes", "feet_in_picture", "--k", "1")):
+        with pytest.raises(SystemExit):
+            again(*extra)
+
+
+def test_committed_study_follows_its_own_rule_and_the_per_clip_files_agree_with_it():
+    R = TOOLS.parents[1] / "results" / "vision"; p = R / "team_assign_study.json"
+    if not p.exists():
+        pytest.skip("study not written yet")
+    text = p.read_text(); s = json.loads(text)
+    assert "/Users" not in text and "MSU-Alpha-3-private" not in text and "@" not in text and s["clips"] == ["G30", "G31"] and s["fitting_clip"] == "G30"
+    assert s["rule"] == ta.RULE_TEXT and s["rule_numbers"] == ta.RULE and s["variants_in_listed_order"] == [ta.variant_name(v) for v in ta.variant_list()]
+    for clip in s["clips"]:
+        for key in ("pass_1_tracklets", "tracker_v2_tracks"):
+            assert sorted(s["scores"][clip][key]) == sorted(s["variants_in_listed_order"]) and all(v["seeds"] == 5 for v in s["scores"][clip][key].values())
+    S30, S31 = (s["scores"][c]["pass_1_tracklets"] for c in ("G30", "G31")); c = s["choice_on_the_fitting_clip_alone"]
+    assert {k: c[k] for k in ("passing", "chosen", "tied_on_a")} == ta.choose_variant(S30, s["variants_in_listed_order"])  # the choice needs G30's numbers only
+    k = s["confirmation"]["G31"]
+    assert k["chosen"] == c["chosen"] and k["confirms"] == S31[c["chosen"]]["passes_in_every_seed"] and k["chosen_on_this_clip"] == S31[c["chosen"]]
+    assert k["variants_passing_on_this_clip"] == [v for v in s["variants_in_listed_order"] if S31[v]["passes_in_every_seed"]]
+    assert k["variants_passing_on_both"] == [v for v in c["passing"] if S31[v]["passes_in_every_seed"]] == s["verdict"]["variants_passing_on_every_clip"]
+    assert s["verdict"]["not_confirmed_on"] == ([] if k["confirms"] else ["G31"])
+    # the per-clip files carry the old method and the variant chosen on G30, and their numbers are the study's seed-0 numbers
+    for clip, S in (("G30", S30), ("G31", S31)):
+        f = json.loads((R / f"team_assign_{clip}.json").read_text())
+        old, new = f["pass_1_tracklets"], f["pass_1_tracklets__feet_in_picture"]
+        assert "variant" not in old and new["variant"] == c["chosen"] and s["diagnosis_of_the_current_method"][clip]["picture_lower_limit_px"] == new["picture_lower_limit_px"]
+        a_old = old["confident_teams_by_box_and_frame"]["share_of_frames_with_more_than_5_confident_of_one_team"]["all_frames_with_a_box"]["either_team"]
+        for a, sc in ((a_old, S[s["current_method"]]), (new["truth_free_checks"]["share_of_frames_with_more_than_5_confident_of_one_team"], S[c["chosen"]])):
+            assert sc["a_share_of_frames_over_5"]["least"] <= a <= sc["a_share_of_frames_over_5"]["most"]
+
+
+# ---- added in review: tries to break the variants and the study ------------------------------------------------------
+def test_picture_bottom_refuses_boxes_that_end_below_the_frame_height_it_was_given(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("scipy")
+    rng = np.random.default_rng(0); feet = rng.uniform(560, 1060, 3000)  # a 1080-line clip without a bar
+    with pytest.raises(ValueError, match="frame height"):  # read as 720 lines it would answer 720 and cut every person below y = 708
+        ta.picture_bottom(feet)
+    assert ta.picture_bottom(feet, height=1080.0) == 1080.0 and ta.picture_bottom(np.r_[feet[feet < 925], np.full(600, 928.0)], height=1080.0) == 932.0
+    assert ta.picture_bottom(np.r_[rng.uniform(380, 600, 2000), [720.9, np.nan, np.inf]]) == 720.0  # a rounding pixel, a NaN and an infinity are no proof of another frame size
+    # the same through the command line: the variant is refused on such a clip until the frame height is given
+    from msu_alpha.vision.track import save_dets
+    cache, by_f = court_world(n=60, cut=0); scale = lambda b: [float(v) * 1.5 for v in b]
+    save_dets(tmp_path / "dets_G30.npz", [(int(f), tuple(scale(b)), 0.9, "person", bool(fl), l) for f, b, fl, l in zip(cache["frame"], cache["box"], cache["floor"], cache["lab"])], [(f, None) for f in range(60)])
+    (tmp_path / "tracks.json").write_text(json.dumps({"tracks": [[f, t, scale(b), 0.9] for f, L in by_f.items() for t, b in L]}))
+    run = lambda *extra: (monkeypatch.setattr(sys, "argv", ["team_assign.py", "--dets", str(tmp_path / "dets_G30.npz"), str(tmp_path / "tracks.json"), "--out", str(tmp_path / "o"),
+                                                           "--agg", str(tmp_path / "agg.json"), "--boxes", "feet_in_picture", *extra]), ta.main())
+    with pytest.raises(ValueError, match="frame height"):
+        run()
+    assert not (tmp_path / "agg.json").exists()
+    run("--frame-height", "1080"); a = json.load(open(tmp_path / "agg.json"))
+    assert a["picture_lower_limit_px"] == 1080.0 and a["tracks_assigned"] == 13 and a["share_of_track_boxes_that_gave_no_colour_because_cut_by_it"] == 0.0
+    with pytest.raises(ValueError, match="frame height"):
+        ta.score_variants(cache, {f: [(t, scale(b)) for t, b in L] for f, L in by_f.items()}, seeds=[0], which=[ta.CURRENT_VARIANT])
+
+
+def test_a_tracks_file_without_boxes_passes_nothing_and_does_not_crash():
+    pytest.importorskip("scipy")
+    cache, _ = court_world(n=20); none = {"frames": 0, "track_boxes": 0}
+    for runs in ([], [none], [_checks(), none]):  # one seed without boxes is enough: nothing can be read
+        s = ta.summarise_seeds(runs)
+        assert not s["passes_in_every_seed"] and s["seeds"] == len(runs) and s["seeds_meeting"] == {"a": 0, "b": 0, "c": 0, "passes": 0} and s["a_share_of_frames_over_5"] is None
+    S = ta.score_variants(cache, {}, seeds=[0, 1], which=[ta.CURRENT_VARIANT, ("L", 4, "detection", "feet_in_picture")])
+    assert len(S) == 2 and not any(s["passes_in_every_seed"] for s in S.values()) and all(s["seeds"] == 2 for s in S.values())
+    assert ta.choose_variant(S, list(S)) == {"passing": [], "chosen": None, "tied_on_a": []}
+    d = ta.diagnose_clip(cache, {})  # the detections are there, the tracks are not: every floor-flagged person is in no track
+    K = d["person_detections_by_kind_and_the_group_their_own_colour_is_nearest_to"]
+    assert d["track_boxes_per_frame"] == 0.0 and d["current_method_groups"] == {} and d["distance_between_the_two_team_centres"] is None
+    assert K["floor_flagged_in_no_track"]["per_frame"] == 15.0 and K["in_a_track_feet_in_the_picture"]["detections"] == 0 and K["floor_flagged_in_no_track"]["share_by_nearest_group"] is None
+    empty = {k: v[:0] for k, v in cache.items()}; d = ta.diagnose_clip(empty, {})  # nothing at all
+    assert d["frames"] == 1 and d["frames_and_teams_with_more_than_5_confident"]["cases_frame_and_team"] == 0
+
+
+def test_a_variant_block_of_the_confirmation_says_that_it_is_not_blind():
+    ref = {"p1": _block(), "p1__feet": {**_block(), "variant": "L_a_b_spread|k3|track|feet_in_picture"}}
+    new = {"p1": _block(box=0.88), "p1__feet": {**_block(box=0.88), "variant": "L_a_b_spread|k3|track|feet_in_picture"}}
+    c = ta.team_confirmation(ref, new, "G30", "G31"); plain = ta.team_confirmation({"p1": ref["p1"]}, {"p1": new["p1"]}, "G30", "G31")
+    assert "variant" not in c["headlines"]["p1"] and c["headlines"]["p1"] == plain["headlines"]["p1"]  # the old method's block reads as it always did
+    v = c["headlines"]["p1__feet"]["variant"]
+    assert v == {"G30": "L_a_b_spread|k3|track|feet_in_picture", "G31": "L_a_b_spread|k3|track|feet_in_picture", "not_blind": ta.VARIANT_NOT_BLIND} and "not a blind confirmation" in v["not_blind"]
+    assert "not blind" in c["note"] and "not blind" not in plain["note"]
+    assert {k: w for k, w in c["headlines"]["p1__feet"].items() if k != "variant"} == plain["headlines"]["p1"]  # the reading itself is the same code
+
+
+def test_the_choice_cannot_see_the_second_clip_even_when_the_second_clip_would_prefer_another_variant(monkeypatch):
+    pytest.importorskip("scipy")
+    few = [ta.CURRENT_VARIANT, ("L_a_b_spread", 3, "track", "feet_in_picture")]
+    monkeypatch.setattr(ta, "variant_list", lambda: few); monkeypatch.setitem(ta.RULE, "seeds", [0]); monkeypatch.setitem(ta.RULE, "rest_mean_per_full_frame", [0.5, 4.5])
+    seen = []; real = ta.score_variants; real_choose = ta.choose_variant
+    monkeypatch.setattr(ta, "score_variants", lambda cache, by_f, *a, **kw: (seen.append(("score", len(by_f))), real(cache, by_f, *a, **kw))[1])
+    monkeypatch.setattr(ta, "choose_variant", lambda *a, **kw: (seen.append(("choose", 0)), real_choose(*a, **kw))[1])
+    # first clip: 13 tracked, nobody behind the bar, both variants are perfect and the tie goes to the current method;
+    # second clip: two dark people behind the bar, so only the feet variant keeps the dark team at five there
+    c1, f1 = court_world(n=300, cut=0); c2, f2 = court_world(n=310, cut=2, seed=3)
+    f2 = {f: [x for x in L if x[0] not in (12, 13)] for f, L in f2.items()}  # two referees untracked: 13 tracked again, 5 light + 7 dark + 1 referee
+    out = ta.study([("first", c1, {"pass_1_tracklets": f1, "v2": f1}), ("second", c2, {"pass_1_tracklets": f2, "v2": f2})])
+    assert [s[0] for s in seen] == ["score", "score", "choose", "score", "score"] and [s[1] for s in seen if s[0] == "score"] == [300, 300, 310, 310]  # the choice comes before the second clip is scored
+    k = out["confirmation"]["second"]
+    assert out["choice_on_the_fitting_clip_alone"]["chosen"] == "L_a_b_spread|k3|track|all" and not k["confirms"]
+    assert k["variants_passing_on_this_clip"] == ["L_a_b_spread|k3|track|feet_in_picture"] and k["variants_passing_on_both"] == ["L_a_b_spread|k3|track|feet_in_picture"]
+    assert "chosen" in k["note"] and k["chosen"] == "L_a_b_spread|k3|track|all"  # the variant that passes on both is reported, never promoted to the choice
+
+
+def test_committed_study_says_how_close_to_the_limit_the_fitting_clip_passes_and_how_the_limits_were_set():
+    R = TOOLS.parents[1] / "results" / "vision"; p = R / "team_assign_study.json"
+    if not p.exists():
+        pytest.skip("study not written yet")
+    s = json.loads(p.read_text()); x = s["chosen_against_the_current_method_on_the_fitting_clip"]; r = x["interval_reaches_the_limit_of_a"]
+    assert s["note"] == ta.STUDY_NOTE and "how the limits were set, not a finding" in s["note"] and r["limit"] == 0.10
+    for who in ("chosen", "current_method"):
+        assert r[who] == (x[who]["interval_95_of_the_median_seed"][1] > r["limit"])
+    assert s["verdict"]["variants_passing_on_every_clip"] == [] and s["verdict"]["confirmed_on"] == []  # the outcome the documents quote: nothing passes on both
+    f = json.loads((R / "team_assign_G31.json").read_text())["confirmation"]
+    assert sorted(k for k, h in f["headlines"].items() if "variant" in h) == sorted(k for k in f["headlines"] if k.endswith("__feet_in_picture")) and len(f["headlines"]) == 4

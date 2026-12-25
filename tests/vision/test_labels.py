@@ -213,13 +213,17 @@ def test_closeout_review_keeps_answer_and_suggestion_apart(reg):
     assert sorted(rows) == ["001|c0", "001|c1", "001|c2", "002|c0", "002|s14:41", "002|s14:50"]
     assert (f["n_closeout_yes"], f["n_closeout_no"], f["n_shot_question_not_answered"]) == (4, 2, 1)
     a = rows["001|c0"]
-    assert a["answer"] == {"closeout": True, "shot": True, "defender": "12", "player": None}
-    assert a["suggestion"] == {"kind": "suggested", "shot": True, "defender": "33"}       # kept, apart; the suggested name is not copied
+    assert a["answer"] == {"closeout": True, "label": "closeout", "shot": True, "shot_from": "owner", "defender": "12", "player": None}
+    assert a["suggestion"] == {"kind": "suggested", "kind_from": "export", "says_closeout": True, "label": "closeout", "shot": True, "defender": "33",
+                               "player": None}                                              # kept, apart; the suggested name is not copied
+    assert a["answered"] == "before_kind" and f["n_answers_by_page_format"] == {"before_kind": 6}
     assert a["anchor"]["recording_s"] == 54.0 and a["anchor"]["frame"] == 1620 and "not an owner answer" in a["anchor"]["from"]
     assert (a["is_field_goal_attempt"], a["is_field_goal_attempt_from"]) == (True, "owner")
-    assert rows["001|c1"]["answer"] == {"closeout": True, "shot": None, "defender": None, "player": None}   # the pre-filled 33 is not his answer
+    assert rows["001|c1"]["answer"] == {"closeout": True, "label": "closeout", "shot": None, "shot_from": None, "defender": None, "player": None}   # the pre-filled 33 is not his answer
     assert (rows["001|c1"]["is_field_goal_attempt"], rows["001|c1"]["is_field_goal_attempt_from"]) == (None, "not_answered")
     assert rows["001|c2"]["answer"]["closeout"] is False and rows["001|c2"]["suggestion"]["kind"] == "suggested"
+    assert rows["001|c2"]["answer"]["label"] == "not_closeout"                 # an old-format no says no more than that
+    assert f["n_answers_by_label"] == {"closeout": 4, "not_closeout": 2}
     assert rows["002|c0"]["is_field_goal_attempt"] is False
     assert (rows["002|s14:50"]["is_field_goal_attempt"], rows["002|s14:50"]["is_field_goal_attempt_from"]) == (True, "play_by_play_shot_row")
     assert rows["002|s14:41"]["answer"]["closeout"] is True and rows["002|s14:41"]["suggestion"]["kind"] == "uncontested"
@@ -229,7 +233,8 @@ def test_closeout_review_keeps_answer_and_suggestion_apart(reg):
     assert r["games"]["G30"]["rows_in_export"] == {"review_rows": 10} and r["games"]["G30"]["labels_written"] == {"closeout_answers": 6}
     assert r["n_rows_refused_game_not_training"] == 3 and r["rows_refused_by_role"] == {"gold (extra)": 1, "holdout": 1, "unknown": 1}
     assert r["n_rows_left_out_in_training_games"] == {"answer_unsure_is_not_a_label": 1, "row_malformed_or_repeated": 1, "row_possession_unknown_or_time_outside_clip": 2,
-                                                      "answer_outside_attempts_file_no_shot": 1, "answer_outside_attempts_file_shot_not_answered": 1}
+                                                      "answer_outside_attempts_file_no_shot": 1, "answer_outside_attempts_file_shot_not_answered": 1,
+                                                      "attempts_file_not_written_plain_no_without_stand_in": 2}
 
 
 def test_closeout_attempts_file_is_read_by_the_event_code(reg, tmp_path):
@@ -468,3 +473,261 @@ def test_tool_merges_reviews_of_two_games_and_counts_rows_lost_with_an_older_scr
     with pytest.raises(labels.LabelRefused, match="different landmark tables"):
         tool.run([*names, tmp_path / "x.json"], reg, poss, tmp_path / "out2", not_closeout_as="open")
     assert not (tmp_path / "out2").exists()
+
+
+# ------------------------------------------------------------------------ closeout review page of 25 Dec 2026 (record 05)
+def new_row(key, n, suffix, a, clip_t=4.0, no_kind=None, shot=True, s_shot=True, s_def="33", s_player="4", **own):
+    """A row as the changed page exports it: the stored answer is laid over the suggestion's fields, so "kind" is the OWNER's
+    (None, or which no) and the suggestion's kind is gone from the row; "shot" is the state shown when he answered."""
+    r = {"id": f"{key}#{n}|{suffix}", "n": int(n), "kind": no_kind, "clip_t": clip_t, "suggested_shot": s_shot, "suggested_defender": s_def, "suggested_player": s_player,
+         "a": a, "upd": 2, **own}
+    return r if shot is None else {**r, "shot": shot}
+
+
+def new_export():
+    rows = [new_row(TRAIN, "001", "c0", "yes", 4.0, d="12"),                                      # closeout, shot as shown (= suggested)
+            new_row(TRAIN, "001", "c1", "no", 6.0, "already_there", d="33", o="4"),               # three-way: defender already there
+            new_row(TRAIN, "001", "c2", "no", 8.0, "open"),                                       # three-way: nobody near
+            new_row(TRAIN, "002", "c0", "yes", 3.0, shot=False),                                  # he pressed "No shot": out of the attempts
+            new_row(TRAIN, "002", "s14:50", "no", 12.0, "already_there", s_def=""),               # another shot, kind of the suggestion lost
+            new_row(TRAIN, "002", "s14:41", "no", 14.0, "open", shot=None, s_shot=None, s_def=""),  # nothing to show for the shot: a pbp shot row
+            new_row(TRAIN, "001", "s19:55", "unsure", 9.0),                                       # never a label, though it carries a shot
+            new_row(TRAIN, "001", "s19:40", "yes", 9.5, "open"),                                  # a yes with a kind of no: not written by the page
+            new_row(TRAIN, "001", "s19:30", "no", 10.0, "somewhere"),                             # an unknown kind
+            new_row(GOLD, "001", "c0", "no", 4.0, "open")]
+    return {"schema": labels.REVIEW, "exported": "2099-02-01T00:00:00.000Z", "rows": rows}
+
+
+def test_review_answer_reads_both_page_formats():
+    ra = labels.review_answer
+    assert ra({"id": "k#001|c0", "a": "yes", "kind": None}) == {"format": "kind_recorded", "label": "closeout", "no_kind": None, "suggestion_kind": "suggested",
+                                                               "suggestion_kind_from": "row_id"}
+    assert ra({"id": "k#001|c0", "a": "no", "kind": "already_there"})["label"] == "already_there"
+    assert ra({"id": "k#001|s1:02", "a": "no", "kind": "open"}) == {"format": "kind_recorded", "label": "open", "no_kind": "open", "suggestion_kind": None,
+                                                                   "suggestion_kind_from": None}
+    assert ra({"id": "k#001|c0", "a": "no", "kind": None})["label"] == "not_closeout"                 # a plain no since the change: no subtype
+    assert ra({"id": "k#001|c0", "a": "unsure", "kind": None})["label"] is None
+    old = ra({"id": "k#001|s1:02", "a": "no", "kind": "contest"})                                     # before the change "kind" is the suggestion's
+    assert old == {"format": "before_kind", "label": "not_closeout", "no_kind": None, "suggestion_kind": "contest", "suggestion_kind_from": "export"}
+    assert ra({"id": "k#001|c3", "a": "yes"}) == {"format": "before_kind", "label": "closeout", "no_kind": None, "suggestion_kind": "suggested", "suggestion_kind_from": "row_id"}
+    assert ra({"id": "k#001|s1:02", "a": "unsure", "kind": "not_seen"})["label"] is None
+    for bad in ({"id": "k#001|c0", "a": "yes", "kind": "open"}, {"id": "k#001|c0", "a": "unsure", "kind": "already_there"}, {"id": "k#001|c0", "a": "no", "kind": "x"},
+                {"id": "k#001|c0", "a": "no", "kind": 3}, {"id": "k#001|c0", "a": "maybe", "kind": None}, {"id": 7, "a": "yes", "kind": None},
+                {"id": "k#001|c0", "a": "no", "kind": ["open"]}):
+        assert ra(bad) is None
+    assert not set(labels.SUGGESTION_KINDS) & set(labels.NO_KINDS)             # the two meanings of "kind" can be told apart by value
+
+
+def test_three_way_label_and_shot_come_from_the_new_page_without_a_switch(reg, tmp_path):
+    c = labels.from_closeout_review(new_export(), reg, poss)                    # no stand-in for a no, no shot switch
+    f = c.files["closeout_review_G30.json"]; rows = {x["row"]: x for x in f["rows"]}
+    assert sorted(rows) == ["001|c0", "001|c1", "001|c2", "002|c0", "002|s14:41", "002|s14:50"]
+    assert {k: x["answer"]["label"] for k, x in rows.items()} == {"001|c0": "closeout", "001|c1": "already_there", "001|c2": "open", "002|c0": "closeout",
+                                                                  "002|s14:41": "open", "002|s14:50": "already_there"}
+    assert f["n_answers_by_label"] == {"already_there": 2, "closeout": 2, "open": 2} and f["n_answers_by_page_format"] == {"kind_recorded": 6}
+    assert (f["n_closeout_yes"], f["n_closeout_no"], f["n_shot_question_not_answered"]) == (2, 4, 0)
+    a = rows["001|c1"]
+    assert a["answer"] == {"closeout": False, "label": "already_there", "shot": True, "shot_from": "shown_when_owner_answered", "defender": "33", "player": "4"}
+    assert a["suggestion"] == {"kind": "suggested", "kind_from": "row_id", "says_closeout": True, "label": "closeout", "shot": True, "defender": "33", "player": "4"}
+    assert (a["is_field_goal_attempt"], a["is_field_goal_attempt_from"]) == (True, "shown_when_owner_answered")
+    assert (rows["002|c0"]["is_field_goal_attempt"], rows["002|c0"]["answer"]["shot"]) == (False, False)          # his "No shot" beats the suggested shot
+    assert rows["002|s14:50"]["suggestion"] == {"kind": None, "kind_from": None, "says_closeout": False, "label": None, "shot": True, "defender": None, "player": "4"}
+    assert (rows["002|s14:41"]["is_field_goal_attempt"], rows["002|s14:41"]["is_field_goal_attempt_from"]) == (True, "play_by_play_shot_row")
+    assert f["coverage"]["n_answers_by_suggestion_kind"] == {"other_shot_kind_not_in_export": 2, "suggested": 4}
+    att = c.files["closeout_attempts_G30.json"]                                # written without --not-closeout-as: every no says which
+    assert att["attempts"] == [{"attempt": "001-c0", "label": "closeout"}, {"attempt": "001-c1", "label": "already_there"}, {"attempt": "001-c2", "label": "open"},
+                               {"attempt": "002-s14:50", "label": "already_there"}, {"attempt": "002-s14:41", "label": "open"}]
+    assert att["n_plain_no_written_as_stand_in"] == 0 and att["plain_no_stand_in"] is None and "as the owner answered" in att["note"]
+    assert att["n_attempts_by_shot_source"] == {"play_by_play_shot_row": 1, "shown_when_owner_answered": 4} and att["shot_question_taken_from_unchanged_suggestion"] is False
+    assert att["n_attempts_by_owner_label"] == {"already_there": 2, "closeout": 1, "open": 2}
+    r = c.report
+    assert r["n_rows_left_out_in_training_games"] == {"answer_unsure_is_not_a_label": 1, "row_malformed_or_repeated": 2, "answer_outside_attempts_file_no_shot": 1}
+    assert r["n_rows_refused_game_not_training"] == 1 and r["games"]["G30"]["labels_written"] == {"closeout_answers": 6, "closeout_attempts": 5}
+    labels.write_private(c.files, tmp_path / "out")
+    game, lab = events.load_labels(tmp_path / "out" / "closeout_attempts_G30.json")          # the event code reads the three-way labels as they are
+    assert game == "G30" and lab == {"001-c0": "closeout", "001-c1": "already_there", "001-c2": "open", "002-s14:50": "already_there", "002-s14:41": "open"}
+    s = events.score({"001-c0": "closeout", "001-c1": "already_there", "001-c2": "closeout", "002-s14:50": "open", "002-s14:41": "abstain"}, lab, n_boot=50)
+    assert s["calls_by_label"]["already_there"] == {"closeout": 0, "already_there": 1, "open": 0} and s["calls_by_label"]["closeout"]["open"] == 1
+    # the two switches change nothing on rows that carry their own answers
+    c2 = labels.from_closeout_review(new_export(), reg, poss, not_closeout_as="open", accept_unchanged_shot=True)
+    assert c2.files["closeout_attempts_G30.json"]["attempts"] == att["attempts"] and c2.files["closeout_review_G30.json"]["rows"] == f["rows"]
+
+
+def test_plain_no_stays_not_closeout_and_needs_a_stand_in_for_the_event_file(reg, tmp_path):
+    e = new_export(); e["rows"] = e["rows"][:3] + [new_row(TRAIN, "002", "s14:50", "no", 12.0)]      # the last is a plain no ("No (other)")
+    c = labels.from_closeout_review(e, reg, poss)
+    f = c.files["closeout_review_G30.json"]
+    assert f["n_answers_by_label"] == {"already_there": 1, "closeout": 1, "not_closeout": 1, "open": 1}
+    assert [x["answer"]["label"] for x in f["rows"] if x["row"] == "002|s14:50"] == ["not_closeout"]
+    assert sorted(c.files) == ["closeout_review_G30.json"]                     # the event code has no label for a plain no: no file, and a count
+    assert c.report["n_rows_left_out_in_training_games"] == {"attempts_file_not_written_plain_no_without_stand_in": 1}
+    c = labels.from_closeout_review(e, reg, poss, not_closeout_as="already_there")
+    att = c.files["closeout_attempts_G30.json"]
+    assert [x["label"] for x in att["attempts"]] == ["closeout", "already_there", "open", "already_there"]       # the owner's "open" is not overwritten by the stand-in
+    assert att["n_plain_no_written_as_stand_in"] == 1 and att["plain_no_stand_in"] == "already_there" and "1 plain 'no'" in att["note"]
+    assert att["n_attempts_by_owner_label"] == {"already_there": 1, "closeout": 1, "not_closeout": 1, "open": 1}
+    assert [x["answer"]["label"] for x in c.files["closeout_review_G30.json"]["rows"]] == ["closeout", "already_there", "open", "not_closeout"]   # the review file never takes the stand-in
+    labels.write_private({"closeout_attempts_G30.json": {**att, "attempts": att["attempts"] + [{"attempt": "x", "label": "not_closeout"}]}}, tmp_path / "out")
+    with pytest.raises(labels.LabelRefused, match="malformed row"):            # why a plain no cannot be written as it is: load_labels refuses the whole file
+        events.load_labels(tmp_path / "out" / "closeout_attempts_G30.json")
+
+
+def test_unsure_is_never_a_label_in_the_new_format(reg):
+    e = {"schema": labels.REVIEW, "exported": "x", "rows": [new_row(TRAIN, "001", "c0", "unsure"), new_row(TRAIN, "001", "s19:55", "unsure", shot=False)]}
+    c = labels.from_closeout_review(e, reg, poss, not_closeout_as="open", accept_unchanged_shot=True)
+    assert c.files == {} and c.report["n_labels_written"] == 0 and c.report["n_rows_left_out_in_training_games"] == {"answer_unsure_is_not_a_label": 2}
+    assert c.report["owner_vs_suggestion"] == {}
+
+
+def test_old_and_new_answers_in_one_export_keep_their_own_shot_rule(reg):
+    """The changed page still exports answers stored before the change: those rows keep the suggestion's kind and have a shot
+    only if he pressed one, so the old switch still decides them; rows answered since never need it."""
+    e = {"schema": labels.REVIEW, "exported": "x", "rows": [review_row(TRAIN, "001", "c0", "yes", 4.0),                 # old, shot untouched
+                                                             review_row(TRAIN, "001", "c1", "yes", 6.0, shot=False),     # old, he pressed "No shot"
+                                                             new_row(TRAIN, "001", "c2", "no", 8.0, "open")]}            # new
+    plain = labels.from_closeout_review(e, reg, poss)
+    rows = {x["row"]: x for x in plain.files["closeout_review_G30.json"]["rows"]}
+    assert [(x["answered"], x["is_field_goal_attempt"], x["is_field_goal_attempt_from"]) for x in rows.values()] == [
+        ("before_kind", None, "not_answered"), ("before_kind", False, "owner"), ("kind_recorded", True, "shown_when_owner_answered")]
+    assert plain.files["closeout_attempts_G30.json"]["attempts"] == [{"attempt": "001-c2", "label": "open"}]
+    assert plain.files["closeout_review_G30.json"]["n_answers_by_page_format"] == {"before_kind": 2, "kind_recorded": 1}
+    sw = labels.from_closeout_review(e, reg, poss, accept_unchanged_shot=True)
+    att = sw.files["closeout_attempts_G30.json"]
+    assert att["attempts"] == [{"attempt": "001-c0", "label": "closeout"}, {"attempt": "001-c2", "label": "open"}] and att["shot_question_taken_from_unchanged_suggestion"] is True
+    assert att["n_attempts_by_shot_source"] == {"shown_when_owner_answered": 1, "suggestion_left_unchanged_by_owner": 1}
+
+
+def test_agreement_of_owner_and_suggestion_is_counted_and_only_described(reg):
+    c = labels.from_closeout_review(new_export(), reg, poss)
+    ag = c.report["owner_vs_suggestion"]["G30"]
+    assert ag == c.files["closeout_review_G30.json"]["owner_vs_suggestion"] and "Description only" in ag["note"] and "not an accuracy" in ag["note"]
+    # closeout yes/no: c0 yes, c1 no, c2 no, 002 c0 yes against "suggested" (2 of 4); the two other shots: no against "not suggested" (2 of 2)
+    assert ag["closeout_yes_no"] == {"n": 6, "n_agree": 4, "share": 0.667, "interval_95": [0.3, 0.903], "n_suggestion_not_seen_left_out": 0}
+    # three-way: only the four suggested rows have a known suggestion kind (closeout); he agreed on two
+    assert ag["three_way"] == {"n": 4, "n_agree": 2, "share": 0.5, "interval_95": [0.15, 0.85], "n_not_comparable": 2}
+    assert ag["shot"] == {"n": 5, "n_agree": 4, "share": 0.8, "interval_95": [0.376, 0.964],          # 002 c0: he pressed "No shot"; one row had no shot on either side
+                          "n_owner_value_started_from_the_suggestion": 5}                             # all five were answered on the changed page: agreement is the default there
+    assert ag["defender_number"] == {"n": 2, "n_agree": 1, "share": 0.5, "interval_95": [0.095, 0.905]}   # he typed 12 against 33, and 33 against 33
+    assert ag["n_owner_label_by_suggestion_kind"] == {"other_shot_kind_not_in_export": {"already_there": 1, "open": 1}, "suggested": {"already_there": 1, "closeout": 2, "open": 1}}
+    # old format: the suggestion's kind is in the row, so the three-way comparison needs only a three-way answer: none there but the yes rows
+    old = labels.from_closeout_review(review_export(), reg, poss).report["owner_vs_suggestion"]["G30"]
+    assert old["closeout_yes_no"]["n"] == 6 and old["closeout_yes_no"]["n_agree"] == 4                # c2: no against suggested; s14:41: yes against uncontested
+    assert (old["three_way"]["n"], old["three_way"]["n_agree"], old["three_way"]["n_not_comparable"]) == (4, 3, 2)   # the two plain no's cannot be compared three-way
+    assert old["shot"]["n"] == 3 and old["shot"]["n_agree"] == 3 and old["shot"]["n_owner_value_started_from_the_suggestion"] == 0 and old["defender_number"] == {"n": 1, "n_agree": 0, "share": 0.0, "interval_95": [0.0, 0.793]}
+    empty = labels.agreement([])
+    assert empty["closeout_yes_no"] == {"n": 0, "n_agree": 0, "share": None, "interval_95": None, "n_suggestion_not_seen_left_out": 0} and empty["n_owner_label_by_suggestion_kind"] == {}
+    assert "4 Name" not in json.dumps(c.files) and "A Name" not in json.dumps(labels.from_closeout_review(review_export(), reg, poss).files)   # a suggested name is never copied
+
+
+def test_tool_reports_agreement_and_writes_three_way_labels_without_switches(reg, tmp_path, capsys):
+    old = {"schema": labels.REVIEW, "exported": "2099-01-02T00:00:00.000Z", "rows": [review_row(TRAIN2, "007", "c0", "no", 5.0, shot=True)]}   # an old export of another game
+    (tmp_path / "new.json").write_text(json.dumps(new_export())); (tmp_path / "old.json").write_text(json.dumps(old))
+    s = tool.run([tmp_path / "new.json", tmp_path / "old.json"], reg, poss, tmp_path / "out")
+    assert s["label_files"] == ["closeout_attempts_G30.json", "closeout_review_G30.json", "closeout_review_G31.json"]   # G31's plain no has no stand-in
+    rep = s["exports"][0]
+    assert rep["owner_vs_suggestion"]["G30"]["closeout_yes_no"]["n_agree"] == 4 and rep["owner_vs_suggestion"]["G31"]["closeout_yes_no"] == {"n": 1, "n_agree": 0, "share": 0.0,
+                                                                                                                                         "interval_95": [0.0, 0.793],
+                                                                                                                                         "n_suggestion_not_seen_left_out": 0}
+    assert rep["n_rows_left_out_in_training_games"]["attempts_file_not_written_plain_no_without_stand_in"] == 1
+    assert json.loads((tmp_path / "out" / "closeout_attempts_G30.json").read_text())["n_attempts_by_owner_label"] == {"already_there": 2, "closeout": 1, "open": 2}
+    s2 = tool.run([tmp_path / "new.json", tmp_path / "old.json"], reg, poss, tmp_path / "out2", not_closeout_as="open")
+    assert "closeout_attempts_G31.json" in s2["label_files"]
+    assert json.loads((tmp_path / "out2" / "closeout_attempts_G31.json").read_text())["attempts"] == [{"attempt": "007-c0", "label": "open"}]
+    printed = json.dumps(s)
+    assert TRAIN not in printed and TRAIN2 not in printed and str(tmp_path) not in printed     # counts only: no recording name, no path
+
+
+# ------------------------------------------------------------------------------------- review: tests that try to break it
+def _wilson_by_hand(k, n, z=1.96):
+    """The Wilson interval written out again, not taken from events.wilson."""
+    p = k / n; centre = (k + z * z / 2) / (n + z * z); half = z * ((p * (1 - p) * n + z * z / 4) ** 0.5) / (n + z * z)
+    return [round(max(0.0, centre - half), 3), round(min(1.0, centre + half), 3)]
+
+
+def test_the_suggestion_never_names_the_kind_of_a_no(reg):
+    """A plain no on a row the AI called a contest or an open shot must stay "not_closeout": the suggestion's kind is of the
+    same three words as the label, and copying it would turn a suggestion into a label."""
+    e = {"schema": labels.REVIEW, "exported": "x", "rows": [
+        review_row(TRAIN, "002", "s14:50", "no", 12.0, kind="contest"),                               # old page: kind is the suggestion's
+        review_row(TRAIN, "002", "s14:41", "no", 14.0, kind="uncontested"),
+        {**new_row(TRAIN, "001", "s19:55", "no", 9.0), "suggested_kind": "contest"},                  # changed page, plain no, should the page ever export the kind
+        {**new_row(TRAIN, "001", "c0", "no", 4.0, "open"), "suggested_kind": "contest"}]}             # his "open" against a suggested contest
+    c = labels.from_closeout_review(e, reg, poss)
+    rows = {x["row"]: x for x in c.files["closeout_review_G30.json"]["rows"]}
+    assert {k: x["answer"]["label"] for k, x in rows.items()} == {"002|s14:50": "not_closeout", "002|s14:41": "not_closeout", "001|s19:55": "not_closeout", "001|c0": "open"}
+    assert [rows[k]["suggestion"]["label"] for k in ("002|s14:50", "002|s14:41", "001|s19:55", "001|c0")] == ["already_there", "open", "already_there", "already_there"]
+    assert rows["001|s19:55"]["suggestion"]["kind_from"] == "export" and rows["001|c0"]["suggestion"]["says_closeout"] is False
+    assert sorted(c.files) == ["closeout_review_G30.json"]                     # three plain no's, no stand-in: no file for the event code
+    both = labels.from_closeout_review(e, reg, poss, not_closeout_as="open", accept_unchanged_shot=True)
+    assert {x["attempt"]: x["label"] for x in both.files["closeout_attempts_G30.json"]["attempts"]} == {
+        "002-s14:50": "open", "002-s14:41": "open", "001-s19:55": "open", "001-c0": "open"}          # the stand-in, never the suggested "already_there"
+    assert both.files["closeout_attempts_G30.json"]["n_plain_no_written_as_stand_in"] == 3
+    ag = c.report["owner_vs_suggestion"]["G30"]
+    assert (ag["three_way"]["n"], ag["three_way"]["n_agree"], ag["three_way"]["n_not_comparable"]) == (1, 0, 3)    # only his "open" can be compared, and it differs
+
+
+def test_shot_on_the_changed_page_is_only_ever_the_rows_own_boolean(reg):
+    """Rows of the changed page with something other than a stored true / false under "shot": nothing else in the row may
+    answer the shot question for a suggested closeout, and the old switch is the only way the suggested shot is taken."""
+    e = {"schema": labels.REVIEW, "exported": "x", "rows": [
+        new_row(TRAIN, "001", "c0", "yes", 4.0, shot=None),                                           # the suggestion had no shot value to show: nothing was stored
+        new_row(TRAIN, "001", "c1", "yes", 6.0, shot=1),                                              # not a value the page writes
+        new_row(TRAIN, "001", "c2", "no", 8.0, "open", shot="true"),
+        new_row(TRAIN, "002", "c0", "yes", 3.0, shot=None, s_shot="yes"),                             # a suggested shot that is not a boolean
+        new_row(TRAIN, "002", "s14:50", "no", 12.0, "already_there", shot=False)]}                    # he says the play-by-play shot row had no shot
+    c = labels.from_closeout_review(e, reg, poss)
+    rows = {x["row"]: x for x in c.files["closeout_review_G30.json"]["rows"]}
+    assert [(k, x["is_field_goal_attempt"], x["is_field_goal_attempt_from"]) for k, x in sorted(rows.items())] == [
+        ("001|c0", None, "not_answered"), ("001|c1", None, "not_answered"), ("001|c2", None, "not_answered"), ("002|c0", None, "not_answered"),
+        ("002|s14:50", False, "shown_when_owner_answered")]
+    assert all(x["answer"]["shot"] is None and x["answer"]["shot_from"] is None for k, x in rows.items() if k != "002|s14:50")
+    assert rows["002|c0"]["suggestion"]["shot"] is None                        # only a boolean is kept as the suggested shot
+    assert "closeout_attempts_G30.json" not in c.files and c.files["closeout_review_G30.json"]["n_shot_question_not_answered"] == 4
+    sw = labels.from_closeout_review(e, reg, poss, accept_unchanged_shot=True)  # the old switch: suggested_shot where it is a boolean, and it is named
+    got = {x["row"]: x["is_field_goal_attempt_from"] for x in sw.files["closeout_review_G30.json"]["rows"]}
+    assert got == {"001|c0": "suggestion_left_unchanged_by_owner", "001|c1": "suggestion_left_unchanged_by_owner", "001|c2": "suggestion_left_unchanged_by_owner",
+                   "002|c0": "not_answered", "002|s14:50": "shown_when_owner_answered"}
+    assert sw.files["closeout_attempts_G30.json"]["shot_question_taken_from_unchanged_suggestion"] is True
+    assert c.report["owner_vs_suggestion"]["G30"]["shot"]["n"] == 1            # only the one row where both sides hold a boolean
+
+
+def test_agreement_numbers_recomputed_by_hand_and_not_seen_is_no_call():
+    """agreement() on rows written out by hand, with the intervals recomputed here. A "not seen" suggestion made no call:
+    it is neither agreed nor disagreed with on the yes / no question."""
+    def row(label, kind, shot=None, s_shot=None, shot_from=None, d=None, s_d=None):
+        return {"answer": {"closeout": label == "closeout", "label": label, "shot": shot, "shot_from": shot_from, "defender": d, "player": None},
+                "suggestion": {"kind": kind, "says_closeout": kind == "suggested", "label": labels.SUGGESTED_LABEL.get(kind), "shot": s_shot, "defender": s_d, "player": None}}
+    rows = ([row("closeout", "suggested", True, True, "owner", "5", "5")] * 7 + [row("already_there", "suggested", True, True, "shown_when_owner_answered", "0", "00")] * 2
+            + [row("not_closeout", "suggested", False, True, "owner")] + [row("already_there", "contest")] * 3 + [row("open", "contest")] + [row("closeout", "uncontested")]
+            + [row("closeout", "not_seen")] + [row("open", "not_seen", True, False, "owner")] + [row("open", None)] * 2)
+    ag = labels.agreement(rows)
+    # yes / no: 19 rows less the 2 "not seen" = 17; agree: 7 closeout-on-suggested + 3 + 1 no-on-contest + 2 no-on-unknown = 13
+    assert ag["closeout_yes_no"] == {"n": 17, "n_agree": 13, "share": 0.765, "interval_95": _wilson_by_hand(13, 17), "n_suggestion_not_seen_left_out": 2}
+    assert _wilson_by_hand(13, 17) == [0.527, 0.904]
+    # three-way: both sides hold one of the three words on 7 + 2 + 3 + 1 + 1 = 14 rows; agree on 7 + 3 = 10; 19 - 14 = 5 not comparable
+    assert ag["three_way"] == {"n": 14, "n_agree": 10, "share": 0.714, "interval_95": _wilson_by_hand(10, 14), "n_not_comparable": 5}
+    # shot: 7 + 2 + 1 + 1 = 11 rows with both values; agree on 9; two of the eleven started from the suggestion
+    assert ag["shot"] == {"n": 11, "n_agree": 9, "share": 0.818, "interval_95": _wilson_by_hand(9, 11), "n_owner_value_started_from_the_suggestion": 2}
+    # defender: "0" and "00" are two jersey numbers, not one
+    assert ag["defender_number"] == {"n": 9, "n_agree": 7, "share": 0.778, "interval_95": _wilson_by_hand(7, 9)}
+    assert ag["n_owner_label_by_suggestion_kind"] == {"contest": {"already_there": 3, "open": 1}, "not_seen": {"closeout": 1, "open": 1},
+                                                      "other_shot_kind_not_in_export": {"open": 2}, "suggested": {"already_there": 2, "closeout": 7, "not_closeout": 1},
+                                                      "uncontested": {"closeout": 1}}
+    assert len(ag["caveats"]) == 3 and "not an accuracy" in ag["note"] and not any(w in json.dumps(ag).lower() for w in ("precision", "recall"))
+
+
+def test_a_new_format_export_of_a_held_out_game_gives_nothing_and_the_printed_summary_holds_counts_only(reg, tmp_path, capsys):
+    """Rows of the changed page on a gold, a frame-rate-tier and a holdout game beside a training game: refused whatever
+    they carry, their possessions never asked for (poss raises KeyError), and nothing the owner typed or the AI named is printed."""
+    rows = [new_row(RATE, "001", "c0", "no", 4.0, "open"), new_row(GOLD, "001", "c0", "yes", 4.0), new_row(HOLD, "001", "s1:02", "no", 4.0, "already_there"),
+            new_row(TRAIN, "001", "c0", "no", 4.0, "already_there", d="717", o="828", s_player="Typed Surname", s_def="939")]
+    (tmp_path / "e.json").write_text(json.dumps({"schema": labels.REVIEW, "exported": "x", "rows": rows}))
+    s = tool.run([tmp_path / "e.json"], reg, poss, tmp_path / "out")
+    assert s["label_files"] == ["closeout_attempts_G30.json", "closeout_review_G30.json"] and sorted(p.name for p in (tmp_path / "out").iterdir()) == s["label_files"]
+    rep = s["exports"][0]
+    assert rep["rows_refused_by_role"] == {"gold (extra)": 1, "gold (frame_rate_tier)": 1, "holdout": 1} and rep["n_labels_written"] == 1
+    assert set(rep["owner_vs_suggestion"]) == {"G30"}                          # no agreement number of a refused game
+    printed = json.dumps(s)
+    for private in ("Typed Surname", "717", "828", "939", "001", TRAIN, RATE, GOLD, HOLD, str(tmp_path)):
+        assert private not in printed
+    assert "Typed Surname" not in (tmp_path / "out" / "closeout_review_G30.json").read_text()

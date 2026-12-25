@@ -887,7 +887,8 @@ def test_the_notebook_runs_end_to_end_on_drawn_clips_with_the_real_command_lines
             exec(code[cell], ns)
         assert str(e.value).startswith("STOP:") and all(w in str(e.value) for w in words), str(e.value)
 
-    assert ns["REPO_REF"] == ns["REPO_REF_PLACEHOLDER"]
+    assert ns["REPO_REF"] == ns["REPO_REF_PLACEHOLDER"] or ns["pin_problem"](ns["REPO_REF"]) == ""   # the placeholder until the push, then a full hash
+    ns["REPO_REF"] = ns["REPO_REF_PLACEHOLDER"]                          # whatever is committed (placeholder or a pinned hash), the placeholder must stop the run
     stops(1, "placeholder"); assert world.calls == []                    # the placeholder stops before the GPU query and before Drive
     ns["REPO_REF"] = "c" * 40
     exec(code[1], ns); exec(code[2], ns)
