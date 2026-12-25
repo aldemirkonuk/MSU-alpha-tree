@@ -1,0 +1,1274 @@
+{
+ "note": "Context families of msu_alpha.vision.context on one training clip, cut into possessions by the private play-by-play possession file. Aggregates only. Every parameter is tier 'computable': defined and computed, checked against no truth, with no error card. NOTHING STATISTICAL CAN BE SAID WITH 6 POSSESSIONS of one clip of one game: the smallest, median and largest value show that a parameter gives values of a believable size, no more. No value is split by the team on offense or by the possession result, and no such difference is a finding of this file.",
+ "clip": "training clip G30, 120 s (recording seconds 580 to 700), 200 track ids, poses from the keypoint cache",
+ "game": "G30",
+ "tier": "computable",
+ "counts": {
+  "defined": 76,
+  "defined_by_family": {
+   "possession": 32,
+   "possession_team": 12,
+   "possession_role": 12,
+   "pair": 20
+  },
+  "measured": 0,
+  "resolved": 0
+ },
+ "counts_meaning": "defined = in context.catalogue(); measured = has an error card with a number (none exists for a context parameter); resolved = needs such a card and many possessions",
+ "possessions": {
+  "in_the_game": 137,
+  "touching_the_clip": 7,
+  "min_seconds_inside": 5.0,
+  "used": 6,
+  "left_out_as_too_short_inside": 1,
+  "whole": 4,
+  "cut_by_a_clip_edge": 2,
+  "possession_seconds": 137.5,
+  "clip_seconds_in_at_least_one_possession": 120.0,
+  "valid_seconds_summed_over_possessions": 67.9,
+  "valid_seconds_each_counted_once": 61.0,
+  "valid_seconds_that_lie_in_two_used_possessions_summed": 13.7,
+  "used_possessions_with_most_valid_frames_shared_with_another": 3,
+  "overlap_note": "the possession windows of the file carry padding, so consecutive windows overlap; possession-seconds count an overlapping second once per possession",
+  "description_only_not_a_comparison": {
+   "by_team_on_offense": {
+    "away": 3,
+    "home": 3
+   },
+   "by_result": {
+    "2": 1,
+    "miss": 3,
+    "3": 1,
+    "FT": 1
+   }
+  },
+  "per_possession": [
+   {
+    "seconds_inside": 34.5,
+    "whole": false,
+    "share_registered": 0.984,
+    "share_valid": 0.703,
+    "share_of_valid_frames_also_in_another_used_possession": 0.074,
+    "share_team_valid": 0.382,
+    "pairs_with_values": 171
+   },
+   {
+    "seconds_inside": 13.5,
+    "whole": true,
+    "share_registered": 0.39,
+    "share_valid": 0.143,
+    "share_of_valid_frames_also_in_another_used_possession": 0.931,
+    "share_team_valid": 0.049,
+    "pairs_with_values": 20
+   },
+   {
+    "seconds_inside": 27.5,
+    "whole": true,
+    "share_registered": 0.742,
+    "share_valid": 0.456,
+    "share_of_valid_frames_also_in_another_used_possession": 0.242,
+    "share_team_valid": 0.233,
+    "pairs_with_values": 110
+   },
+   {
+    "seconds_inside": 13.5,
+    "whole": true,
+    "share_registered": 0.719,
+    "share_valid": 0.356,
+    "share_of_valid_frames_also_in_another_used_possession": 0.632,
+    "share_team_valid": 0.23,
+    "pairs_with_values": 51
+   },
+   {
+    "seconds_inside": 37.5,
+    "whole": true,
+    "share_registered": 0.818,
+    "share_valid": 0.587,
+    "share_of_valid_frames_also_in_another_used_possession": 0.092,
+    "share_team_valid": 0.314,
+    "pairs_with_values": 141
+   },
+   {
+    "seconds_inside": 11.0,
+    "whole": false,
+    "share_registered": 0.421,
+    "share_valid": 0.215,
+    "share_of_valid_frames_also_in_another_used_possession": 0.859,
+    "share_team_valid": 0.136,
+    "pairs_with_values": 28
+   }
+  ]
+ },
+ "end_of_floor_check": {
+  "possessions_reading_the_far_end": 6,
+  "possessions_reading_the_near_end": 0,
+  "both_teams_have_possessions_among_the_used": true,
+  "frames_of_used_windows_with_anyone_inside_the_lines": 2584,
+  "of_them_with_the_centre_of_people_beyond_the_division_line": 2528,
+  "registered_share_of_a_possession_min_max": [
+   0.39,
+   0.984
+  ],
+  "what": "a check of the court registration, not a basketball value: possessions of two teams should not all be at one end"
+ },
+ "cautions": [
+  "All 6 possessions with a reading have the tracked people at the far end of the floor, although both teams have possessions among them and the two teams attack opposite ends. So this court registration either does not tell the two ends apart or finds only one of them. What the numbers of this run show (no video was looked at): in 2528 of the 2584 frames of the used windows with a tracked person inside the lines the centre of the people is beyond the division line, and the registered share of a possession runs from 39% to 98% (per_possession). Possessions with little registration next to well registered ones fit a registration that finds one end only, with the play at the other end left unregistered; that reading is not confirmed. Until it is settled, 'near' and 'far' in these values (the two lane shares, the position along the court, the attacked end, the crossing times) name an end of the registration's floor map, not a known end of the real floor, and a possession played at the other end may be missing or mapped onto this one.",
+  "3 of the 6 used possessions take more than half of their valid frames from frames that also lie in another used possession's window (the windows are padded and overlap; per_possession gives the share for each). Their values are then largely a second reading of a neighbour's frames, not of their own play, so fewer than 6 separate stretches of play stand behind every 'n = 6' of this file. Counted once, 61.0 s of the 120.0 s in any used window are valid frames; summed over the windows it is 67.9 s of 137.5 s."
+ ],
+ "interval_note": "n = 6 for every row unless its own n says less. The smallest and largest value stand in for an interval: were the 6 possessions independent draws from one population, that range would cover the population median with probability 0.969 (order statistics); they are consecutive possessions of one clip whose padded windows share frames (see cautions), so they are not independent and the range is a description.",
+ "settings": {
+  "min_people_for_a_valid_frame": 6,
+  "min_per_colour_group": 3,
+  "min_frames_for_a_summary": 15,
+  "pair_min_common_s": 1.0,
+  "inside_the_lines_only": true,
+  "smoother": "moving_average",
+  "none_of_these_is_tuned": true
+ },
+ "team_labels": {
+  "tracks_labelled": 173,
+  "tracks_in_a_colour_group": 130,
+  "note": "unsupervised jersey-colour groups, not validated against labels; they fail on clips like G31 (results/vision/team_assign_study.json)"
+ },
+ "parameters": [
+  {
+   "name": "valid_s",
+   "family": "possession",
+   "unit": "s",
+   "needs": "registration+others",
+   "definition": "Seconds of the window with at least 6 people inside the lines (the frames every other value of this family is read on).",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "first_valid_frame_s",
+   "family": "possession",
+   "unit": "s",
+   "needs": "registration+others",
+   "definition": "Seconds from the start of the window to its first valid frame.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "people_in_bounds__mean",
+   "family": "possession",
+   "unit": "count",
+   "needs": "registration+others",
+   "definition": "People inside the lines per valid frame, mean.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "spread_m__mean",
+   "family": "possession",
+   "unit": "m",
+   "needs": "registration+others",
+   "definition": "Mean distance of the people from their centre, mean over valid frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "spread_m__min",
+   "family": "possession",
+   "unit": "m",
+   "needs": "registration+others",
+   "definition": "Smallest value of that spread over the valid frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "spread_m__max",
+   "family": "possession",
+   "unit": "m",
+   "needs": "registration+others",
+   "definition": "Largest value of that spread over the valid frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "spread_change_m",
+   "family": "possession",
+   "unit": "m",
+   "needs": "registration+others",
+   "definition": "Spread over the last third of the window minus the first third (positive = spreading out).",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "spread_slope_mps",
+   "family": "possession",
+   "unit": "m/s",
+   "needs": "registration+others",
+   "definition": "Least-squares slope of the spread against time over the valid frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "spread_across_m__mean",
+   "family": "possession",
+   "unit": "m",
+   "needs": "registration+others",
+   "definition": "Standard deviation of the people's positions across the court (x), mean over valid frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "spread_along_m__mean",
+   "family": "possession",
+   "unit": "m",
+   "needs": "registration+others",
+   "definition": "Standard deviation of the people's positions along the court (y), mean over valid frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "hull_area_m2__mean",
+   "family": "possession",
+   "unit": "m^2",
+   "needs": "registration+others",
+   "definition": "Area of the convex hull of the people, mean over valid frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "hull_area_change_m2",
+   "family": "possession",
+   "unit": "m^2",
+   "needs": "registration+others",
+   "definition": "Hull area over the last third of the window minus the first third.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "nearest_neighbour_m__mean",
+   "family": "possession",
+   "unit": "m",
+   "needs": "registration+others",
+   "definition": "Distance from each person to the closest other person, mean over people and valid frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "top5_speed_mps__mean",
+   "family": "possession",
+   "unit": "m/s",
+   "needs": "registration+others",
+   "definition": "Mean speed of the five fastest people of a frame, mean over the valid frames with five speeds.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "top5_speed_mps__peak",
+   "family": "possession",
+   "unit": "m/s",
+   "needs": "registration+others",
+   "definition": "Largest value over those frames of the mean speed of the five fastest.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "fastest_speed_mps__p95",
+   "family": "possession",
+   "unit": "m/s",
+   "needs": "registration+others",
+   "definition": "Speed of the fastest person of a frame, 95th percentile over the valid frames with five speeds.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "distance_per_person_second_m",
+   "family": "possession",
+   "unit": "m/s",
+   "needs": "registration+others",
+   "definition": "Distance covered per person and second: the mean speed over all people and valid frames with five speeds.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "distance_all_per_second_m",
+   "family": "possession",
+   "unit": "m/s",
+   "needs": "registration+others",
+   "definition": "Distance covered by all people together per second: the sum of their speeds, mean over the valid frames with five speeds. Grows with the number of people tracked.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "standing_share",
+   "family": "possession",
+   "unit": "share",
+   "needs": "registration+others",
+   "definition": "Share of person-frames slower than 0.5 m/s, over the valid frames with five speeds.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "moving_fast_share",
+   "family": "possession",
+   "unit": "share",
+   "needs": "registration+others",
+   "definition": "Share of person-frames faster than 5 m/s, over the valid frames with five speeds.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "near_paint_occupied_share",
+   "family": "possession",
+   "unit": "share",
+   "needs": "registration+others",
+   "definition": "Share of valid frames with at least one person in the lane at the near end.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "far_paint_occupied_share",
+   "family": "possession",
+   "unit": "share",
+   "needs": "registration+others",
+   "definition": "Share of valid frames with at least one person in the lane at the far end.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "paint_people__mean",
+   "family": "possession",
+   "unit": "count",
+   "needs": "registration+others",
+   "definition": "People in either lane per valid frame, mean.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "centre_along_m__mean",
+   "family": "possession",
+   "unit": "m",
+   "needs": "registration+others",
+   "definition": "Position along the court (y) of the centre of the people, mean over valid frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "centre_travel_along_m",
+   "family": "possession",
+   "unit": "m",
+   "needs": "registration+others",
+   "definition": "That centre over the last third of the window minus the first third (positive = towards the far end).",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "plays_at_far_end",
+   "family": "possession",
+   "unit": "0/1",
+   "needs": "registration+others",
+   "definition": "1 when the centre of the people over the last third of the valid frames lies beyond the division line, else 0: the attacked end as guessed from positions.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "share_past_half__mean",
+   "family": "possession",
+   "unit": "share",
+   "needs": "registration+others",
+   "definition": "Share of the people in the half of the attacked end (the end of the floor nearer the centre of the tracked people over the last third of the valid frames; a guess from positions, not the play-by-play direction), mean over valid frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "deepest_to_end_m__mean",
+   "family": "possession",
+   "unit": "m",
+   "needs": "registration+others",
+   "definition": "Distance from the end line of the attacked end (the end of the floor nearer the centre of the tracked people over the last third of the valid frames; a guess from positions, not the play-by-play direction) of the person nearest that line, mean over valid frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "deepest_to_end_m__min",
+   "family": "possession",
+   "unit": "m",
+   "needs": "registration+others",
+   "definition": "Smallest value of that distance over the valid frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "first_cross_half_s",
+   "family": "possession",
+   "unit": "s",
+   "needs": "registration+others",
+   "definition": "Seconds from the first valid frame until the first person is in the attacked half. No value when someone is there at the first valid frame, or nobody ever is.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "fifth_cross_half_s",
+   "family": "possession",
+   "unit": "s",
+   "needs": "registration+others",
+   "definition": "Seconds from the first valid frame until five people are in the attacked half. No value when five are there at the first valid frame, or never.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "centre_cross_half_s",
+   "family": "possession",
+   "unit": "s",
+   "needs": "registration+others",
+   "definition": "Seconds from the first valid frame until the centre of the people is in the attacked half. No value when it is there at the first valid frame, or never.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "team_valid_s",
+   "family": "possession_team",
+   "unit": "s",
+   "needs": "registration+teams",
+   "definition": "Seconds of the window with at least 3 people of each colour group inside the lines.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json)"
+  },
+  {
+   "name": "team_centre_gap_m__mean",
+   "family": "possession_team",
+   "unit": "m",
+   "needs": "registration+teams",
+   "definition": "Distance between the centres of the two colour groups, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json)"
+  },
+  {
+   "name": "team_centre_gap_along_m__mean",
+   "family": "possession_team",
+   "unit": "m",
+   "needs": "registration+teams",
+   "definition": "Distance along the court (y) between the two group centres, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json)"
+  },
+  {
+   "name": "team_spread_larger_m__mean",
+   "family": "possession_team",
+   "unit": "m",
+   "needs": "registration+teams",
+   "definition": "Spread (mean distance from the own centre) of whichever group is more spread in a frame, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json)"
+  },
+  {
+   "name": "team_spread_smaller_m__mean",
+   "family": "possession_team",
+   "unit": "m",
+   "needs": "registration+teams",
+   "definition": "Spread of whichever group is less spread in a frame, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json)"
+  },
+  {
+   "name": "team_spread_ratio__mean",
+   "family": "possession_team",
+   "unit": "ratio",
+   "needs": "registration+teams",
+   "definition": "Larger over smaller group spread, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json)"
+  },
+  {
+   "name": "cross_team_nearest_m__mean",
+   "family": "possession_team",
+   "unit": "m",
+   "needs": "registration+teams",
+   "definition": "Distance from each person of one group to the closest person of the other, mean over both groups and valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json)"
+  },
+  {
+   "name": "cross_team_within_2m__mean",
+   "family": "possession_team",
+   "unit": "count",
+   "needs": "registration+teams",
+   "definition": "People with someone of the other group within 2 m, per valid frame, mean.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json)"
+  },
+  {
+   "name": "team_people_larger__mean",
+   "family": "possession_team",
+   "unit": "count",
+   "needs": "registration+teams",
+   "definition": "People in the larger colour group of a frame, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json)"
+  },
+  {
+   "name": "team_people_smaller__mean",
+   "family": "possession_team",
+   "unit": "count",
+   "needs": "registration+teams",
+   "definition": "People in the smaller colour group of a frame, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json)"
+  },
+  {
+   "name": "team_more_than_five_share",
+   "family": "possession_team",
+   "unit": "share",
+   "needs": "registration+teams",
+   "definition": "Share of valid frames with more than five people in one colour group: a warning sign of the labels, not a basketball value.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json)"
+  },
+  {
+   "name": "other_group_people__mean",
+   "family": "possession_team",
+   "unit": "count",
+   "needs": "registration+teams",
+   "definition": "People inside the lines in neither colour group (referees and unassigned tracks), per valid frame, mean.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json)"
+  },
+  {
+   "name": "offense_spread_m__mean",
+   "family": "possession_role",
+   "unit": "m",
+   "needs": "registration+teams+offense",
+   "definition": "Spread of the group on offense, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json); also needs which colour group is the team on offense, which nobody has confirmed on video"
+  },
+  {
+   "name": "defense_spread_m__mean",
+   "family": "possession_role",
+   "unit": "m",
+   "needs": "registration+teams+offense",
+   "definition": "Spread of the group on defense, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json); also needs which colour group is the team on offense, which nobody has confirmed on video"
+  },
+  {
+   "name": "offense_hull_area_m2__mean",
+   "family": "possession_role",
+   "unit": "m^2",
+   "needs": "registration+teams+offense",
+   "definition": "Convex hull area of the group on offense, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json); also needs which colour group is the team on offense, which nobody has confirmed on video"
+  },
+  {
+   "name": "defense_hull_area_m2__mean",
+   "family": "possession_role",
+   "unit": "m^2",
+   "needs": "registration+teams+offense",
+   "definition": "Convex hull area of the group on defense, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json); also needs which colour group is the team on offense, which nobody has confirmed on video"
+  },
+  {
+   "name": "defender_gap_m__mean",
+   "family": "possession_role",
+   "unit": "m",
+   "needs": "registration+teams+offense",
+   "definition": "Distance from each offense person to the closest defender, mean over offense people and valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json); also needs which colour group is the team on offense, which nobody has confirmed on video"
+  },
+  {
+   "name": "most_open_gap_m__mean",
+   "family": "possession_role",
+   "unit": "m",
+   "needs": "registration+teams+offense",
+   "definition": "Distance to the closest defender of the offense person who is farthest from one, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json); also needs which colour group is the team on offense, which nobody has confirmed on video"
+  },
+  {
+   "name": "defenders_in_attacked_paint__mean",
+   "family": "possession_role",
+   "unit": "count",
+   "needs": "registration+teams+offense",
+   "definition": "Defenders in the lane at the attacked end per valid frame, mean.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json); also needs which colour group is the team on offense, which nobody has confirmed on video"
+  },
+  {
+   "name": "offense_in_attacked_paint__mean",
+   "family": "possession_role",
+   "unit": "count",
+   "needs": "registration+teams+offense",
+   "definition": "Offense people in the lane at the attacked end per valid frame, mean.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json); also needs which colour group is the team on offense, which nobody has confirmed on video"
+  },
+  {
+   "name": "offense_deepest_to_end_m__mean",
+   "family": "possession_role",
+   "unit": "m",
+   "needs": "registration+teams+offense",
+   "definition": "Distance from the attacked end line of the offense person nearest it, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json); also needs which colour group is the team on offense, which nobody has confirmed on video"
+  },
+  {
+   "name": "offense_centre_to_rim_m__mean",
+   "family": "possession_role",
+   "unit": "m",
+   "needs": "registration+teams+offense",
+   "definition": "Distance from the centre of the offense to the rim at the attacked end, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json); also needs which colour group is the team on offense, which nobody has confirmed on video"
+  },
+  {
+   "name": "defense_centre_to_rim_m__mean",
+   "family": "possession_role",
+   "unit": "m",
+   "needs": "registration+teams+offense",
+   "definition": "Distance from the centre of the defense to the rim at the attacked end, mean over valid frames.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json); also needs which colour group is the team on offense, which nobody has confirmed on video"
+  },
+  {
+   "name": "offense_first_cross_half_s",
+   "family": "possession_role",
+   "unit": "s",
+   "needs": "registration+teams+offense",
+   "definition": "Seconds from the first valid frame until the first offense person is in the attacked half. No value when one is there at the first valid frame, or never.",
+   "tier": "computable",
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json); also needs which colour group is the team on offense, which nobody has confirmed on video"
+  },
+  {
+   "name": "pair_common_s",
+   "family": "pair",
+   "unit": "s",
+   "needs": "registration+pair",
+   "definition": "Seconds of the window in which both tracks have a court position.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_dist_m__mean",
+   "family": "pair",
+   "unit": "m",
+   "needs": "registration+pair",
+   "definition": "Distance between the two, mean over the common frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_dist_m__std",
+   "family": "pair",
+   "unit": "m",
+   "needs": "registration+pair",
+   "definition": "Standard deviation of that distance.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_dist_m__min",
+   "family": "pair",
+   "unit": "m",
+   "needs": "registration+pair",
+   "definition": "Smallest distance.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_dist_m__p10",
+   "family": "pair",
+   "unit": "m",
+   "needs": "registration+pair",
+   "definition": "10th percentile of the distance.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_dist_m__median",
+   "family": "pair",
+   "unit": "m",
+   "needs": "registration+pair",
+   "definition": "Median distance.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_dist_m__max",
+   "family": "pair",
+   "unit": "m",
+   "needs": "registration+pair",
+   "definition": "Largest distance.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_dist_change_m",
+   "family": "pair",
+   "unit": "m",
+   "needs": "registration+pair",
+   "definition": "Median distance over the last 15 common frames minus the first 15 (negative = ended closer).",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_closing_speed_mps__mean",
+   "family": "pair",
+   "unit": "m/s",
+   "needs": "registration+pair",
+   "definition": "Rate at which the distance shrinks (positive = closing), mean; smoothed and differenced as params' closing speed, inside runs of consecutive common frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_closing_speed_mps__max",
+   "family": "pair",
+   "unit": "m/s",
+   "needs": "registration+pair",
+   "definition": "Largest closing speed.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_opening_speed_mps__max",
+   "family": "pair",
+   "unit": "m/s",
+   "needs": "registration+pair",
+   "definition": "Largest rate at which the distance grows.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_time_within_2m_s",
+   "family": "pair",
+   "unit": "s",
+   "needs": "registration+pair",
+   "definition": "Seconds of common time with the two within 2 m.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_share_within_2m",
+   "family": "pair",
+   "unit": "share",
+   "needs": "registration+pair",
+   "definition": "Share of the common frames with the two within 2 m.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_longest_within_2m_s",
+   "family": "pair",
+   "unit": "s",
+   "needs": "registration+pair",
+   "definition": "Longest unbroken stretch of consecutive frames within 2 m.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_entries_within_2m",
+   "family": "pair",
+   "unit": "count",
+   "needs": "registration+pair",
+   "definition": "Times the distance drops from 2 m or more to under 2 m between two consecutive frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_bearing_change_deg",
+   "family": "pair",
+   "unit": "deg",
+   "needs": "registration+pair",
+   "definition": "Net change of the direction from the first track to the second (counter-clockwise positive), summed over consecutive common frames at 0.5 m or more apart.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_bearing_travel_deg",
+   "family": "pair",
+   "unit": "deg",
+   "needs": "registration+pair",
+   "definition": "Total turning of that direction whatever its sign, read every 15 frames inside runs of such frames.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_bearing_rate_dps__abs_mean",
+   "family": "pair",
+   "unit": "deg/s",
+   "needs": "registration+pair",
+   "definition": "That travel over the time it was read on.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_relative_speed_mps__mean",
+   "family": "pair",
+   "unit": "m/s",
+   "needs": "registration+pair",
+   "definition": "Size of the difference of the two velocities, mean over the common frames with both velocities.",
+   "tier": "computable",
+   "flag": ""
+  },
+  {
+   "name": "pair_heading_alignment__mean",
+   "family": "pair",
+   "unit": "-1..1",
+   "needs": "registration+pair",
+   "definition": "Cosine of the angle between the two directions of travel while both move faster than 1.5 m/s, mean (1 = same way, -1 = opposite).",
+   "tier": "computable",
+   "flag": ""
+  }
+ ],
+ "families": {
+  "possession": {
+   "parameters_defined": 32,
+   "flag": null,
+   "coverage": {
+    "share_of_possession_seconds_with_a_value": 0.4938,
+    "how": "frames with at least 6 tracked people inside the lines, over all frames of the used possessions",
+    "share_of_possession_seconds_how": "a second that lies in two overlapping windows is counted once per window, above and below",
+    "share_of_the_seconds_in_any_used_possession_with_a_value_each_counted_once": 0.5086,
+    "share_registered": 0.7607,
+    "share_with_anyone_inside_the_lines": 0.7074,
+    "share_with_five_speeds_too": 0.4356
+   },
+   "across_possessions": {
+    "valid_s": {
+     "n": 6,
+     "min": 1.933,
+     "median": 8.667,
+     "max": 24.267
+    },
+    "first_valid_frame_s": {
+     "n": 6,
+     "min": 0.0,
+     "median": 2.5,
+     "max": 11.067
+    },
+    "people_in_bounds__mean": {
+     "n": 6,
+     "min": 6.328,
+     "median": 7.252,
+     "max": 7.577
+    },
+    "spread_m__mean": {
+     "n": 6,
+     "min": 2.93,
+     "median": 3.893,
+     "max": 4.338
+    },
+    "spread_m__min": {
+     "n": 6,
+     "min": 2.189,
+     "median": 2.617,
+     "max": 3.309
+    },
+    "spread_m__max": {
+     "n": 6,
+     "min": 3.741,
+     "median": 5.32,
+     "max": 5.868
+    },
+    "spread_change_m": {
+     "n": 2,
+     "min": -0.889,
+     "median": -0.559,
+     "max": -0.229
+    },
+    "spread_slope_mps": {
+     "n": 6,
+     "min": -0.255,
+     "median": 0.026,
+     "max": 0.218
+    },
+    "spread_across_m__mean": {
+     "n": 6,
+     "min": 2.418,
+     "median": 3.315,
+     "max": 3.968
+    },
+    "spread_along_m__mean": {
+     "n": 6,
+     "min": 2.229,
+     "median": 2.535,
+     "max": 2.744
+    },
+    "hull_area_m2__mean": {
+     "n": 6,
+     "min": 27.112,
+     "median": 43.301,
+     "max": 50.392
+    },
+    "hull_area_change_m2": {
+     "n": 2,
+     "min": -19.026,
+     "median": -10.831,
+     "max": -2.635
+    },
+    "nearest_neighbour_m__mean": {
+     "n": 6,
+     "min": 2.277,
+     "median": 2.52,
+     "max": 2.936
+    },
+    "top5_speed_mps__mean": {
+     "n": 6,
+     "min": 1.425,
+     "median": 1.758,
+     "max": 2.499
+    },
+    "top5_speed_mps__peak": {
+     "n": 6,
+     "min": 2.699,
+     "median": 3.801,
+     "max": 4.214
+    },
+    "fastest_speed_mps__p95": {
+     "n": 6,
+     "min": 3.776,
+     "median": 4.951,
+     "max": 5.227
+    },
+    "distance_per_person_second_m": {
+     "n": 6,
+     "min": 1.183,
+     "median": 1.559,
+     "max": 2.023
+    },
+    "distance_all_per_second_m": {
+     "n": 6,
+     "min": 7.687,
+     "median": 9.243,
+     "max": 13.566
+    },
+    "standing_share": {
+     "n": 6,
+     "min": 0.038,
+     "median": 0.207,
+     "max": 0.332
+    },
+    "moving_fast_share": {
+     "n": 6,
+     "min": 0.0,
+     "median": 0.008,
+     "max": 0.025
+    },
+    "near_paint_occupied_share": {
+     "n": 6,
+     "min": 0.0,
+     "median": 0.0,
+     "max": 0.0
+    },
+    "far_paint_occupied_share": {
+     "n": 6,
+     "min": 0.521,
+     "median": 0.826,
+     "max": 1.0
+    },
+    "paint_people__mean": {
+     "n": 6,
+     "min": 0.577,
+     "median": 1.212,
+     "max": 2.638
+    },
+    "centre_along_m__mean": {
+     "n": 6,
+     "min": 20.435,
+     "median": 21.263,
+     "max": 22.784
+    },
+    "centre_travel_along_m": {
+     "n": 2,
+     "min": 0.794,
+     "median": 2.357,
+     "max": 3.92
+    },
+    "plays_at_far_end": {
+     "n": 6,
+     "min": 1.0,
+     "median": 1.0,
+     "max": 1.0
+    },
+    "share_past_half__mean": {
+     "n": 6,
+     "min": 0.969,
+     "median": 0.998,
+     "max": 1.0
+    },
+    "deepest_to_end_m__mean": {
+     "n": 6,
+     "min": 1.147,
+     "median": 2.224,
+     "max": 3.061
+    },
+    "deepest_to_end_m__min": {
+     "n": 6,
+     "min": 0.012,
+     "median": 0.593,
+     "max": 1.655
+    },
+    "first_cross_half_s": {
+     "n": 0,
+     "min": null,
+     "median": null,
+     "max": null
+    },
+    "fifth_cross_half_s": {
+     "n": 1,
+     "min": 0.267,
+     "median": 0.267,
+     "max": 0.267
+    },
+    "centre_cross_half_s": {
+     "n": 0,
+     "min": null,
+     "median": null,
+     "max": null
+    }
+   },
+   "parameters_with_a_value_in_at_least_one_possession": 30,
+   "parameters_with_a_value_in_every_possession": 26
+  },
+  "possession_team": {
+   "parameters_defined": 12,
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json)",
+   "coverage": {
+    "share_of_possession_seconds_with_a_value": 0.2662,
+    "how": "frames with at least 3 people of each colour group inside the lines, over all frames of the used possessions"
+   },
+   "across_possessions": {
+    "team_valid_s": {
+     "n": 6,
+     "min": 0.667,
+     "median": 4.75,
+     "max": 13.167
+    },
+    "team_centre_gap_m__mean": {
+     "n": 6,
+     "min": 1.818,
+     "median": 2.116,
+     "max": 3.109
+    },
+    "team_centre_gap_along_m__mean": {
+     "n": 6,
+     "min": 0.559,
+     "median": 1.064,
+     "max": 2.351
+    },
+    "team_spread_larger_m__mean": {
+     "n": 6,
+     "min": 3.748,
+     "median": 4.083,
+     "max": 5.083
+    },
+    "team_spread_smaller_m__mean": {
+     "n": 6,
+     "min": 2.375,
+     "median": 2.795,
+     "max": 3.227
+    },
+    "team_spread_ratio__mean": {
+     "n": 6,
+     "min": 1.361,
+     "median": 1.541,
+     "max": 1.705
+    },
+    "cross_team_nearest_m__mean": {
+     "n": 6,
+     "min": 2.54,
+     "median": 3.027,
+     "max": 3.373
+    },
+    "cross_team_within_2m__mean": {
+     "n": 6,
+     "min": 0.1,
+     "median": 1.536,
+     "max": 2.984
+    },
+    "team_people_larger__mean": {
+     "n": 6,
+     "min": 3.3,
+     "median": 4.193,
+     "max": 4.273
+    },
+    "team_people_smaller__mean": {
+     "n": 6,
+     "min": 3.0,
+     "median": 3.101,
+     "max": 3.511
+    },
+    "team_more_than_five_share": {
+     "n": 6,
+     "min": 0.0,
+     "median": 0.0,
+     "max": 0.091
+    },
+    "other_group_people__mean": {
+     "n": 6,
+     "min": 0.0,
+     "median": 0.358,
+     "max": 1.29
+    }
+   },
+   "parameters_with_a_value_in_at_least_one_possession": 12,
+   "parameters_with_a_value_in_every_possession": 12
+  },
+  "possession_role": {
+   "parameters_defined": 12,
+   "flag": "needs jersey-colour groups: unsupervised, unvalidated, and failing on clips like G31 (results/vision/team_assign_study.json); also needs which colour group is the team on offense, which nobody has confirmed on video",
+   "not_computed": "Not computed in this run: which colour group is which team has not been seen on video by anyone (the private kit note is a convention, home in white), so offense and defense cannot be told apart."
+  },
+  "pair": {
+   "parameters_defined": 20,
+   "flag": null,
+   "coverage": {
+    "share_of_possession_seconds_with_a_value": 0.688,
+    "how": "frames on which at least one pair with 1 s or more of common time has both positions, over all frames of the used possessions",
+    "share_of_pair_seconds_with_a_distance": 0.2294,
+    "share_of_pair_seconds_how": "pair-frames of pairs with values, over the pair-frames in which both tracks have a box in the picture (people beside the court included)",
+    "share_of_pair_seconds_both_inside_the_lines": 0.2511
+   },
+   "pairs_with_values_per_possession": {
+    "n": 6,
+    "min": 20.0,
+    "median": 80.5,
+    "max": 171.0
+   },
+   "across_possessions_how": "the value of a possession is the median over its pairs; a pair is two track ids (tracklets), not two players",
+   "across_possessions": {
+    "pair_common_s": {
+     "n": 6,
+     "min": 1.933,
+     "median": 2.333,
+     "max": 3.567
+    },
+    "pair_dist_m__mean": {
+     "n": 6,
+     "min": 4.214,
+     "median": 5.591,
+     "max": 6.322
+    },
+    "pair_dist_m__std": {
+     "n": 6,
+     "min": 0.705,
+     "median": 0.913,
+     "max": 1.184
+    },
+    "pair_dist_m__min": {
+     "n": 6,
+     "min": 2.809,
+     "median": 3.641,
+     "max": 4.75
+    },
+    "pair_dist_m__p10": {
+     "n": 6,
+     "min": 2.933,
+     "median": 4.043,
+     "max": 4.961
+    },
+    "pair_dist_m__median": {
+     "n": 6,
+     "min": 4.338,
+     "median": 5.61,
+     "max": 6.654
+    },
+    "pair_dist_m__max": {
+     "n": 6,
+     "min": 5.213,
+     "median": 7.564,
+     "max": 8.054
+    },
+    "pair_dist_change_m": {
+     "n": 6,
+     "min": -0.584,
+     "median": -0.112,
+     "max": 0.294
+    },
+    "pair_closing_speed_mps__mean": {
+     "n": 6,
+     "min": -0.185,
+     "median": -0.018,
+     "max": 0.15
+    },
+    "pair_closing_speed_mps__max": {
+     "n": 6,
+     "min": 1.176,
+     "median": 1.459,
+     "max": 2.432
+    },
+    "pair_opening_speed_mps__max": {
+     "n": 6,
+     "min": 1.273,
+     "median": 1.891,
+     "max": 2.45
+    },
+    "pair_time_within_2m_s": {
+     "n": 6,
+     "min": 0.0,
+     "median": 0.0,
+     "max": 0.0
+    },
+    "pair_share_within_2m": {
+     "n": 6,
+     "min": 0.0,
+     "median": 0.0,
+     "max": 0.0
+    },
+    "pair_longest_within_2m_s": {
+     "n": 6,
+     "min": 0.0,
+     "median": 0.0,
+     "max": 0.0
+    },
+    "pair_entries_within_2m": {
+     "n": 6,
+     "min": 0.0,
+     "median": 0.0,
+     "max": 0.0
+    },
+    "pair_bearing_change_deg": {
+     "n": 6,
+     "min": -17.551,
+     "median": -1.534,
+     "max": 4.11
+    },
+    "pair_bearing_travel_deg": {
+     "n": 6,
+     "min": 19.968,
+     "median": 25.163,
+     "max": 33.998
+    },
+    "pair_bearing_rate_dps__abs_mean": {
+     "n": 6,
+     "min": 12.746,
+     "median": 15.164,
+     "max": 16.849
+    },
+    "pair_relative_speed_mps__mean": {
+     "n": 6,
+     "min": 1.625,
+     "median": 1.862,
+     "max": 2.793
+    },
+    "pair_heading_alignment__mean": {
+     "n": 6,
+     "min": -0.236,
+     "median": 0.326,
+     "max": 0.643
+    }
+   },
+   "parameters_with_a_value_in_at_least_one_possession": 20,
+   "parameters_with_a_value_in_every_possession": 20
+  }
+ },
+ "not_done": [
+  "No error card for any context parameter: the standing-jitter replay of param_error.py has not been run through them, so measured = 0 and resolved = 0.",
+  "Resolved needs the spread between many possessions (decision 04, line 5); a clip gives about six. More tracked training clips are needed before that line can be read.",
+  "Offense-against-defense parameters are defined and tested on drawn positions but not computed here: nobody has confirmed on video which colour group is which team.",
+  "The attacked end is a guess from where the tracked people are at the end of the window, not the play-by-play direction; the crossing times are read from the first valid frame, not from the change of possession.",
+  "A pair is two track ids. With about 200 ids in two minutes an id is a tracklet, so pair values are not values of two named players.",
+  "Referees and anyone else inside the lines count as people in the label-free family; people outside the picture are missing.",
+  "The possession windows are the file's (padded, from the game clock read off the broadcast); their start and end were not checked against the video here.",
+  "Labelled-action-window parameters (the third context of decision 04) are not built: no owner-confirmed windows exist on a training game.",
+  "One clip of one game: nothing here is confirmed on a second clip.",
+  "The two families are NOT yet sections of results/vision/params_catalogue.md: a test of the per-track catalogue asks that file to equal the output of params.markdown byte for byte. The sections are written by this tool's --md from this file alone (context.markdown), once that test reads only the generated part.",
+  "Whether the court registration tells the two ends of the floor apart (see cautions): not looked into; it is an input of this tool, made elsewhere."
+ ]
+}
