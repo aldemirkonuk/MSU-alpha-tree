@@ -44,6 +44,6 @@ for p, out, arg, n in runs:
     if p.returncode:
         bad = 1; print(text[-6000:])
     os.unlink(arg); os.unlink(out.name)
-json.dump({i: took[i] for i in ids if i in took}, open(cache, "w"))
+json.dump(took, open(cache, "w"))
 print(f"collected {len(ids)}, reported {seen}, {time.time() - t0:.0f} s")
 sys.exit(1 if bad or seen != len(ids) else 0)
