@@ -101,7 +101,7 @@ def test_error_cards_match_the_known_effect_of_white_jitter():
     assert x["n"] == 12 and x["draws"] == 50 and x["coverage"] == 1.0 and x["unit"] == "m"
     assert 0.8 < x["error"] / (sigma / np.sqrt(T - 14)) < 1.2 and abs(x["bias"]) < x["error"] / 5
     v = cards["speed_mps__mean"]
-    assert abs(v["bias"] / (1.121 * sigma) - 1) < 0.08 and v["typical"] == 0 and v["error"] >= v["bias"]  # jitter only ever adds speed
+    assert abs(v["bias"] / (1.121 * sigma) - 1) < 0.08 and abs(v["typical"]) < 1e-12 and v["error"] >= v["bias"]  # jitter only ever adds speed (typical: 0 up to the rounding of the homography)
     assert cards["standing__mean"]["error"] == 0 and cards["in_paint__mean"]["error"] == 0  # 0.02 m/s and 2 cm flip no flag here
     near = cards["nearest_player_m__mean"]  # two to four neighbours at exactly 3 m: the smallest of several jittered distances reads low
     assert abs(near["typical"] - 3.0) < 1e-6 and -2 * sigma < near["bias"] < 0 and abs(near["bias"]) <= near["error"] < 2 * sigma
@@ -382,14 +382,21 @@ def test_near_change_and_gap_spanning_known_answers():
 
 
 def test_a_revived_track_reads_speed_only_where_gap_spanning_says_so():
-    """Someone stands still, the track is lost for 30 frames and revived on a person 12 m away. Whatever speed the
-    catalogue reads for this track can only come from the hole: every frame gap_spanning leaves unmarked reads zero."""
+    """Someone stands still, the track is lost for 30 frames and revived on a person 12 m away. gap_spanning marks the 12
+    samples either side of the hole. The speed read the OLD way (positions averaged over array indexes, across the hole)
+    is a sprint on exactly those frames; the catalogue's moving average, which stays inside runs of consecutive frames,
+    has no value on any of them, and its rts smoother reads the two standing stretches as standing."""
     xy = np.r_[np.tile([0.0, 4.0], (60, 1)), np.tile([0.0, 16.0], (60, 1))]; frames = np.r_[np.arange(60), np.arange(90, 150)]
-    Hs = {f: H for f in range(150)}
-    sp = params.court_signals(frames, _track(xy), Hs, set(range(150)))["speed_mps"]; fin = np.isfinite(sp)
-    span = pe.gap_spanning(frames, 15 // 2 + 5)
-    assert span.sum() == 24 and fin[~span].sum() > 60 and np.allclose(sp[fin & ~span], 0.0, atol=1e-9)
-    assert (sp[fin] > 10.0).sum() in (0, 6)  # 6 today (three either side, 12 to 16.8 m/s): the 0.5 s average runs over array indexes, across the hole
+    Hs = {f: H for f in range(150)}; ok = set(range(150))
+    span = pe.gap_spanning(frames, params.MA_SPEED[0] // 2 + params.MA_SPEED[1]); assert span.sum() == 24
+    raw = params.court_positions(frames, _track(xy), Hs, ok)[0]
+    old = np.hypot(*(params._rate(params._smooth(raw[:, j], params.MA_SPEED[0]), frames, lag=params.MA_SPEED[1]) for j in (0, 1))); fo = np.isfinite(old)
+    assert fo.sum() == 120 - 24 - 10 and (fo & span).sum() == 14 and np.allclose(old[fo & ~span], 0.0, atol=1e-9)  # the 10 whose difference straddles the hole have no value
+    assert (old[fo] > 10.0).sum() == 6 and (old[fo & span] > 0).all() and abs(old[fo].max() - 16.8) < 1e-6  # three either side, 12 to 16.8 m/s
+    sp = params.court_signals(frames, _track(xy), Hs, ok, smoother="moving_average")["speed_mps"]; fin = np.isfinite(sp)
+    assert not fin[span].any() and fin.sum() == 120 - 2 * 24 and np.allclose(sp[fin], 0.0, atol=1e-9) and (sp[fin] > 10.0).sum() == 0
+    rts = params.court_signals(frames, _track(xy), Hs, ok, smoother="rts")["speed_mps"]
+    assert np.isfinite(rts).all() and np.nanmax(rts) < 1e-9  # a value on every frame, the ones beside the hole included, and none of it a sprint
 
 
 def test_pool_summary_gives_the_spread_between_segments():
@@ -432,13 +439,220 @@ def test_the_tool_counts_the_speed_frames_that_span_a_hole_and_refuses_an_npz_wi
     run = lambda *more: subprocess.run(base + list(more), capture_output=True, text=True, env={"PYTHONPATH": str(root / "src")})
     r = run("--out", str(tmp_path / "out"), "--agg", str(tmp_path / "agg.json"))
     assert r.returncode == 0, r.stderr
-    h = json.loads((tmp_path / "agg.json").read_text())["speed_and_holes_in_tracks"]; fast = h["frames_over_10_mps"]
+    agg = json.loads((tmp_path / "agg.json").read_text()); h = agg["speed_and_holes_in_tracks"]; fast = h["frames_over_10_mps"]
     assert h["tracks"] == 12 and h["tracks_with_a_hole"] == 1 and h["window_half_samples"] == 12
+    # this block is the speed as it was read BEFORE the per-run rule (averaged over array indexes), kept to count what the rule removes
     n = 11 * (T - 24) + (120 - 24 - 10)  # frames with a speed: all but 12 at each end of a track, and the 10 whose difference straddles the hole
     assert h["speed_frames"] == n and h["share_of_speed_frames"]["spanning_a_hole"] == round(14 / n, 4)
     assert h["share_of_speed_frames"]["spanning_a_hole_of_15_or_more_frames"] == round(14 / n, 4) and h["share_of_speed_frames"]["near_a_change_of_ground_point_source"] == 0.0
-    assert fast["frames"] in (0, 6) and fast["spanning_a_hole"] == fast["frames"] == fast["spanning_a_hole_of_15_or_more_frames"] and fast["tracks"] == (fast["frames"] > 0)
+    assert fast["frames"] == 6 and fast["spanning_a_hole"] == 6 == fast["spanning_a_hole_of_15_or_more_frames"] and fast["tracks"] == 1  # three either side of the hole, 12 to 16.8 m/s
+    # what the catalogue holds today: the same 6 frames in the old reading, none with the per-run rule, and 24 fewer speed frames on the revived track
+    sp = agg["impossible_values"]["speed_over_10_mps"]
+    assert sp["as_before"] == {"frames": 6, "of_frames": n, "tracks": 1} and sp["per_run"] == {"frames": 0, "of_frames": n - 14, "tracks": 0}
+    if params.DEFAULT_SMOOTHER == "moving_average":
+        assert sp["catalogue"] == sp["per_run"]
+    assert sp["catalogue"]["frames"] == 0 and agg["outside_stated_limits"]["speed_mps"]["share"] == 0.0 and agg["court_kinematics"]["smoother"] == params.DEFAULT_SMOOTHER
     assert h["speed_mps_of_frames_spanning_no_hole"]["p100"] == 0.0 and h["over_10_mps_among_frames_spanning_no_hole"]["share"] == 0.0
     n_rows = len(rows); np.savez(tmp_path / "kp.npz", frame=[r[0] for r in rows], track=[r[1] for r in rows], kp=np.zeros((n_rows, 17, 2)), conf=np.ones((n_rows, 17)))
     r = run("--out", str(tmp_path / "out2"), "--kp", str(tmp_path / "kp.npz"))
     assert r.returncode != 0 and "no 'box' array" in r.stderr
+
+
+# ---------- the two smoothers compared without truth
+
+def _full_pose(boxes, hip_dx=None):
+    """A body in every box: ankles 10 px above the box bottom, hips 90 px above it (moved sideways by hip_dx px per frame if given)."""
+    T = len(boxes); kp = np.full((T, 17, 2), np.nan); cx = (boxes[:, 0] + boxes[:, 2]) / 2; dx = np.zeros(T) if hip_dx is None else np.asarray(hip_dx, float)
+    for j, (off, up) in {params.L_AN: (-6, 10), params.R_AN: (6, 10), params.L_HIP: (-6, 90), params.R_HIP: (6, 90)}.items():
+        kp[:, j] = np.stack([cx + off + (dx if up == 90 else 0), boxes[:, 3] - up], 1)
+    return kp, np.ones((T, 17))
+
+
+STILL_CAM = lambda T: np.tile([1.0, 0, 0, 0, 1.0, 0], (T, 1))
+
+
+def test_hip_standing_segments_follow_the_rule_of_the_ground_point_test():
+    assert pe.HIP_RULE["net_speed_limit_mps"] == 0.25 and pe.HIP_RULE["min_segment_frames"] == 45 and pe.HIP_RULE["net_speed_window_frames"] == 30 and pe.HIP_RULE["hip_min_conf"] == 0.3
+    T = 150; frames = np.arange(T); Hs = {f: H for f in frames}; ok = set(frames.tolist())
+    stand = _track(np.tile([0.0, 4.0], (T, 1))); walk = _track(np.stack([np.full(T, 3.0), 4.0 + 2.0 * frames / 30.0], 1))
+    half = _track(np.stack([np.full(T, -3.0), 4.0 + np.clip(frames - 75, 0, None) * 2.0 / 30.0], 1))  # stands for 75 frames, then walks at 2 m/s
+    tracks = {1: (frames, stand), 2: (frames, walk), 3: (frames, half), 4: (frames, stand + [300.0, 0, 300.0, 0])}
+    poses = {t: _full_pose(b) for t, (_, b) in tracks.items() if t != 4}  # track 4 has no pose: no hips, no segment
+    segs = pe.hip_standing_segments(tracks, poses, Hs, ok, STILL_CAM(T))
+    got = {t: j for t, j in segs}
+    assert sorted(got) == [1, 3] and got[1].tolist() == list(range(15, 135))  # the centred 1 s window leaves 15 samples at each end without a reading
+    # slow = net displacement over the 1 s window under 0.25 m: the window of sample i holds the steps into samples i - 14 .. i + 15, walking starts with the
+    # step into sample 76 at 0.0667 m a step, so three walking steps (0.2 m) still pass and four do not: the last slow sample is 63
+    assert got[3].tolist() == list(range(15, 64)) and len(got[3]) >= pe.HIP_RULE["min_segment_frames"]
+    # the ground point does not pick the segments: jitter on the boxes (and so on the ankles of the box-relative pose kept fixed here) changes nothing
+    rng = np.random.default_rng(0); shaky = stand + np.tile(rng.normal(0, 6.0, (T, 2)), 2)
+    assert pe.hip_standing_segments({1: (frames, shaky)}, {1: _full_pose(stand)}, Hs, ok, STILL_CAM(T))[0][1].tolist() == list(range(15, 135))
+    # camera motion is removed: the image slides 3 px a frame (a pan) and so do the boxes and hips of a person who stands
+    pan = stand + np.tile((3.0 * frames)[:, None] * [1.0, 0.0], 2); cam = np.tile([1.0, 0, 3.0, 0, 1.0, 0], (T, 1))
+    Hp = {f: np.array([[100.0, 0, 640 + 3.0 * f], [0, 100.0, 100], [0, 0, 1]]) for f in frames}
+    assert [j.tolist() for _, j in pe.hip_standing_segments({1: (frames, pan)}, {1: _full_pose(pan)}, Hp, ok, cam)] == [list(range(15, 135))]
+    assert pe.hip_standing_segments({1: (frames, pan)}, {1: _full_pose(pan)}, Hp, ok, STILL_CAM(T)) == []  # read without the camera motion the same hips travel 0.9 m/s
+    # hips the pose model is unsure about do not pick anything, and a stretch under 45 frames is no segment
+    kp, conf = _full_pose(stand); conf[:, params.L_HIP] = 0.2
+    assert pe.hip_standing_segments({1: (frames, stand)}, {1: (kp, conf)}, Hs, ok, STILL_CAM(T)) == []
+    assert pe.hip_standing_segments({1: (frames[:70], stand[:70])}, {1: _full_pose(stand[:70])}, Hs, ok, STILL_CAM(T)) == []  # 70 - 30 = 40 frames with a reading
+    assert pe.hip_standing_segments({1: (frames, stand)}, {1: _full_pose(stand)}, Hs, set(range(40)), STILL_CAM(T)) == []  # registered for 40 frames only
+    # a hole in the track ends the piece: two segments, none across
+    fr = np.r_[np.arange(80), np.arange(100, 180)]; b = _track(np.tile([0.0, 4.0], (160, 1)))
+    two = pe.hip_standing_segments({1: (fr, b)}, {1: _full_pose(b)}, {f: H for f in range(180)}, set(range(180)), STILL_CAM(180))
+    assert [j.tolist() for _, j in two] == [list(range(15, 65)), list(range(95, 145))]
+
+
+def _compare_world(n=8, T=150, jitter_px=2.0, seed=0):
+    tracks, Hs, ok = _world(T, n, jitter_px=0.0); rng = np.random.default_rng(seed); poses = {}; shaken = {}
+    for t, (f, b) in tracks.items():
+        poses[t] = _full_pose(b)  # the hips stay put; only the box bottom (the ground point of a track whose ankles are not trusted) jitters
+        poses[t][1][:, [params.L_AN, params.R_AN]] = 0.0
+        shaken[t] = (f, b + np.tile(rng.normal(0, jitter_px, (T, 2)), 2))
+    return shaken, poses, Hs, ok
+
+
+def test_compare_smoothers_known_answers():
+    tracks, poses, Hs, ok = _compare_world(jitter_px=0.0)
+    c = pe.compare_smoothers(tracks, poses, poses, Hs, ok, STILL_CAM(150))
+    cov, st, imp = c["coverage"], c["standing"], c["impossible_values"]
+    assert c["tracks"] == 8 and cov["track_frames_with_a_court_position"] == 8 * 150 and cov["rts"]["speed"]["frames"] == 8 * 150 and cov["moving_average"]["speed"]["frames"] == 8 * (150 - 24)
+    assert cov["moving_average"]["accel_abs"]["frames"] == 8 * (150 - 62) and cov["rts"]["accel_abs"]["share_of_frames_with_a_court_position"] == 1.0
+    assert cov["frames_with_a_speed_in_both"] == 8 * 126 and cov["rts_speed_frames_where_the_moving_average_has_none"] == 8 * 24 and cov["moving_average_speed_frames_where_rts_has_none"] == 0
+    assert cov["rts"]["speed"]["tracks_with_a_parameter_value"] == 8 == cov["moving_average"]["accel_abs"]["tracks_with_a_parameter_value"]
+    assert st["segments"] == 8 and st["tracks"] == 8 and st["frames"] == 8 * 120 and st["enough_segments_to_read"] is True and st["rule"] == pe.HIP_RULE
+    for k in ("speed_mps", "accel_tangential_abs_mps2", "accel_vector_mps2"):  # nobody moves and nothing jitters: both read nothing, on every frame
+        d = st[k]["p95_on_frames_both_have"]; assert d["rts"] == 0.0 == d["moving_average"] and d["rts_minus_moving_average"] == 0.0 and d["segments"] == 8
+    assert st["speed_mps"]["p95_on_frames_both_have"]["frames"] == 8 * 120 and st["accel_vector_mps2"]["p95_on_frames_both_have"]["frames"] == 8 * (150 - 62)
+    assert st["accel_vector_mps2"]["p95_of_rts_on_standing_frames_the_moving_average_has_no_value"]["frames"] == 8 * (120 - 88)
+    assert all(imp[m][k]["share"] == 0.0 for m in params.SMOOTHERS for k in ("speed_over_limit", "accel_abs_over_limit")) and imp["rts"]["speed_over_limit"]["frames"] == 1200
+    assert pe.compare_smoothers(tracks, poses, poses, Hs, ok, None)["standing"] is None  # no camera motion: no standing block, the rest stays
+    assert pe.compare_smoothers(tracks, poses, poses, Hs, ok, STILL_CAM(150), min_frames=151)["tracks"] == 0
+    # white jitter: both read a speed, in the known size for the moving average (per axis variance 0.8 sigma^2 -> Rayleigh, 95th percentile 2.448 * sqrt(0.8) * sigma)
+    tracks, poses, Hs, ok = _compare_world(jitter_px=2.0, seed=4); sigma = 0.02
+    sens = [{"name": "tight", "model": "cv", "q": 10.0, "sigma_px": 2.84}, {"name": "frozen", "model": params.RTS_MODEL, "q": params.RTS_Q, "sigma_px": params.RTS_SIGMA_PX}]
+    c = pe.compare_smoothers(tracks, poses, poses, Hs, ok, STILL_CAM(150), other_settings=sens); st = c["standing"]; d = st["speed_mps"]["p95_on_frames_both_have"]
+    assert abs(d["moving_average"] / (2.448 * np.sqrt(0.8) * sigma) - 1) < 0.12 and 0 < d["rts"] < 0.2 and abs(d["rts_minus_moving_average"] - (d["rts"] - d["moving_average"])) < 0.0011
+    assert d["difference_ci95"][0] <= d["rts_minus_moving_average"] <= d["difference_ci95"][1] and d["segments_where_rts_is_lower"] + d["segments_where_rts_is_higher"] <= 8
+    o = st["other_rts_settings_of_the_simulation"]; frozen = {x["name"]: x for x in o["settings"]}["frozen"]
+    assert frozen["speed_mps_p95"] == st["speed_mps"]["p95_on_each_smoothers_own_frames"]["rts"]["value"] and o["settings_read"] == 2  # the frozen setting read again gives the same number
+    assert frozen["speed_mps_p95"] < {x["name"]: x for x in o["settings"]}["tight"]["speed_mps_p95"] == o["p95_lowest_and_highest_over_settings"]["speed_mps"][1]  # a looser filter follows the jitter
+    # a sprint no player can run (20 m/s, 0.67 m a frame, under the 1 m step that ends a piece): both smoothers read it beyond the limit
+    T = 36; frames = np.arange(T); fast = _track(np.stack([np.full(T, 0.0), 1.0 + 20.0 * frames / 30.0], 1))  # 1 m to 24.3 m along the court
+    Hf = {f: H for f in frames}; c = pe.compare_smoothers({1: (frames, fast), 2: (frames, _track(np.tile([3.0, 5.0], (T, 1))))}, {}, {}, Hf, set(frames.tolist()), None, min_frames=30)
+    i = c["impossible_values"]; assert i["limits"] == {"speed_mps": 10.0, "accel_abs_mps2": 10.0}
+    assert i["rts"]["speed_over_limit"] | {"interval_95": 0} == {"low": None, "high": 10.0, "share": 0.5, "interval_95": 0, "frames": 72, "tracks": 2, "frames_beyond": 36}  # every frame of the sprinter, none of the other
+    assert i["moving_average"]["speed_over_limit"]["share"] == 0.5 and i["moving_average"]["speed_over_limit"]["frames"] == 2 * (36 - 24)
+    assert i["rts"]["speed_mps"]["p100"] == 20.0 == i["moving_average"]["speed_mps"]["p100"] and i["rts"]["accel_abs_over_limit"]["share"] == 0.0
+
+
+def _comparison(segments=16, speed=(0.37, 0.40), accel=(0.9, 0.5), over=((0.0, 0.0), (0.0, 0.0)), frames=(2400, 1600)):
+    pair = lambda a, b: {"rts": a, "moving_average": b, "rts_minus_moving_average": round(a - b, 3)}
+    sh = lambda i: {"speed_over_limit": {"share": over[0][i]}, "accel_abs_over_limit": {"share": over[1][i]}}
+    return {"standing": {"segments": segments, "enough_segments_to_read": segments >= pe.MIN_STANDING_SEGMENTS, "speed_mps": {"p95_on_frames_both_have": pair(*speed)},
+                         "accel_vector_mps2": {"p95_on_frames_both_have": pair(*accel)}},
+            "impossible_values": {"rts": sh(0), "moving_average": sh(1)}, "coverage": {"rts": {"speed": {"frames": frames[0]}}, "moving_average": {"speed": {"frames": frames[1]}}}}
+
+
+def test_the_default_changes_only_when_all_five_checks_are_met():
+    win = _comparison(accel=(0.4, 0.5)); ch = pe.choose_smoother(win)
+    assert ch["choice"] == "rts" and all(v is True for v in ch["checks"].values()) and len(ch["checks"]) == 5 and ch["rule"] == pe.CHOICE_RULE
+    assert pe.choose_smoother(_comparison(accel=(0.5, 0.5), speed=(0.4, 0.4)))["choice"] == "rts"  # "not higher": a tie is enough
+    for name, lost in (("standing_accel_vector_p95_not_higher_with_rts", _comparison()), ("standing_speed_p95_not_higher_with_rts", _comparison(speed=(0.5, 0.4), accel=(0.4, 0.5))),
+                       ("share_beyond_limits_not_higher_with_rts", _comparison(accel=(0.4, 0.5), over=((0.001, 0.0), (0.0, 0.0)))),
+                       ("share_beyond_limits_not_higher_with_rts", _comparison(accel=(0.4, 0.5), over=((0.0, 0.0), (0.002, 0.001)))),
+                       ("speed_frames_not_fewer_with_rts", _comparison(accel=(0.4, 0.5), frames=(1500, 1600)))):
+        ch = pe.choose_smoother(lost)
+        assert ch["choice"] == "moving_average" and ch["checks"][name] is False and sum(v is not True for v in ch["checks"].values()) == 1
+    few = pe.choose_smoother(_comparison(segments=5, accel=(0.4, 0.5)))  # five segments settle nothing: the standing checks are not read and the default stays
+    assert few["choice"] == "moving_average" and few["checks"]["enough_standing_segments"] is False and few["checks"]["standing_speed_p95_not_higher_with_rts"] is None
+    none = _comparison(accel=(0.4, 0.5)); none["standing"] = None
+    assert pe.choose_smoother(none)["choice"] == "moving_average" and pe.choose_smoother(none)["checks"]["standing_accel_vector_p95_not_higher_with_rts"] is None
+    empty = _comparison(accel=(0.4, 0.5)); empty["impossible_values"]["rts"]["speed_over_limit"] = None  # no frame with a value: not readable, not "met"
+    assert pe.choose_smoother(empty)["checks"]["share_beyond_limits_not_higher_with_rts"] is None and pe.choose_smoother(empty)["choice"] == "moving_average"
+    text = pe.choice_text(pe.choose_smoother(_comparison()), _comparison())
+    assert "0.9 against 0.5 m/s^2): NOT met" in text and "0.37 against 0.4 m/s): met" in text and "2400 against 1600): met" in text and "stays the default" in text and "truth-free" in text
+    assert "(speed 0.00% against 0.00%, acceleration 0.00% against 0.00%): met" in text and "does not hang on" not in text  # no other setting was read: nothing is said about them
+    more = _comparison(); more["standing"]["other_rts_settings_of_the_simulation"] = {"settings_read": 7, "settings_reading_lower_than_the_moving_average": {"accel_vector_mps2": 0, "speed_mps": 6},
+                                                                                       "p95_lowest_and_highest_over_settings": {"accel_vector_mps2": [0.7, 1.57]}, "moving_average_p95_on_its_own_frames": {"accel_vector_mps2": 0.51}}
+    assert "of the 7 settings the simulation's tuning conditions chose, 0 read a lower standing acceleration than the moving average (0.7 to 1.57 against 0.51 m/s^2, each on its own frames) and 6 a lower standing speed" in pe.choice_text(pe.choose_smoother(more), more)
+    over = _comparison(over=((0.0125, 0.0), (0.0, 0.0))); assert "(speed 1.25% against 0.00%, acceleration 0.00% against 0.00%): NOT met" in pe.choice_text(pe.choose_smoother(over), over)
+    assert "so rts is the default" in pe.choice_text(pe.choose_smoother(win), win)
+
+
+def test_a_confirmation_reads_the_same_checks_and_chooses_nothing():
+    fit = pe.choose_smoother(_comparison())  # speed met, acceleration not met
+    same = pe.confirm_smoother(fit, _comparison(speed=(0.5, 0.6), accel=(1.2, 0.7)))
+    assert set(same["verdict"].values()) == {"confirms"} and len(same["verdict"]) == 4 and "choice" not in same and same["enough_standing_segments"] is True
+    other = pe.confirm_smoother(fit, _comparison(speed=(0.7, 0.6), accel=(0.6, 0.7), frames=(100, 200)))
+    assert other["verdict"] == {"standing_speed_p95_not_higher_with_rts": "does not confirm", "standing_accel_vector_p95_not_higher_with_rts": "does not confirm",
+                                "share_beyond_limits_not_higher_with_rts": "confirms", "speed_frames_not_fewer_with_rts": "does not confirm"}
+    thin = pe.confirm_smoother(fit, _comparison(segments=2, accel=(0.4, 0.5)))  # two segments: the standing checks are not read, whatever they would say
+    assert thin["verdict"]["standing_speed_p95_not_higher_with_rts"] == "not readable" == thin["verdict"]["standing_accel_vector_p95_not_higher_with_rts"]
+    assert thin["verdict"]["speed_frames_not_fewer_with_rts"] == "confirms" and thin["enough_standing_segments"] is False
+
+
+def test_error_cards_and_standing_checks_use_the_smoother_they_are_given():
+    T = 150; tracks, Hs, ok = _world(T); blocks = [(lambda b: b - b.mean(0))(np.random.default_rng(9).normal(0, 0.01, (900, 2)))]
+    ma = pe.error_cards(tracks, Hs, ok, blocks, "G30", draws=5, seed=1, smoother="moving_average"); rts = pe.error_cards(tracks, Hs, ok, blocks, "G30", draws=5, seed=1, smoother="rts")
+    assert pe.error_cards(tracks, Hs, ok, blocks, "G30", draws=5, seed=1) == (rts if params.DEFAULT_SMOOTHER == "rts" else ma)  # the default is the catalogue's smoother
+    assert ma["speed_mps__mean"]["error"] != rts["speed_mps__mean"]["error"] and rts["speed_mps__mean"]["n"] == 12 and rts["x_m__mean"]["error"] < ma["x_m__mean"]["error"] * 1.5
+    assert rts["accel_abs_mps2__mean"]["error"] > ma["accel_abs_mps2__mean"]["error"]  # white jitter differentiated twice: the 2 s moving average hides more of it
+    tracks, Hs, ok = _world(T, n=6, jitter_px=2.0, seed=2); seg = pe.still_segments(tracks, Hs, ok, "G30")
+    a = pe.standing_check(seg, Hs, ok, draws=5, smoother="moving_average"); b = pe.standing_check(seg, Hs, ok, draws=5, smoother="rts")
+    assert a["segments"] == b["segments"] == 6 and a["observed_p95_mps"] != b["observed_p95_mps"] and 0.6 < b["ratio"] < 1.6
+    assert pe.standing_check(seg, Hs, ok, draws=5) == (b if params.DEFAULT_SMOOTHER == "rts" else a)
+    fit = [s["res"] for s in seg]
+    assert params.standing_transfer(fit, seg, Hs, ok, draws=5, smoother="rts")["observed_p95_mps"] == b["observed_p95_mps"]
+
+
+# ---------- added in review: things that should break the comparison if it were careless
+
+def test_a_rare_value_beyond_the_limit_still_counts_against_rts():
+    """share_outside rounds to four places: 1 frame in 30000 beyond the limit reads as a share of 0.0. The choice rule
+    says "not higher", so the check has to be made on the counts, not on the rounded shares."""
+    by_unit = [np.r_[np.full(29999, 1.0), 11.0], np.full(20000, 1.0)]
+    d = pe._beyond(by_unit, 10.0, 0)
+    assert d["share"] == 0.0 and d["frames_beyond"] == 1 and d["frames"] == 50000 and pe._beyond([np.full(5, np.nan)], 10.0, 0) is None
+    rare = _comparison(accel=(0.4, 0.5))  # everything else is met
+    rare["impossible_values"] = {"rts": {"speed_over_limit": {"share": 0.0, "frames": 30000, "frames_beyond": 1}, "accel_abs_over_limit": {"share": 0.0, "frames": 30000, "frames_beyond": 0}},
+                                 "moving_average": {"speed_over_limit": {"share": 0.0, "frames": 20000, "frames_beyond": 0}, "accel_abs_over_limit": {"share": 0.0, "frames": 20000, "frames_beyond": 0}}}
+    ch = pe.choose_smoother(rare)
+    assert ch["checks"]["share_beyond_limits_not_higher_with_rts"] is False and ch["choice"] == "moving_average"
+    rare["impossible_values"]["rts"]["speed_over_limit"]["frames_beyond"] = 0
+    assert pe.choose_smoother(rare)["choice"] == "rts"
+    # the same RATE is "not higher", whatever the number of frames: 3 of 30000 against 2 of 20000
+    rare["impossible_values"]["rts"]["speed_over_limit"]["frames_beyond"] = 3; rare["impossible_values"]["moving_average"]["speed_over_limit"]["frames_beyond"] = 2
+    assert pe.choose_smoother(rare)["checks"]["share_beyond_limits_not_higher_with_rts"] is True
+    rare["impossible_values"]["rts"]["speed_over_limit"]["frames_beyond"] = 4
+    assert pe.choose_smoother(rare)["checks"]["share_beyond_limits_not_higher_with_rts"] is False
+    # and compare_smoothers writes the counts: the 20 m/s sprinter of the known-answer test, every one of his frames
+    T = 36; frames = np.arange(T); fast = _track(np.stack([np.full(T, 0.0), 1.0 + 20.0 * frames / 30.0], 1))
+    c = pe.compare_smoothers({1: (frames, fast), 2: (frames, _track(np.tile([3.0, 5.0], (T, 1))))}, {}, {}, {f: H for f in frames}, set(frames.tolist()), None, min_frames=30)
+    i = c["impossible_values"]
+    assert i["rts"]["speed_over_limit"]["frames_beyond"] == 36 and i["moving_average"]["speed_over_limit"]["frames_beyond"] == 12 and i["rts"]["accel_abs_over_limit"]["frames_beyond"] == 0
+    assert i["rts"]["speed_over_limit_on_frames_both_have"]["frames_beyond"] == 12 == i["moving_average"]["speed_over_limit_on_frames_both_have"]["frames_beyond"]
+
+
+def test_the_sensitivity_reads_the_other_settings_the_way_the_rule_does():
+    """The other simulation settings are read on the frames they share with the moving average (as checks 2 and 3 are),
+    and the text may say "no setting would have made rts the default" only when that is what the numbers say."""
+    tracks, poses, Hs, ok = _compare_world(jitter_px=2.0, seed=4)
+    sens = [{"name": "tight", "model": "cv", "q": 10.0, "sigma_px": 2.84}, {"name": "frozen", "model": params.RTS_MODEL, "q": params.RTS_Q, "sigma_px": params.RTS_SIGMA_PX}]
+    c = pe.compare_smoothers(tracks, poses, poses, Hs, ok, STILL_CAM(150), other_settings=sens); st = c["standing"]; o = st["other_rts_settings_of_the_simulation"]
+    row = {x["name"]: x for x in o["settings"]}
+    for k in ("speed_mps", "accel_vector_mps2", "accel_tangential_abs_mps2"):  # the frozen setting read again is the comparison itself
+        assert row["frozen"][f"{k}_p95_on_frames_both_have"] == st[k]["p95_on_frames_both_have"]["rts"]
+    for name, x in row.items():
+        m = x["meets_standing_checks"]
+        assert m["speed"] is (x["speed_mps_p95_on_frames_both_have"] <= st["speed_mps"]["p95_on_frames_both_have"]["moving_average"])
+        assert m["accel_vector"] is (x["accel_vector_mps2_p95_on_frames_both_have"] <= st["accel_vector_mps2"]["p95_on_frames_both_have"]["moving_average"])
+    w = o["settings_that_would_meet_the_standing_checks"]
+    assert w["speed"] == sum(x["meets_standing_checks"]["speed"] for x in row.values()) and w["accel_vector"] == sum(x["meets_standing_checks"]["accel_vector"] for x in row.values())
+    assert row["tight"]["meets_standing_checks"]["accel_vector"] is False  # a filter that follows white jitter reads more acceleration than a 2 s average
+    ch = pe.choose_smoother(c); text = pe.choice_text(ch, c)
+    assert ("no setting of the simulation would have made rts the default" in text) is (w["accel_vector"] == 0 or w["speed"] == 0)
+    # a setting that WOULD meet both standing checks must be flagged, not waved through
+    o["settings_that_would_meet_the_standing_checks"] = {"speed": 1, "accel_vector": 1}
+    text = pe.choice_text(ch, c); assert "CAUTION" in text and "no setting of the simulation" not in text
+    assert "Written before the comparison was run" in pe.CHOICE_RULE and "cannot show it" in pe.CHOICE_RULE  # the claim carries its own limit

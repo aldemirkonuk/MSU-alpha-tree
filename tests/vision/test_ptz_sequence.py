@@ -267,9 +267,35 @@ def test_score_rises_by_the_known_amount_when_a_keyframe_is_wrong():
     assert ptz.SequenceRegistrar(C, keys_at(m, SPECS[:2], wrong="B", deg=deg), m, COURT, accept_m=0.1).step(feat)["accepted"] is False
     worse = ptz.SequenceRegistrar(C, keys_at(m, SPECS[:2], wrong="B", deg=2.0), m, COURT).step(feat)   # ... a 2 degree keyframe is about a metre
     assert 0.8 < worse["score_m"] < 1.2 and worse["accepted"] is False and worse["status"] == "keyframes" and worse["pan"] is not None
-    # three sources, the wrong one with the fewest inliers: the two scored sources agree, only the all-pairs score sees it
+    # three sources, the wrong one with the fewest inliers: the two scored sources agree, only the all-pairs score sees it,
+    # and the all-pairs score is what accepts (the default); the top-two decision is kept beside it
     third = ptz.SequenceRegistrar(C, keys_at(m, SPECS, wrong="C", deg=2.0), m, COURT).step(m.features(cam_at(5.0, 2100.0)))
-    assert [k["keyframe"] for k in third["keyframes"]][2] == "C" and third["score_m"] < 1e-6 and third["score_max_m"] > 0.8 and third["accepted"] is True
+    assert [k["keyframe"] for k in third["keyframes"]][2] == "C" and third["score_m"] < 1e-6 and third["score_max_m"] > 0.8
+    assert third["accepted"] is False and third["accepted_top_two"] is True
+
+
+def test_a_frame_is_accepted_only_when_every_pair_of_sources_agrees():
+    """The stream owner's call of 2026-12-25, with known answers: three sources, one keyframe's pan off by a known angle.
+    The pair that holds the wrong keyframe is apart by range times the angle; the frame is accepted exactly when that
+    largest pair is within the limit, whatever the two sources with the most inliers say."""
+    m = Oracle(); view = m.features(cam_at(5.0, 2100.0))
+    reg = lambda deg, **kw: ptz.SequenceRegistrar(C, keys_at(m, SPECS, wrong="C", deg=deg), m, COURT, **kw).step(view)
+    assert ptz.SequenceRegistrar(C, keys_at(m, SPECS), m, COURT).accept_pairs == "all"                 # the default
+    for deg, lo, hi in ((0.1, 0.03, 0.07), (0.5, 0.2, 0.3), (0.7, 0.3, 0.42), (2.0, 0.8, 1.2)):
+        r = reg(deg)
+        assert r["n_sources"] == 3 and [k["keyframe"] for k in r["keyframes"]][2] == "C"
+        assert r["score_m"] < 1e-6 and lo < r["score_max_m"] < hi                                      # the top two agree; one pair does not
+        assert r["accepted"] is (r["score_max_m"] <= ptz.ACCEPT_M) and r["accepted_top_two"] is True
+        old = reg(deg, accept_pairs="top2")                                                            # the earlier rule, on request
+        assert old["accepted"] is True and old["accepted_top_two"] is True and old["score_max_m"] == r["score_max_m"]
+    assert reg(0.5)["accepted"] is True and reg(0.7)["accepted"] is False                              # either side of the 0.30 m line
+    assert reg(0.5, accept_m=0.1)["accepted"] is False and reg(2.0, accept_m=1.5)["accepted"] is True  # the limit is the caller's
+    two = ptz.SequenceRegistrar(C, keys_at(m, SPECS[:2], wrong="B", deg=2.0), m, COURT).step(m.features(cam_at(5.5, 2100.0)))
+    assert two["n_sources"] == 2 and two["score_m"] == two["score_max_m"] and two["accepted"] is two["accepted_top_two"] is False   # two sources: one pair, one answer
+    one = ptz.SequenceRegistrar(C, keys_at(m, SPECS[:1]), m, COURT).step(view)
+    assert one["accepted"] is False and one["accepted_top_two"] is False
+    with pytest.raises(ValueError, match="accept_pairs"):
+        ptz.SequenceRegistrar(C, keys_at(m, SPECS), m, COURT, accept_pairs="most")
 
 
 def test_frames_no_keyframe_matches_are_chained_then_lost_and_never_accepted():
@@ -296,7 +322,7 @@ def test_frames_no_keyframe_matches_are_chained_then_lost_and_never_accepted():
 
 def test_max_keyframes_tries_the_nearest_views_first():
     specs = SPECS + (("D", 18.0, 2000.0), ("E", 23.0, 2000.0))
-    m = Oracle(); reg = ptz.SequenceRegistrar(C, keys_at(m, specs), m, COURT, max_keyframes=2)
+    m = Oracle(); reg = ptz.SequenceRegistrar(C, keys_at(m, specs), m, COURT, max_keyframes=2, accept_pairs="top2")   # the cap goes with the top-two rule only
     first = reg.step(m.features(cam_at(20.0, 2400.0)))
     assert first["keyframes_tried"] == 5                                                               # no previous fit: every keyframe is tried
     m.calls.clear()
@@ -365,6 +391,9 @@ def test_tool_summary_and_homographies_known_answers():
     s = seq.summarise(rows)
     assert (s["frames"], s["registered_from_keyframes"], s["chained_from_previous_frame"], s["lost"]) == (5, 3, 1, 1)
     assert (s["one_source_only_unaccepted"], s["two_or_more_sources"], s["accepted"], s["accepted_share"]) == (1, 2, 1, 0.2)
+    assert (s["accepted_by_top_two_score"], s["accepted_by_top_two_score_share"], s["top_two_would_accept_but_a_pair_disagrees"]) == (1, 0.2, 0)
+    wide = seq.summarise(rows, accept_m=0.6)                                                           # at 0.6 m the top two of row 2 agree, one pair (0.7 m) does not
+    assert (wide["accepted_by_top_two_score"], wide["top_two_would_accept_but_a_pair_disagrees"]) == (2, 1)
     assert s["runtime_score_m"] == {"n": 2, "median": 0.3, "p90": 0.46, "max": 0.5} and s["runtime_score_max_pair_m"]["max"] == 0.7
     assert s["inliers_registered_frames"]["n"] == 4 and s["keyframes_matched_per_frame"]["max"] == 3.0
     assert seq.summarise([])["frames"] == 0 and seq.summarise([])["accepted_share"] == 0.0
@@ -492,7 +521,7 @@ def test_tool_end_to_end_on_numbered_stills(tmp_path, small):
     assert '"C"' not in text and "rows" not in text and str(tmp_path) not in text and "error" not in {k for k in s}     # aggregates only
     out2 = tmp_path / "private2"                                                                                         # --start/--stop/--step pick frames by number
     run_main(["--frames-dir", tmp_path / "frames", "--game", "G32", "--fits", tmp_path / "fits.json", "--stills", tmp_path / "stills",
-              "--out-dir", out2, "--start", 101, "--stop", 106, "--step", 2, "--max-keyframes", 2])
+              "--out-dir", out2, "--start", 101, "--stop", 106, "--step", 2, "--max-keyframes", 2, "--accept-pairs", "top2"])   # the cap goes with the top-two rule only
     assert [r["frame"] for r in json.loads((out2 / "ptz_sequence_rows.json").read_text())["rows"]] == [101, 103, 105]
     assert not (tmp_path / "summary2.json").exists()
 
@@ -539,7 +568,8 @@ def test_tool_stops_on_wrong_games_and_missing_inputs(tmp_path):
 def test_tool_does_not_decode_video_unless_asked():
     """Video is read only behind --clip (Colab): importing the tool and running the synthetic check never opens a decoder."""
     src = (_TOOLS / "ptz_sequence.py").read_text()
-    assert src.count("VideoCapture") == 0 and src.count("from msu_alpha.vision import video") == 1 and "if a.clip:" in src
+    assert src.count("VideoCapture") == 0 and src.count("from msu_alpha.vision import video") == 2 and "if a.clip:" in src
+    assert src.index("def loo_main(") < src.index("from msu_alpha.vision import video") < src.index("def synthetic_game(")   # the second reader: --loo-clip only
 
 
 # ------------------------------------------------------------------ (7) review: attempts to get a wrong frame accepted
@@ -589,8 +619,12 @@ def test_summary_counts_accepted_frames_a_third_keyframe_objects_to():
     third = ptz.SequenceRegistrar(C, keys_at(m, SPECS, wrong="C", deg=2.0), m, COURT).step(m.features(cam_at(5.0, 2100.0)))
     clean = ptz.SequenceRegistrar(C, keys_at(m, SPECS), m, COURT).step(m.features(cam_at(5.0, 2100.0)))
     s = seq.summarise([{**third, "seconds": 0.1}, {**clean, "seconds": 0.1}])
-    assert s["accepted"] == 2 and s["accepted_although_a_pair_disagrees"] == 1
-    assert seq.summarise([{**third, "seconds": 0.1}], accept_m=1.5)["accepted_although_a_pair_disagrees"] == 0
+    assert s["accepted"] == 1 and s["accepted_although_a_pair_disagrees"] == 0                           # all pairs (default): the objection unaccepts the frame
+    assert s["accepted_by_top_two_score"] == 2 and s["top_two_would_accept_but_a_pair_disagrees"] == 1   # ... and the top-two count is kept as an extra
+    old = ptz.SequenceRegistrar(C, keys_at(m, SPECS, wrong="C", deg=2.0), m, COURT, accept_pairs="top2").step(m.features(cam_at(5.0, 2100.0)))
+    s = seq.summarise([{**old, "seconds": 0.1}, {**clean, "seconds": 0.1}])
+    assert s["accepted"] == 2 and s["accepted_although_a_pair_disagrees"] == 1                           # the earlier rule lets it through, and the summary says so
+    assert seq.summarise([{**old, "seconds": 0.1}], accept_m=1.5)["accepted_although_a_pair_disagrees"] == 0
     assert seq.summarise([])["accepted_although_a_pair_disagrees"] == 0
 
 
@@ -614,3 +648,548 @@ def test_tool_refuses_stills_of_another_size_bad_frames_and_a_public_out_dir(tmp
     with pytest.raises(SystemExit, match="inside the repository"):
         run_main(["--frames-dir", tmp_path / "frames", "--game", "G32", "--fits", tmp_path / "fits.json", "--stills", tmp_path / "stills", "--out-dir", inside])
     assert not inside.exists()
+
+
+# ------------------------------------------------------------------ (8) first real run: the clip's own click is the truth
+class PictureOracle(Oracle):
+    """The exact matcher for 'pictures': a picture made by pic() carries its true camera in its first three numbers."""
+    def features(self, im, mask=None):
+        if not isinstance(im, np.ndarray):                                                             # a camera itself, as keys_at passes it
+            return {"cam": im}
+        return {"cam": None if not np.isfinite(im[0, :3]).all() else tuple(float(v) for v in im[0, :3])}
+
+
+def pic(cam, level):
+    """A stand-in picture: flat grey `level` (so two frames differ by their levels), the true camera in the corner."""
+    im = np.full(SHAPE, float(level)); im[0, :3] = cam if cam is not None else np.nan
+    return im
+
+
+def oracle_game(n_frames=9, click_frame=4, noise=0.0):
+    """synthetic_game's cameras and clicks, with stand-in pictures: frame i of clip n has grey level 10 n + i."""
+    g = seq.synthetic_game(0, n_frames, click_frame, click_noise=noise)
+    index = {r["clip"]: n for n, r in enumerate(g["stills"].values())}
+    frame = lambda clip, i: pic(g["cams"][clip][i], 10 * index[clip] + i)
+    return g, (lambda clip: ((i, frame(clip, i)) for i in range(n_frames))), (lambda clip, t: frame(clip, int(round(t * g["fps"])))), (lambda clip: g["fps"])
+
+
+def test_keyframes_file_is_read_per_training_game_and_holds_nothing_else(tmp_path):
+    good = {"G32": {"A_3": {"clip": "003_x.mp4", "time_s": 2.0, "points": {"FT_end_A": [500, 450], "Arc_axis": [800, 400]}},
+                    "A_6": {"clip": "006_y.mp4", "time_s": 4, "points": {"FT_end_B": [1, 2]}}}, "G26": {}}
+    f = tmp_path / "k.json"; f.write_text(json.dumps(good))
+    st = seq.load_clicked_stills(str(f), "G32")
+    assert list(st) == ["A_3", "A_6"] and st["A_3"] == {"clip": "003_x.mp4", "time_s": 2.0, "points": {"FT_end_A": (500.0, 450.0), "Arc_axis": (800.0, 400.0)}}
+    with pytest.raises(SystemExit, match="not a development training game"):
+        seq.load_clicked_stills(str(f), "G26")                                                         # a holdout game is refused although the file names it
+    with pytest.raises(SystemExit, match="no clicked stills of G35"):
+        seq.load_clicked_stills(str(f), "G35")
+    for change, msg in (({"clip": "../003_x.mp4"}, "bare file name"), ({"clip": "/abs/003_x.mp4"}, "bare file name"), ({"time_s": -1.0}, "bare file name"),
+                        ({"clip": "006_y.mp4"}, "same clip"), ({"player": "someone"}, "nothing else")):
+        bad = json.loads(json.dumps(good)); bad["G32"]["A_3"].update(change); f.write_text(json.dumps(bad))
+        with pytest.raises(SystemExit, match=msg):
+            seq.load_clicked_stills(str(f), "G32")
+
+
+def test_loo_cameras_leave_the_clip_s_own_clicks_out():
+    g = seq.synthetic_game(0, 7, 4); clicks = {k: r["points"] for k, r in g["stills"].items()}
+    true = {k: g["cams"][r["clip"]][4] for k, r in g["stills"].items()}
+    solved = ptz.solve_game(clicks, COURT)
+    Ci, cams, truth = seq.loo_cameras(solved, "Syn_1")
+    assert set(cams) == {"Syn_0", "Syn_2", "Syn_3"} and np.linalg.norm(Ci - C) < 0.05                  # the centre from the other three stills
+    for k, cam in cams.items():
+        assert abs(ang(cam[0], true[k][0])) < 1e-4 and abs(cam[1] - true[k][1]) < 1e-4 and cam[2] == pytest.approx(true[k][2], rel=2e-3)
+    assert truth["names"] == list(clicks["Syn_1"]) and np.allclose(truth["img"], list(clicks["Syn_1"].values()))
+    assert np.allclose(truth["court"], [ptz.landmarks(COURT)[n] for n in truth["names"]])              # the names resolve to the true court points
+    # the own clicks move nothing: 3 px of noise on them (inside the gate) leaves the centre and the keyframe cameras where they were
+    rng = np.random.default_rng(1)
+    noisy = {**clicks, "Syn_1": {k: (u + rng.normal(0, 3), v + rng.normal(0, 3)) for k, (u, v) in clicks["Syn_1"].items()}}
+    solved2 = ptz.solve_game(noisy, COURT)
+    C2, cams2, truth2 = seq.loo_cameras(solved2, "Syn_1")
+    assert np.linalg.norm(C2 - Ci) < 1e-3 and all(np.allclose(cams2[k], cams[k], rtol=1e-5, atol=1e-6) for k in cams)
+    assert not np.allclose(truth2["img"], truth["img"])                                                # ... and only the truth carries them
+    full = np.linalg.norm(solved["C"] - C)
+    assert full < 0.05 and np.linalg.norm(solved2["C"] - solved["C"]) > 1e-3      # whereas the all-stills centre does move with them
+    # a still the game's centre cannot fit is no keyframe and no truth; its clip is registered against all the others
+    low = game_clicks(); s5 = ptz.solve_game(low, COURT)
+    assert [d[0] for d in s5["dropped"]] == ["Arena_low"]
+    C5, cams5, truth5 = seq.loo_cameras(s5, "Arena_low")
+    assert truth5 is None and set(cams5) == set(low) - {"Arena_low"}
+    C4, cams4, truth4 = seq.loo_cameras(s5, "Arena_0")
+    assert truth4 is not None and set(cams4) == set(low) - {"Arena_low", "Arena_0"}
+    with pytest.raises(SystemExit, match="fewer than 2"):
+        seq.loo_cameras({**s5, "frames": {k: s5["frames"][k] for k in ("Arena_0", "Arena_1")}, "few": {}}, "Arena_0")
+
+
+def test_click_error_is_the_floor_distance_to_the_clicked_court_points():
+    cam = cam_at(5.0, 2100.0); L = np.array(list(ptz.landmarks(COURT).values())); px = ptz.project(C, *cam, L)
+    assert seq.click_error_m(C, cam, px, L).max() < 1e-9                                               # the true camera puts every click on its point
+    deg = 0.5; off = (cam[0] + np.radians(deg), cam[1], cam[2])
+    e = seq.click_error_m(C, off, px, L)
+    ranges = np.linalg.norm(L - C[:2], axis=1)
+    assert np.allclose(e, ranges * 2 * np.sin(np.radians(deg) / 2), rtol=0.02)                         # a pan error moves each point by its range times the angle
+    back = court.apply_h(np.linalg.inv(ptz.homography(C, *off)), px)                                   # the same through the 3 x 3 homography
+    assert np.allclose(e, np.linalg.norm(back - L, axis=1), atol=1e-9)
+    sky = seq.click_error_m(C, cam, np.array([[640.0, -4000.0]]), L[:1])
+    assert np.isinf(sky[0])                                                                            # a pixel above the horizon is on no floor
+
+
+def test_the_clicked_frame_is_found_by_its_picture_and_the_step_keeps_it():
+    assert seq.picture_diff(np.full((4, 6), 7.0), np.full((4, 6), 9.5)) == 2.5 and seq.picture_diff(np.zeros((4, 6)), np.zeros((4, 5))) == float("inf")
+    m = PictureOracle(); cams = [cam_at(4.0 + 0.3 * i, 2100.0) for i in range(20)]
+    keys = keys_at(m, SPECS)
+    frames = lambda: ((i, pic(cams[i], 10.0 * i)) for i in range(20))                                  # neighbouring frames differ by 10 grey levels
+    run = lambda still, k0, step=1: seq.loo_register(frames(), still, k0, C, keys, SHAPE, m, COURT, step=step)
+    rows, found = run(pic(cams[8], 80.0), 8)
+    assert found == {"frame": 8, "diff": 0.0, "offset_frames": 0} and [r["frame"] for r in rows] == list(range(20)) and all(r["in_step"] for r in rows)
+    for r in rows:
+        assert_cam(r, cams[r["frame"]]); assert r["accepted"] and r["seconds"] >= 0
+    rows, found = run(pic(cams[10], 100.0), 8)                                                         # the still is two frames later than time_s * fps says
+    assert found == {"frame": 10, "diff": 0.0, "offset_frames": 2}
+    rows, found = run(pic(cams[10], 102.0), 8)                                                         # not identical (another decoder), but within the limit
+    assert found["frame"] == 10 and 1.9 < found["diff"] < 2.1
+    rows, found = run(pic(cams[14], 140.0), 8)                                                         # outside the window: not found, and said so
+    assert found["frame"] is None and found["offset_frames"] is None and found["diff"] > seq.TRUTH_MAX_DIFF
+    rows, found = run(None, 8)                                                                         # no still (not the main camera): nothing to find
+    assert found == {"frame": None, "diff": None, "offset_frames": None}
+    rows, found = run(pic(cams[8], 80.0), 8, step=6)                                                   # every 6th frame, and the window round the clicked frame whatever the step
+    assert [r["frame"] for r in rows] == [0, 5, 6, 7, 8, 9, 10, 11, 12, 18] and [r["frame"] for r in rows if r["in_step"]] == [0, 6, 12, 18]
+    assert found["frame"] == 8 and seq.TRUTH_WINDOW == 3
+    with pytest.raises(SystemExit, match="frame 3 could not be read"):
+        seq.loo_register(iter([(3, None)]), None, 8, C, keys, SHAPE, m, COURT)
+
+
+def test_truth_row_says_what_is_missing():
+    cam = cam_at(5.0, 2100.0); L = np.array(list(ptz.landmarks(COURT).values())); truth = {"court": L, "img": ptz.project(C, *cam, L), "names": list(ptz.landmarks(COURT))}
+    row = {"frame": 8, "pan": cam[0] + np.radians(0.5), "tilt": cam[1], "f": cam[2], "status": "keyframes", "n_sources": 3, "score_m": 0.1, "score_max_m": 0.4,
+           "accepted": False, "accepted_top_two": True}
+    t = seq.truth_row([row], {"frame": 8, "diff": 0.0, "offset_frames": 0}, C, truth)
+    e = np.linalg.norm(L - C[:2], axis=1) * 2 * np.sin(np.radians(0.5) / 2)
+    assert t["why"] is None and t["n_clicks"] == 6 and t["error_m_median"] == pytest.approx(np.median(e), rel=0.02) and t["error_m_max"] == pytest.approx(e.max(), rel=0.02)
+    assert t["error_m_median"] <= t["error_m_mean"] * 1.5 and (t["score_m"], t["score_max_m"], t["accepted"], t["accepted_top_two"], t["n_sources"]) == (0.1, 0.4, False, True, 3)
+    assert seq.truth_row([row], {"frame": 8, "diff": 0.0, "offset_frames": 0}, C, None)["why"] == "not_main_camera"
+    lost = seq.truth_row([row], {"frame": None, "diff": 30.0, "offset_frames": None}, C, truth)
+    assert lost["why"] == "still_not_found" and lost["error_m_median"] is None and lost["n_clicks"] == 6
+    none = seq.truth_row([{**row, "pan": None, "tilt": None, "f": None, "status": "lost"}], {"frame": 8, "diff": 0.0, "offset_frames": 0}, C, truth)
+    assert none["why"] == "not_registered" and none["error_m_median"] is None and none["status"] == "lost"
+
+
+def test_loo_clip_registers_against_the_other_clips_and_scores_its_own_click():
+    g, frames_of, grab, fps_of = oracle_game(); m = PictureOracle(); grabbed = []
+    spy = lambda clip, t: (grabbed.append(clip), grab(clip, t))[1]
+    solved = seq.solve_stills("G32", g["stills"], COURT)
+    recs = [seq.loo_clip("G32", own, g["stills"], COURT, m, frames_of, spy, fps_of, solved=solved) for own in g["stills"]]
+    again = seq.loo_clip("G32", "Syn_2", g["stills"], COURT, m, frames_of, grab, fps_of)              # without a prepared solve: the same record
+    assert again["truth"] == recs[2]["truth"] and again["keyframes"] == recs[2]["keyframes"] and again["C"] == recs[2]["C"]
+    with pytest.raises(SystemExit, match="not a development training game"):
+        seq.solve_stills("G05", g["stills"], COURT)
+    for r in recs:
+        others = sorted(k for k in g["stills"] if k != r["still"])
+        assert sorted(r["keyframes"]) == others and r["clip"] == g["stills"][r["still"]]["clip"] and r["frames_per_second"] == 30.0
+        assert {k["keyframe"] for x in r["rows"] for k in x["keyframes"]} <= set(others)               # no frame of the clip was matched to its own still
+        t = r["truth"]
+        assert (t["frame"], t["picture_diff"], t["offset_frames"], t["why"]) == (4, 0.0, 0, None) and t["n_clicks"] == len(g["stills"][r["still"]]["points"])
+        assert t["error_m_max"] < 0.02 and t["accepted"] is True and t["n_sources"] >= 2               # exact clicks, exact matches: only the centre of three stills is between
+        for x in r["rows"]:
+            assert seq.floor_error_m((x["pan"], x["tilt"], x["f"]), g["cams"][r["clip"]][x["frame"]], COURT) < 0.05
+        json.dumps(r)                                                                                  # the private record is plain numbers and names
+    assert grabbed.count(recs[0]["clip"]) == len(recs)                                                 # a clip's still: once as its own truth, once per other clip as a keyframe
+    s = seq.loo_clip_summary(recs[0])
+    assert s["own_still_is_a_keyframe"] is False and s["keyframes"] == 3 and s["frames"] == 9 and s["accepted"] == 9 and s["truth_frame"]["frame"] == 4
+    assert "rows" not in s and "C" not in s and "clip" not in s
+    # known answer for the error: the same registration, the clip's own clicks all moved 4 px to the right
+    moved = json.loads(json.dumps(g["stills"])); own = "Syn_0"
+    moved[own]["points"] = {k: (u + 4.0, v) for k, (u, v) in moved[own]["points"].items()}
+    r = seq.loo_clip("G32", own, moved, COURT, m, frames_of, grab, fps_of)
+    cam = g["cams"][r["clip"]][4]; L = ptz.landmarks(COURT); names = list(moved[own]["points"])
+    px = np.array([moved[own]["points"][k] for k in names]); want = np.linalg.norm(ptz.to_floor(C, *cam, px) - np.array([L[k] for k in names]), axis=1)
+    assert 0.02 < np.median(want) < 0.2 and r["truth"]["error_m_median"] == pytest.approx(float(np.median(want)), abs=0.02)
+    with pytest.raises(SystemExit, match="not a development training game"):
+        seq.loo_clip("G27", own, g["stills"], COURT, m, frames_of, grab, fps_of)
+    with pytest.raises(SystemExit, match="not a clicked still"):
+        seq.loo_clip("G32", "Syn_9", g["stills"], COURT, m, frames_of, grab, fps_of)
+    with pytest.raises(SystemExit, match="no frame rate"):
+        seq.loo_clip("G32", own, g["stills"], COURT, m, frames_of, grab, lambda clip: 0.0, solved=solved)
+
+
+def _rec(game, still, scores, truth, seconds=0.5, step=1):
+    """A hand-made --loo-clip record: one row per (top-two score, all-pairs score); None, None is a one-source frame."""
+    rows = [{"frame": i, "status": "keyframes", "pan": 0.1, "tilt": 0.3, "f": 2000.0, "inliers": 100, "n_sources": 1 if a is None else 3, "score_m": a,
+             "score_max_m": b, "accepted": b is not None and b <= 0.3, "accepted_top_two": a is not None and a <= 0.3, "seconds": seconds, "in_step": True}
+            for i, (a, b) in enumerate(scores)]
+    base = {"frame": 4, "picture_diff": 0.0, "offset_frames": 0, "n_clicks": 5, "error_m_mean": None, "error_m_max": None, "status": "keyframes", "why": None,
+            "accepted_top_two": None}
+    return {"game": game, "still": still, "clip": still + ".mp4", "C": [0, 0, -9], "keyframes": {"other_a": [0, 0, 1], "other_b": [0, 0, 2]}, "picture": [720, 1280],
+            "frame_step": step, "frames_per_second": 30.0, "rows": rows, "truth": {**base, **truth}, "seconds": 12.0}
+
+
+def test_loo_report_known_answers(tmp_path):
+    t = lambda err, score, top=None, n=3: {"error_m_median": err, "error_m_max": None if err is None else 2 * err, "score_max_m": score, "score_m": score if top is None else top,
+                                           "n_sources": n, "accepted": score is not None and score <= 0.3}
+    g32 = [_rec("G32", f"s{i}", [(0.04, 0.08), (0.2, 0.4), (None, None), (0.6, 0.6)], t(0.05 * (i + 1), 0.09 * (i + 1), top=0.6 - 0.1 * i)) for i in range(6)]
+    g35 = [_rec("G35", "u0", [(0.1, 0.1)] * 4, t(0.3, 0.02)), _rec("G35", "u1", [(0.1, 0.1)] * 2 + [(None, None)] * 2, t(0.1, None, n=1)),
+           _rec("G35", "u2", [(0.1, 0.1)] * 4, {**t(None, None, n=None), "why": "not_main_camera", "n_clicks": 0}),
+           _rec("G35", "u3", [(0.1, 0.1)] * 4, t(0.2, 0.05))]
+    r = seq.loo_report(g32 + g35)
+    a = r["games"]["G32"]
+    assert (a["clips"], a["frames"], a["accepted"], a["accepted_share"], a["accepted_by_top_two_score"], a["accepted_by_top_two_score_share"]) == (6, 24, 6, 0.25, 12, 0.5)
+    assert a["top_two_would_accept_but_a_pair_disagrees"] == 6 and (a["one_source_only_unaccepted"], a["one_source_share"], a["two_or_more_sources"]) == (6, 0.25, 18)
+    assert a["accepted_share_per_clip"] == {"n": 6, "median": 0.25, "p90": 0.25, "max": 0.25} and a["any_own_still_among_keyframes"] is False and a["frame_step"] == [1]
+    d = a["runtime_score_all_pairs_m"]
+    assert (d["n"], d["median"], d["max"], d["not_finite"]) == (18, 0.4, 0.6, 0) and d["median_interval_95"] is not None
+    assert d["share_by_bin_m"] == {"n": 18, "le_0.05": 0.0, "le_0.1": 0.333, "le_0.2": 0.0, "le_0.3": 0.0, "le_0.5": 0.333, "le_1": 0.333, "gt_1": 0.0}
+    assert a["runtime_score_top_two_m"]["median"] == 0.2 and a["seconds_per_frame"]["median"] == 0.5 and "decoding is not in it" in a["seconds_per_frame"]["what"]
+    tr = a["truth"]
+    assert (tr["clips"], tr["truth_frames_with_an_error"], tr["clicked_points"], tr["truth_frames_accepted"], tr["truth_frames_one_source"]) == (6, 6, 30, 3, 0)
+    assert tr["error_m_at_clicked_frame"]["median"] == 0.175 and tr["error_m_at_clicked_frame"]["median_interval_95"] is not None
+    assert tr["error_m_accepted"]["max"] == 0.15 and tr["error_m_not_accepted"]["n"] == 3 and tr["error_m_worst_click_per_frame"]["max"] == 0.6
+    assert tr["rank_correlation_all_pairs_score_vs_error"] == {"n": 6, "spearman": 1.0, "interval_95": [1.0, 1.0]}   # the score rises with the error, exactly
+    assert tr["rank_correlation_top_two_score_vs_error"]["spearman"] == -1.0                                          # ... and the other one falls with it
+    assert [f["error_m"] for f in tr["frames"]] == [0.05, 0.1, 0.15, 0.2, 0.25, 0.3] and len(tr["frames"][0]) == 6
+    b = r["games"]["G35"]["truth"]
+    assert (b["clips"], b["truth_frames_with_an_error"], b["truth_frames_one_source"]) == (4, 3, 1) and b["no_truth"] == {"not_main_camera": 1, "still_not_found": 0, "not_registered": 0}
+    assert b["rank_correlation_all_pairs_score_vs_error"] == {"n": 2, "spearman": None, "interval_95": None}        # two frames with a score rank nothing
+    assert r["games"]["G35"]["one_source_only_unaccepted"] == 2 and r["games"]["G35"]["accepted_share"] == round(14 / 16, 3)
+    p = r["pooled_over_games"]
+    assert p["games"] == ["G32", "G35"] and p["truth_frames_with_an_error"] == 9 and p["rank_correlation_all_pairs_score_vs_error"]["n"] == 8 and "frames" not in p
+    assert "Not the acceptance test" in r["what"] and "measured-dev" in r["tier"]
+    text = json.dumps(seq.json_safe(r), allow_nan=False)
+    assert '"C"' not in text and "rows" not in text and ".mp4" not in text and '"s0"' not in text                    # aggregates: no centre, no rows, no clip or still names
+    with pytest.raises(SystemExit, match="not a development training game"):
+        seq.loo_report([_rec("G28", "h0", [(0.1, 0.1)], t(0.1, 0.1))])
+    # the helpers
+    assert seq.score_histogram([]) == {"n": 0} and seq.score_histogram([0.05, 0.3, float("inf"), None])["gt_1"] == 0.333
+    assert seq.spearman_interval([1, 2, 3, 4], [1, 2, 3, 4]) is None and seq.spearman_interval(range(6), [5, 4, 3, 2, 1, 0]) == [-1.0, -1.0]
+    lo, hi = seq.spearman_interval([1, 2, 3, 4, 5, 6, 7, 8], [2, 1, 4, 3, 6, 5, 8, 7])
+    assert -1.0 <= lo < 0.9 < hi <= 1.0
+    assert seq.json_safe({"a": [float("inf"), -float("inf"), float("nan"), 1.5, None, "x"], "b": np.float64("inf")}) == {"a": ["inf", "-inf", "nan", 1.5, None, "x"], "b": "inf"}
+    # the command line over a folder of private records
+    for rec in g32 + g35:
+        (tmp_path / f"{seq.LOO_PREFIX}{rec['game']}_{rec['still']}_rows.json").write_text(json.dumps(rec))
+    (tmp_path / "other_rows.json").write_text("not read")
+    run_main(["--loo-report", "--rows-dir", tmp_path, "--summary", tmp_path / "report.json"])
+    assert json.loads((tmp_path / "report.json").read_text()) == json.loads(text)
+    (tmp_path / "none").mkdir()
+    with pytest.raises(SystemExit, match="no ptzloo_"):
+        run_main(["--loo-report", "--rows-dir", tmp_path / "none", "--summary", tmp_path / "r2.json"])
+    with pytest.raises(SystemExit, match="--rows-dir"):
+        run_main(["--loo-report"])
+
+
+def test_loo_command_line_guards(tmp_path):
+    g = seq.synthetic_game(0, 5, 2); f = tmp_path / "k.json"; f.write_text(json.dumps({"G32": g["stills"], "G27": g["stills"]}))
+    clips = tmp_path / "clips"; clips.mkdir()
+    base = ["--loo-clip", "Syn_0", "--keyframes", f, "--clips-dir", clips]
+    with pytest.raises(SystemExit, match="needs --game"):
+        run_main(base + ["--game", "G32"])
+    with pytest.raises(SystemExit, match="not a development training game"):
+        run_main(base + ["--game", "G27", "--out-dir", tmp_path / "o"])
+    inside = _TOOLS.parent.parent / "results" / "vision" / "ptzloo_should_never_exist"
+    with pytest.raises(SystemExit, match="inside the repository"):
+        run_main(base + ["--game", "G32", "--out-dir", inside])
+    with pytest.raises(SystemExit, match="is not in"):                                                 # a clip the keyframes file names is missing: nothing is run
+        run_main(base + ["--game", "G32", "--out-dir", tmp_path / "o"])
+    assert not inside.exists() and not (tmp_path / "o").exists()
+    with pytest.raises(SystemExit, match="gave no picture|not installed"):                             # a file that is no video: stop, no guess
+        (clips / "x.mp4").write_bytes(b"not a video"); seq.grab_still(str(clips / "x.mp4"), 2.0)
+
+
+def test_loo_selfcheck_on_rendered_clips_with_sift():
+    """The whole leave-own-click-out route with real SIFT on rendered pictures (what the notebook runs before any clip)."""
+    r = seq.loo_selfcheck(seed=0, n_features=1500)
+    assert r["loo_selfcheck"] == "passed" and r["clips"] == 4 and r["frames"] == 28 and r["accepted_share"] == 1.0
+    assert r["error_m_at_clicked_frame"]["n"] == 4 and r["error_m_at_clicked_frame"]["max"] < 0.05
+
+
+# ---- review of the first real run's preparation: attempts to break the all-pairs rule and the leave-own-click-out route
+def test_the_keyframe_cap_cannot_weaken_the_all_pairs_rule(tmp_path):
+    """max_keyframes stops the search once two sources are found, so a keyframe that would object is never asked. Under
+    the top-two rule that is the known trade; under 'every pair agrees' it would be a hole, so the combination is refused."""
+    m = Oracle(); views = [m.features(cam_at(5.0, 2100.0)), m.features(cam_at(5.1, 2100.0))]
+    keys = lambda: keys_at(m, SPECS, wrong="C", deg=2.0)                                               # C, the farthest view, is a metre off
+    with pytest.raises(ValueError, match="max_keyframes"):
+        ptz.SequenceRegistrar(C, keys(), m, COURT, max_keyframes=2)
+    capped = ptz.SequenceRegistrar(C, keys(), m, COURT, max_keyframes=2, accept_pairs="top2"); rows = [capped.step(v) for v in views]
+    assert rows[1]["keyframes_tried"] == 2 and rows[1]["n_sources"] == 2 and rows[1]["accepted"] is True and rows[1]["score_max_m"] < 1e-6   # the hole: C was never asked
+    full = ptz.SequenceRegistrar(C, keys(), m, COURT); rows = [full.step(v) for v in views]            # the default asks every keyframe, every frame
+    assert all(r["keyframes_tried"] == 3 and r["n_sources"] == 3 and r["accepted"] is False and r["score_max_m"] > 0.8 for r in rows)
+    with pytest.raises(SystemExit, match="--max-keyframes"):                                           # ... and the tool says so before it reads anything
+        run_main(["--loo-clip", "Syn_0", "--game", "G32", "--keyframes", tmp_path / "none.json", "--clips-dir", tmp_path, "--out-dir", tmp_path / "o", "--max-keyframes", "2"])
+    assert not (tmp_path / "o").exists()
+
+
+def test_acceptance_does_not_depend_on_keyframe_order_and_the_limit_is_inclusive():
+    import itertools
+    m = Oracle(); view = m.features(cam_at(5.0, 2100.0)); seen = []
+    for perm in itertools.permutations(range(3)):
+        for wrong in "ABC":                                                                            # whichever keyframe is the wrong one, wherever it stands in the list
+            r = ptz.SequenceRegistrar(C, keys_at(m, [SPECS[i] for i in perm], wrong=wrong, deg=0.7), m, COURT).step(view)
+            assert r["n_sources"] == 3 and r["accepted"] is False and r["score_max_m"] > ptz.ACCEPT_M
+            seen.append((wrong, round(r["score_max_m"], 9), r["accepted_top_two"]))
+    assert len(set(seen)) == 3                                                                         # one answer per wrong keyframe, six orders each
+    assert {w: t for w, _, t in seen} == {"A": False, "B": False, "C": True}                           # only the wrong keyframe with the fewest inliers gets past the top two
+    worst = dict((w, s) for w, s, _ in seen)["C"]
+    at = lambda limit: ptz.SequenceRegistrar(C, keys_at(m, SPECS, wrong="C", deg=0.7), m, COURT, accept_m=limit).step(view)["accepted"]
+    assert at(worst + 1e-9) is True and at(worst - 1e-6) is False                                       # "within the limit" includes the limit
+
+
+def test_a_still_name_that_is_a_path_is_refused(tmp_path):
+    """The still's name becomes part of the private file names (ptzloo_<game>_<still>_rows.json): it may not leave the folder."""
+    f = tmp_path / "k.json"
+    for name in ("../evil", "a/b", "..", "", ".hidden", "x y", "a\\b"):
+        f.write_text(json.dumps({"G32": {name: {"clip": "003_x.mp4", "time_s": 2.0, "points": {"FT_end_A": [500, 450]}}}}))
+        with pytest.raises(SystemExit, match="letters, digits"):
+            seq.load_clicked_stills(str(f), "G32")
+    f.write_text(json.dumps({"G32": {"Arena-A_12": {"clip": "003_x.mp4", "time_s": 2.0, "points": {"FT_end_A": [500, 450]}}}}))
+    assert list(seq.load_clicked_stills(str(f), "G32")) == ["Arena-A_12"]
+
+
+def test_the_clicked_frame_in_a_still_shot_or_at_another_size():
+    m = PictureOracle(); cam = cam_at(5.0, 2100.0); keys = keys_at(m, SPECS)
+    still_shot = lambda: ((i, pic(cam, 50.0)) for i in range(20))                                      # the camera does not move: every frame of the window is equally near
+    rows, found = seq.loo_register(still_shot(), pic(cam, 50.5), 8, C, keys, SHAPE, m, COURT)
+    assert found == {"frame": 8, "diff": 0.5, "offset_frames": 0}                                      # a tie goes to the frame time_s names, not to the first of the window
+    rows, found = seq.loo_register(still_shot(), np.full((360, 640), 50.0), 8, C, keys, SHAPE, m, COURT)
+    assert found == {"frame": None, "diff": float("inf"), "offset_frames": None}                       # a still of another size is no frame of this clip
+    L = np.array(list(ptz.landmarks(COURT).values())); truth = {"court": L, "img": ptz.project(C, *cam, L), "names": list(ptz.landmarks(COURT))}
+    t = seq.truth_row(rows, found, C, truth)
+    assert t["why"] == "still_not_found" and t["error_m_median"] is None
+    rec = {"game": "G32", "still": "s", "keyframes": {"A": [0, 0, 1]}, "frame_step": 1, "frames_per_second": 30.0, "seconds": 1.0, "rows": rows, "truth": t}
+    text = json.dumps(seq.json_safe(seq.loo_clip_summary(rec)), allow_nan=False)                       # the aggregate stays strict JSON with the infinite difference in it
+    assert json.loads(text)["truth_frame"]["picture_diff"] == "inf"
+    block = seq.loo_report([{**rec, "clip": "s.mp4", "C": [0, 0, -9], "picture": [720, 1280]}])["games"]["G32"]["truth"]
+    assert block["truth_frames_with_an_error"] == 0 and block["no_truth"]["still_not_found"] == 1 and block["rank_correlation_all_pairs_score_vs_error"]["spearman"] is None
+
+
+def test_the_clip_s_own_clicks_change_nothing_but_its_truth():
+    """Leak check on the whole route: move the clip's own clicks (inside the gate) and every registered camera of the clip
+    stays where it was; only the error measured against those clicks changes."""
+    g, frames_of, grab, fps_of = oracle_game(); m = PictureOracle(); own = "Syn_2"
+    a = seq.loo_clip("G32", own, g["stills"], COURT, m, frames_of, grab, fps_of)
+    moved = json.loads(json.dumps(g["stills"])); rng = np.random.default_rng(5)
+    moved[own]["points"] = {k: (u + 3.0 + rng.normal(0, 1), v - 2.0 + rng.normal(0, 1)) for k, (u, v) in moved[own]["points"].items()}
+    b = seq.loo_clip("G32", own, moved, COURT, m, frames_of, grab, fps_of)
+    assert np.linalg.norm(np.array(a["C"]) - np.array(b["C"])) < 1e-3 and sorted(a["keyframes"]) == sorted(b["keyframes"]) and own not in b["keyframes"]
+    for x, y in zip(a["rows"], b["rows"]):
+        assert abs(ang(x["pan"], y["pan"])) < 1e-5 and abs(x["tilt"] - y["tilt"]) < 1e-5 and x["f"] == pytest.approx(y["f"], rel=1e-4)
+        assert x["accepted"] is y["accepted"] and x["n_sources"] == y["n_sources"]
+    assert b["truth"]["error_m_median"] > a["truth"]["error_m_median"] + 0.02                          # the moved clicks are the truth, and it shows there only
+
+
+# ------------------------------------------------------------------ (9) the Colab notebook of the first real run, without Colab
+NOTEBOOK = _TOOLS / "colab" / "vision_ptz_colab.ipynb"
+_REPO = _TOOLS.parent.parent
+
+
+def notebook_cells():
+    nb = json.loads(NOTEBOOK.read_text())
+    return nb, ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
+
+
+def test_notebook_structure_and_built_in_rules():
+    import ast, re
+    nb, cells = notebook_cells()
+    assert nb["nbformat"] == 4 and [c["cell_type"] for c in nb["cells"]] == ["markdown"] + ["code"] * 11
+    assert all(c["cell_type"] != "code" or (c["outputs"] == [] and c["execution_count"] is None) for c in nb["cells"])   # no stored output: nothing private can ride in it
+    assert len({c["id"] for c in nb["cells"]}) == len(nb["cells"])
+    for n, src in enumerate(cells, 1):
+        ast.parse(src)                                                                                 # every code cell is Python
+        assert src.startswith(f"# {n}. ")
+    assert "accelerator" not in nb["metadata"] and "gpuType" not in json.dumps(nb["metadata"])         # a GPU is not asked for ...
+    assert "raise" not in cells[1] and all("nvidia-smi" not in c for c in cells[2:])                   # ... and its absence stops nothing
+    text = NOTEBOOK.read_text()
+    for banned in ("@", "/Users/", "getpass", "userdata", "HF_TOKEN", "api_key", "password", "requirements.txt", "torch", "imwrite", "VideoWriter", "G25", "G26", "G27", "G28", "G29", "gold"):
+        assert banned not in text.replace("No holdout or gold game", "").replace("no torch", "").replace("No torch", ""), banned
+    ns = {}; exec(cells[0], ns)                                                                        # the settings cell is plain assignments
+    assert tuple(ns["TRAINING_GAMES"]) == tuple(sorted(seq.TRAINING_GAMES)) and set(ns["CLIPS"]) == {"G32", "G35"} and all(len(v) == 8 for v in ns["CLIPS"].values())
+    # REPO_REF: empty until the reviewed commit that holds the tool exists (the notebook then stops), afterwards that commit's hash
+    assert re.fullmatch(r"|[0-9a-f]{7,40}", ns["REPO_REF"]) and ns["ACCEPT_PAIRS"] == "all" and ns["FRAME_STEP"] == 1 and ns["PRIVATE_PREFIX"] == seq.LOO_PREFIX and ns["TOOL"] == "tools/vision/ptz_sequence.py"
+    assert ns["PRIV_DIR"].endswith("/work/vision_colab_private") and ns["OUT_DIR"].endswith("/work/vision_colab_out3") and ns["CLIP_DIR"].endswith("/work/vision_ptz_clips")
+    assert re.fullmatch(r"[0-9a-f]{64}", ns["KEYFRAMES_SHA256"])
+    for msg in re.findall(r'raise RuntimeError\(\s*"([^"]*)', text.replace('\\"', '"')):
+        assert msg.startswith(("STOP: ", "CHECK: ")), msg                                              # every stop says so and what to do
+    assert text.count("raise RuntimeError(") >= 20
+    tool_src = (_TOOLS / "ptz_sequence.py").read_text()
+    flags = set(re.findall(r'"(--[a-z-]+)"', "\n".join(cells))) - {"--quiet", "--help"}                  # git's, and argparse's own
+    assert {"--loo-clip", "--loo-report", "--loo-selfcheck", "--accept-pairs", "--out-dir", "--summary", "--step"} <= flags
+    for flag in flags:                                   # every flag the notebook passes or asks for exists in the tool
+        assert f'"{flag}"' in tool_src, flag
+    writes = [c for c in cells if "open(" in c and '"w"' in c]
+    assert len(writes) == 1 and "def write_agg" in writes[0]                                           # one place writes files: the aggregate writer (private files are copied)
+    assert all(d in cells[8] or d in cells[7] for d in ("put_private", "write_agg", "is_done", "begin(", "finish(", "sweep()"))
+
+
+class FakeColab:
+    """Everything the notebook touches outside Python, stubbed: Drive, git, and the tool's two expensive calls. The tool's
+    --help and --loo-report run for real from a copy of the repository's files."""
+
+    def __init__(self, tmp_path, monkeypatch):
+        import hashlib, shutil, subprocess, types
+        self.root = tmp_path / "content"; self.calls = []; self.fail_still = None; self.leak = False; self.selfcheck_ok = True; self.mounted = self.flushed = 0
+        self.real_run = subprocess.run
+        _, self.cells = notebook_cells()
+        ns = {}; exec(self.cells[0], ns); self.clips = ns["CLIPS"]
+        self.work = self.root / "drive" / "MyDrive" / "MSU-Alpha-3" / "work"; self.clip_dir = self.work / "vision_ptz_clips"
+        keyframes = {}
+        for g, files in self.clips.items():
+            (self.clip_dir / g).mkdir(parents=True)
+            keyframes[g] = {}
+            for n, (f, size) in enumerate(sorted(files.items())):
+                with open(self.clip_dir / g / f, "wb") as fh:                                          # a sparse stand-in of the whitelisted size; never decoded
+                    fh.truncate(size)
+                keyframes[g][f"Still{g}_{n}"] = {"clip": f, "time_s": 2.0, "points": {"FT_end_A": [600.0 + n, 400.0], "FT_end_B": [700.0, 380.0 + n], "Arc_axis": [800.0, 420.0]}}
+        (self.clip_dir / "ptz_keyframes.json").write_text(json.dumps(keyframes))
+        self.sha = hashlib.sha256((self.clip_dir / "ptz_keyframes.json").read_bytes()).hexdigest()
+        self.priv = self.work / "vision_colab_private"; self.out = self.work / "vision_colab_out3"
+        self.priv.mkdir(); (self.priv / "dets_G30_other_notebook.npz").write_bytes(b"other notebook's cache")
+        drive = types.SimpleNamespace(mount=lambda path: setattr(self, "mounted", self.mounted + 1), flush_and_unmount=lambda: setattr(self, "flushed", self.flushed + 1))
+        google = types.ModuleType("google"); colab = types.ModuleType("google.colab"); colab.drive = drive; google.colab = colab
+        monkeypatch.setitem(sys.modules, "google", google); monkeypatch.setitem(sys.modules, "google.colab", colab)
+        monkeypatch.setattr(subprocess, "run", self.run); monkeypatch.setattr(shutil, "which", lambda name: "/usr/bin/" + name)
+        self.shutil, self.types = shutil, types
+
+    def clone(self, dst):
+        for rel in ("tools/vision/ptz_sequence.py", "src/msu_alpha/__init__.py", "src/msu_alpha/vision/__init__.py", "src/msu_alpha/vision/ptz.py",
+                    "src/msu_alpha/vision/court.py", "src/msu_alpha/vision/video.py", "config/vocab/rules_edition.yaml"):
+            Path(dst, rel).parent.mkdir(parents=True, exist_ok=True); self.shutil.copyfile(_REPO / rel, Path(dst, rel))
+
+    def run(self, cmd, **kw):
+        cmd = [str(c) for c in cmd]; self.calls.append(cmd); done = lambda rc=0, out="", err="": self.types.SimpleNamespace(returncode=rc, stdout=out, stderr=err)
+        if cmd[0] == "nvidia-smi":
+            raise FileNotFoundError
+        if cmd[0] == "git":
+            if "clone" in cmd:
+                self.clone(cmd[-1])
+            return done(out=self.ref + "f" * (40 - len(self.ref)) + "\n" if "rev-parse" in cmd else "")
+        if "--loo-selfcheck" in cmd:
+            return done(out=json.dumps({"loo_selfcheck": "passed", "clips": 4})) if self.selfcheck_ok else done(1, err="loo selfcheck FAILED: stub")
+        if "--loo-clip" in cmd:
+            arg = lambda k: cmd[cmd.index(k) + 1]
+            game, still, out_dir = arg("--game"), arg("--loo-clip"), Path(arg("--out-dir"))
+            assert Path(arg("--clips-dir")) == self.clip_dir / game and arg("--keyframes") == str(self.clip_dir / "ptz_keyframes.json") and arg("--accept-pairs") == "all"
+            assert self.root / "vision_tmp3" in out_dir.parents and self.out not in out_dir.parents and self.priv not in out_dir.parents
+            if still == self.fail_still:
+                return done(1, err="stub: the tool failed on " + still)
+            rec = _rec(game, still, [(0.04, 0.08), (0.2, 0.4), (None, None), (0.1, 0.1)],
+                       {"error_m_median": 0.1 + 0.01 * int(still[-1]), "error_m_max": 0.3, "score_max_m": 0.05 * (1 + int(still[-1])), "score_m": 0.05, "n_sources": 3, "accepted": True})
+            if self.leak:
+                rec["keyframes"][still] = [0, 0, 3]
+            out_dir.mkdir(parents=True, exist_ok=True)
+            (out_dir / f"{seq.LOO_PREFIX}{game}_{still}_rows.json").write_text(json.dumps(rec)); np.save(out_dir / f"{seq.LOO_PREFIX}{game}_{still}_H.npy", np.zeros((4, 3, 3)))
+            Path(arg("--summary")).write_text(json.dumps(seq.json_safe(seq.loo_clip_summary(rec))))
+            return done(out="{}")
+        return self.real_run(cmd, **kw)                                                                # python -c (the package check), the tool's --help and --loo-report
+
+    def execute(self, ref="0123abcd", edit=None, cells=11):
+        """Run the code cells in order, as Runtime > Run all does; the settings cell's /content is this test's folder."""
+        self.ref = ref; ns = {"__name__": "__main__"}
+        for n, src in enumerate(self.cells[:cells]):
+            if n == 0:
+                exec(compile(src.replace('"/content', '"' + str(self.root)), "cell 1", "exec"), ns)
+                ns.update(KEYFRAMES_SHA256=self.sha, REPO_REF=ref)                                    # the test's own keyframes file and commit
+                if edit:
+                    edit(ns)
+            else:
+                exec(compile(src, f"cell {n + 1}", "exec"), ns)
+        return ns
+
+    def tool_calls(self, flag):
+        return [c for c in self.calls if flag in c]
+
+
+def test_notebook_dry_run_with_stub_tools(tmp_path, monkeypatch):
+    fake = FakeColab(tmp_path, monkeypatch)
+    ns = fake.execute()
+    out, priv = sorted(p.name for p in fake.out.iterdir()), sorted(p.name for p in fake.priv.iterdir())
+    steps = [f"{seq.LOO_PREFIX}{g}_Still{g}_{n}" for g in ("G32", "G35") for n in range(8)]
+    assert out == sorted([f"clip_{s[len(seq.LOO_PREFIX):]}.json" for s in steps] + [f"done_{s}.json" for s in steps] + ["report_ptz_loo.json", "summary.json"])
+    assert priv == sorted(["dets_G30_other_notebook.npz"] + [s + e for s in steps for e in ("_rows.json", "_H.npy")])   # the other notebook's cache is untouched
+    assert len(fake.tool_calls("--loo-clip")) == 16 and len(fake.tool_calls("--loo-report")) == 1 and len(fake.tool_calls("--loo-selfcheck")) == 1
+    assert fake.mounted == 1 and fake.flushed == 1 and not (fake.root / "vision_tmp3").exists() and sorted(ns["RAN"]) == sorted(steps) and ns["SKIPPED"] == []
+    assert not any("pip" in c for c in fake.calls) and [c for c in fake.calls if c[0] == "git"][0][:3] == ["git", "clone", "--quiet"]
+    assert sorted(p.name for p in fake.clip_dir.rglob("*") if p.is_file()) == sorted([f for v in fake.clips.values() for f in v] + ["ptz_keyframes.json"])   # nothing written beside the clips
+    for name in out:                                                                                   # the aggregate folder holds aggregates
+        d = json.loads((fake.out / name).read_text())
+        assert "rows" not in d and "C" not in d and "dropped_as_not_aggregate" not in d
+    report = json.loads((fake.out / "report_ptz_loo.json").read_text())                                # written by the REAL --loo-report from the private rows
+    assert sorted(report["games"]) == ["G32", "G35"] and report["games"]["G32"]["clips"] == 8 and report["games"]["G32"]["frames"] == 32
+    assert report["games"]["G35"]["truth"]["rank_correlation_all_pairs_score_vs_error"]["spearman"] == 1.0 and report["accept_pairs"] == "all"
+    assert report["repo_commit"] == "0123abcd" + "f" * 32 and report["pooled_over_games"]["truth_frames_with_an_error"] == 16
+    summary = json.loads((fake.out / "summary.json").read_text())
+    assert summary["per_game"]["G32"]["frames"] == 32 and len(summary["steps"]) == 16 and summary["errors"] == [] and summary["gpu_attached_but_unused"] is None
+    assert "the acceptance test of decision record 02" in " ".join(summary["not_measured"])
+    clip = json.loads((fake.out / "clip_G32_StillG32_3.json").read_text())
+    assert clip["own_still_is_a_keyframe"] is False and clip["truth_frame"]["error_m_median"] == 0.13 and clip["args"]["clip"]["file"] in fake.clips["G32"]
+    # a second Run all: everything is provably done, the tool is not asked for a single clip
+    fake.calls.clear(); ns = fake.execute()
+    assert fake.tool_calls("--loo-clip") == [] and len(ns["SKIPPED"]) == 16 and ns["RAN"] == [] and len(fake.tool_calls("--loo-report")) == 1
+    assert sorted(p.name for p in fake.priv.iterdir()) == priv
+    # another commit: nothing recorded at the old one counts
+    fake.calls.clear(); ns = fake.execute(ref="89abcdef")
+    assert len(fake.tool_calls("--loo-clip")) == 16 and ns["SKIPPED"] == [] and json.loads((fake.out / "report_ptz_loo.json").read_text())["repo_commit"].startswith("89abcdef")
+
+
+def test_notebook_stops_before_anything_is_read(tmp_path, monkeypatch):
+    fake = FakeColab(tmp_path, monkeypatch)
+
+    def stops(match, **kw):
+        fake.calls.clear()
+        with pytest.raises(RuntimeError, match=match):
+            fake.execute(**kw)
+        assert fake.tool_calls("--loo-clip") == [] and not any(p.name.startswith(seq.LOO_PREFIX) for p in fake.priv.iterdir())
+        return fake.calls
+
+    assert not [c for c in stops("STOP: the settings cell", ref="") if c[0] == "git"]                  # no pinned commit: not even a clone
+    assert not [c for c in stops("STOP: the settings cell", edit=lambda ns: ns["CLIPS"].update(G26={"001_x.mp4": 1})) if c[0] == "git"]   # a holdout game typed into the whitelist
+    assert not [c for c in stops("STOP: the settings cell", edit=lambda ns: ns.update(ACCEPT_PAIRS="top2")) if c[0] == "git"]   # the owner's rule is not a setting
+    stray = fake.clip_dir / "G32" / "extra_game.mp4"; stray.write_bytes(b"x")
+    assert not [c for c in stops("STOP: 1 video file") if c[0] == "git"]                               # a video that is not whitelisted: stop, do not open
+    stray.unlink()
+    one = fake.clip_dir / "G35" / sorted(fake.clips["G35"])[0]; size = one.stat().st_size
+    with open(one, "wb") as fh:
+        fh.truncate(size - 1)
+    stops("STOP: clip\\(s\\) missing, or not the size")                                                # half-synced clip
+    with open(one, "wb") as fh:
+        fh.truncate(size)
+    stops("STOP: ptz_keyframes.json is missing .* or is not the file", edit=lambda ns: ns.update(KEYFRAMES_SHA256="0" * 64))
+    kf = fake.clip_dir / "ptz_keyframes.json"; good = kf.read_text(); sha = fake.sha
+    import hashlib
+    for change, msg in ((lambda d: d["G32"]["StillG32_0"].update(player="x"), "nothing else"), (lambda d: d.update(G27={}), "games other than"),
+                        (lambda d: d["G35"]["StillG35_1"].update(clip="elsewhere.mp4"), "do not name exactly")):
+        d = json.loads(good); change(d); kf.write_text(json.dumps(d)); fake.sha = hashlib.sha256(kf.read_bytes()).hexdigest()
+        stops("STOP: .*" + msg)
+    kf.write_text(good); fake.sha = sha
+    stops("STOP: REPO_REF must be a commit hash", ref="main")                                          # a branch name is not a pin
+    fake.selfcheck_ok = False
+    stops("STOP: .*--loo-selfcheck did not pass")
+    fake.selfcheck_ok = True
+    assert not fake.out.exists() or not any(p.name.startswith(("clip_", "done_", "report")) for p in fake.out.iterdir())
+
+
+def test_notebook_leaves_nothing_half_done(tmp_path, monkeypatch):
+    fake = FakeColab(tmp_path, monkeypatch)
+    fake.fail_still = "StillG32_5"
+    with pytest.raises(RuntimeError, match="STOP: tools/vision/ptz_sequence.py failed for ptzloo_G32_StillG32_5"):
+        fake.execute()
+    out = sorted(p.name for p in fake.out.iterdir())
+    assert "error_ptzloo_G32_StillG32_5.json" in out and "done_ptzloo_G32_StillG32_5.json" not in out and "report_ptz_loo.json" not in out and "summary.json" not in out
+    assert len([n for n in out if n.startswith("done_")]) == 5 and len([p for p in fake.priv.iterdir() if p.name.startswith(seq.LOO_PREFIX)]) == 10
+    assert not (fake.root / "vision_tmp3" / "G32_StillG32_5").exists()
+    # what a killed session leaves: a half-copied file and private files no completion record lists
+    (fake.priv / "ptzloo_G32_StillG32_6_rows.json").write_text("{}"); (fake.priv / "ptzloo_G32_StillG32_7_H.npy.part").write_bytes(b"half")
+    (fake.out / "clip_G32_StillG32_6.json").write_text("{}")
+    fake.fail_still = None; fake.calls.clear()
+    ns = fake.execute()
+    assert len(fake.tool_calls("--loo-clip")) == 11 and len(ns["SKIPPED"]) == 5                        # the five finished clips are kept, the rest run
+    out = sorted(p.name for p in fake.out.iterdir())
+    assert "error_ptzloo_G32_StillG32_5.json" not in out and "report_ptz_loo.json" in out and len([n for n in out if n.startswith("done_")]) == 16
+    assert not any(p.name.endswith(".part") for p in fake.priv.iterdir()) and (fake.priv / "dets_G30_other_notebook.npz").read_bytes() == b"other notebook's cache"
+    assert json.loads((fake.priv / "ptzloo_G32_StillG32_6_rows.json").read_text())["still"] == "StillG32_6"   # the orphan was replaced by a real record
+    # a clip whose own still is among its keyframes is no truth: stop, keep nothing of it
+    fake.leak = True; fake.calls.clear()
+    with pytest.raises(RuntimeError, match="STOP: the clip's own clicked still was among its keyframes"):
+        fake.execute(ref="feedbeef")
+    assert not (fake.priv / "ptzloo_G32_StillG32_0_rows.json").exists() and not (fake.out / "done_ptzloo_G32_StillG32_0.json").exists()
+    # the report is never written from a partial run
+    fake.leak = False
+    with pytest.raises(RuntimeError, match="STOP: no completion record at this commit"):
+        ns = fake.execute(ref="feedbeef", cells=8); exec(fake.cells[9], ns)

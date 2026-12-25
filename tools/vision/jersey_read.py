@@ -22,7 +22,11 @@ disagreement rate inside a tracklet, numbers off the roster. No crop image is wr
 ROSTER: one file per game, {team: [numbers]}, supplied by the stream owner; this tool invents none. Either name the two teams
 "light" and "dark" after the kit each wears in THIS game, or use any two names and say which wears the lighter kit with
 --kit-light. Without a roster, or without --teams and --team-features (the kit groups and their lightness from team_assign.py),
-no number is accepted: tracklets whose reads agree twice are reported as agreed_unchecked.
+no number is accepted: tracklets whose reads agree twice are reported as agreed_unchecked. A roster that cannot be used is an
+error before anything is read, not a silent run without the check: more or fewer than two teams, two teams that are not named
+light and dark without --kit-light, or a --kit-light that names no team of the roster. Which team wears the lighter kit is an
+input, not something this tool sees; kit_swap_check in the aggregate says how many confident reads are off the roster as given
+and with the two teams swapped (a hint without truth: a lower share as given is what a right entry should show).
 
 Development training games only (G30-G36, G38): --game and every path are checked before anything is opened. Nothing here is
 compared with truth: an accepted number is "computable", not validated."""
@@ -140,7 +144,8 @@ def read_clip(frames, by_f: dict, poses: dict, recogniser, every: int = 3, batch
 
 class Parseq:
     """PARSeq from a local clone of https://github.com/baudm/parseq (torch.hub, source="local"; the pretrained weights are
-    fetched by that code from the project's own release files). Nothing of this class runs in the tests or on the Mac."""
+    fetched by that code from the project's own release files). The tests run this class on a stand-in hub entry that
+    answers from mark colour (no recogniser, no weights); the real model has never been loaded outside Colab."""
 
     def __init__(self, repo_dir: str, device: str = "cuda"):
         import torch
@@ -193,6 +198,44 @@ def resolve_teams(teams_path: str, features_path: str, roster: dict | None, kit_
     return {t: by_kit[kit[g]] for t, g in sure.items()}, {**note, "roster_check": "on"}
 
 
+def require_usable_roster(roster: dict, kit_light: str) -> dict:
+    """{"light": roster team, "dark": roster team} for a roster the check can use; ValueError with the reason otherwise.
+    Usable: exactly two teams, and either they are named light and dark (kit_light empty or "light") or kit_light names
+    one of them. The same rule as jersey.roster_team_of_kits, which answers {} without saying why."""
+    teams = sorted(roster)
+    if len(teams) != 2:
+        raise ValueError(f"the roster file has {len(teams)} team(s); a game has two")
+    by_kit = jersey.roster_team_of_kits(roster, kit_light)
+    if not by_kit:
+        if set(teams) == {"dark", "light"}:
+            raise ValueError(f"the roster teams are named light and dark, but --kit-light is {kit_light!r}; leave it out")
+        raise ValueError(f"--kit-light is {kit_light!r}, which is not one of the two roster teams; give the name of the team in the lighter kit" if kit_light
+                         else "the roster teams are not named light and dark: say which of the two wears the lighter kit with --kit-light")
+    return by_kit
+
+
+def kit_swap_check(reads: dict, team_of: dict, roster: dict | None, p: jersey.VoteParams = jersey.VoteParams()) -> dict | None:
+    """How many confident reads on tracklets with a roster team are off that team's roster, as the teams were given and
+    with the two roster teams swapped. Counts and shares only; None without a two-team roster. Nothing here is truth:
+    numbers both teams wear say nothing, and a wrong read can land on either roster. A clearly lower share as given is
+    what a right kit entry should show; the opposite is a reason to look at the clip before using any number."""
+    if roster is None or len(roster) != 2:
+        return None
+    a, b = sorted(roster); other = {a: b, b: a}; n = off = off_swapped = tracklets = 0
+    for t, L in reads.items():
+        if team_of.get(t) not in other:
+            continue
+        nums = [jersey.parse_number(r.text) for r in L if jersey.is_confident(r, p)[0]]
+        tracklets += bool(nums); n += len(nums)
+        off += sum(m not in roster[team_of[t]] for m in nums); off_swapped += sum(m not in roster[other[team_of[t]]] for m in nums)
+    share = lambda k: round(k / n, 4) if n else None
+    return {"tracklets_with_a_team_and_a_confident_read": tracklets, "confident_reads": n, "numbers_on_both_rosters": len(roster[a] & roster[b]),
+            "off_roster_as_given": {"k": off, "share": share(off), "interval_95_wilson_reads_as_independent": jersey.wilson(off, n)},
+            "off_roster_if_swapped": {"k": off_swapped, "share": share(off_swapped), "interval_95_wilson_reads_as_independent": jersey.wilson(off_swapped, n)},
+            "reading": "no confident read on a tracklet with a team" if not n else "fewer off the roster as given" if off < off_swapped
+                       else "fewer off the roster if swapped: look at the clip" if off > off_swapped else "the same either way: says nothing"}
+
+
 def decide(reads: dict, tracklets: dict, team_of: dict, roster: dict | None, p: jersey.VoteParams = jersey.VoteParams()) -> dict:
     """{track id: vote} for every tracklet (also those without any read). tracklets = {id: {"n_frames", "first", "last"}}."""
     return {t: jersey.vote(reads.get(t, []), roster[team_of[t]] if roster is not None and t in team_of else None, p) for t in tracklets}
@@ -213,6 +256,7 @@ def public(game: str, tag: str, every: int, tracklets: dict, votes: dict, team_o
                                                                 "demoted_by": dict(collections.Counter(w for _, (ok, w) in one if not ok))},
             "all_tracklets": jersey.aggregate(votes, n_frames, spans, team_of),
             "tracklets_of_30_frames_or_more": jersey.aggregate(votes, n_frames, spans, team_of, min_frames=30),
+            "kit_swap_check": kit_swap_check(reads, team_of, roster),
             "if_off_roster_reads_did_not_veto": {"tracklets_with_an_accepted_number": sum(v["status"] == "accepted" for v in loose.values()),
                                                  "pairs_of_one_team_with_the_same_accepted_number_at_once": jersey.simultaneous_duplicates(loose, spans, team_of)},
             "caveats": ["no identity labels exist: nothing here says a number is right; an accepted number is computable, not validated",
@@ -220,6 +264,8 @@ def public(game: str, tag: str, every: int, tracklets: dict, votes: dict, team_o
                         "every threshold is a convention fixed before the first read, not a fitted value",
                         "reads of neighbouring frames are not independent; intervals on shares of reads treat them as if they were and are too narrow",
                         "the team of a tracklet comes from an unsupervised kit-colour grouping that is itself not validated",
+                        "which roster team wears the lighter kit is an input (the team names, or --kit-light), not something read from the video; "
+                        "kit_swap_check is a hint about it, not a test",
                         "the mark test counts an arm, a stripe or the floor at the crop's side as touching the edge, which costs one-digit reads",
                         "the roster check only removes numbers nobody on the team wears: of the 101 possible numbers a wrong read lands on a roster of n numbers "
                         "by chance about n times in 101 (roster sizes are under teams_and_roster), and more often for one-digit numbers",
@@ -285,6 +331,14 @@ def selfcheck() -> None:
     assert votes[2]["status"] == "no_confident_read" and votes[2]["unconfident_reasons"] == {"not_square_on": 20}, votes[2]   # one digit, no pose: never confident
     agg = public("G30", "selfcheck", 3, tracklets, votes, {1: "light", 2: "light"}, {}, counts, reads, roster, {}, "fitting")
     assert agg["all_tracklets"]["tracklets_with_an_accepted_number"]["k"] == 1 and agg["all_tracklets"]["track_frames_on_a_tracklet_with_an_accepted_number"]["share"] == 0.5
+    swap = agg["kit_swap_check"]; assert (swap["confident_reads"], swap["off_roster_as_given"]["k"], swap["off_roster_if_swapped"]["k"]) == (20, 0, 20), swap
+    assert require_usable_roster({"home": frozenset({"1"}), "away": frozenset({"2"})}, "away") == {"light": "away", "dark": "home"}
+    for bad_roster, kit in (({"home": frozenset({"1"}), "away": frozenset({"2"})}, ""), ({"home": frozenset({"1"}), "away": frozenset({"2"})}, "guests"),
+                            ({"light": frozenset({"1"}), "dark": frozenset({"2"})}, "dark"), ({"home": frozenset({"1"})}, "home")):
+        try:
+            require_usable_roster(bad_roster, kit); raise AssertionError("a roster the check cannot use was not refused")
+        except ValueError:
+            pass
     for bad in (["x.mp4", "t.json", "--game", "G25", "--out", "o", "--parseq-dir", "p"], ["seg_G27_1.mp4", "t.json", "--game", "G30", "--out", "o", "--parseq-dir", "p"]):
         try:
             parse_args(bad); raise AssertionError("a game outside training was not refused")
@@ -316,6 +370,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         ap.error("a video run needs the tracks file and --parseq-dir")
     if a.every < 1:
         ap.error("--every must be at least 1")
+    if a.kit_light and not a.roster:
+        ap.error("--kit-light says which roster team wears the lighter kit; it needs --roster")
     a.role = a.role or ("fitting" if a.game == "G30" else "confirmation")
     return a
 
@@ -323,6 +379,8 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 def main() -> None:
     a = parse_args()
     roster = jersey.load_roster(a.roster, a.game) if a.roster else None
+    if roster is not None:
+        require_usable_roster(roster, a.kit_light)   # an unusable roster stops here, before the video and the model
     team_of, team_note = resolve_teams(a.teams, a.team_features, roster, a.kit_light)
     if a.reads:
         saved = json.load(open(a.reads))

@@ -29,7 +29,7 @@ from __future__ import annotations
 
 import numpy as np
 
-from . import court, params
+from . import court, ground, params
 
 TRAINING_GAMES = frozenset({"G30", "G31", "G32", "G33", "G34", "G35", "G36", "G38"})
 KIND = "simulated precision, not a validation"  # on every card: replayed standing-player jitter, no truth involved
@@ -71,7 +71,7 @@ def still_segments(tracks: dict, Hs, reg_ok, game: str, poses: dict | None = Non
     require_training(game); out = []
     for tid, (frames, boxes) in tracks.items():
         kp, conf = poses[tid] if poses and tid in poses else (None, None)
-        xy, src = params.court_positions(frames, boxes, Hs, reg_ok, kp, conf); gp, _ = params.ground_point(boxes, kp, conf, frames)
+        g = params.court_ground_point(frames, boxes, Hs, reg_ok, kp, conf); xy, src, gp = g["xy"], g["src"], g["px"]  # one ground point, read once
         for r in _runs(frames, np.isfinite(xy).all(1)):
             if len(r) < min_len:
                 continue
@@ -128,18 +128,18 @@ def _others(sim: dict, Hs, reg_ok) -> dict:
     return {int(fr[i[0]]): (ids[i], xy[i]) for i in np.split(o, cut) if fr[i[0]] in reg_ok}
 
 
-def _values(sim: dict, Hs, reg_ok, teams: dict | None, keep: set, names: list[str]) -> np.ndarray:
+def _values(sim: dict, Hs, reg_ok, teams: dict | None, keep: set, names: list[str], smoother: str | None = None) -> np.ndarray:
     """Parameter values (tracks in `keep` x names), nan where a parameter has no value, for one simulated world."""
     oth = _others(sim, Hs, reg_ok); rows = []
     for t in sorted(keep):
         o = dict(oth); o["_own"] = t
-        v = params.summarise(params.court_signals(*sim[t], Hs, reg_ok, o, teams=teams))
+        v = params.summarise(params.court_signals(*sim[t], Hs, reg_ok, o, teams=teams, smoother=smoother))
         rows.append([np.nan if v[n] is None else v[n] for n in names])
     return np.array(rows, float)
 
 
 def error_cards(tracks: dict, Hs, reg_ok, blocks: list[np.ndarray], game: str, teams: dict | None = None, draws: int = 50, seed: int = 0,
-                min_frames: int = 60, path_frames: int = 31, poses: dict | None = None) -> dict:
+                min_frames: int = 60, path_frames: int = 31, poses: dict | None = None, smoother: str | None = None) -> dict:
     """{parameter name: card} for every catalogue parameter.
     tracks = {id: (frames, boxes)} of a training clip; blocks = residual series in box heights (still_segments(...)['res']).
     Each track's observed court path, low-passed over path_frames, stands in for the true path (a plausible one, not the
@@ -153,7 +153,8 @@ def error_cards(tracks: dict, Hs, reg_ok, blocks: list[np.ndarray], game: str, t
     poses = {id: (kp (T, 17, 2), conf (T, 17))}, optional: where given, the clean path of that track is the path of the
     ground point the catalogue itself uses (params.ground_point: ankles, or the box moved by the ankle offset), so the
     cards describe the values as computed; a track without poses keeps its box-bottom path. The replay itself moves
-    boxes only: the measured jitter (blocks) carries whatever ground point it was measured with."""
+    boxes only: the measured jitter (blocks) carries whatever ground point it was measured with.
+    smoother: as params.court_signals (default params.DEFAULT_SMOOTHER); the clean and the replayed values use the same one."""
     require_training(game); rng = np.random.default_rng(seed); cat = params.catalogue()
     if not sum(len(b) for b in blocks):
         return {c["name"]: {"unit": c["unit"], "tier": c["tier"], "kind": KIND, "error": "unmeasurable", "reason": "no standing segment, so no jitter to replay"} for c in cat}
@@ -164,8 +165,8 @@ def error_cards(tracks: dict, Hs, reg_ok, blocks: list[np.ndarray], game: str, t
         kp, conf = poses[t] if poses and t in poses else (None, None)
         clean[t] = (frames, _boxes_at(lowpass(params.court_positions(frames, boxes, Hs, reg_ok, kp, conf)[0], frames, path_frames), frames, boxes, Hs))
     keep = {t for t, (f, _) in clean.items() if len(f) >= min_frames}
-    base = _values(clean, Hs, reg_ok, teams, keep, names) if keep else np.zeros((0, len(names)))
-    err = np.stack([_values({t: (f, _shift(b, noise(blocks, len(f), rng))) for t, (f, b) in clean.items()}, Hs, reg_ok, teams, keep, names) - base
+    base = _values(clean, Hs, reg_ok, teams, keep, names, smoother) if keep else np.zeros((0, len(names)))
+    err = np.stack([_values({t: (f, _shift(b, noise(blocks, len(f), rng))) for t, (f, b) in clean.items()}, Hs, reg_ok, teams, keep, names, smoother) - base
                     for _ in range(draws)]) if keep else np.zeros((draws, 0, len(names)))
     cards = {}
     for c in cat:
@@ -188,7 +189,7 @@ def _r(x: float) -> float:
     return float(f"{float(x):.4g}")
 
 
-def standing_check(segments: list[dict], Hs, reg_ok, draws: int = 50, seed: int = 0) -> dict:
+def standing_check(segments: list[dict], Hs, reg_ok, draws: int = 50, seed: int = 0, smoother: str | None = None) -> dict:
     """Does the replay reproduce what standing people read? For every standing segment the jitter of the OTHER segments is
     replayed on its trend path (leave one segment out), and the speed that params.court_signals then reports is compared
     with the speed it reports on the segment as observed. Returns the two 95th percentiles (m/s) and their ratio.
@@ -197,7 +198,7 @@ def standing_check(segments: list[dict], Hs, reg_ok, draws: int = 50, seed: int 
     rng = np.random.default_rng(seed); obs, sim = [], []  # one entry per segment: observed speeds, replayed speeds of all draws
 
     def sp(frames, boxes):
-        v = params.court_signals(frames, boxes, Hs, reg_ok)["speed_mps"]
+        v = params.court_signals(frames, boxes, Hs, reg_ok, smoother=smoother)["speed_mps"]
         return v[np.isfinite(v)]
 
     for i, s in enumerate(segments):
@@ -344,14 +345,14 @@ def share_outside(by_unit, low: float | None = None, high: float | None = None, 
 
 
 def ground_point_split(tracks: dict, poses: dict | None = None, reg_ok=None) -> dict:
-    """How the ground point of every player-frame was found (params.ground_point): ankles, the box moved by the track's
+    """How the ground point of every player-frame was found (ground.ground_points, the catalogue's variant): ankles, the box moved by the track's
     ankle offset, or the box bottom alone. Counted over all track-frames, or over the registered ones when reg_ok is
     given. Also how many tracks use one source only and how many mix them: a track never mixes the plain box with the
     other two, so `tracks_box_only` are exactly the tracks that never show both ankles."""
     n = {params.GP_ANKLE: 0, params.GP_BOX_OFFSET: 0, params.GP_BOX: 0}; kinds = {"ankle_only": 0, "ankle_and_box_with_offset": 0, "box_with_offset_only": 0, "box_only": 0}
     for t, (frames, boxes) in tracks.items():
         kp, conf = poses[t] if poses and t in poses else (None, None)
-        src = params.ground_point(np.asarray(boxes, float), kp, conf, np.asarray(frames))[1]
+        src = ground.ground_points(np.asarray(boxes, float), kp, conf, np.asarray(frames))[params.GROUND_VARIANT][1]
         if reg_ok is not None:
             src = src[[f in reg_ok for f in frames]]
         if not len(src):
@@ -364,3 +365,224 @@ def ground_point_split(tracks: dict, poses: dict | None = None, reg_ok=None) -> 
     return {"frames": int(total), "ankle": sh(params.GP_ANKLE), "box_with_ankle_offset": sh(params.GP_BOX_OFFSET), "box": sh(params.GP_BOX),
             "frames_by_source": {"ankle": n[params.GP_ANKLE], "box_with_ankle_offset": n[params.GP_BOX_OFFSET], "box": n[params.GP_BOX]},
             "tracks": int(sum(kinds.values())), "tracks_by_sources_used": kinds}
+
+
+# ---------- the two smoothers of params.court_signals, compared without truth
+
+# The standing rule of results/vision/ground_point_G30.json (its primary rule, set there before any result; nothing is
+# chosen here): a frame is slow when the hip midpoint, camera motion removed and read in floor metres at the box point,
+# has a net displacement under net_speed_limit_mps over the centred 1 s window; a segment is min_segment_frames or more
+# slow frames in a row inside one piece on which the box point and the catalogue's ground point are both continuous.
+HIP_RULE = {"name": "hip_camera_compensated_0.25", "source": "results/vision/ground_point_G30.json (standing_definition and standing.hip_camera_compensated_0.25)",
+            "net_speed_window_frames": 30, "hip_min_conf": 0.3, "net_speed_limit_mps": 0.25, "min_segment_frames": 45}
+MIN_STANDING_SEGMENTS = 6  # under this a standing reading settles nothing (the reading rule of results/vision/ground_point_G31.json)
+SPEED_LIMIT_MPS, ACCEL_LIMIT_MPS2 = 10.0, 10.0  # the stated physical limits of the catalogue run (not fitted)
+LINE_2 = {"speed_p95_mps": 0.5, "accel_p95_mps2": 1.0}  # decision 01, line 2; that line asks for free-throw segments, which these are not
+
+
+def hip_standing_segments(tracks: dict, poses: dict, Hs, reg_ok, cams: np.ndarray, rule: dict = HIP_RULE) -> list[tuple[int, np.ndarray]]:
+    """(track id, sample indexes) of every standing segment under HIP_RULE, the way tools/vision/ground_point_test.py
+    picks them: without looking at any ground point's smoothed speed. tracks = {id: (frames, boxes)};
+    poses = {id: (kp, conf)} AS READ (shared poses not dropped, as in that tool); cams (n, 6) = the 2x3 affine that
+    carries frame f - 1 to frame f, nan where unknown. Tracks without a pose have no hips and give no segment."""
+    out = []
+    for t, (frames, boxes) in tracks.items():
+        if t not in poses:
+            continue
+        frames = np.asarray(frames); kp, conf = poses[t]
+        box = params.court_ground_point(frames, boxes, Hs, reg_ok, kp, conf, "box"); fb = params.court_ground_point(frames, boxes, Hs, reg_ok, kp, conf)
+        hip = ground.hip_steps_m(frames, kp, conf, cams, ground.court_jacobian(box["H"], box["px"]), rule["hip_min_conf"])
+        hip[~np.isfinite(box["xy"]).all(1)] = np.nan  # the picking signal lives where the player is on the floor
+        sel = ground.net_speed(hip, rule["net_speed_window_frames"]); inside = np.zeros(len(frames), bool)
+        for s in ground.shared_pieces(frames, [box["xy"], fb["xy"]]):
+            inside[s] = True
+        for s in ground.slow_runs(sel, rule["net_speed_limit_mps"], rule["min_segment_frames"]):
+            j = np.arange(s.start, s.stop); j = j[inside[j]]
+            if len(j) >= rule["min_segment_frames"]:
+                out.append((t, j))
+    return out
+
+
+def _r3(x):
+    if isinstance(x, (list, tuple, np.ndarray)):
+        return [_r3(v) for v in x]
+    return None if x is None or not np.isfinite(x) else round(float(x), 3)
+
+
+def _paired(a: list[np.ndarray], b: list[np.ndarray], q: float, seed: int) -> dict:
+    """Pooled percentile q of a and of b over the same segments and frames, and a minus b with an interval that redraws
+    whole segments (ground.bootstrap_segments), plus in how many segments a is the lower of the two."""
+    r = ground.bootstrap_segments(a, q, seed=seed, other=b)
+    per = [(ground.pooled_percentile([x], q), ground.pooled_percentile([y], q)) for x, y in zip(a, b) if np.isfinite(x).any() and np.isfinite(y).any()]
+    return {"rts": _r3(r["value"]), "moving_average": _r3(r.get("other_value")), "rts_minus_moving_average": _r3(r.get("difference")),
+            "difference_ci95": _r3(r.get("difference_ci95", [np.nan, np.nan])), "share_of_resamples_below_zero": _r3(r.get("share_of_resamples_below_zero")),
+            "segments": r["n_segments"], "frames": r["n_frames"], "segments_where_rts_is_lower": sum(1 for x, y in per if x < y), "segments_where_rts_is_higher": sum(1 for x, y in per if x > y)}
+
+
+def _beyond(by_unit, high: float, seed: int) -> dict | None:
+    """share_outside above `high`, plus the exact number of frames beyond it ("frames_beyond"): the share is rounded to four
+    places, so a rare value (under 1 frame in 20000) would read as a share of 0 and pass for "none"."""
+    d = share_outside(by_unit, None, high, seed=seed)
+    return d if d is None else d | {"frames_beyond": int(sum((np.asarray(v, float)[np.isfinite(v)] > high).sum() for v in by_unit))}
+
+
+def compare_smoothers(tracks: dict, poses: dict, poses_as_read: dict, Hs, reg_ok, cams, min_frames: int = 60, seed: int = 0, other_settings: list[dict] | None = None) -> dict:
+    """params.court_signals with "moving_average" and with "rts" on one clip, read with the checks that need no truth:
+    standing people (hip_standing_segments), values beyond the stated physical limits, and coverage. Aggregates only.
+    tracks = {id: (frames, boxes)}; poses = what the catalogue uses (shared poses dropped); poses_as_read = for the
+    standing rule; cams = camera-motion affines (n, 6), or None: then no standing block. Tracks under min_frames are
+    left out, as in the catalogue run. other_settings = [{"name", "model", "q", "sigma_px"}, ...]: other RTS settings to read
+    on the standing segments for sensitivity; nothing is chosen from them.
+    Every number is a noise or plausibility reading: a smoother that reads less on standing people may also flatten real
+    motion, which nothing here can see."""
+    keep = [t for t, (f, _) in tracks.items() if len(f) >= min_frames]; S = {m: {} for m in params.SMOOTHERS}; has_xy = {}
+    for t in keep:
+        frames, boxes = tracks[t]; kp, cf = poses.get(t, (None, None))
+        for m in params.SMOOTHERS:
+            sig = params.court_signals(frames, boxes, Hs, reg_ok, kp=kp, conf=cf, smoother=m)
+            S[m][t] = {"speed": sig["speed_mps"], "accel_t": np.abs(sig["accel_mps2"]), "accel_abs": sig["accel_abs_mps2"]}
+        has_xy[t] = np.isfinite(params.court_positions(frames, boxes, Hs, reg_ok, kp, cf)[0]).all(1)
+    n_xy = int(sum(m.sum() for m in has_xy.values())); fin = lambda m, k: [np.isfinite(S[m][t][k]) for t in keep]
+    cov = {"track_frames_with_a_court_position": n_xy, "tracks": len(keep), "min_samples_for_a_parameter": params.MIN_SAMPLES}
+    for m in params.SMOOTHERS:
+        cov[m] = {}
+        for k in ("speed", "accel_abs"):
+            f = fin(m, k); n = int(sum(x.sum() for x in f))
+            cov[m][k] = {"frames": n, "share_of_frames_with_a_court_position": round(n / n_xy, 4) if n_xy else None, "tracks_with_a_parameter_value": sum(1 for x in f if x.sum() >= params.MIN_SAMPLES)}
+    cov["frames_with_a_speed_in_both"] = int(sum((a & b).sum() for a, b in zip(fin("rts", "speed"), fin("moving_average", "speed"))))
+    cov["rts_speed_frames_where_the_moving_average_has_none"] = int(sum((a & ~b).sum() for a, b in zip(fin("rts", "speed"), fin("moving_average", "speed"))))
+    cov["moving_average_speed_frames_where_rts_has_none"] = int(sum((b & ~a).sum() for a, b in zip(fin("rts", "speed"), fin("moving_average", "speed"))))
+    imp = {"limits": {"speed_mps": SPEED_LIMIT_MPS, "accel_abs_mps2": ACCEL_LIMIT_MPS2}, "note": "share of frames beyond a stated physical limit; interval_95 redraws whole tracks"}
+    for m in params.SMOOTHERS:
+        both = {k: [S[m][t][k][np.isfinite(S["rts"][t][k]) & np.isfinite(S["moving_average"][t][k])] for t in keep] for k in ("speed", "accel_abs")}
+        imp[m] = {"speed_over_limit": _beyond([S[m][t]["speed"] for t in keep], SPEED_LIMIT_MPS, seed),
+                  "accel_abs_over_limit": _beyond([S[m][t]["accel_abs"] for t in keep], ACCEL_LIMIT_MPS2, seed),
+                  "speed_over_limit_on_frames_both_have": _beyond(both["speed"], SPEED_LIMIT_MPS, seed),
+                  "accel_abs_over_limit_on_frames_both_have": _beyond(both["accel_abs"], ACCEL_LIMIT_MPS2, seed),
+                  "speed_mps": cluster_quantiles([S[m][t]["speed"] for t in keep], (50, 95, 99, 100), seed=seed),
+                  "accel_abs_mps2": cluster_quantiles([S[m][t]["accel_abs"] for t in keep], (50, 95, 99, 100), seed=seed)}
+    out = {"tracks": len(keep), "min_frames": min_frames, "coverage": cov, "impossible_values": imp}
+    if cams is None:
+        return out | {"standing": None}
+    segs = [(t, j) for t, j in hip_standing_segments({t: tracks[t] for t in keep}, poses_as_read, Hs, reg_ok, cams)]
+    st = {"rule": HIP_RULE, "segments": len(segs), "tracks": len({t for t, _ in segs}), "frames": int(sum(len(j) for _, j in segs)),
+          "enough_segments_to_read": len(segs) >= MIN_STANDING_SEGMENTS, "line_2_of_decision_01_for_reference": LINE_2,
+          "note": "segments of one track are not independent and one player can hold several track ids; pooled 95th percentiles are carried by a few segments. "
+                  "The segments are picked from the hips, never from the smoothed speed under test. Not line 2 itself (that asks for free-throw segments)."}
+    names = {"speed": "speed_mps", "accel_t": "accel_tangential_abs_mps2", "accel_abs": "accel_vector_mps2"}
+    for k, name in names.items():
+        own = {m: [S[m][t][k][j] for t, j in segs] for m in params.SMOOTHERS}
+        both = [np.isfinite(a) & np.isfinite(b) for a, b in zip(own["rts"], own["moving_average"])]
+        A = [a[m] for a, m in zip(own["rts"], both)]; B = [b[m] for b, m in zip(own["moving_average"], both)]
+        st[name] = {"p95_on_frames_both_have": _paired(A, B, 95.0, seed), "p50_on_frames_both_have": _paired(A, B, 50.0, seed),
+                    "p95_on_each_smoothers_own_frames": {m: {kk: _r3(v) if kk in ("value", "ci95") else v for kk, v in ground.bootstrap_segments(own[m], 95.0, seed=seed).items()} for m in params.SMOOTHERS},
+                    "p95_of_rts_on_standing_frames_the_moving_average_has_no_value": (lambda v: {"value": _r3(ground.pooled_percentile(v, 95.0)), "frames": int(sum(len(x) for x in v))})(
+                        [a[np.isfinite(a) & ~np.isfinite(b)] for a, b in zip(own["rts"], own["moving_average"])])}
+    if other_settings and segs:
+        sens = []
+        for cfg in other_settings:
+            v = {k: [] for k in names}; common = {k: [] for k in names}; by_t = {}
+            for t, j in segs:
+                if t not in by_t:
+                    frames, boxes = tracks[t]; kp, cf = poses.get(t, (None, None)); by_t[t] = params.court_signals(frames, boxes, Hs, reg_ok, kp=kp, conf=cf, smoother="rts", rts=cfg)
+                v["speed"].append(by_t[t]["speed_mps"][j]); v["accel_t"].append(np.abs(by_t[t]["accel_mps2"][j])); v["accel_abs"].append(by_t[t]["accel_abs_mps2"][j])
+                for k in names:  # as checks 2 and 3 read it: only the frames this setting and the moving average both have
+                    common[k].append(np.where(np.isfinite(S["moving_average"][t][k][j]), v[k][-1], np.nan))
+            ma_common = {k: _r3(ground.pooled_percentile([np.where(np.isfinite(c), S["moving_average"][t][k][j], np.nan) for (t, j), c in zip(segs, common[k])], 95.0)) for k in names}
+            row = {f"{names[k]}_p95": _r3(ground.pooled_percentile(v[k], 95.0)) for k in names} | {f"{names[k]}_p95_on_frames_both_have": _r3(ground.pooled_percentile(common[k], 95.0)) for k in names}
+            row["meets_standing_checks"] = {"speed": bool(row["speed_mps_p95_on_frames_both_have"] <= ma_common["speed"]), "accel_vector": bool(row["accel_vector_mps2_p95_on_frames_both_have"] <= ma_common["accel_abs"])}
+            sens.append({"name": cfg.get("name"), "model": cfg["model"], "q": cfg["q"], "sigma_px": cfg["sigma_px"]} | row)
+        rng_ = lambda key: [min(x[key] for x in sens), max(x[key] for x in sens)]
+        ma_own = {names[k]: st[names[k]]["p95_on_each_smoothers_own_frames"]["moving_average"]["value"] for k in names}
+        st["other_rts_settings_of_the_simulation"] = {
+            "note": "every distinct setting a tuning condition of the simulation chose, on the same standing segments (each on its own frames); shown for sensitivity, nothing is chosen from it",
+            "settings": sens, "p95_lowest_and_highest_over_settings": {names[k]: rng_(f"{names[k]}_p95") for k in names}, "moving_average_p95_on_its_own_frames": ma_own,
+            "settings_reading_lower_than_the_moving_average": {names[k]: sum(1 for x in sens if x[f"{names[k]}_p95"] < ma_own[names[k]]) for k in names}, "settings_read": len(sens),
+            "settings_that_would_meet_the_standing_checks": {"speed": sum(1 for x in sens if x["meets_standing_checks"]["speed"]), "accel_vector": sum(1 for x in sens if x["meets_standing_checks"]["accel_vector"]),
+                                                             "note": "checks 2 and 3 of the choice rule read with each setting on the frames it and the moving average both have; checks 4 and 5 were read with the wired-in setting only"},
+            "accel_vector_mps2_p95_on_frames_both_have_lowest_and_highest": [min(x["accel_vector_mps2_p95_on_frames_both_have"] for x in sens), max(x["accel_vector_mps2_p95_on_frames_both_have"] for x in sens)]}
+    return out | {"standing": st}
+
+
+CHOICE_RULE = ("Written before the comparison was run (its author's statement: no commit separates the rule from the first run, so the repository cannot show it). 'rts' becomes the default only if ALL hold on the fitting clip, else 'moving_average' stays: "
+               f"(1) at least {MIN_STANDING_SEGMENTS} standing segments; (2) on the standing frames both smoothers have, the pooled 95th percentile of speed is not higher with rts; "
+               "(3) the same for the size of the acceleration vector; (4) the share of frames beyond the stated speed limit and beyond the stated acceleration limit is not higher with rts "
+               "(each on its own frames, so the frames only rts covers count against it); (5) rts gives a speed on at least as many frames. Point estimates decide; the intervals are reported, not required to exclude zero.")
+
+
+def _checks(c: dict) -> dict:
+    """The five checks of CHOICE_RULE on one compare_smoothers result: {name: True, False or None (not readable)}."""
+    st, imp, cov = c.get("standing"), c["impossible_values"], c["coverage"]
+    readable = bool(st and st["enough_segments_to_read"])
+    le = lambda d: None if not readable or d is None or d["rts_minus_moving_average"] is None else bool(d["rts_minus_moving_average"] <= 0)
+    def not_higher(k):  # exact where the counts are there (frames_beyond of frames, compared as fractions), else the rounded shares
+        a, b = imp["rts"][k], imp["moving_average"][k]
+        if not a or not b or a.get("share") is None or b.get("share") is None:
+            return None
+        if all("frames_beyond" in d and d.get("frames") for d in (a, b)):
+            return bool(a["frames_beyond"] * b["frames"] <= b["frames_beyond"] * a["frames"])
+        return bool(a["share"] <= b["share"])
+    lim = [not_higher(k) for k in ("speed_over_limit", "accel_abs_over_limit")]
+    return {"enough_standing_segments": readable,
+            "standing_speed_p95_not_higher_with_rts": le(st["speed_mps"]["p95_on_frames_both_have"]) if st else None,
+            "standing_accel_vector_p95_not_higher_with_rts": le(st["accel_vector_mps2"]["p95_on_frames_both_have"]) if st else None,
+            "share_beyond_limits_not_higher_with_rts": None if None in lim else bool(all(lim)),
+            "speed_frames_not_fewer_with_rts": bool(cov["rts"]["speed"]["frames"] >= cov["moving_average"]["speed"]["frames"])}
+
+
+def choose_smoother(comparison: dict) -> dict:
+    """The default smoother by CHOICE_RULE from a compare_smoothers result of the FITTING clip: {"choice", "checks", "rule"}.
+    A check that cannot be read (None) counts as not met: the smoother already in use stays."""
+    checks = _checks(comparison)
+    return {"choice": "rts" if all(v is True for v in checks.values()) else "moving_average", "checks": checks, "rule": CHOICE_RULE}
+
+
+def confirm_smoother(choice: dict, test: dict) -> dict:
+    """The same five checks on a second clip with everything frozen; nothing is chosen from it. Per check: "confirms"
+    (same answer as on the fitting clip), "does not confirm", or "not readable" (too few standing segments, or no value)."""
+    got = _checks(test); verdict = {}
+    for k, v in choice["checks"].items():
+        if k == "enough_standing_segments":
+            continue
+        verdict[k] = "not readable" if got[k] is None or v is None else "confirms" if got[k] == v else "does not confirm"
+    return {"checks_on_this_clip": got, "verdict": verdict, "enough_standing_segments": got["enough_standing_segments"],
+            "note": "confirmation only: the default was chosen on the fitting clip and is not changed by anything here"}
+
+
+def sens_open(o: dict, w: dict) -> str:
+    """The sensitivity sentence when at least one other simulation setting would meet both standing checks: the default then hangs on which setting was wired in."""
+    return (f" CAUTION: of the {o['settings_read']} settings the simulation's tuning conditions chose, {w['accel_vector']} would meet the standing acceleration check and {w['speed']} the speed check "
+            "(frames both have); the default may hang on which setting was wired in, and checks 4 and 5 were not read for the others.")
+
+
+def choice_text(choice: dict, c: dict) -> str:
+    """Why the default is what it is, in one paragraph built from the numbers of the fitting clip's comparison."""
+    k = choice["checks"]; st, imp, cov = c.get("standing"), c["impossible_values"], c["coverage"]
+    word = lambda v: "not readable" if v is None else "met" if v else "NOT met"
+    parts = [f"standing segments {st['segments'] if st else 0} (at least {MIN_STANDING_SEGMENTS} asked): {word(k['enough_standing_segments'])}"]
+    if st:
+        sp, av = st["speed_mps"]["p95_on_frames_both_have"], st["accel_vector_mps2"]["p95_on_frames_both_have"]
+        parts += [f"standing speed not higher with rts ({sp['rts']} against {sp['moving_average']} m/s): {word(k['standing_speed_p95_not_higher_with_rts'])}",
+                  f"standing acceleration not higher with rts ({av['rts']} against {av['moving_average']} m/s^2): {word(k['standing_accel_vector_p95_not_higher_with_rts'])}"]
+    sh = lambda m, key: (lambda x: "no value" if x is None else f"{100 * x:.2f}%")((imp[m][key] or {}).get("share"))
+    parts += [f"share of frames beyond the limits not higher with rts (speed {sh('rts', 'speed_over_limit')} against {sh('moving_average', 'speed_over_limit')}, acceleration "
+              f"{sh('rts', 'accel_abs_over_limit')} against {sh('moving_average', 'accel_abs_over_limit')}): {word(k['share_beyond_limits_not_higher_with_rts'])}",
+              f"speed frames not fewer with rts ({cov['rts']['speed']['frames']} against {cov['moving_average']['speed']['frames']}): {word(k['speed_frames_not_fewer_with_rts'])}"]
+    end = ("All five checks are met, so rts is the default." if choice["choice"] == "rts" else
+           "Not all five are met, so the smoother already in use stays the default and rts is available on request (`smoother=\"rts\"`).")
+    o = (st or {}).get("other_rts_settings_of_the_simulation")
+    w = (o or {}).get("settings_that_would_meet_the_standing_checks")
+    if not o:
+        sens = ""
+    elif w and w["accel_vector"] and w["speed"]:
+        sens = sens_open(o, w)
+    else:
+        sens = (f" The acceleration reading does not hang on the one setting wired in: of the {o['settings_read']} settings the simulation's tuning conditions chose, "
+                f"{o['settings_reading_lower_than_the_moving_average']['accel_vector_mps2']} read a lower standing acceleration than the moving average "
+                f"({o['p95_lowest_and_highest_over_settings']['accel_vector_mps2'][0]} to {o['p95_lowest_and_highest_over_settings']['accel_vector_mps2'][1]} against "
+                f"{o['moving_average_p95_on_its_own_frames']['accel_vector_mps2']} m/s^2, each on its own frames) and {o['settings_reading_lower_than_the_moving_average']['speed_mps']} a lower standing speed.")
+        if w:
+            sens += (f" Read as the rule reads it (frames both have), {w['accel_vector']} of {o['settings_read']} would meet the acceleration check and {w['speed']} the speed check"
+                     + (", so no setting of the simulation would have made rts the default." if w["accel_vector"] == 0 or w["speed"] == 0 else "."))
+    return "The rule (`param_error.CHOICE_RULE`) asks for all five checks: " + "; ".join(parts) + ". " + end + sens + \
+           " These checks are truth-free: they cannot say which smoother is nearer the real motion."

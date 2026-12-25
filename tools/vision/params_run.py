@@ -4,7 +4,7 @@ counts (defined, measured, resolved) and, for a training game, the error cards (
   PYTHONPATH=src python tools/vision/params_run.py --tracks RUN/tracks_rows.json --H REG/H_per_frame.npy --H-rows REG/register_rows.json
       [--kp kp.pkl | kp.npz] [--teams teams.json [--teams-tracks RUN/tracks.json]] --out PRIVATE_DIR
       [--game G30 --error results/vision/param_error_G30.json] [--agg results/vision/params_catalogue_G30.json] [--md results/vision/params_catalogue.md]
-      [--cam dets.npz] [--confirm results/vision/params_catalogue_G31.json]
+      [--cam dets.npz] [--confirm results/vision/params_catalogue_G31.json] [--kinematics results/vision/kinematics_in_params.json]
   confirmation on a second training clip, every setting frozen (decision 04, test 2):
       --game G31 --fit-game G30 --fit-tracks ... --fit-H ... --fit-H-rows ... [--fit-kp ...] --agg results/vision/params_catalogue_G31.json
 --tracks: {"tracks": [[frame, id, [x1, y1, x2, y2], score], ...]} (tracks_rows.json of m0_track.py or a Colab tracks_*.json).
@@ -25,8 +25,15 @@ Three guards against measurement artefacts, each shown on training clip G30 (blo
 The registered frames are passed on as a params.Registered, which carries the breaks, so the error replay and the standing
 checks of msu_alpha.vision.param_error use the same runs as the catalogue.
 --fit-*: the standing jitter is measured on the fitting clip and replayed on the standing people of --game; nothing is
-chosen on --game, no error card is written for it (--error is refused) and both games must be training games."""
+chosen on --game, no error card is written for it (--error is refused) and both games must be training games.
+--kinematics FILE (needs --game, --kp as an npz and --cam): the two smoothers of params.court_signals ("moving_average" and
+"rts") compared on this clip without truth (param_error.compare_smoothers: standing people picked from the hips, values
+beyond the stated limits, coverage). On the fitting clip the file is written with the comparison and the default that the
+written rule gives (param_error.choose_smoother); the default in code is params.DEFAULT_SMOOTHER and the file says whether
+the two agree. With --fit-* the comparison of this clip is added to the same file as a confirmation: nothing is chosen
+from it. The catalogue itself is always computed with params.DEFAULT_SMOOTHER."""
 import argparse, collections, json, os, pickle
+from pathlib import Path
 import numpy as np
 from msu_alpha.vision import param_error, params
 
@@ -34,7 +41,7 @@ ap = argparse.ArgumentParser(); ap.add_argument("--tracks", required=True); ap.a
 ap.add_argument("--kp", default=""); ap.add_argument("--out", required=True); ap.add_argument("--agg", default=""); ap.add_argument("--min-frames", type=int, default=60)
 ap.add_argument("--clip", default=""); ap.add_argument("--teams", default=""); ap.add_argument("--teams-tracks", default=""); ap.add_argument("--md", default="")
 ap.add_argument("--game", default=""); ap.add_argument("--error", default=""); ap.add_argument("--draws", type=int, default=50); ap.add_argument("--seed", type=int, default=0)
-ap.add_argument("--cam", default=""); ap.add_argument("--confirm", default="")
+ap.add_argument("--cam", default=""); ap.add_argument("--confirm", default=""); ap.add_argument("--kinematics", default="")
 ap.add_argument("--fit-game", default=""); ap.add_argument("--fit-tracks", default=""); ap.add_argument("--fit-H", default=""); ap.add_argument("--fit-H-rows", default=""); ap.add_argument("--fit-kp", default="")
 a = ap.parse_args()
 if a.game:
@@ -43,6 +50,10 @@ if a.fit_game or a.fit_tracks:
     param_error.require_training(a.fit_game); param_error.require_training(a.game)
     if a.fit_game == a.game or a.error or not (a.fit_tracks and a.fit_H and a.fit_H_rows):
         raise SystemExit("--fit-*: a confirmation needs --fit-game, --fit-tracks, --fit-H and --fit-H-rows of ANOTHER training game than --game, and writes no error cards (no --error).")
+if a.kinematics and not (a.game and a.cam and a.kp.endswith(".npz")):
+    raise SystemExit("--kinematics: the comparison of the smoothers needs --game (a training game), --cam (camera motion, for the standing rule) and --kp as an npz (hips).")
+if a.kinematics and a.fit_tracks and not os.path.exists(a.kinematics):
+    raise SystemExit("--kinematics with --fit-*: a confirmation is added to the file the fitting clip wrote; that file does not exist.")
 os.makedirs(a.out, exist_ok=True)
 
 
@@ -117,7 +128,7 @@ per_track = {}; avail = collections.Counter(); pooled = collections.defaultdict(
 SPEED_HALF = 15 // 2 + 5; HOLE = 15; holes = collections.defaultdict(list); tracks_with_a_hole = 0; n_runs = 0
 # the catalogue's speed (0.5 s average, difference over +-5 frames) with the average taken over array indexes (runs=None, as
 # before the per-run rule) or inside each run of consecutive frames (runs=frames); neither knows the registration breaks
-speed_of = lambda xy, frames, runs: np.hypot(*(params._rate(params._smooth(xy[:, j], 15, runs), frames, lag=5) for j in (0, 1)))
+speed_of = lambda xy, frames, runs: np.hypot(*(params._rate(params._smooth(xy[:, j], params.MA_SPEED[0], runs), frames, lag=params.MA_SPEED[1]) for j in (0, 1)))
 speed_by = collections.defaultdict(list); close = []; close_as_read = [0, 0, set()]; n_near = 0; turn_by = collections.defaultdict(list)
 
 
@@ -194,6 +205,53 @@ elif a.game:
     error["counts"] = params.counts(error["cards"])
     if a.error:
         json.dump(error, open(a.error, "w"), indent=1)
+kin = None
+if a.kinematics:
+    # the two smoothers of court_signals on this clip, read without truth; the catalogue above used params.DEFAULT_SMOOTHER
+    cz = np.load(a.cam); cams = np.full((int(max(cz["cam_frame"].max() + 1, len(Hs))), 6), np.nan); cams[cz["cam_frame"]] = cz["cam"]
+    sim = json.loads((Path(__file__).resolve().parents[2] / params.RTS_SOURCE).read_text()); by_rule = params.rts_setting_from_sim(sim)
+    comp = param_error.compare_smoothers(tracks, poses, poses_as_read, Hs, reg_ok, cams, a.min_frames, a.seed, params.rts_settings_in_sim(sim))
+    if a.fit_tracks:
+        kin = json.load(open(a.kinematics))
+        if kin.get("fit", {}).get("game") != a.fit_game or kin.get("default_in_code") != params.DEFAULT_SMOOTHER or not kin["choice"]["matches_default_in_code"]:
+            raise SystemExit(f"--kinematics: {a.kinematics} does not hold a comparison on {a.fit_game} whose choice is the default in code; run the fitting clip first.")
+        kin["confirmation"] = {"game": a.game, "clip": a.clip, "frozen": "smoother settings, standing rule, limits, choice rule and the default were fixed on the fitting clip before this clip was read for this comparison",
+                               "not_blind": "results/vision/ground_point_G31.json had already shown that the hip rule finds 2 standing segments on this clip, and what the seven simulation settings read on them; "
+                                            "the limits and coverage checks had not been read on this clip before",
+                               "comparison": comp} | param_error.confirm_smoother(kin["choice"], comp)
+    else:
+        old = json.load(open(a.kinematics)) if os.path.exists(a.kinematics) else {}
+        fit = {"game": a.game, "clip": a.clip} | comp; choice = param_error.choose_smoother(comp)
+        choice |= {"why": param_error.choice_text(choice, comp), "matches_default_in_code": choice["choice"] == params.DEFAULT_SMOOTHER}
+        fit, choice = json.loads(json.dumps(fit)), json.loads(json.dumps(choice))  # as the file holds them, to tell below whether an earlier confirmation still belongs to them
+        code = {"model": params.RTS_MODEL, "q": params.RTS_Q, "sigma_px": params.RTS_SIGMA_PX}
+        kin = {"note": "The two smoothers of params.court_signals compared without truth on a training clip (decision records 01 and 04). Standing people are picked from the hips "
+                       "(the rule of results/vision/ground_point_G30.json), never from the speed under test. Every number is a noise, plausibility or coverage reading at tier "
+                       "'computable': none is validated, and none says which smoother is nearer the real motion. Aggregates only. Written by tools/vision/params_run.py --kinematics.",
+               "tier": params.TIER,
+               "ground_point": {"variant": params.GROUND_VARIANT, "definition": "msu_alpha.vision.ground (ground_points and to_court), read in one place: params.court_ground_point. "
+                                                                                 "Ankle midpoint where both ankles are confident, else the box bottom moved by the track's running ankle offset, else the box bottom.",
+                                "floor_margin_m": params.FLOOR_MARGIN_M},
+               "smoothers": {"moving_average": {"speed_window_and_lag_frames": list(params.MA_SPEED), "accel_window_and_lag_frames": list(params.MA_ACCEL), "source": "results/vision/params_noise_floor_G30.json"},
+                             "rts": code | {"max_step_m": params.RTS_MAX_STEP_M, "min_len": params.RTS_MIN_LEN, "source": params.RTS_SOURCE,
+                                            "rule": "the distinct (model, q, sigma_px) chosen in the most tuning conditions of the simulation (params.rts_setting_from_sim); the rule reads the simulation file only",
+                                            "chosen_in": by_rule["chosen_in"], "tuning_conditions": 2 * len(sim["folds"]), "code_matches_rule": all(code[k] == by_rule[k] for k in code),
+                                            "caution": "the simulation froze nothing and no method met its line; sigma_px was fitted on box-bottom residuals and is used unchanged for the ankle point",
+                                            "not_blind": "results/vision/ground_point_G30.json and ground_point_G31.json had already read all seven simulation settings on the standing segments of both clips "
+                                                         "(speed and rate of change of speed) before this one was picked, so the pick is not blind to either clip; fit.standing.other_rts_settings_of_the_simulation "
+                                                         "reads all seven and says how many would meet the standing checks"}},
+               "default_in_code": params.DEFAULT_SMOOTHER, "fit": fit, "choice": choice,
+               "simulation": {"source": params.RTS_SOURCE, "conditions": sim["overall"]["conditions"],
+                              "gate_ratio": {k: sim["overall"]["gate_ratio"][k] for k in ("moving_average_current", "cv_rts", "ca_rts")},
+                              "note": "the only reading with a truth, and that truth is simulated (research tracking paths plus replayed G30 standing noise): worst of five accuracy lines as a ratio to its "
+                                      "threshold, 1.0 or less passes. No method passes; the moving average is the farthest off, because it misses decelerations. The standing checks of this file cannot see that."},
+               "confirmation": old.get("confirmation") if old.get("fit") == fit and old.get("choice") == choice else None,
+               "cannot_show": list(params.CANNOT_SHOW),
+               "not_done": ["position truth: no clicked foot contacts on any clip (decision 01, line 4)", "line 2 of decision 01 proper (30 or more free-throw segments from play-by-play)",
+                            "an abstention rule for the RTS smoother (its own speed uncertainty, a longer shortest piece): not fitted, so its values at the ends of pieces are reported as they come",
+                            "an RTS setting tuned on game clips: the setting is the simulation's, and only one of its seven was wired in; the others are read on the standing segments for sensitivity only",
+                            "error cards with the RTS smoother: the cards describe the default smoother only", "a third training clip"]}
+    json.dump(kin, open(a.kinematics, "w"), indent=1)
 steps = None
 if a.cam:
     cz = np.load(a.cam); cam = {int(f): c for f, c in zip(cz["cam_frame"], cz["cam"])} | {f: np.full(6, np.nan) for f in range(len(Hs)) if f not in set(cz["cam_frame"].tolist())}
@@ -267,6 +325,8 @@ agg = {"note": "Parameter catalogue run. Every parameter is tier 'computable': n
                "which are a simulated precision, not a validation. Aggregates only.",
        "clip": a.clip, "tracks": len(tracks), "track_frames": int(sum(len(f) for f, _ in tracks.values())), "tracks_with_min_frames": n_tracks, "min_frames": a.min_frames, "signals": len(params.SIGNALS),
        "registered_frames": {"registered": len(reg_ok), "frames": int(len(Hs))},
+       "court_kinematics": {"smoother": params.DEFAULT_SMOOTHER, "ground_point": params.GROUND_VARIANT, "smoothers_available": list(params.SMOOTHERS),
+                            "comparison": "results/vision/kinematics_in_params.json"},
        "poses": pose_report | {"note": "keypoint rows checked against the track boxes of the same run"} if pose_report else ("pickle" if a.kp else None),
        "teams": ({"tracks_with_a_team": sum(1 for t in tracks if teams.get(t) in ("team_a", "team_b")), "same_run_check": teams_report or "every labelled id is an id of --tracks; that the labels were made on --tracks itself is stated by the caller, not checked",
                   "tracks_with_a_team_and_margin_under_0.3": sum(1 for m in margins if m < 0.3) if margins else None, "all_labels_used_whatever_the_margin": True,
@@ -303,4 +363,4 @@ if error:
 if a.agg:
     json.dump(agg, open(a.agg, "w"), indent=1)
 if a.md:
-    open(a.md, "w").write(params.markdown(agg, error, test_run))
+    open(a.md, "w").write(params.markdown(agg, error, test_run, kin or (json.load(open(a.kinematics)) if a.kinematics and os.path.exists(a.kinematics) else None)))

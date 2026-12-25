@@ -9,6 +9,12 @@
   ... --frames-dir DIR instead of --clip
   # the synthetic check (no footage): a rendered floor, wall and moving occluders through a known panning, zooming camera
   PYTHONPATH=src python tools/vision/ptz_sequence.py --selftest [--frames 90] [--seed 0]
+  # FIRST REAL RUN (Colab, tools/vision/colab/vision_ptz_colab.ipynb): one clip whose own clicked still is left out
+  ... --loo-clip STILL --game G32 --keyframes KEYFRAMES.json --clips-dir DIR --out-dir PRIVATE_OUT [--summary CLIP.json] [--step 1]
+  # ... then the per-game aggregate over the private rows of those runs
+  ... --loo-report --rows-dir PRIVATE_OUT --summary REPORT.json
+  # ... and the known-answer check of that route on rendered clips (no footage, about half a minute)
+  ... --loo-selfcheck
 
 Input: the game's camera centre and its clicked keyframes with fitted pan, tilt and focal length, as the private rows file
 of tools/vision/ptz_from_clicks.py holds them ({game: {"C": [...], "frames": {still name: {"pan", "tilt", "f", ...}}}}),
@@ -20,17 +26,30 @@ a stronger matcher is added), every keyframe that passes the matched rule is one
 fitted to all sources' inlier rays with the centre fixed, starting from the previous frame's fit. Written per frame
 (PRIVATE_OUT/ptz_sequence_rows.json, and H_court_to_px.npy with NaN where there is no camera): the camera, the number of
 inliers, which keyframes matched, and the runtime score of the record: the disagreement in metres over the visible floor
-between the fits from two different keyframes. One source only means unaccepted. The summary holds aggregates only.
+between the fits from two different keyframes. A frame is accepted only when EVERY pair of its sources agrees within
+--accept-m (the stream owner's call of 2026-12-25; --accept-pairs top2 is the earlier rule, whose count stays in the
+summary as accepted_by_top_two_score). One source only means unaccepted. --max-keyframes above 0 leaves keyframes untried
+and is therefore refused unless --accept-pairs top2 is given. The summary holds aggregates only.
 PRIVATE_OUT must lie outside the repository (the tool refuses otherwise); the keyframe stills must be 1280x720, the size
 the clicked fits are in.
 
 What the score cannot see (synthetic, tests/vision/test_ptz_sequence.py): an error all keyframes share. A camera centre
 3 m too far from the floor, with every keyframe refitted to its own clicks, leaves frames accepted at about 0.5 m error.
 
-The runtime score is truth-free. Nothing this tool writes about a real clip is an accuracy: that needs clicked truth
-frames (the record's acceptance test), which this tool never reads.
+The runtime score is truth-free. Without --loo-clip nothing this tool writes about a real clip is an accuracy.
+
+--loo-clip (leave the clip's own click out). KEYFRAMES.json is {game: {still: {"clip": file name, "time_s": seconds,
+"points": {point name: [u, v]}}}}: each clicked still is one frame of one clip. The game's names are resolved from all its
+clicks (ptz.solve_game); then, for the clip of STILL, the camera centre and every keyframe camera are solved again WITHOUT
+that still's clicks, the keyframe pictures are the clicked stills of the OTHER clips of the game (taken from the clips
+with ffmpeg, as the stills were made), and every frame of the clip is registered. The clip's own clicks are the truth: the
+error is the distance in metres between its clicked court points and where the registered camera of that one frame puts
+the clicked pixels. That is ONE truth frame per clip (tight views, points inside the key), measured-dev at best: it is
+not the acceptance test of record 02. The frame of the clip that IS the still is found by comparing pictures around
+time_s; when none matches, the clip has no truth frame and says so. A still the game's common centre cannot fit (not the
+main camera) is no keyframe and no truth; its clip is still registered, truth-free.
 """
-import argparse, json, os, time
+import argparse, json, os, re, subprocess, time
 from pathlib import Path
 import cv2
 import numpy as np
@@ -133,15 +152,25 @@ def register(frames, C: np.ndarray, keys: list[dict], shape: tuple[int, int], ma
     return rows
 
 
+def _within(v, accept_m: float) -> bool:
+    return v is not None and bool(np.isfinite(v)) and v <= accept_m
+
+
 def summarise(rows: list[dict], accept_m: float = ptz.ACCEPT_M) -> dict:
     """Aggregates over the frames of one clip. Truth-free: shares, inliers and the runtime score, no error.
-    accepted_although_a_pair_disagrees counts accepted frames where some pair of sources (not the two scored ones) is
-    further apart than accept_m: the frames the two-source score lets through with a third keyframe objecting."""
+    accepted is what the registrar decided (every pair of sources within accept_m, unless it was run with the top-two
+    rule). accepted_by_top_two_score is the reported extra: the frames the two sources with the most inliers alone would
+    accept; top_two_would_accept_but_a_pair_disagrees are the frames the all-pairs rule takes away from those.
+    accepted_although_a_pair_disagrees counts accepted frames where some pair of sources is further apart than accept_m:
+    zero under the all-pairs rule, the frames a third keyframe objects to under the top-two rule."""
     n = len(rows); by = lambda s: sum(r["status"] == s for r in rows)
     two = [r for r in rows if r["n_sources"] >= 2]
+    top = [_within(r["score_m"], accept_m) for r in rows]; every = [_within(r["score_max_m"], accept_m) for r in rows]
     return {"frames": n, "registered_from_keyframes": by("keyframes"), "chained_from_previous_frame": by("chained"), "lost": by("lost"),
             "one_source_only_unaccepted": sum(r["n_sources"] == 1 for r in rows), "two_or_more_sources": len(two),
             "accepted": sum(r["accepted"] for r in rows), "accepted_share": round(sum(r["accepted"] for r in rows) / max(1, n), 3),
+            "accepted_by_top_two_score": sum(top), "accepted_by_top_two_score_share": round(sum(top) / max(1, n), 3),
+            "top_two_would_accept_but_a_pair_disagrees": sum(t and not e for t, e in zip(top, every)),
             "accepted_although_a_pair_disagrees": sum(bool(r["accepted"]) and r["score_max_m"] is not None and r["score_max_m"] > accept_m for r in rows),
             "runtime_score_m": stats([r["score_m"] for r in two]), "runtime_score_max_pair_m": stats([r["score_max_m"] for r in two]),
             "inliers_registered_frames": stats([r["inliers"] for r in rows if r["status"] != "lost"]),
@@ -307,7 +336,7 @@ def wrong_effect(clean: list[dict], bad: list[dict], wrong: str, deg: float) -> 
                 "frames": len(third), "score_m_clean": stats([a["score_m"] for a, _ in third]), "score_m_wrong": stats([b["score_m"] for _, b in third]),
                 "score_rose_frames": sum(b["score_m"] > a["score_m"] for a, b in third),
                 "score_max_pair_m_wrong": stats([b["score_max_m"] for _, b in third]), "score_max_pair_rose_frames": sum(b["score_max_m"] > a["score_max_m"] for a, b in third),
-                "accepted_wrong": sum(b["accepted"] for _, b in third),
+                "accepted_wrong": sum(b["accepted"] for _, b in third), "accepted_by_top_two_score_wrong": sum(b["accepted_top_two"] for _, b in third),
                 "error_m_clean": stats([a["error_m"] for a, _ in third]), "error_m_wrong": stats([b["error_m"] for _, b in third])},
             "the_only_source": {"frames": len(single), "accepted_wrong": sum(b["accepted"] for _, b in single),
                                 "error_m_clean": stats([a["error_m"] for a, _ in single]), "error_m_wrong": stats([b["error_m"] for _, b in single])}}
@@ -337,6 +366,373 @@ def selftest(n_frames: int = 90, seed: int = 0, n_features: int = 4000, wrong: s
     return out
 
 
+# ------------------------------------------------------------------ first real run: the clip's own click is the truth
+TRUTH_WINDOW = 3          # the frame that IS the clicked still is looked for this many frames either side of time_s * fps
+TRUTH_MAX_DIFF = 4.0      # ... and counts as found when its mean absolute grey difference to the still is at most this (0-255)
+SCORE_EDGES_M = (0.05, 0.1, 0.2, 0.3, 0.5, 1.0)   # upper edges of the runtime-score histogram of the report, metres
+LOO_PREFIX = "ptzloo_"    # private files of the --loo-clip runs: ptzloo_<game>_<still>_rows.json and ..._H.npy
+STILL_NAME = re.compile(r"[A-Za-z0-9][A-Za-z0-9_-]*")   # a clicked still's name: it becomes part of those file names, so it is never a path
+
+
+def json_safe(o):
+    """The object with every float that is not finite replaced by the text "inf", "-inf" or "nan": aggregate files are strict JSON."""
+    if isinstance(o, dict):
+        return {k: json_safe(v) for k, v in o.items()}
+    if isinstance(o, (list, tuple)):
+        return [json_safe(v) for v in o]
+    if isinstance(o, (float, np.floating)) and not np.isfinite(o):
+        return "nan" if np.isnan(o) else ("inf" if o > 0 else "-inf")
+    return o
+
+
+def load_clicked_stills(path: str, game: str) -> dict[str, dict]:
+    """{still: {"clip", "time_s", "points"}} of ONE training game from the keyframes file ({game: {still: {...}}}); stops
+    on a game that is not a training game, on a clip name that is a path, and on anything but the three fields."""
+    training_game(game)
+    data = json.load(open(path))
+    if game not in data:
+        raise SystemExit(f"no clicked stills of {game} in {path} (games there: {sorted(data)})")
+    out = {}
+    for name, r in sorted(data[game].items()):
+        if set(r) != {"clip", "time_s", "points"}:
+            raise SystemExit(f"still {name}: the keyframes file holds clip, time_s and points per still and nothing else, found {sorted(r)}")
+        if not STILL_NAME.fullmatch(name):
+            raise SystemExit(f"still {name!r}: a still's name becomes part of file names, so it is letters, digits, '_' and '-' only")
+        clip, t = str(r["clip"]), float(r["time_s"])
+        if os.path.basename(clip) != clip or clip in ("", ".", "..") or not np.isfinite(t) or t < 0:
+            raise SystemExit(f"still {name}: clip must be a bare file name and time_s a time in seconds")
+        out[name] = {"clip": clip, "time_s": t, "points": {k: (float(u), float(v)) for k, (u, v) in r["points"].items()}}
+    clips = [r["clip"] for r in out.values()]
+    if len(set(clips)) != len(clips):
+        raise SystemExit(f"two clicked stills of {game} name the same clip: leaving one out would leave the other as a keyframe of its own clip")
+    return out
+
+
+def grab_still(clip_path: str, time_s: float) -> np.ndarray:
+    """The grey picture at time_s of a clip, taken the way the clicked stills were made (ffmpeg, -ss before -i, first frame)."""
+    try:
+        r = subprocess.run(["ffmpeg", "-v", "error", "-ss", repr(float(time_s)), "-i", clip_path, "-frames:v", "1", "-f", "image2pipe", "-vcodec", "png", "-"],
+                           capture_output=True)
+    except FileNotFoundError:
+        raise SystemExit("ffmpeg is not installed: the keyframe stills are taken from the clips with it")
+    im = cv2.imdecode(np.frombuffer(r.stdout, np.uint8), cv2.IMREAD_GRAYSCALE) if r.returncode == 0 and r.stdout else None
+    if im is None:
+        raise SystemExit(f"ffmpeg gave no picture at {time_s} s of {os.path.basename(clip_path)}: {r.stderr.decode(errors='replace')[-300:]}")
+    return im
+
+
+def loo_cameras(solved: dict, own: str) -> tuple[np.ndarray, dict[str, tuple[float, float, float]], dict | None]:
+    """The camera centre and the keyframe cameras for the clip of still `own`, solved WITHOUT its clicks, and its truth.
+    solved: ptz.solve_game of all the game's clicks (it settles the point names and which stills are the main camera).
+    Centre: ptz.solve_centre over the kept stills other than own. Keyframes: every other still the game fits (those with 3
+    points too, as in the first step's keyframe test), each refitted to its own clicks under that centre.
+    Truth: {"court", "img", "names"} of own when the game's solve kept it, else None (a dropped still is no truth)."""
+    allf = {**solved["frames"], **solved["few"]}
+    base = [k for k in solved["frames"] if k != own]
+    if len(base) < 2:
+        raise SystemExit(f"fewer than 2 clicked stills besides {own} agree on a camera centre: nothing to register its clip against")
+    C = ptz.solve_centre([(allf[k]["court"], allf[k]["img"]) for k in base], C0=solved["C"])[0]
+    cams = {k: tuple(float(v) for v in ptz.fit_points(C, r["court"], r["img"])[:3]) for k, r in allf.items() if k != own}
+    truth = {k: allf[own][k] for k in ("court", "img", "names")} if own in allf else None
+    return C, cams, truth
+
+
+def click_error_m(C: np.ndarray, cam: tuple[float, float, float], img: np.ndarray, court_pts: np.ndarray, pp=ptz.PP) -> np.ndarray:
+    """Metres between each clicked court point and where the camera (C, cam) puts its clicked pixel on the floor (inf for
+    a pixel whose ray does not reach the floor)."""
+    d = np.linalg.norm(ptz.to_floor(C, *cam, np.asarray(img, float), pp) - np.asarray(court_pts, float), axis=1)
+    return np.where(np.isfinite(d), d, np.inf)
+
+
+def picture_diff(a: np.ndarray, b: np.ndarray) -> float:
+    """Mean absolute grey difference of two pictures (0-255); inf when they are not the same size."""
+    return float(np.abs(a.astype(np.float32) - b.astype(np.float32)).mean()) if a.shape == b.shape else float("inf")
+
+
+def _grey(im: np.ndarray) -> np.ndarray:
+    return cv2.cvtColor(im, cv2.COLOR_BGR2GRAY) if im.ndim == 3 else im
+
+
+def loo_register(frames, still: np.ndarray | None, k0: int, C: np.ndarray, keys: list[dict], shape: tuple[int, int], matcher, c: dict,
+                 step: int = 1, **kw) -> tuple[list[dict], dict]:
+    """Register a clip and find the frame that is its own clicked still. frames: (index, picture) for EVERY frame, in
+    order. Registered are the frames with index % step == 0 and, whatever the step, the frames within TRUTH_WINDOW of k0
+    (rows carry in_step: only in_step rows count in the clip's shares). Returns (rows, found) with found = {"frame": the
+    index nearest to the still by picture_diff or None, "diff", "offset_frames": frame - k0}; frame is None when no frame
+    of the window is within TRUTH_MAX_DIFF of the still (or there is no still)."""
+    diffs = {}
+
+    def picked():
+        for i, im in frames:
+            near = still is not None and abs(int(i) - k0) <= TRUTH_WINDOW
+            if near and im is not None:
+                diffs[int(i)] = picture_diff(_grey(im), still)
+            if near or int(i) % step == 0:
+                yield i, im
+    rows = register(picked(), C, keys, shape, matcher, c, **kw)
+    for r in rows:
+        r["in_step"] = r["frame"] % step == 0
+    best = min(diffs, key=lambda i: (diffs[i], abs(i - k0))) if diffs else None
+    ok = best is not None and diffs[best] <= TRUTH_MAX_DIFF
+    return rows, {"frame": best if ok else None, "diff": None if best is None else round(diffs[best], 3), "offset_frames": best - k0 if ok else None}
+
+
+def truth_row(rows: list[dict], found: dict, C: np.ndarray, truth: dict | None, pp=ptz.PP) -> dict:
+    """The clip's one truth frame: the error in metres of the registered camera at the clicked frame against the clip's
+    own clicks (median, mean and max over its clicked points), beside what the runtime saw there. why says what is
+    missing when there is no error: not_main_camera (the game's solve dropped the still), still_not_found, not_registered."""
+    out = {"frame": found["frame"], "picture_diff": found["diff"], "offset_frames": found["offset_frames"], "n_clicks": 0 if truth is None else len(truth["img"]),
+           "error_m_median": None, "error_m_mean": None, "error_m_max": None, "status": None, "n_sources": None, "score_m": None, "score_max_m": None,
+           "accepted": None, "accepted_top_two": None, "why": None}
+    if truth is None:
+        return {**out, "why": "not_main_camera"}
+    if found["frame"] is None:
+        return {**out, "why": "still_not_found"}
+    r = next(r for r in rows if r["frame"] == found["frame"])
+    out.update({k: r[k] for k in ("status", "n_sources", "score_m", "score_max_m", "accepted", "accepted_top_two")})
+    if r["pan"] is None:
+        return {**out, "why": "not_registered"}
+    e = click_error_m(C, (r["pan"], r["tilt"], r["f"]), truth["img"], truth["court"], pp)
+    return {**out, "error_m_median": float(np.median(e)), "error_m_mean": float(e.mean()), "error_m_max": float(e.max())}
+
+
+def solve_stills(game: str, stills: dict[str, dict], c: dict) -> dict:
+    """ptz.solve_game over all clicked stills of one training game (names, kept and dropped stills, the all-stills centre)."""
+    training_game(game)
+    try:
+        return ptz.solve_game({k: r["points"] for k, r in stills.items()}, c)
+    except ptz.NoCommonCentre as e:
+        raise SystemExit(f"{game}: {e}")
+
+
+def loo_clip(game: str, own: str, stills: dict[str, dict], c: dict, matcher, frames_of, grab, fps_of, step: int = 1, solved: dict | None = None, **kw) -> dict:
+    """One clip with its own click left out (see the module text). stills: load_clicked_stills. frames_of(clip) -> iterator
+    of (index, picture) over every frame; grab(clip, time_s) -> grey still; fps_of(clip) -> frames per second. solved:
+    solve_stills(game, stills, c) when it was done already (it is the same for every clip of the game).
+    Returns the private record: game, still, clip, C, keyframes {name: cam}, rows, truth (truth_row), frames_per_second, seconds."""
+    training_game(game)
+    if own not in stills:
+        raise SystemExit(f"{own} is not a clicked still of {game}")
+    t0 = time.perf_counter()
+    solved = solve_stills(game, stills, c) if solved is None else solved
+    C, cams, truth = loo_cameras(solved, own)
+    keys, shape = [], None
+    for name, cam in sorted(cams.items()):
+        im = grab(stills[name]["clip"], stills[name]["time_s"])
+        if shape is not None and im.shape != shape:
+            raise SystemExit(f"keyframe still {name} is {im.shape}, the others are {shape}")
+        shape = im.shape
+        keys.append({"name": name, "cam": cam, "feat": matcher.features(im, frame_mask(shape))})
+    if (shape[1] / 2.0, shape[0] / 2.0) != tuple(ptz.PP):
+        raise SystemExit(f"keyframe stills are {shape[1]}x{shape[0]}; the clicks are in 1280x720 pixels (principal point {ptz.PP})")
+    assert own not in {k["name"] for k in keys}                                      # the clip's own still is never one of its keyframes
+    clip = stills[own]["clip"]; fps = float(fps_of(clip))
+    if not np.isfinite(fps) or fps <= 0:
+        raise SystemExit(f"{clip}: no frame rate")
+    still = grab(clip, stills[own]["time_s"]) if truth is not None else None
+    rows, found = loo_register(frames_of(clip), still, int(round(stills[own]["time_s"] * fps)), C, keys, shape, matcher, c, step=step, **kw)
+    if not rows:
+        raise SystemExit(f"no frame of {clip} could be read")
+    return {"game": game, "still": own, "clip": clip, "C": C.tolist(), "keyframes": {k["name"]: list(k["cam"]) for k in keys}, "picture": list(shape),
+            "frame_step": step, "frames_per_second": fps, "stills_dropped_as_not_main_camera": [d[0] for d in solved["dropped"]],
+            "rows": rows, "truth": truth_row(rows, found, C, truth, (shape[1] / 2.0, shape[0] / 2.0)), "seconds": round(time.perf_counter() - t0, 1)}
+
+
+def loo_clip_summary(rec: dict, accept_m: float = ptz.ACCEPT_M) -> dict:
+    """The aggregate of one --loo-clip run: the clip's shares and scores (in_step frames), and its one truth frame."""
+    rows = [r for r in rec["rows"] if r.get("in_step", True)]
+    tr = {k: (round(v, 3) if isinstance(v, float) and np.isfinite(v) else v) for k, v in rec["truth"].items()}
+    return {"game": rec["game"], "still": rec["still"], "keyframes": len(rec["keyframes"]), "own_still_is_a_keyframe": rec["still"] in rec["keyframes"],
+            "frame_step": rec["frame_step"], "frames_per_second": rec["frames_per_second"], "seconds_total": rec["seconds"],
+            **summarise(rows, accept_m), "truth_frame": tr}
+
+
+def spearman_interval(a, b, n_boot: int = 2000, seed: int = 0) -> list | None:
+    """95% percentile-bootstrap interval of Spearman's rho, resampling pairs; None under 5 pairs or when fewer than half
+    of the resamples rank anything. With the 6 to 8 truth frames of one game this is wide, as it should be."""
+    a, b = np.asarray(a, float), np.asarray(b, float)
+    if len(a) < 5:
+        return None
+    rng = np.random.default_rng(seed); out = []
+    for idx in rng.integers(0, len(a), (n_boot, len(a))):
+        rho = _spearman(list(a[idx]), list(b[idx]))
+        if rho is not None:
+            out.append(rho)
+    return [round(float(np.percentile(out, 2.5)), 2), round(float(np.percentile(out, 97.5)), 2)] if len(out) >= n_boot / 2 else None
+
+
+def score_histogram(v, edges=SCORE_EDGES_M) -> dict:
+    """Share of the scores in each bin (upper edges in metres, then everything above the last, inf included)."""
+    v = np.asarray([x for x in v if x is not None], float)
+    if len(v) == 0:
+        return {"n": 0}
+    lo = -np.inf; out = {"n": int(len(v))}
+    for e in edges:
+        out[f"le_{e:g}"] = round(float(((v > lo) & (v <= e)).mean()), 3); lo = e
+    out[f"gt_{edges[-1]:g}"] = round(float((v > lo).mean()), 3)
+    return out
+
+
+def _dist(v) -> dict:
+    v = [x for x in v if x is not None]
+    fin = [x for x in v if np.isfinite(x)]
+    return {**stats(fin), "not_finite": len(v) - len(fin), "median_interval_95": median_interval(fin), "share_by_bin_m": score_histogram(v)}
+
+
+def _rank(pairs: list[tuple[float, float]]) -> dict:
+    a, b = [p[0] for p in pairs], [p[1] for p in pairs]
+    return {"n": len(pairs), "spearman": _spearman(a, b), "interval_95": spearman_interval(a, b)}
+
+
+def _truth_block(truths: list[dict]) -> dict:
+    """Aggregates over truth frames (one per clip): the error and how the runtime score ranks it."""
+    have = [t for t in truths if t["error_m_median"] is not None]
+    err = [t["error_m_median"] for t in have]
+    fin = lambda k: [(t[k], t["error_m_median"]) for t in have if t[k] is not None and np.isfinite(t[k]) and np.isfinite(t["error_m_median"])]
+    return {"clips": len(truths), "truth_frames_with_an_error": len(have),
+            "no_truth": {w: sum(t["why"] == w for t in truths) for w in ("not_main_camera", "still_not_found", "not_registered")},
+            "clicked_points": sum(t["n_clicks"] for t in have),
+            "error_m_at_clicked_frame": {**stats([e for e in err if np.isfinite(e)]), "not_finite": sum(not np.isfinite(e) for e in err),
+                                         "median_interval_95": median_interval([e for e in err if np.isfinite(e)])},
+            "error_m_worst_click_per_frame": stats([t["error_m_max"] for t in have if np.isfinite(t["error_m_max"])]),
+            "truth_frames_accepted": sum(bool(t["accepted"]) for t in have), "error_m_accepted": stats([t["error_m_median"] for t in have if t["accepted"] and np.isfinite(t["error_m_median"])]),
+            "error_m_not_accepted": stats([t["error_m_median"] for t in have if not t["accepted"] and np.isfinite(t["error_m_median"])]),
+            "truth_frames_one_source": sum(t["n_sources"] == 1 for t in have),
+            "rank_correlation_all_pairs_score_vs_error": _rank(fin("score_max_m")), "rank_correlation_top_two_score_vs_error": _rank(fin("score_m")),
+            "frames": [{"error_m": round(t["error_m_median"], 3), "score_max_m": None if t["score_max_m"] is None else round(t["score_max_m"], 3),
+                        "score_m": None if t["score_m"] is None else round(t["score_m"], 3), "n_sources": t["n_sources"], "accepted": t["accepted"],
+                        "n_clicks": t["n_clicks"]} for t in sorted(have, key=lambda t: t["error_m_median"])]}
+
+
+def loo_report(recs: list[dict], accept_m: float = ptz.ACCEPT_M) -> dict:
+    """Per game, over its --loo-clip records: accepted share of frames, the runtime score distribution, the rank
+    correlation of runtime score and error at the truth frames, frames with one source, run time per frame. Plus the
+    truth block pooled over the games (pooling arenas with different error levels inflates a rank correlation)."""
+    out = {"what": "fixed-centre registration of every frame of clips whose own clicked still is left out of the keyframes; the error is against "
+                   "that one clicked frame per clip (tight views, points inside the key). Not the acceptance test of record 02.",
+           "tier": "measured-dev at best: one clicked frame per clip, on the games the settings were looked at on", "accept_m": accept_m, "games": {}}
+    for game in sorted({r["game"] for r in recs}):
+        training_game(game)
+        mine = [r for r in recs if r["game"] == game]
+        rows = [x for r in mine for x in r["rows"] if x.get("in_step", True)]; two = [x for x in rows if x["n_sources"] >= 2]
+        per_clip = [summarise([x for x in r["rows"] if x.get("in_step", True)], accept_m) for r in mine]
+        s = summarise(rows, accept_m)
+        out["games"][game] = {
+            "clips": len(mine), "keyframes_per_clip": stats([len(r["keyframes"]) for r in mine]), "any_own_still_among_keyframes": any(r["still"] in r["keyframes"] for r in mine),
+            "frame_step": sorted({r["frame_step"] for r in mine}), "frames": s["frames"],
+            "accepted": s["accepted"], "accepted_share": s["accepted_share"], "accepted_share_per_clip": stats([p["accepted_share"] for p in per_clip]),
+            "accepted_by_top_two_score": s["accepted_by_top_two_score"], "accepted_by_top_two_score_share": s["accepted_by_top_two_score_share"],
+            "top_two_would_accept_but_a_pair_disagrees": s["top_two_would_accept_but_a_pair_disagrees"],
+            "one_source_only_unaccepted": s["one_source_only_unaccepted"], "one_source_share": round(s["one_source_only_unaccepted"] / max(1, s["frames"]), 3),
+            "registered_from_keyframes": s["registered_from_keyframes"], "chained_from_previous_frame": s["chained_from_previous_frame"], "lost": s["lost"],
+            "two_or_more_sources": s["two_or_more_sources"],
+            "runtime_score_all_pairs_m": _dist([x["score_max_m"] for x in two]), "runtime_score_top_two_m": _dist([x["score_m"] for x in two]),
+            "keyframes_matched_per_frame": s["keyframes_matched_per_frame"], "inliers_registered_frames": s["inliers_registered_frames"],
+            "seconds_per_frame": {**s["seconds_per_frame"], "what": "features of the frame, matching to the keyframes and the fits; decoding is not in it"},
+            "seconds_total_per_clip": stats([r["seconds"] for r in mine]),
+            "truth": _truth_block([r["truth"] for r in mine])}
+    pooled = _truth_block([r["truth"] for r in recs]); pooled.pop("frames")
+    out["pooled_over_games"] = {"games": sorted(out["games"]), **pooled}
+    return out
+
+
+def read_loo_rows(rows_dir: str) -> list[dict]:
+    """The private records of the --loo-clip runs in a folder (ptzloo_*_rows.json)."""
+    recs = [json.load(open(p)) for p in sorted(Path(rows_dir).glob(LOO_PREFIX + "*_rows.json"))]
+    if not recs:
+        raise SystemExit(f"no {LOO_PREFIX}*_rows.json in {rows_dir}")
+    return recs
+
+
+def _outside_repo(out_dir: str) -> None:
+    if Path(out_dir).resolve().is_relative_to(Path(__file__).resolve().parents[2]):
+        raise SystemExit("--out-dir is inside the repository: per-frame rows and homographies are private, write them outside it")
+
+
+def loo_main(a) -> dict:
+    """--loo-clip: the private record and homographies to --out-dir, the clip's aggregate to --summary (and returned)."""
+    training_game(a.game); _outside_repo(a.out_dir)
+    stills = load_clicked_stills(a.keyframes, a.game)
+    path = lambda clip: os.path.join(a.clips_dir, clip)
+    for r in stills.values():
+        if not os.path.isfile(path(r["clip"])):
+            raise SystemExit(f"clip {r['clip']} of {a.game} is not in {a.clips_dir}")
+    from msu_alpha.vision import video
+    rec = loo_clip(a.game, a.loo_clip, stills, court.court_block(), ptz.make_matcher(a.matcher), lambda clip: video.frames(path(clip)),
+                   lambda clip, t: grab_still(path(clip), t), lambda clip: video.probe(path(clip))["fps"], step=a.step,
+                   max_keyframes=a.max_keyframes, max_chain=a.max_chain, accept_m=a.accept_m, accept_pairs=a.accept_pairs)
+    os.makedirs(a.out_dir, exist_ok=True)
+    stem = os.path.join(a.out_dir, f"{LOO_PREFIX}{a.game}_{a.loo_clip}")
+    json.dump(rec, open(stem + "_rows.json", "w"))
+    np.save(stem + "_H.npy", homographies(rec["rows"], np.asarray(rec["C"]), (rec["picture"][1] / 2.0, rec["picture"][0] / 2.0)))
+    public = {**json_safe(loo_clip_summary(rec, a.accept_m)), "matcher": a.matcher, "people_masked": False,
+              "settings": {"min_inliers": ptz.MIN_INLIERS, "max_match_rms_px": ptz.MAX_MATCH_RMS_PX, "min_spread_share": ptz.MIN_SPREAD_SHARE,
+                           "accept_m": a.accept_m, "accept_pairs": a.accept_pairs, "max_chain": a.max_chain, "max_keyframes": a.max_keyframes,
+                           "truth_window_frames": TRUTH_WINDOW, "truth_max_picture_diff": TRUTH_MAX_DIFF},
+              "note": "one clip, its own clicked still left out of the keyframes; truth_frame is ONE clicked frame, not an accuracy of the clip"}
+    if a.summary:
+        json.dump(public, open(a.summary, "w"), indent=1, allow_nan=False)
+    return public
+
+
+# ---- the same route on rendered clips (no footage)
+SYN_LOO_VIEWS = ((0.0, 3.0, 2000.0), (1.5, 5.0, 2300.0), (-1.5, 4.0, 1900.0), (0.5, 6.5, 2500.0))   # the clicked view of each clip: aim x, y (m), f (px)
+
+
+def synthetic_game(seed: int = 0, n_frames: int = 7, click_frame: int = 4, click_noise: float = 0.0, fps: float = 30.0, views=SYN_LOO_VIEWS) -> dict:
+    """A rendered 'game' for the leave-own-click-out route: one clip per view, each a short pan and zoom through its
+    clicked view at frame click_frame; the clicks are the anchor page's six points seen by the true camera of that frame
+    (those inside the picture), with click_noise pixels of noise. Returns stills (as load_clicked_stills gives them),
+    cams {clip: [true camera per frame]}, world, fps."""
+    world = synthetic_world(seed); c = world["court"]; rng = np.random.default_rng(100 + seed); L = ptz.landmarks(c)
+    stills, cams = {}, {}
+    for n, (x, y, f) in enumerate(views):
+        clip = f"{n:03d}_syn.mp4"
+        cams[clip] = [(*aim((x + 0.25 * (i - click_frame), y + 0.6 * (i - click_frame))), f * (1.0 + 0.02 * (i - click_frame))) for i in range(n_frames)]
+        px = ptz.project(SYN_C, *cams[clip][click_frame], np.array(list(L.values())))
+        ok = (px[:, 0] > 5) & (px[:, 0] < SYN_SHAPE[1] - 5) & (px[:, 1] > 5) & (px[:, 1] < SYN_SHAPE[0] * ptz.BOTTOM_CUT)
+        px = px + rng.normal(0, click_noise, px.shape) if click_noise else px
+        stills[f"Syn_{n}"] = {"clip": clip, "time_s": click_frame / fps, "points": {k: (float(u), float(v)) for k, (u, v), o in zip(L, px, ok) if o}}
+    return {"stills": stills, "cams": cams, "world": world, "fps": fps}
+
+
+def synthetic_sources(g: dict):
+    """(frames_of, grab, fps_of) that render the synthetic game's clips: what video decoding and ffmpeg are for a real one."""
+    index = {r["clip"]: n for n, r in enumerate(g["stills"].values())}
+    pic = lambda clip, i: render(g["world"], g["cams"][clip][i], t=i / g["fps"] + 10.0 * index[clip], seed=1000 * index[clip] + i)
+    frames_of = lambda clip: ((i, pic(clip, i)) for i in range(len(g["cams"][clip])))
+    grab = lambda clip, t: pic(clip, int(round(t * g["fps"])))
+    return frames_of, grab, lambda clip: g["fps"]
+
+
+def loo_selfcheck(seed: int = 0, n_features: int = 1500) -> dict:
+    """Known answers for the leave-own-click-out route on a rendered game (4 clips of 7 frames, exact clicks): every
+    clip's own still is found at its clicked frame, is never one of its keyframes, and the error at the clicked frame
+    against the clip's own clicks is under 5 cm; the report counts what was run. Raises SystemExit when one fails."""
+    g = synthetic_game(seed); c = g["world"]["court"]; matcher = ptz.make_matcher("sift", n_features=n_features)
+    frames_of, grab, fps_of = synthetic_sources(g)
+    solved = solve_stills("G32", g["stills"], c)
+    recs = [loo_clip("G32", own, g["stills"], c, matcher, frames_of, grab, fps_of, solved=solved) for own in g["stills"]]
+    rep = loo_report(recs)["games"]["G32"]; bad = []
+    for r in recs:
+        t = r["truth"]; true = g["cams"][r["clip"]]
+        if r["still"] in r["keyframes"] or len(r["keyframes"]) != len(g["stills"]) - 1:
+            bad.append(f"{r['still']}: its own still is among its keyframes")
+        if t["frame"] != 4 or t["picture_diff"] != 0.0:
+            bad.append(f"{r['still']}: the clicked frame was not found (frame {t['frame']}, picture difference {t['picture_diff']})")
+        if t["error_m_median"] is None or not t["error_m_max"] < 0.05:
+            bad.append(f"{r['still']}: error at the clicked frame {t['error_m_max']} m, expected under 0.05")
+        worst = max(floor_error_m((x["pan"], x["tilt"], x["f"]), true[x["frame"]], c) if x["pan"] is not None else np.inf for x in r["rows"])
+        if not worst < 0.05:
+            bad.append(f"{r['still']}: a frame is {worst} m from the known camera")
+    if rep["frames"] != sum(len(v) for v in g["cams"].values()) or rep["truth"]["truth_frames_with_an_error"] != len(recs) or rep["any_own_still_among_keyframes"]:
+        bad.append("the report does not count the frames and truth frames that were run")
+    if bad:
+        raise SystemExit("loo selfcheck FAILED: " + "; ".join(bad))
+    return {"loo_selfcheck": "passed", "what": "rendered clips only, no footage", "clips": len(recs), "frames": rep["frames"], "accepted_share": rep["accepted_share"],
+            "error_m_at_clicked_frame": rep["truth"]["error_m_at_clicked_frame"], "seconds_per_frame": rep["seconds_per_frame"]["median"]}
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--selftest", action="store_true"); ap.add_argument("--frames", type=int, default=90); ap.add_argument("--seed", type=int, default=0)
@@ -344,10 +740,31 @@ def main():
     ap.add_argument("--out-dir"); ap.add_argument("--summary"); ap.add_argument("--dets"); ap.add_argument("--mask")
     ap.add_argument("--start", type=int, default=0); ap.add_argument("--stop", type=int); ap.add_argument("--step", type=int, default=1)
     ap.add_argument("--matcher", default="sift"); ap.add_argument("--max-keyframes", type=int, default=0); ap.add_argument("--max-chain", type=int, default=30)
-    ap.add_argument("--accept-m", type=float, default=ptz.ACCEPT_M)
+    ap.add_argument("--accept-m", type=float, default=ptz.ACCEPT_M); ap.add_argument("--accept-pairs", choices=ptz.ACCEPT_PAIRS, default="all")
+    ap.add_argument("--loo-clip", metavar="STILL"); ap.add_argument("--keyframes"); ap.add_argument("--clips-dir")
+    ap.add_argument("--loo-report", action="store_true"); ap.add_argument("--rows-dir"); ap.add_argument("--loo-selfcheck", action="store_true")
     a = ap.parse_args()
+    if a.max_keyframes > 0 and a.accept_pairs == "all":
+        raise SystemExit("--max-keyframes stops the search before every keyframe is tried, so 'every pair of sources agrees' could not be said of a frame: "
+                         "use it with --accept-pairs top2 only")
     if a.selftest:
         print(json.dumps(selftest(a.frames, a.seed), indent=1))
+        return
+    if a.loo_selfcheck:
+        print(json.dumps(loo_selfcheck(a.seed), indent=1))
+        return
+    if a.loo_report:
+        if not (a.rows_dir and a.summary):
+            raise SystemExit("--loo-report needs --rows-dir (the private folder of the --loo-clip runs) and --summary")
+        report = json_safe(loo_report(read_loo_rows(a.rows_dir), a.accept_m))
+        json.dump(report, open(a.summary, "w"), indent=1, allow_nan=False)
+        print(json.dumps(report, indent=1))
+        return
+    if a.loo_clip:
+        if not (a.game and a.keyframes and a.clips_dir and a.out_dir):
+            raise SystemExit("--loo-clip needs --game, --keyframes, --clips-dir and --out-dir")
+        public = loo_main(a)
+        print(json.dumps(public, indent=1))
         return
     if not (a.game and a.fits and a.stills and a.out_dir) or bool(a.clip) == bool(a.frames_dir):
         raise SystemExit("needs --game, --fits, --stills, --out-dir and exactly one of --clip and --frames-dir (or --selftest)")
@@ -368,7 +785,7 @@ def main():
         nums = [n for n in nums if n >= a.start and (a.stop is None or n < a.stop)][::a.step]
         frames = ((n, cv2.imread(str(Path(a.frames_dir) / f"{n}.png"), cv2.IMREAD_GRAYSCALE)) for n in nums)
     rows = register(frames, C, keys, shape, matcher, court.court_block(), boxes_by_frame(a.dets) if a.dets else None, base,
-                    max_keyframes=a.max_keyframes, max_chain=a.max_chain, accept_m=a.accept_m)
+                    max_keyframes=a.max_keyframes, max_chain=a.max_chain, accept_m=a.accept_m, accept_pairs=a.accept_pairs)
     if not rows:
         raise SystemExit("no frames read")
     os.makedirs(a.out_dir, exist_ok=True)
@@ -376,7 +793,7 @@ def main():
     np.save(os.path.join(a.out_dir, "H_court_to_px.npy"), homographies(rows, C, (shape[1] / 2.0, shape[0] / 2.0)))
     public = {"game": a.game, "matcher": a.matcher, "keyframes": len(keys), "picture": list(shape), "frame_step": a.step, "people_masked": bool(a.dets),
               "settings": {"min_inliers": ptz.MIN_INLIERS, "max_match_rms_px": ptz.MAX_MATCH_RMS_PX, "min_spread_share": ptz.MIN_SPREAD_SHARE,
-                           "accept_m": a.accept_m, "max_chain": a.max_chain, "max_keyframes": a.max_keyframes},
+                           "accept_m": a.accept_m, "accept_pairs": a.accept_pairs, "max_chain": a.max_chain, "max_keyframes": a.max_keyframes},
               "tier": "computable", "note": "truth-free: shares, inliers and the runtime score of record 02; no error against clicked truth is in this file",
               **summarise(rows, a.accept_m)}
     if a.summary:

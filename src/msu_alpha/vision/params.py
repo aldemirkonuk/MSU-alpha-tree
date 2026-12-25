@@ -32,6 +32,55 @@ TIER = "computable"  # the tier of every parameter until a scorer raises it agai
 GP_BOX, GP_BOX_OFFSET, GP_ANKLE = 0, 1, 2
 ANKLE_MIN_CONF = 0.5  # both ankles at or above this; not tuned (86% of the G30 pose frames pass)
 
+# ---- court kinematics: the ground point and the smoother that turns it into position, speed and acceleration
+# One definition of the ground point: the "ankle_fallback" point of msu_alpha.vision.ground (ground.ground_points and
+# ground.to_court); court_ground_point below is the only place this module reads it.
+GROUND_VARIANT = "ankle_fallback"
+FLOOR_MARGIN_M = 1.5  # a ground point farther than this outside the lines is a registration or box error, not a position
+SMOOTHERS = ("moving_average", "rts")
+# Settings of the "rts" smoother (kinematics.smooth_track). SOURCE: results/vision/kinematics_sim.json, the simulation of
+# decision 01 line 1 (research tracking paths with the replayed standing noise of training clip G30). The simulation froze
+# nothing: its four tuning conditions (2 folds x 2 readings of the noise) did not agree on one setting and no method met
+# line 1. The rule used here reads the simulation file only (rts_setting_from_sim): the distinct (model, q, sigma_px)
+# that the most tuning conditions chose. That is the constant-velocity model with q = 0.1 m^2/s^3 and sigma_px = 2.84
+# (both conditions of fold 2; fold1_upper chose the same model and q with its own sigma_px of 1.73).
+# sigma_px was fitted on box-bottom residuals and is used unchanged for the ankle point. Not tuned on any game clip, but
+# NOT BLIND to the clips either: results/vision/ground_point_G30.json and ground_point_G31.json had already read all seven
+# simulation settings on the standing segments of both clips (speed and rate of change of speed) before this one was
+# picked. The comparison therefore reads all seven (param_error.compare_smoothers, other_settings) and says whether the
+# default would come out differently with another of them.
+RTS_SOURCE = "results/vision/kinematics_sim.json"
+RTS_MODEL, RTS_Q, RTS_SIGMA_PX = "cv", 0.1, 2.84
+RTS_MAX_STEP_M, RTS_MIN_LEN = 1.0, 5  # kinematics.split_segments defaults: a piece ends at a 1 m single-frame step; shorter pieces get no value
+# The moving average, as chosen on standing players of G30 (results/vision/params_noise_floor_G30.json): window and
+# difference lag in frames for speed, and for acceleration.
+MA_SPEED, MA_ACCEL = (15, 5), (31, 8)
+# Default of court_signals. Chosen by the truth-free comparison of the two smoothers on training clip G30
+# (results/vision/kinematics_in_params.json, block "choice"; rule in param_error.choose_smoother); G31 is confirmation only.
+DEFAULT_SMOOTHER = "moving_average"
+
+
+def rts_settings_in_sim(sim: dict) -> list[dict]:
+    """Every distinct RTS setting a tuning condition of the simulation chose (sim = the dict of
+    results/vision/kinematics_sim.json; a condition is a fold with one reading of the noise, and sigma_px is fitted per
+    fold): [{"name", "model", "q", "sigma_px", "chosen_in": [conditions]}], in the order of the file."""
+    out: dict = {}
+    for i, fold in enumerate(sim["folds"], 1):
+        for kind in ("upper", "lower"):
+            for model in ("cv", "ca"):
+                q, sigma = float(fold["settings"][kind][f"{model}_rts"]["q"]), float(fold["sigma_px_fitted_on_tuning_blocks"])
+                out.setdefault((model, q, sigma), {"name": f"{model}_rts_q{q:g}_sigma{sigma:g}", "model": model, "q": q, "sigma_px": sigma, "chosen_in": []})["chosen_in"].append(f"fold{i}_{kind}")
+    return list(out.values())
+
+
+def rts_setting_from_sim(sim: dict) -> dict:
+    """The one RTS setting this module takes from the simulation file: the distinct (model, q, sigma_px) chosen in the
+    most tuning conditions (rts_settings_in_sim). A tie is broken by the lower mean gate ratio of the model over all
+    conditions, then by cv before ca, then by the lower q and sigma_px, so the answer never depends on the order of the file."""
+    ratio = {m: float(np.mean(sim.get("overall", {}).get("gate_ratio", {}).get(f"{m}_rts", [np.inf]))) for m in ("cv", "ca")}
+    return min(rts_settings_in_sim(sim), key=lambda c: (-len(c["chosen_in"]), ratio[c["model"]], c["model"] != "cv", c["q"], c["sigma_px"]))
+
+
 # (name, group, unit, needs, definition)
 SIGNALS: list[tuple[str, str, str, str, str]] = [
     # --- image box (always available)
@@ -42,8 +91,8 @@ SIGNALS: list[tuple[str, str, str, str, str]] = [
     ("x_m", "court", "m", "registration", "Ground-point position across the court (0 = rim line, positive to one sideline)."),
     ("y_m", "court", "m", "registration", "Ground-point position along the court from the near rim."),
     ("speed_mps", "court", "m/s", "registration", "Speed of the ground point on the floor, from smoothed positions."),
-    ("accel_mps2", "court", "m/s^2", "registration", "Rate of change of speed (positive = speeding up, negative = braking); coarse, about 1 s resolution."),
-    ("accel_abs_mps2", "court", "m/s^2", "registration", "Size of the acceleration vector (speeding up, braking and turning together); coarse, about 1 s resolution."),
+    ("accel_mps2", "court", "m/s^2", "registration", "Rate of change of speed (positive = speeding up, negative = braking); coarse: see Court kinematics for its noise floor."),
+    ("accel_abs_mps2", "court", "m/s^2", "registration", "Size of the acceleration vector (speeding up, braking and turning together); coarse: see Court kinematics for its noise floor."),
     ("turn_rate_dps", "court", "deg/s", "registration", "How fast the direction of travel changes; only while moving faster than 1.5 m/s."),
     ("dist_near_rim_m", "court", "m", "registration", "Distance from the near rim."),
     ("dist_far_rim_m", "court", "m", "registration", "Distance from the far rim."),
@@ -262,7 +311,7 @@ def _rate(x, frames, fps=FPS, lag=3, breaks=None):
     return out
 
 
-def _turn_rate(vx, vy, frames, fps=FPS, lag=5, breaks=None):
+def _turn_rate(vx, vy, frames, fps=FPS, lag=5, breaks=None, piece=None):
     """Rate of change of the direction of travel (rad/s) over +-lag frames: the sum of the 2 * lag frame-to-frame changes of
     the heading, each taken the short way round. nan where any of the 2 * lag + 1 samples has no velocity or lies in
     another run (_run_ids). A sample without velocity has no heading: giving it one (0 was used before) made a player
@@ -270,7 +319,7 @@ def _turn_rate(vx, vy, frames, fps=FPS, lag=5, breaks=None):
     out = np.full(len(vx), np.nan)
     if len(vx) > 2 * lag:
         step = np.diff(np.arctan2(vy, vx)); step = (step + np.pi) % (2 * np.pi) - np.pi
-        step[np.diff(_run_ids(frames, breaks)) != 0] = np.nan
+        step[np.diff(_run_ids(frames, breaks) if piece is None else np.asarray(piece)) != 0] = np.nan  # piece = an own run number per sample
         out[lag:-lag] = np.convolve(step, np.ones(2 * lag), "valid") / (2 * lag / fps)
     return out
 
@@ -303,19 +352,73 @@ def ground_point(boxes: np.ndarray, kp: np.ndarray | None = None, conf: np.ndarr
     return out, src
 
 
+def court_ground_point(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, kp: np.ndarray | None = None, conf: np.ndarray | None = None,
+                       variant: str = GROUND_VARIANT) -> dict:
+    """The ground point of one track as msu_alpha.vision.ground defines it (the one definition): {"px": image point (T, 2),
+    "src": its source per frame (GP_ANKLE, GP_BOX_OFFSET, GP_BOX), "xy": court metres (T, 2), "H": the court->image
+    homography of every sample (T, 3, 3)}. xy and H are nan on frames that are not registered; xy is also nan where the
+    point lands more than FLOOR_MARGIN_M outside the floor. Hs[f] = homography of frame f (array or dict); reg_ok = set of
+    registered frames. variant: "ankle_fallback" (what the catalogue uses), "box" or "ankle" (ground.VARIANTS)."""
+    from . import ground  # at call time: ground imports this module
+    frames = np.asarray(frames); T = len(frames)
+    m = np.fromiter((f in reg_ok for f in frames.tolist()), bool, T); Hf = np.full((T, 3, 3), np.nan)
+    if m.any():
+        Hf[m] = np.stack([Hs[f] for f in frames[m]])
+    px, src = ground.ground_points(np.asarray(boxes, float), kp, conf, frames)[variant]
+    xy = ground.to_court(Hf, px); c = _court()
+    with np.errstate(invalid="ignore"):
+        inside = (np.abs(xy[:, 0]) <= c["sideline_x_m"] + FLOOR_MARGIN_M) & (xy[:, 1] >= c["end_line_y_m"] - FLOOR_MARGIN_M) & (xy[:, 1] <= c["far_end_line_y_m"] + FLOOR_MARGIN_M)
+    xy[~inside] = np.nan
+    return {"px": px, "src": src, "xy": xy, "H": Hf}
+
+
 def court_positions(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, kp: np.ndarray | None = None, conf: np.ndarray | None = None) -> tuple[np.ndarray, np.ndarray]:
     """Unsmoothed court position (T, 2) of one track's ground point, nan on frames that are not registered or where the
     point falls more than 1.5 m outside the floor (a registration or box error, not a position), and the ground-point source (T,).
-    Hs[f] = court->image homography of frame f; reg_ok = set of registered frames."""
-    gp, src = ground_point(boxes, kp, conf, frames); xy = np.full((len(frames), 2), np.nan)
-    m = np.array([f in reg_ok for f in frames], bool)
-    if m.any():
-        p = np.einsum("tij,tj->ti", np.linalg.inv(np.stack([Hs[f] for f in frames[m]])), np.hstack([gp[m], np.ones((int(m.sum()), 1))]))
-        xy[m] = p[:, :2] / p[:, 2:3]
-    c = _court()
-    inside = (np.abs(xy[:, 0]) <= c["sideline_x_m"] + 1.5) & (xy[:, 1] >= c["end_line_y_m"] - 1.5) & (xy[:, 1] <= c["far_end_line_y_m"] + 1.5)
-    xy[~inside] = np.nan
-    return xy, src
+    Hs[f] = court->image homography of frame f; reg_ok = set of registered frames. The point is court_ground_point's."""
+    g = court_ground_point(frames, boxes, Hs, reg_ok, kp, conf)
+    return g["xy"], g["src"]
+
+
+def court_kinematics(frames: np.ndarray, xy: np.ndarray, smoother: str | None = None, fps: float = FPS, breaks=None, R=None, rts: dict | None = None) -> dict:
+    """Smoothed position, velocity and acceleration of one track's court path xy (T, 2; nan where there is no position).
+    Returns x, y, vx, vy, speed (m/s), accel_t (rate of change of speed, m/s^2), accel_abs (size of the acceleration vector)
+    and piece (T,): the number of the stretch every sample was smoothed in. Nothing is smoothed or differenced across a
+    hole in the frame numbers or a frame of `breaks` (_runs).
+    smoother "moving_average": centred averages and differences (MA_SPEED for position and speed, MA_ACCEL for acceleration);
+    the first and last 12 samples of a run have no speed and 31 no acceleration.
+    smoother "rts": the forward-backward Kalman smoother of msu_alpha.vision.kinematics with RTS_MODEL, RTS_Q (or the
+    model and q of `rts`), run on every piece of a run (pieces end at a missing position and at a single-frame step
+    above RTS_MAX_STEP_M; pieces under RTS_MIN_LEN samples get no value). Every sample of a piece gets a value, the
+    first and last included, where the estimate leans on one side only and is less certain. R = measurement covariance per
+    sample ((T, 2, 2), a (T,) variance or a scalar, in m^2); nan there makes the sample a missing measurement.
+    accel_t under "rts" is kinematics.tangential_accel (scaled down below 0.2 m/s, where the direction of travel is noise)."""
+    smoother = DEFAULT_SMOOTHER if smoother is None else smoother
+    frames = np.asarray(frames); xy = np.asarray(xy, float)
+    if smoother == "moving_average":
+        (ks, ls), (ka, la) = MA_SPEED, MA_ACCEL
+        xs, ys = _smooth(xy[:, 0], ks, frames, breaks), _smooth(xy[:, 1], ks, frames, breaks)
+        vx, vy = _rate(xs, frames, fps, ls, breaks), _rate(ys, frames, fps, ls, breaks)
+        xa, ya = _smooth(xy[:, 0], ka, frames, breaks), _smooth(xy[:, 1], ka, frames, breaks)
+        vxa, vya = _rate(xa, frames, fps, la, breaks), _rate(ya, frames, fps, la, breaks)
+        ax, ay = _rate(vxa, frames, fps, la, breaks), _rate(vya, frames, fps, la, breaks)
+        return {"x": xs, "y": ys, "vx": vx, "vy": vy, "speed": np.hypot(vx, vy), "accel_t": _rate(np.hypot(vxa, vya), frames, fps, la, breaks),
+                "accel_abs": np.hypot(ax, ay), "piece": _run_ids(frames, breaks)}
+    if smoother != "rts":
+        raise ValueError(f"smoother must be one of {SMOOTHERS}, got {smoother!r}")
+    from . import kinematics as kin
+    cfg = {"model": RTS_MODEL, "q": RTS_Q} | {k: v for k, v in (rts or {}).items() if k in ("model", "q")}
+    T = len(frames); out = {k: np.full(T, np.nan) for k in ("x", "y", "vx", "vy", "speed", "accel_t", "accel_abs")}; piece = np.full(T, -1); n = 0
+    Rm = kin._noise(0.01 if R is None else R, (T,))
+    for r in _runs(frames, breaks):
+        k = kin.smooth_track(frames[r], xy[r], Rm[r], fps, cfg["model"], cfg["q"], RTS_MAX_STEP_M, RTS_MIN_LEN)
+        for dst, src in (("x", "x_m"), ("y", "y_m"), ("vx", "vx"), ("vy", "vy"), ("speed", "speed_mps"), ("accel_t", "accel_mps2")):
+            out[dst][r] = k[src]
+        out["accel_abs"][r] = np.hypot(k["ax"], k["ay"])
+        piece[r] = np.where(k["segment"] >= 0, k["segment"] + n, -1); n += int(k["segment"].max()) + 1
+    # samples outside every piece get a number of their own, so no difference is ever taken through them
+    piece = np.where(piece >= 0, piece, n + np.arange(T))
+    return out | {"piece": piece}
 
 
 SHARED_POSE_MAX = 0.05  # median joint distance of two tracks' poses, in heights of the smaller box, under which they are one skeleton
@@ -440,7 +543,7 @@ def overlap_pairs(tracks: dict, min_iou: float = 0.5, lasting: float = 0.5) -> d
             "passing_pairs": len(n) - len(dup), "passing_pair_frames": int(sum(n.values()) - sum(dup.values()))}
 
 
-def standing_transfer(blocks: list, segments: list[dict], Hs, reg_ok, draws: int = 50, seed: int = 0, boot: int = 200) -> dict:
+def standing_transfer(blocks: list, segments: list[dict], Hs, reg_ok, draws: int = 50, seed: int = 0, boot: int = 200, smoother: str | None = None) -> dict:
     """Decision 04, test 2: does jitter measured on ONE clip predict what standing people read on ANOTHER?
     blocks = residual series of the fitting clip, in box heights (param_error.still_segments(...)['res'] of that clip);
     segments, Hs, reg_ok = the standing segments (param_error.still_segments) and registration of the test clip.
@@ -454,7 +557,7 @@ def standing_transfer(blocks: list, segments: list[dict], Hs, reg_ok, draws: int
     rng = np.random.default_rng(seed); obs, sim = [], []
 
     def sp(frames, boxes):
-        v = court_signals(frames, boxes, Hs, reg_ok)["speed_mps"]
+        v = court_signals(frames, boxes, Hs, reg_ok, smoother=smoother)["speed_mps"]
         return v[np.isfinite(v)]
 
     for s in segments:
@@ -483,7 +586,7 @@ def standing_transfer(blocks: list, segments: list[dict], Hs, reg_ok, draws: int
 
 
 def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dict | None = None, fps: float = FPS, teams: dict | None = None,
-                  kp: np.ndarray | None = None, conf: np.ndarray | None = None, breaks=None) -> dict:
+                  kp: np.ndarray | None = None, conf: np.ndarray | None = None, breaks=None, smoother: str | None = None, rts: dict | None = None) -> dict:
     """Signals of groups box, court, relation and team for one track.
     frames (T,), boxes (T, 4) xyxy; Hs[f] = court->image homography of frame f; reg_ok = set of registered frames;
     others[f] = (ids (n,), court positions (n, 2)) of all tracked players in frame f, own id included; own_id via others['_own'].
@@ -491,33 +594,34 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
     kp (T, 17, 2), conf (T, 17): the track's poses, if any; they move the ground point from the box bottom to the ankles (ground_point).
     breaks = frames at which the court registration was found anew (registration_steps), if known; when not given they
     are read from reg_ok where that is a Registered.
+    smoother = "moving_average" or "rts" (court_kinematics; default DEFAULT_SMOOTHER); rts = {"model", "q", "sigma_px"} to
+    read another setting than the frozen one (comparisons only). The ground point is court_ground_point's in both.
     Every smoothing and every difference stays inside one run of the track (_run_ids): consecutive frame numbers with no
-    frame of `breaks` in between. The 7 samples either side of a hole or a break therefore have no court value (15 for
-    the acceleration), like the ends of the track."""
+    frame of `breaks` in between. With the moving average the 7 samples either side of a hole or a break therefore have no
+    position (12 no speed, 31 no acceleration), like the ends of the track; with "rts" every sample of a piece has a value.
+    The two closing speeds are rates of a distance to ANOTHER player and keep their own short moving average in both."""
     T = len(frames); nan = np.full(T, np.nan); S = {}
     breaks = getattr(reg_ok, "breaks", None) if breaks is None else breaks
     w, h = boxes[:, 2] - boxes[:, 0], boxes[:, 3] - boxes[:, 1]
     S["box_height_px"], S["box_aspect"], S["box_foot_y_px"] = h, w / np.maximum(h, 1e-6), boxes[:, 3].astype(float)
-    xy, _ = court_positions(frames, boxes, Hs, reg_ok, kp, conf)
+    g = court_ground_point(frames, boxes, Hs, reg_ok, kp, conf); xy = g["xy"]
     c = _court(); sx, e0, e1 = c["sideline_x_m"], c["end_line_y_m"], c["far_end_line_y_m"]
     lw, ft, arc, far_rim = c["lane_half_width_m"], c["free_throw_line_far_edge_y_m"], c["three_point_arc_m"], 2 * c["division_line_centre_y_m"]
-    # Smoothing chosen on training clip G30 from players who stand still (results/vision/params_noise_floor_G30.json):
-    # positions and speed use 0.5 s (a standing player still reads up to about 1 m/s at the 95th percentile);
-    # acceleration needs about 1 s plus a wider difference and is still only a coarse signal (floor about 1.2 m/s^2).
-    xs, ys = _smooth(xy[:, 0], 15, frames, breaks), _smooth(xy[:, 1], 15, frames, breaks)
-    vx, vy = _rate(xs, frames, fps, 5, breaks), _rate(ys, frames, fps, 5, breaks)
-    speed = np.hypot(vx, vy)
-    xa, ya = _smooth(xy[:, 0], 31, frames, breaks), _smooth(xy[:, 1], 31, frames, breaks)
-    vxa, vya = _rate(xa, frames, fps, 8, breaks), _rate(ya, frames, fps, 8, breaks)
-    ax, ay = _rate(vxa, frames, fps, 8, breaks), _rate(vya, frames, fps, 8, breaks)
-    turn = np.degrees(_turn_rate(vx, vy, frames, fps, 5, breaks)); turn[~(speed > 1.5)] = np.nan
+    smoother = DEFAULT_SMOOTHER if smoother is None else smoother; R = None
+    if smoother == "rts":
+        # every sample is weighted by what a pixel is worth on the floor at its ground point (far from the camera = less trusted)
+        from . import ground
+        J = ground.court_jacobian(g["H"], g["px"]); R = float((rts or {}).get("sigma_px", RTS_SIGMA_PX)) ** 2 * J @ np.swapaxes(J, 1, 2)
+    k = court_kinematics(frames, xy, smoother, fps, breaks, R, rts)
+    xs, ys, vx, vy, speed = k["x"], k["y"], k["vx"], k["vy"], k["speed"]
+    turn = np.degrees(_turn_rate(vx, vy, frames, fps, 5, breaks, k["piece"])); turn[~(speed > 1.5)] = np.nan
     dn, df = np.hypot(xs, ys), np.hypot(xs, ys - far_rim)
     dc = np.fmin(dn, df); dside = sx - np.abs(xs); dbase = np.fmin(ys - e0, e1 - ys)
     fin = np.isfinite(xs)
     def flag(cond):
         out = np.where(cond, 1.0, 0.0); out[~fin] = np.nan; return out
     paint = (np.abs(xs) <= lw) & (((ys >= e0) & (ys <= ft)) | ((ys <= e1) & (ys >= far_rim - ft)))
-    S.update(x_m=xs, y_m=ys, speed_mps=speed, accel_mps2=_rate(np.hypot(vxa, vya), frames, fps, 8, breaks), accel_abs_mps2=np.hypot(ax, ay), turn_rate_dps=turn,
+    S.update(x_m=xs, y_m=ys, speed_mps=speed, accel_mps2=k["accel_t"], accel_abs_mps2=k["accel_abs"], turn_rate_dps=turn,
              dist_near_rim_m=dn, dist_far_rim_m=df, dist_closest_rim_m=dc, dist_sideline_m=dside, dist_baseline_m=dbase,
              in_paint=flag(paint), beyond_arc=flag(dc > arc), in_corner=flag((dbase < 4.5) & (dside < 2.0)))
     S["moving_fast"] = np.where(np.isfinite(speed), (speed > 5.0).astype(float), np.nan)
@@ -629,12 +733,63 @@ NOT_YET = ("Offense and defense roles per possession: need the possession's team
            "`head_offset_ratio` was removed: it read the nose, a face point.")
 
 
-def markdown(run: dict | None = None, error: dict | None = None, confirm: dict | None = None) -> str:
+CANNOT_SHOW = ("Which smoother is nearer the true speed or acceleration: there is no position truth on any clip, so every number of the comparison is a noise, plausibility or coverage reading.",
+               "Lag and flattening: a smoother that reads less on standing people may also flatten a real stop or cut. The standing checks reward heavier smoothing by construction; "
+               "the moving average's acceleration spans about 2 s, which is what the simulation counted against it.",
+               "Bias shared by both smoothers: a wrong registration, a ground point that is not the foot, a swapped identity.",
+               "Whether a value on the samples only the RTS smoother covers (the ends of a piece, short pieces) is usable: its own uncertainty is larger there and no abstention rule is fitted.")
+
+
+def kinematics_markdown(kin: dict) -> list[str]:
+    """The lines of the "Court kinematics" section from the dict of results/vision/kinematics_in_params.json."""
+    sm, fit, ch, cf = kin["smoothers"], kin["fit"], kin["choice"], kin.get("confirmation")
+    r, ma = sm["rts"], sm["moving_average"]; st, cov, imp = fit["standing"], fit["coverage"], fit["impossible_values"]
+    pct = lambda x: "none" if not x else f"{100 * x:.2f}%"
+    L = ["## Court kinematics", "",
+         f"Positions, speed and acceleration come from one ground point (the `{kin['ground_point']['variant']}` point of `msu_alpha.vision.ground`) through one of two smoothers, "
+         f"`court_signals(smoother=...)`. **The default is `{kin['default_in_code']}`.** Both stay inside one run of consecutive frames and never cross a new registration.", "",
+         f"- `moving_average`: a {ma['speed_window_and_lag_frames'][0]}-frame average and a difference over +-{ma['speed_window_and_lag_frames'][1]} frames for position and speed, "
+         f"{ma['accel_window_and_lag_frames'][0]} and +-{ma['accel_window_and_lag_frames'][1]} (twice) for acceleration. The first and last 12 samples of a run have no speed, 31 no acceleration.",
+         f"- `rts`: the forward-backward Kalman smoother of `msu_alpha.vision.kinematics`, model `{r['model']}`, q = {r['q']}, pixel noise {r['sigma_px']} px weighted by what a pixel is worth on the floor at the ground point. "
+         f"Settings from `{r['source']}`: the setting chosen in the most tuning conditions of the simulation ({len(r['chosen_in'])} of {r['tuning_conditions']}); the simulation itself froze nothing and no method met its line. "
+         "Not tuned on any game clip, but not picked blind either: `results/vision/ground_point_G30.json` had already read all seven simulation settings on the same standing segments. "
+         "Every sample of a piece gets a value, the ends included.", ""]
+    if st:
+        sp, av, at = st["speed_mps"]["p95_on_frames_both_have"], st["accel_vector_mps2"]["p95_on_frames_both_have"], st["accel_tangential_abs_mps2"]["p95_on_frames_both_have"]
+        d = lambda x: f"rts {x['rts']} against moving average {x['moving_average']} (difference {x['rts_minus_moving_average']}, 95% interval {x['difference_ci95'][0]} to {x['difference_ci95'][1]}, whole segments redrawn)"
+        L += [f"Comparison on {fit['game']} (fitting clip), no truth involved. Standing people: {st['segments']} segments on {st['tracks']} tracks ({st['frames']} frames), picked from the hips by the rule of "
+              f"`results/vision/ground_point_{fit['game']}.json`, never from the speed under test. 95th percentile on the frames both smoothers have: speed in m/s {d(sp)}; "
+              f"size of the acceleration vector in m/s^2 {d(av)}; rate of change of speed in m/s^2 {d(at)}.", ""]
+    L += [f"Beyond the stated limits ({imp['limits']['speed_mps']:g} m/s, {imp['limits']['accel_abs_mps2']:g} m/s^2), each smoother on its own frames: speed "
+          f"{pct(imp['rts']['speed_over_limit']['share'])} of {imp['rts']['speed_over_limit']['frames']} frames with rts against {pct(imp['moving_average']['speed_over_limit']['share'])} of {imp['moving_average']['speed_over_limit']['frames']} with the moving average; "
+          f"acceleration {pct(imp['rts']['accel_abs_over_limit']['share'])} against {pct(imp['moving_average']['accel_abs_over_limit']['share'])}. "
+          f"Coverage of the {cov['track_frames_with_a_court_position']} track-frames with a court position: speed on {cov['rts']['speed']['share_of_frames_with_a_court_position']:.0%} with rts against "
+          f"{cov['moving_average']['speed']['share_of_frames_with_a_court_position']:.0%}, acceleration on {cov['rts']['accel_abs']['share_of_frames_with_a_court_position']:.0%} against {cov['moving_average']['accel_abs']['share_of_frames_with_a_court_position']:.0%}.", "",
+          f"Choice: `{ch['choice']}`. {ch['why']}", ""]
+    sim = kin.get("simulation")
+    if sim:
+        g = sim["gate_ratio"]; span = lambda v: f"{min(v)} to {max(v)}"
+        L += [f"Against this stands the simulation (`{sim['source']}`), the only reading with a truth, and a simulated one: there the moving average is the farthest from the accuracy line "
+              f"(worst line over its threshold {span(g['moving_average_current'])} over {len(sim['conditions'])} conditions, against {span(g['cv_rts'])} for this RTS model; 1.0 or less passes, nothing passes), "
+              "because it misses decelerations. The standing checks above cannot see a missed deceleration, so the two readings do not contradict each other and neither settles the choice: "
+              "position truth (clicked foot contacts) is needed for that.", ""]
+    if cf:
+        v = cf["verdict"]; cst = cf["comparison"]["standing"] or {}
+        L += [f"Confirmation on {cf['game']} with everything frozen (nothing chosen there): {cst.get('segments', 0)} standing segments"
+              + ("" if cf["enough_standing_segments"] else ", too few to read the standing checks (known beforehand from the ground-point test of that clip)") + ". "
+              + "; ".join(f"{k.replace('_', ' ')}: {x}" for k, x in v.items()) + ". \"Confirms\" means the same answer as on the fitting clip, whichever way that answer went.", ""]
+    else:
+        L += ["Confirmation on a second clip: not run.", ""]
+    L += ["What this comparison cannot show:", ""] + [f"- {t}" for t in kin.get("cannot_show", CANNOT_SHOW)] + [""]
+    return L
+
+
+def markdown(run: dict | None = None, error: dict | None = None, confirm: dict | None = None, kin: dict | None = None) -> str:
     """The readable catalogue (results/vision/params_catalogue.md), generated so that its counts cannot drift from the code.
     run = the aggregate of one clip run written by tools/vision/params_run.py; error = the error-card file of the same run
     (a dict with "cards", "standing_speed_check" and "residual_pool"); confirm = the aggregate of the run on the test clip,
     whose "standing_speed_confirmation" block is the result of standing_transfer. All are optional; without them only
-    definitions are printed."""
+    definitions are printed. kin = the dict of results/vision/kinematics_in_params.json (the two smoothers compared)."""
     test_run = confirm or {}; confirm = test_run.get("standing_speed_confirmation")
     cat = catalogue(); cards = (error or {}).get("cards", {}); n = counts(cards); clip = (run or {}).get("clip", "")
     share = (run or {}).get("mean_share_of_tracks_with_a_value_by_group", {})
@@ -663,6 +818,8 @@ def markdown(run: dict | None = None, error: dict | None = None, confirm: dict |
               + (f"On the {d['frames']} frames that have both, the ankle point and the box bottom land {d['median']} m apart on the floor (median; 90th percentile {d['p90']} m), "
                  "so a distance between a track with poses and one without can be off by up to about that much. " if d else "")
               + "Which of the two is nearer the true foot position is not measured yet (decision 01, tests 2 to 4).", ""]
+    if kin:
+        L += kinematics_markdown(kin)
     if run and run.get("guards"):
         gd, im = run["guards"], run.get("impossible_values", {}); rb, shp = gd["registration_breaks"], gd["shared_poses"]; stp = rb.get("registration_step")
         sp, nr, ov = im.get("speed_over_10_mps", {}), im.get("nearest_player_under_0.3_m", {}), im.get("boxes_overlapping_iou_0.5_or_more", {}); tu = im.get("turn_rate_over_360_dps")
@@ -671,7 +828,7 @@ def markdown(run: dict | None = None, error: dict | None = None, confirm: dict |
               "Three rules keep values out that the measurement itself fakes. Each was shown on training clip G30; none involves truth, and a value that passes them is still only `computable`.", "",
               f"1. **Runs of consecutive frames.** A track whose id was lost and revived has a hole in its frame numbers ({gd['runs_of_consecutive_frames']['tracks_with_a_hole']} of "
               f"{gd['runs_of_consecutive_frames']['tracks']} tracks here). Every smoothing and every difference stays inside one run of consecutive frames; the 7 samples either side of a hole "
-              "have no court value (15 for the acceleration), like the ends of a track. Before this rule positions were averaged over array indexes, across holes."
+              "have no position (12 no speed, 31 no acceleration, with the moving average), like the ends of a track. Before this rule positions were averaged over array indexes, across holes."
               + (f" Speed above 10 m/s: {fr(sp['as_before'])} before, {fr(sp['per_run'])} with the rule." if sp else "")
               + (f" The direction of travel follows the same rule: a sample without velocity has no heading (it was given heading 0 before, which put {tu['heading_invented']['frames']} "
                  f"turn-rate frames above 360 deg/s; {tu['catalogue']['frames']} of {tu['catalogue']['of_frames']} are left)." if tu else ""),

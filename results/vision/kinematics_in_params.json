@@ -1,0 +1,1278 @@
+{
+ "note": "The two smoothers of params.court_signals compared without truth on a training clip (decision records 01 and 04). Standing people are picked from the hips (the rule of results/vision/ground_point_G30.json), never from the speed under test. Every number is a noise, plausibility or coverage reading at tier 'computable': none is validated, and none says which smoother is nearer the real motion. Aggregates only. Written by tools/vision/params_run.py --kinematics.",
+ "tier": "computable",
+ "ground_point": {
+  "variant": "ankle_fallback",
+  "definition": "msu_alpha.vision.ground (ground_points and to_court), read in one place: params.court_ground_point. Ankle midpoint where both ankles are confident, else the box bottom moved by the track's running ankle offset, else the box bottom.",
+  "floor_margin_m": 1.5
+ },
+ "smoothers": {
+  "moving_average": {
+   "speed_window_and_lag_frames": [
+    15,
+    5
+   ],
+   "accel_window_and_lag_frames": [
+    31,
+    8
+   ],
+   "source": "results/vision/params_noise_floor_G30.json"
+  },
+  "rts": {
+   "model": "cv",
+   "q": 0.1,
+   "sigma_px": 2.84,
+   "max_step_m": 1.0,
+   "min_len": 5,
+   "source": "results/vision/kinematics_sim.json",
+   "rule": "the distinct (model, q, sigma_px) chosen in the most tuning conditions of the simulation (params.rts_setting_from_sim); the rule reads the simulation file only",
+   "chosen_in": [
+    "fold2_upper",
+    "fold2_lower"
+   ],
+   "tuning_conditions": 4,
+   "code_matches_rule": true,
+   "caution": "the simulation froze nothing and no method met its line; sigma_px was fitted on box-bottom residuals and is used unchanged for the ankle point",
+   "not_blind": "results/vision/ground_point_G30.json and ground_point_G31.json had already read all seven simulation settings on the standing segments of both clips (speed and rate of change of speed) before this one was picked, so the pick is not blind to either clip; fit.standing.other_rts_settings_of_the_simulation reads all seven and says how many would meet the standing checks"
+  }
+ },
+ "default_in_code": "moving_average",
+ "fit": {
+  "game": "G30",
+  "clip": "training clip G30, 120 s; tracker v2 (200 ids); ViTPose-base poses on every track-frame; team labels of the same tracks from torso colour (unsupervised, unvalidated)",
+  "tracks": 129,
+  "min_frames": 60,
+  "coverage": {
+   "track_frames_with_a_court_position": 26562,
+   "tracks": 129,
+   "min_samples_for_a_parameter": 15,
+   "moving_average": {
+    "speed": {
+     "frames": 16193,
+     "share_of_frames_with_a_court_position": 0.6096,
+     "tracks_with_a_parameter_value": 86
+    },
+    "accel_abs": {
+     "frames": 9475,
+     "share_of_frames_with_a_court_position": 0.3567,
+     "tracks_with_a_parameter_value": 66
+    }
+   },
+   "rts": {
+    "speed": {
+     "frames": 24804,
+     "share_of_frames_with_a_court_position": 0.9338,
+     "tracks_with_a_parameter_value": 97
+    },
+    "accel_abs": {
+     "frames": 24804,
+     "share_of_frames_with_a_court_position": 0.9338,
+     "tracks_with_a_parameter_value": 97
+    }
+   },
+   "frames_with_a_speed_in_both": 16094,
+   "rts_speed_frames_where_the_moving_average_has_none": 8710,
+   "moving_average_speed_frames_where_rts_has_none": 99
+  },
+  "impossible_values": {
+   "limits": {
+    "speed_mps": 10.0,
+    "accel_abs_mps2": 10.0
+   },
+   "note": "share of frames beyond a stated physical limit; interval_95 redraws whole tracks",
+   "moving_average": {
+    "speed_over_limit": {
+     "low": null,
+     "high": 10.0,
+     "share": 0.0,
+     "interval_95": [
+      0.0,
+      0.0
+     ],
+     "frames": 16193,
+     "tracks": 93,
+     "frames_beyond": 0
+    },
+    "accel_abs_over_limit": {
+     "low": null,
+     "high": 10.0,
+     "share": 0.0,
+     "interval_95": [
+      0.0,
+      0.0
+     ],
+     "frames": 9475,
+     "tracks": 73,
+     "frames_beyond": 0
+    },
+    "speed_over_limit_on_frames_both_have": {
+     "low": null,
+     "high": 10.0,
+     "share": 0.0,
+     "interval_95": [
+      0.0,
+      0.0
+     ],
+     "frames": 16094,
+     "tracks": 93,
+     "frames_beyond": 0
+    },
+    "accel_abs_over_limit_on_frames_both_have": {
+     "low": null,
+     "high": 10.0,
+     "share": 0.0,
+     "interval_95": [
+      0.0,
+      0.0
+     ],
+     "frames": 9459,
+     "tracks": 73,
+     "frames_beyond": 0
+    },
+    "speed_mps": {
+     "p50": 0.86,
+     "p95": 3.68,
+     "p99": 4.84,
+     "p100": 7.19,
+     "interval_95": {
+      "p50": [
+       0.66,
+       1.1
+      ],
+      "p95": [
+       3.31,
+       4.02
+      ],
+      "p99": [
+       4.56,
+       5.09
+      ],
+      "p100": [
+       6.1,
+       7.19
+      ]
+     },
+     "frames": 16193,
+     "tracks": 93
+    },
+    "accel_abs_mps2": {
+     "p50": 0.85,
+     "p95": 3.49,
+     "p99": 4.77,
+     "p100": 6.34,
+     "interval_95": {
+      "p50": [
+       0.63,
+       1.09
+      ],
+      "p95": [
+       2.88,
+       3.89
+      ],
+      "p99": [
+       4.25,
+       5.09
+      ],
+      "p100": [
+       5.66,
+       6.34
+      ]
+     },
+     "frames": 9475,
+     "tracks": 73
+    }
+   },
+   "rts": {
+    "speed_over_limit": {
+     "low": null,
+     "high": 10.0,
+     "share": 0.0004,
+     "interval_95": [
+      0.0,
+      0.0009
+     ],
+     "frames": 24804,
+     "tracks": 104,
+     "frames_beyond": 10
+    },
+    "accel_abs_over_limit": {
+     "low": null,
+     "high": 10.0,
+     "share": 0.0023,
+     "interval_95": [
+      0.001,
+      0.0041
+     ],
+     "frames": 24804,
+     "tracks": 104,
+     "frames_beyond": 58
+    },
+    "speed_over_limit_on_frames_both_have": {
+     "low": null,
+     "high": 10.0,
+     "share": 0.0,
+     "interval_95": [
+      0.0,
+      0.0
+     ],
+     "frames": 16094,
+     "tracks": 93,
+     "frames_beyond": 0
+    },
+    "accel_abs_over_limit_on_frames_both_have": {
+     "low": null,
+     "high": 10.0,
+     "share": 0.0026,
+     "interval_95": [
+      0.0004,
+      0.0059
+     ],
+     "frames": 9459,
+     "tracks": 73,
+     "frames_beyond": 25
+    },
+    "speed_mps": {
+     "p50": 1.02,
+     "p95": 4.23,
+     "p99": 5.58,
+     "p100": 10.99,
+     "interval_95": {
+      "p50": [
+       0.83,
+       1.2
+      ],
+      "p95": [
+       3.92,
+       4.58
+      ],
+      "p99": [
+       5.3,
+       6.53
+      ],
+      "p100": [
+       8.68,
+       10.99
+      ]
+     },
+     "frames": 24804,
+     "tracks": 104
+    },
+    "accel_abs_mps2": {
+     "p50": 0.96,
+     "p95": 4.88,
+     "p99": 7.65,
+     "p100": 14.98,
+     "interval_95": {
+      "p50": [
+       0.83,
+       1.12
+      ],
+      "p95": [
+       4.44,
+       5.24
+      ],
+      "p99": [
+       6.9,
+       8.2
+      ],
+      "p100": [
+       11.59,
+       14.98
+      ]
+     },
+     "frames": 24804,
+     "tracks": 104
+    }
+   }
+  },
+  "standing": {
+   "rule": {
+    "name": "hip_camera_compensated_0.25",
+    "source": "results/vision/ground_point_G30.json (standing_definition and standing.hip_camera_compensated_0.25)",
+    "net_speed_window_frames": 30,
+    "hip_min_conf": 0.3,
+    "net_speed_limit_mps": 0.25,
+    "min_segment_frames": 45
+   },
+   "segments": 16,
+   "tracks": 10,
+   "frames": 1254,
+   "enough_segments_to_read": true,
+   "line_2_of_decision_01_for_reference": {
+    "speed_p95_mps": 0.5,
+    "accel_p95_mps2": 1.0
+   },
+   "note": "segments of one track are not independent and one player can hold several track ids; pooled 95th percentiles are carried by a few segments. The segments are picked from the hips, never from the smoothed speed under test. Not line 2 itself (that asks for free-throw segments).",
+   "speed_mps": {
+    "p95_on_frames_both_have": {
+     "rts": 0.372,
+     "moving_average": 0.395,
+     "rts_minus_moving_average": -0.023,
+     "difference_ci95": [
+      -0.051,
+      0.006
+     ],
+     "share_of_resamples_below_zero": 0.891,
+     "segments": 16,
+     "frames": 1254,
+     "segments_where_rts_is_lower": 14,
+     "segments_where_rts_is_higher": 2
+    },
+    "p50_on_frames_both_have": {
+     "rts": 0.175,
+     "moving_average": 0.183,
+     "rts_minus_moving_average": -0.008,
+     "difference_ci95": [
+      -0.019,
+      0.001
+     ],
+     "share_of_resamples_below_zero": 0.961,
+     "segments": 16,
+     "frames": 1254,
+     "segments_where_rts_is_lower": 9,
+     "segments_where_rts_is_higher": 7
+    },
+    "p95_on_each_smoothers_own_frames": {
+     "moving_average": {
+      "n_segments": 16,
+      "n_frames": 1254,
+      "value": 0.395,
+      "ci95": [
+       0.336,
+       0.459
+      ]
+     },
+     "rts": {
+      "n_segments": 16,
+      "n_frames": 1254,
+      "value": 0.372,
+      "ci95": [
+       0.307,
+       0.457
+      ]
+     }
+    },
+    "p95_of_rts_on_standing_frames_the_moving_average_has_no_value": {
+     "value": null,
+     "frames": 0
+    }
+   },
+   "accel_tangential_abs_mps2": {
+    "p95_on_frames_both_have": {
+     "rts": 0.741,
+     "moving_average": 0.396,
+     "rts_minus_moving_average": 0.345,
+     "difference_ci95": [
+      0.18,
+      0.539
+     ],
+     "share_of_resamples_below_zero": 0.0,
+     "segments": 16,
+     "frames": 1149,
+     "segments_where_rts_is_lower": 1,
+     "segments_where_rts_is_higher": 15
+    },
+    "p50_on_frames_both_have": {
+     "rts": 0.177,
+     "moving_average": 0.11,
+     "rts_minus_moving_average": 0.067,
+     "difference_ci95": [
+      0.029,
+      0.114
+     ],
+     "share_of_resamples_below_zero": 0.002,
+     "segments": 16,
+     "frames": 1149,
+     "segments_where_rts_is_lower": 5,
+     "segments_where_rts_is_higher": 11
+    },
+    "p95_on_each_smoothers_own_frames": {
+     "moving_average": {
+      "n_segments": 16,
+      "n_frames": 1149,
+      "value": 0.396,
+      "ci95": [
+       0.325,
+       0.461
+      ]
+     },
+     "rts": {
+      "n_segments": 16,
+      "n_frames": 1254,
+      "value": 0.735,
+      "ci95": [
+       0.558,
+       0.948
+      ]
+     }
+    },
+    "p95_of_rts_on_standing_frames_the_moving_average_has_no_value": {
+     "value": 0.657,
+     "frames": 105
+    }
+   },
+   "accel_vector_mps2": {
+    "p95_on_frames_both_have": {
+     "rts": 1.09,
+     "moving_average": 0.51,
+     "rts_minus_moving_average": 0.58,
+     "difference_ci95": [
+      0.426,
+      0.813
+     ],
+     "share_of_resamples_below_zero": 0.0,
+     "segments": 16,
+     "frames": 1149,
+     "segments_where_rts_is_lower": 0,
+     "segments_where_rts_is_higher": 16
+    },
+    "p50_on_frames_both_have": {
+     "rts": 0.395,
+     "moving_average": 0.232,
+     "rts_minus_moving_average": 0.163,
+     "difference_ci95": [
+      0.109,
+      0.212
+     ],
+     "share_of_resamples_below_zero": 0.0,
+     "segments": 16,
+     "frames": 1149,
+     "segments_where_rts_is_lower": 1,
+     "segments_where_rts_is_higher": 15
+    },
+    "p95_on_each_smoothers_own_frames": {
+     "moving_average": {
+      "n_segments": 16,
+      "n_frames": 1149,
+      "value": 0.51,
+      "ci95": [
+       0.442,
+       0.584
+      ]
+     },
+     "rts": {
+      "n_segments": 16,
+      "n_frames": 1254,
+      "value": 1.065,
+      "ci95": [
+       0.894,
+       1.349
+      ]
+     }
+    },
+    "p95_of_rts_on_standing_frames_the_moving_average_has_no_value": {
+     "value": 0.904,
+     "frames": 105
+    }
+   },
+   "other_rts_settings_of_the_simulation": {
+    "note": "every distinct setting a tuning condition of the simulation chose, on the same standing segments (each on its own frames); shown for sensitivity, nothing is chosen from it",
+    "settings": [
+     {
+      "name": "cv_rts_q0.1_sigma1.73",
+      "model": "cv",
+      "q": 0.1,
+      "sigma_px": 1.73,
+      "speed_mps_p95": 0.385,
+      "accel_tangential_abs_mps2_p95": 1.078,
+      "accel_vector_mps2_p95": 1.395,
+      "speed_mps_p95_on_frames_both_have": 0.385,
+      "accel_tangential_abs_mps2_p95_on_frames_both_have": 1.089,
+      "accel_vector_mps2_p95_on_frames_both_have": 1.406,
+      "meets_standing_checks": {
+       "speed": true,
+       "accel_vector": false
+      }
+     },
+     {
+      "name": "ca_rts_q0.316_sigma1.73",
+      "model": "ca",
+      "q": 0.316,
+      "sigma_px": 1.73,
+      "speed_mps_p95": 0.367,
+      "accel_tangential_abs_mps2_p95": 0.585,
+      "accel_vector_mps2_p95": 0.866,
+      "speed_mps_p95_on_frames_both_have": 0.367,
+      "accel_tangential_abs_mps2_p95_on_frames_both_have": 0.592,
+      "accel_vector_mps2_p95_on_frames_both_have": 0.874,
+      "meets_standing_checks": {
+       "speed": true,
+       "accel_vector": false
+      }
+     },
+     {
+      "name": "cv_rts_q0.0316_sigma1.73",
+      "model": "cv",
+      "q": 0.0316,
+      "sigma_px": 1.73,
+      "speed_mps_p95": 0.364,
+      "accel_tangential_abs_mps2_p95": 0.699,
+      "accel_vector_mps2_p95": 1.032,
+      "speed_mps_p95_on_frames_both_have": 0.364,
+      "accel_tangential_abs_mps2_p95_on_frames_both_have": 0.71,
+      "accel_vector_mps2_p95_on_frames_both_have": 1.047,
+      "meets_standing_checks": {
+       "speed": true,
+       "accel_vector": false
+      }
+     },
+     {
+      "name": "ca_rts_q10_sigma1.73",
+      "model": "ca",
+      "q": 10.0,
+      "sigma_px": 1.73,
+      "speed_mps_p95": 0.422,
+      "accel_tangential_abs_mps2_p95": 1.142,
+      "accel_vector_mps2_p95": 1.57,
+      "speed_mps_p95_on_frames_both_have": 0.422,
+      "accel_tangential_abs_mps2_p95_on_frames_both_have": 1.141,
+      "accel_vector_mps2_p95_on_frames_both_have": 1.584,
+      "meets_standing_checks": {
+       "speed": false,
+       "accel_vector": false
+      }
+     },
+     {
+      "name": "cv_rts_q0.1_sigma2.84",
+      "model": "cv",
+      "q": 0.1,
+      "sigma_px": 2.84,
+      "speed_mps_p95": 0.372,
+      "accel_tangential_abs_mps2_p95": 0.735,
+      "accel_vector_mps2_p95": 1.065,
+      "speed_mps_p95_on_frames_both_have": 0.372,
+      "accel_tangential_abs_mps2_p95_on_frames_both_have": 0.741,
+      "accel_vector_mps2_p95_on_frames_both_have": 1.09,
+      "meets_standing_checks": {
+       "speed": true,
+       "accel_vector": false
+      }
+     },
+     {
+      "name": "ca_rts_q0.316_sigma2.84",
+      "model": "ca",
+      "q": 0.316,
+      "sigma_px": 2.84,
+      "speed_mps_p95": 0.354,
+      "accel_tangential_abs_mps2_p95": 0.456,
+      "accel_vector_mps2_p95": 0.7,
+      "speed_mps_p95_on_frames_both_have": 0.354,
+      "accel_tangential_abs_mps2_p95_on_frames_both_have": 0.469,
+      "accel_vector_mps2_p95_on_frames_both_have": 0.71,
+      "meets_standing_checks": {
+       "speed": true,
+       "accel_vector": false
+      }
+     },
+     {
+      "name": "ca_rts_q1_sigma2.84",
+      "model": "ca",
+      "q": 1.0,
+      "sigma_px": 2.84,
+      "speed_mps_p95": 0.368,
+      "accel_tangential_abs_mps2_p95": 0.61,
+      "accel_vector_mps2_p95": 0.891,
+      "speed_mps_p95_on_frames_both_have": 0.368,
+      "accel_tangential_abs_mps2_p95_on_frames_both_have": 0.616,
+      "accel_vector_mps2_p95_on_frames_both_have": 0.894,
+      "meets_standing_checks": {
+       "speed": true,
+       "accel_vector": false
+      }
+     }
+    ],
+    "p95_lowest_and_highest_over_settings": {
+     "speed_mps": [
+      0.354,
+      0.422
+     ],
+     "accel_tangential_abs_mps2": [
+      0.456,
+      1.142
+     ],
+     "accel_vector_mps2": [
+      0.7,
+      1.57
+     ]
+    },
+    "moving_average_p95_on_its_own_frames": {
+     "speed_mps": 0.395,
+     "accel_tangential_abs_mps2": 0.396,
+     "accel_vector_mps2": 0.51
+    },
+    "settings_reading_lower_than_the_moving_average": {
+     "speed_mps": 6,
+     "accel_tangential_abs_mps2": 0,
+     "accel_vector_mps2": 0
+    },
+    "settings_read": 7,
+    "settings_that_would_meet_the_standing_checks": {
+     "speed": 6,
+     "accel_vector": 0,
+     "note": "checks 2 and 3 of the choice rule read with each setting on the frames it and the moving average both have; checks 4 and 5 were read with the wired-in setting only"
+    },
+    "accel_vector_mps2_p95_on_frames_both_have_lowest_and_highest": [
+     0.71,
+     1.584
+    ]
+   }
+  }
+ },
+ "choice": {
+  "choice": "moving_average",
+  "checks": {
+   "enough_standing_segments": true,
+   "standing_speed_p95_not_higher_with_rts": true,
+   "standing_accel_vector_p95_not_higher_with_rts": false,
+   "share_beyond_limits_not_higher_with_rts": false,
+   "speed_frames_not_fewer_with_rts": true
+  },
+  "rule": "Written before the comparison was run (its author's statement: no commit separates the rule from the first run, so the repository cannot show it). 'rts' becomes the default only if ALL hold on the fitting clip, else 'moving_average' stays: (1) at least 6 standing segments; (2) on the standing frames both smoothers have, the pooled 95th percentile of speed is not higher with rts; (3) the same for the size of the acceleration vector; (4) the share of frames beyond the stated speed limit and beyond the stated acceleration limit is not higher with rts (each on its own frames, so the frames only rts covers count against it); (5) rts gives a speed on at least as many frames. Point estimates decide; the intervals are reported, not required to exclude zero.",
+  "why": "The rule (`param_error.CHOICE_RULE`) asks for all five checks: standing segments 16 (at least 6 asked): met; standing speed not higher with rts (0.372 against 0.395 m/s): met; standing acceleration not higher with rts (1.09 against 0.51 m/s^2): NOT met; share of frames beyond the limits not higher with rts (speed 0.04% against 0.00%, acceleration 0.23% against 0.00%): NOT met; speed frames not fewer with rts (24804 against 16193): met. Not all five are met, so the smoother already in use stays the default and rts is available on request (`smoother=\"rts\"`). The acceleration reading does not hang on the one setting wired in: of the 7 settings the simulation's tuning conditions chose, 0 read a lower standing acceleration than the moving average (0.7 to 1.57 against 0.51 m/s^2, each on its own frames) and 6 a lower standing speed. Read as the rule reads it (frames both have), 0 of 7 would meet the acceleration check and 6 the speed check, so no setting of the simulation would have made rts the default. These checks are truth-free: they cannot say which smoother is nearer the real motion.",
+  "matches_default_in_code": true
+ },
+ "simulation": {
+  "source": "results/vision/kinematics_sim.json",
+  "conditions": [
+   "fold1_upper_1x",
+   "fold1_lower_1x",
+   "fold2_upper_1x",
+   "fold2_lower_1x"
+  ],
+  "gate_ratio": {
+   "moving_average_current": [
+    3.047,
+    3.115,
+    3.136,
+    3.154
+   ],
+   "cv_rts": [
+    1.771,
+    1.436,
+    1.609,
+    1.49
+   ],
+   "ca_rts": [
+    1.704,
+    1.693,
+    1.675,
+    1.306
+   ]
+  },
+  "note": "the only reading with a truth, and that truth is simulated (research tracking paths plus replayed G30 standing noise): worst of five accuracy lines as a ratio to its threshold, 1.0 or less passes. No method passes; the moving average is the farthest off, because it misses decelerations. The standing checks of this file cannot see that."
+ },
+ "confirmation": {
+  "game": "G31",
+  "clip": "training clip G31, 120 s; tracker v2; ViTPose-base poses on every track-frame; no team labels; CONFIRMATION ONLY: every setting was fixed on G30 before this clip was read",
+  "frozen": "smoother settings, standing rule, limits, choice rule and the default were fixed on the fitting clip before this clip was read for this comparison",
+  "not_blind": "results/vision/ground_point_G31.json had already shown that the hip rule finds 2 standing segments on this clip, and what the seven simulation settings read on them; the limits and coverage checks had not been read on this clip before",
+  "comparison": {
+   "tracks": 155,
+   "min_frames": 60,
+   "coverage": {
+    "track_frames_with_a_court_position": 13721,
+    "tracks": 155,
+    "min_samples_for_a_parameter": 15,
+    "moving_average": {
+     "speed": {
+      "frames": 7533,
+      "share_of_frames_with_a_court_position": 0.549,
+      "tracks_with_a_parameter_value": 55
+     },
+     "accel_abs": {
+      "frames": 4035,
+      "share_of_frames_with_a_court_position": 0.2941,
+      "tracks_with_a_parameter_value": 42
+     }
+    },
+    "rts": {
+     "speed": {
+      "frames": 12516,
+      "share_of_frames_with_a_court_position": 0.9122,
+      "tracks_with_a_parameter_value": 93
+     },
+     "accel_abs": {
+      "frames": 12516,
+      "share_of_frames_with_a_court_position": 0.9122,
+      "tracks_with_a_parameter_value": 93
+     }
+    },
+    "frames_with_a_speed_in_both": 7389,
+    "rts_speed_frames_where_the_moving_average_has_none": 5127,
+    "moving_average_speed_frames_where_rts_has_none": 144
+   },
+   "impossible_values": {
+    "limits": {
+     "speed_mps": 10.0,
+     "accel_abs_mps2": 10.0
+    },
+    "note": "share of frames beyond a stated physical limit; interval_95 redraws whole tracks",
+    "moving_average": {
+     "speed_over_limit": {
+      "low": null,
+      "high": 10.0,
+      "share": 0.0,
+      "interval_95": [
+       0.0,
+       0.0
+      ],
+      "frames": 7533,
+      "tracks": 72,
+      "frames_beyond": 0
+     },
+     "accel_abs_over_limit": {
+      "low": null,
+      "high": 10.0,
+      "share": 0.0,
+      "interval_95": [
+       0.0,
+       0.0
+      ],
+      "frames": 4035,
+      "tracks": 48,
+      "frames_beyond": 0
+     },
+     "speed_over_limit_on_frames_both_have": {
+      "low": null,
+      "high": 10.0,
+      "share": 0.0,
+      "interval_95": [
+       0.0,
+       0.0
+      ],
+      "frames": 7389,
+      "tracks": 72,
+      "frames_beyond": 0
+     },
+     "accel_abs_over_limit_on_frames_both_have": {
+      "low": null,
+      "high": 10.0,
+      "share": 0.0,
+      "interval_95": [
+       0.0,
+       0.0
+      ],
+      "frames": 4017,
+      "tracks": 48,
+      "frames_beyond": 0
+     },
+     "speed_mps": {
+      "p50": 0.97,
+      "p95": 3.56,
+      "p99": 4.96,
+      "p100": 7.87,
+      "interval_95": {
+       "p50": [
+        0.79,
+        1.17
+       ],
+       "p95": [
+        3.22,
+        3.95
+       ],
+       "p99": [
+        4.27,
+        5.84
+       ],
+       "p100": [
+        6.69,
+        7.87
+       ]
+      },
+      "frames": 7533,
+      "tracks": 72
+     },
+     "accel_abs_mps2": {
+      "p50": 0.94,
+      "p95": 3.26,
+      "p99": 4.79,
+      "p100": 8.57,
+      "interval_95": {
+       "p50": [
+        0.73,
+        1.13
+       ],
+       "p95": [
+        2.68,
+        4.05
+       ],
+       "p99": [
+        4.15,
+        5.32
+       ],
+       "p100": [
+        5.36,
+        8.57
+       ]
+      },
+      "frames": 4035,
+      "tracks": 48
+     }
+    },
+    "rts": {
+     "speed_over_limit": {
+      "low": null,
+      "high": 10.0,
+      "share": 0.0,
+      "interval_95": [
+       0.0,
+       0.0
+      ],
+      "frames": 12516,
+      "tracks": 101,
+      "frames_beyond": 0
+     },
+     "accel_abs_over_limit": {
+      "low": null,
+      "high": 10.0,
+      "share": 0.0011,
+      "interval_95": [
+       0.0,
+       0.0033
+      ],
+      "frames": 12516,
+      "tracks": 101,
+      "frames_beyond": 14
+     },
+     "speed_over_limit_on_frames_both_have": {
+      "low": null,
+      "high": 10.0,
+      "share": 0.0,
+      "interval_95": [
+       0.0,
+       0.0
+      ],
+      "frames": 7389,
+      "tracks": 72,
+      "frames_beyond": 0
+     },
+     "accel_abs_over_limit_on_frames_both_have": {
+      "low": null,
+      "high": 10.0,
+      "share": 0.0015,
+      "interval_95": [
+       0.0,
+       0.0048
+      ],
+      "frames": 4017,
+      "tracks": 48,
+      "frames_beyond": 6
+     },
+     "speed_mps": {
+      "p50": 1.15,
+      "p95": 3.97,
+      "p99": 5.67,
+      "p100": 9.75,
+      "interval_95": {
+       "p50": [
+        0.96,
+        1.37
+       ],
+       "p95": [
+        3.63,
+        4.21
+       ],
+       "p99": [
+        4.97,
+        6.15
+       ],
+       "p100": [
+        8.54,
+        9.75
+       ]
+      },
+      "frames": 12516,
+      "tracks": 101
+     },
+     "accel_abs_mps2": {
+      "p50": 0.94,
+      "p95": 4.31,
+      "p99": 6.62,
+      "p100": 12.55,
+      "interval_95": {
+       "p50": [
+        0.84,
+        1.04
+       ],
+       "p95": [
+        3.82,
+        4.93
+       ],
+       "p99": [
+        5.89,
+        7.65
+       ],
+       "p100": [
+        8.99,
+        12.55
+       ]
+      },
+      "frames": 12516,
+      "tracks": 101
+     }
+    }
+   },
+   "standing": {
+    "rule": {
+     "name": "hip_camera_compensated_0.25",
+     "source": "results/vision/ground_point_G30.json (standing_definition and standing.hip_camera_compensated_0.25)",
+     "net_speed_window_frames": 30,
+     "hip_min_conf": 0.3,
+     "net_speed_limit_mps": 0.25,
+     "min_segment_frames": 45
+    },
+    "segments": 2,
+    "tracks": 2,
+    "frames": 123,
+    "enough_segments_to_read": false,
+    "line_2_of_decision_01_for_reference": {
+     "speed_p95_mps": 0.5,
+     "accel_p95_mps2": 1.0
+    },
+    "note": "segments of one track are not independent and one player can hold several track ids; pooled 95th percentiles are carried by a few segments. The segments are picked from the hips, never from the smoothed speed under test. Not line 2 itself (that asks for free-throw segments).",
+    "speed_mps": {
+     "p95_on_frames_both_have": {
+      "rts": 0.567,
+      "moving_average": 0.584,
+      "rts_minus_moving_average": -0.017,
+      "difference_ci95": [
+       -0.039,
+       0.053
+      ],
+      "share_of_resamples_below_zero": 0.751,
+      "segments": 2,
+      "frames": 123,
+      "segments_where_rts_is_lower": 1,
+      "segments_where_rts_is_higher": 1
+     },
+     "p50_on_frames_both_have": {
+      "rts": 0.26,
+      "moving_average": 0.267,
+      "rts_minus_moving_average": -0.007,
+      "difference_ci95": [
+       -0.013,
+       0.02
+      ],
+      "share_of_resamples_below_zero": 0.765,
+      "segments": 2,
+      "frames": 123,
+      "segments_where_rts_is_lower": 1,
+      "segments_where_rts_is_higher": 1
+     },
+     "p95_on_each_smoothers_own_frames": {
+      "moving_average": {
+       "n_segments": 2,
+       "n_frames": 123,
+       "value": 0.584,
+       "ci95": [
+        0.499,
+        0.622
+       ]
+      },
+      "rts": {
+       "n_segments": 2,
+       "n_frames": 123,
+       "value": 0.567,
+       "ci95": [
+        0.552,
+        0.582
+       ]
+      }
+     },
+     "p95_of_rts_on_standing_frames_the_moving_average_has_no_value": {
+      "value": null,
+      "frames": 0
+     }
+    },
+    "accel_tangential_abs_mps2": {
+     "p95_on_frames_both_have": {
+      "rts": 1.781,
+      "moving_average": 0.666,
+      "rts_minus_moving_average": 1.115,
+      "difference_ci95": [
+       0.366,
+       1.199
+      ],
+      "share_of_resamples_below_zero": 0.0,
+      "segments": 2,
+      "frames": 113,
+      "segments_where_rts_is_lower": 0,
+      "segments_where_rts_is_higher": 2
+     },
+     "p50_on_frames_both_have": {
+      "rts": 0.579,
+      "moving_average": 0.282,
+      "rts_minus_moving_average": 0.297,
+      "difference_ci95": [
+       0.068,
+       0.512
+      ],
+      "share_of_resamples_below_zero": 0.0,
+      "segments": 2,
+      "frames": 113,
+      "segments_where_rts_is_lower": 0,
+      "segments_where_rts_is_higher": 2
+     },
+     "p95_on_each_smoothers_own_frames": {
+      "moving_average": {
+       "n_segments": 2,
+       "n_frames": 113,
+       "value": 0.666,
+       "ci95": [
+        0.56,
+        0.741
+       ]
+      },
+      "rts": {
+       "n_segments": 2,
+       "n_frames": 123,
+       "value": 1.758,
+       "ci95": [
+        0.926,
+        1.913
+       ]
+      }
+     },
+     "p95_of_rts_on_standing_frames_the_moving_average_has_no_value": {
+      "value": 0.391,
+      "frames": 10
+     }
+    },
+    "accel_vector_mps2": {
+     "p95_on_frames_both_have": {
+      "rts": 1.917,
+      "moving_average": 0.872,
+      "rts_minus_moving_average": 1.045,
+      "difference_ci95": [
+       0.585,
+       1.08
+      ],
+      "share_of_resamples_below_zero": 0.0,
+      "segments": 2,
+      "frames": 113,
+      "segments_where_rts_is_lower": 0,
+      "segments_where_rts_is_higher": 2
+     },
+     "p50_on_frames_both_have": {
+      "rts": 0.696,
+      "moving_average": 0.454,
+      "rts_minus_moving_average": 0.241,
+      "difference_ci95": [
+       0.083,
+       0.65
+      ],
+      "share_of_resamples_below_zero": 0.0,
+      "segments": 2,
+      "frames": 113,
+      "segments_where_rts_is_lower": 0,
+      "segments_where_rts_is_higher": 2
+     },
+     "p95_on_each_smoothers_own_frames": {
+      "moving_average": {
+       "n_segments": 2,
+       "n_frames": 113,
+       "value": 0.872,
+       "ci95": [
+        0.57,
+        0.959
+       ]
+      },
+      "rts": {
+       "n_segments": 2,
+       "n_frames": 123,
+       "value": 1.912,
+       "ci95": [
+        1.155,
+        2.033
+       ]
+      }
+     },
+     "p95_of_rts_on_standing_frames_the_moving_average_has_no_value": {
+      "value": 0.419,
+      "frames": 10
+     }
+    },
+    "other_rts_settings_of_the_simulation": {
+     "note": "every distinct setting a tuning condition of the simulation chose, on the same standing segments (each on its own frames); shown for sensitivity, nothing is chosen from it",
+     "settings": [
+      {
+       "name": "cv_rts_q0.1_sigma1.73",
+       "model": "cv",
+       "q": 0.1,
+       "sigma_px": 1.73,
+       "speed_mps_p95": 0.658,
+       "accel_tangential_abs_mps2_p95": 2.388,
+       "accel_vector_mps2_p95": 2.623,
+       "speed_mps_p95_on_frames_both_have": 0.658,
+       "accel_tangential_abs_mps2_p95_on_frames_both_have": 2.48,
+       "accel_vector_mps2_p95_on_frames_both_have": 2.672,
+       "meets_standing_checks": {
+        "speed": false,
+        "accel_vector": false
+       }
+      },
+      {
+       "name": "ca_rts_q0.316_sigma1.73",
+       "model": "ca",
+       "q": 0.316,
+       "sigma_px": 1.73,
+       "speed_mps_p95": 0.539,
+       "accel_tangential_abs_mps2_p95": 1.209,
+       "accel_vector_mps2_p95": 1.397,
+       "speed_mps_p95_on_frames_both_have": 0.539,
+       "accel_tangential_abs_mps2_p95_on_frames_both_have": 1.217,
+       "accel_vector_mps2_p95_on_frames_both_have": 1.406,
+       "meets_standing_checks": {
+        "speed": true,
+        "accel_vector": false
+       }
+      },
+      {
+       "name": "cv_rts_q0.0316_sigma1.73",
+       "model": "cv",
+       "q": 0.0316,
+       "sigma_px": 1.73,
+       "speed_mps_p95": 0.557,
+       "accel_tangential_abs_mps2_p95": 1.639,
+       "accel_vector_mps2_p95": 1.808,
+       "speed_mps_p95_on_frames_both_have": 0.557,
+       "accel_tangential_abs_mps2_p95_on_frames_both_have": 1.671,
+       "accel_vector_mps2_p95_on_frames_both_have": 1.815,
+       "meets_standing_checks": {
+        "speed": true,
+        "accel_vector": false
+       }
+      },
+      {
+       "name": "ca_rts_q10_sigma1.73",
+       "model": "ca",
+       "q": 10.0,
+       "sigma_px": 1.73,
+       "speed_mps_p95": 0.692,
+       "accel_tangential_abs_mps2_p95": 2.577,
+       "accel_vector_mps2_p95": 2.774,
+       "speed_mps_p95_on_frames_both_have": 0.692,
+       "accel_tangential_abs_mps2_p95_on_frames_both_have": 2.64,
+       "accel_vector_mps2_p95_on_frames_both_have": 2.82,
+       "meets_standing_checks": {
+        "speed": false,
+        "accel_vector": false
+       }
+      },
+      {
+       "name": "cv_rts_q0.1_sigma2.84",
+       "model": "cv",
+       "q": 0.1,
+       "sigma_px": 2.84,
+       "speed_mps_p95": 0.567,
+       "accel_tangential_abs_mps2_p95": 1.758,
+       "accel_vector_mps2_p95": 1.912,
+       "speed_mps_p95_on_frames_both_have": 0.567,
+       "accel_tangential_abs_mps2_p95_on_frames_both_have": 1.781,
+       "accel_vector_mps2_p95_on_frames_both_have": 1.917,
+       "meets_standing_checks": {
+        "speed": true,
+        "accel_vector": false
+       }
+      },
+      {
+       "name": "ca_rts_q0.316_sigma2.84",
+       "model": "ca",
+       "q": 0.316,
+       "sigma_px": 2.84,
+       "speed_mps_p95": 0.525,
+       "accel_tangential_abs_mps2_p95": 1.073,
+       "accel_vector_mps2_p95": 1.246,
+       "speed_mps_p95_on_frames_both_have": 0.525,
+       "accel_tangential_abs_mps2_p95_on_frames_both_have": 1.093,
+       "accel_vector_mps2_p95_on_frames_both_have": 1.251,
+       "meets_standing_checks": {
+        "speed": true,
+        "accel_vector": false
+       }
+      },
+      {
+       "name": "ca_rts_q1_sigma2.84",
+       "model": "ca",
+       "q": 1.0,
+       "sigma_px": 2.84,
+       "speed_mps_p95": 0.54,
+       "accel_tangential_abs_mps2_p95": 1.197,
+       "accel_vector_mps2_p95": 1.42,
+       "speed_mps_p95_on_frames_both_have": 0.54,
+       "accel_tangential_abs_mps2_p95_on_frames_both_have": 1.218,
+       "accel_vector_mps2_p95_on_frames_both_have": 1.435,
+       "meets_standing_checks": {
+        "speed": true,
+        "accel_vector": false
+       }
+      }
+     ],
+     "p95_lowest_and_highest_over_settings": {
+      "speed_mps": [
+       0.525,
+       0.692
+      ],
+      "accel_tangential_abs_mps2": [
+       1.073,
+       2.577
+      ],
+      "accel_vector_mps2": [
+       1.246,
+       2.774
+      ]
+     },
+     "moving_average_p95_on_its_own_frames": {
+      "speed_mps": 0.584,
+      "accel_tangential_abs_mps2": 0.666,
+      "accel_vector_mps2": 0.872
+     },
+     "settings_reading_lower_than_the_moving_average": {
+      "speed_mps": 5,
+      "accel_tangential_abs_mps2": 0,
+      "accel_vector_mps2": 0
+     },
+     "settings_read": 7,
+     "settings_that_would_meet_the_standing_checks": {
+      "speed": 5,
+      "accel_vector": 0,
+      "note": "checks 2 and 3 of the choice rule read with each setting on the frames it and the moving average both have; checks 4 and 5 were read with the wired-in setting only"
+     },
+     "accel_vector_mps2_p95_on_frames_both_have_lowest_and_highest": [
+      1.251,
+      2.82
+     ]
+    }
+   }
+  },
+  "checks_on_this_clip": {
+   "enough_standing_segments": false,
+   "standing_speed_p95_not_higher_with_rts": null,
+   "standing_accel_vector_p95_not_higher_with_rts": null,
+   "share_beyond_limits_not_higher_with_rts": false,
+   "speed_frames_not_fewer_with_rts": true
+  },
+  "verdict": {
+   "standing_speed_p95_not_higher_with_rts": "not readable",
+   "standing_accel_vector_p95_not_higher_with_rts": "not readable",
+   "share_beyond_limits_not_higher_with_rts": "confirms",
+   "speed_frames_not_fewer_with_rts": "confirms"
+  },
+  "enough_standing_segments": false,
+  "note": "confirmation only: the default was chosen on the fitting clip and is not changed by anything here"
+ },
+ "cannot_show": [
+  "Which smoother is nearer the true speed or acceleration: there is no position truth on any clip, so every number of the comparison is a noise, plausibility or coverage reading.",
+  "Lag and flattening: a smoother that reads less on standing people may also flatten a real stop or cut. The standing checks reward heavier smoothing by construction; the moving average's acceleration spans about 2 s, which is what the simulation counted against it.",
+  "Bias shared by both smoothers: a wrong registration, a ground point that is not the foot, a swapped identity.",
+  "Whether a value on the samples only the RTS smoother covers (the ends of a piece, short pieces) is usable: its own uncertainty is larger there and no abstention rule is fitted."
+ ],
+ "not_done": [
+  "position truth: no clicked foot contacts on any clip (decision 01, line 4)",
+  "line 2 of decision 01 proper (30 or more free-throw segments from play-by-play)",
+  "an abstention rule for the RTS smoother (its own speed uncertainty, a longer shortest piece): not fitted, so its values at the ends of pieces are reported as they come",
+  "an RTS setting tuned on game clips: the setting is the simulation's, and only one of its seven was wired in; the others are read on the standing segments for sensitivity only",
+  "error cards with the RTS smoother: the cards describe the default smoother only",
+  "a third training clip"
+ ]
+}

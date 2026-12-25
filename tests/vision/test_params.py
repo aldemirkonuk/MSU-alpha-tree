@@ -490,7 +490,9 @@ def test_published_catalogue_files_match_the_code():
     assert run["tiers"] == test["tiers"] == {"computable": len(cat)} and {c["tier"] for c in error["cards"].values()} == {"computable"}
     assert sum(run["parameters_by_group"].values()) == len(cat) and run["signals"] == len(params.SIGNALS)
     assert all(isinstance(c["error"], (int, float)) and {"n", "coverage", "tier"} <= set(c) or c["error"] == "unmeasurable" for c in error["cards"].values())
-    assert (RESULTS / "params_catalogue.md").read_text() == params.markdown(run, error, test)
+    kin = json.loads((RESULTS / "kinematics_in_params.json").read_text())
+    assert (RESULTS / "params_catalogue.md").read_text() == params.markdown(run, error, test, kin)
+    assert run["court_kinematics"]["smoother"] == test["court_kinematics"]["smoother"] == params.DEFAULT_SMOOTHER == kin["default_in_code"]
     # the guards hold on both clips: no speed frame beyond the stated limit is left, and the counts by cause are there
     for r in (run, test):
         assert r["impossible_values"]["speed_over_10_mps"]["catalogue"]["frames"] == 0 == r["outside_stated_limits"]["speed_mps"]["share"]
@@ -499,5 +501,263 @@ def test_published_catalogue_files_match_the_code():
     # the confirmation: G30 fits, G31 tests, the verdict follows from the ratio, no error cards and no team labels on the test clip
     assert confirm["fit_game"] == "G30" and confirm["game"] == "G31" and confirm["bounds"] == [0.67, 1.5] and confirm["met"] is (0.67 <= confirm["ratio"] <= 1.5)
     assert test["error_cards"] is None and test["counts"]["measured"] == 0 and test["teams"]["used"] is False and test["standing_speed_confirmation"]["segments"] > 0
-    for name in ("params_catalogue_G30.json", "params_catalogue_G31.json", "param_error_G30.json", "params_catalogue.md"):
+    for name in ("params_catalogue_G30.json", "params_catalogue_G31.json", "param_error_G30.json", "params_catalogue.md", "kinematics_in_params.json"):
         text = (RESULTS / name).read_text(); assert "/Users/" not in text and "MSU-Alpha-3-private" not in text and "params_per_track" not in text
+
+
+# ---------- one ground point and two smoothers (decision records 01 and 04)
+
+H_VIEW = np.array([[60.0, -25.0, 640.0], [4.0, 18.0, 250.0], [0.0, 0.012, 1.0]])  # court m -> px with a vanishing line
+
+
+def test_rts_setting_is_the_one_the_most_simulation_conditions_chose():
+    fold = lambda sigma, up, lo: {"sigma_px_fitted_on_tuning_blocks": sigma, "settings": {"upper": {"cv_rts": {"q": up[0]}, "ca_rts": {"q": up[1]}}, "lower": {"cv_rts": {"q": lo[0]}, "ca_rts": {"q": lo[1]}}}}
+    sim = {"folds": [fold(1.5, (0.1, 1.0), (0.3, 3.0)), fold(2.5, (0.1, 1.0), (0.1, 9.0))]}
+    every = params.rts_settings_in_sim(sim)
+    assert [(c["model"], c["q"], c["sigma_px"], c["chosen_in"]) for c in every] == [
+        ("cv", 0.1, 1.5, ["fold1_upper"]), ("ca", 1.0, 1.5, ["fold1_upper"]), ("cv", 0.3, 1.5, ["fold1_lower"]), ("ca", 3.0, 1.5, ["fold1_lower"]),
+        ("cv", 0.1, 2.5, ["fold2_upper", "fold2_lower"]), ("ca", 1.0, 2.5, ["fold2_upper"]), ("ca", 9.0, 2.5, ["fold2_lower"])]
+    got = params.rts_setting_from_sim(sim)
+    assert (got["model"], got["q"], got["sigma_px"], got["chosen_in"], got["name"]) == ("cv", 0.1, 2.5, ["fold2_upper", "fold2_lower"], "cv_rts_q0.1_sigma2.5")
+    # a tie in the count goes to the model with the lower mean gate ratio, whatever the order of the file
+    tie = {"folds": [fold(1.5, (0.1, 1.0), (0.1, 1.0))], "overall": {"gate_ratio": {"cv_rts": [1.6, 1.8], "ca_rts": [1.5, 1.7]}}}
+    assert params.rts_setting_from_sim(tie)["model"] == "ca" and params.rts_setting_from_sim(tie | {"overall": {}})["model"] == "cv"
+    # the constants in code are what the rule gives on the published simulation file, which is named as their source
+    pub = params.rts_setting_from_sim(json.loads((RESULTS.parents[1] / params.RTS_SOURCE).read_text()))
+    assert (pub["model"], pub["q"], pub["sigma_px"]) == (params.RTS_MODEL, params.RTS_Q, params.RTS_SIGMA_PX) and len(pub["chosen_in"]) == 2
+    assert params.DEFAULT_SMOOTHER in params.SMOOTHERS == ("moving_average", "rts") and params.GROUND_VARIANT == "ankle_fallback"
+
+
+def test_the_ground_point_of_the_catalogue_is_the_one_of_ground_py():
+    """One definition: court_ground_point gives exactly what msu_alpha.vision.ground gives for the same track."""
+    from msu_alpha.vision import ground
+    T = 60; frames = np.r_[np.arange(40), np.arange(50, 70)]; xy = np.stack([-3.0 + 0.1 * np.arange(T), 4.0 + 0.2 * np.arange(T)], 1)
+    foot = court.apply_h(H_VIEW, xy); boxes = np.stack([foot[:, 0] - 15, foot[:, 1] - 120, foot[:, 0] + 15, foot[:, 1]], 1)
+    kp = _pose(boxes, dy=12.0, dx=2.0); conf = np.ones((T, 17)); conf[20:30, params.L_AN] = 0.1  # ten frames fall back to the box with the ankle offset
+    Hs = np.stack([H_VIEW] * 70); reg = set(range(70)) - {5, 6}
+    c = court.court_block(); bounds = (-c["sideline_x_m"] - 1.5, c["sideline_x_m"] + 1.5, c["end_line_y_m"] - 1.5, c["far_end_line_y_m"] + 1.5)
+    registered = np.array([f in reg for f in range(70)])
+    want = ground.court_ground(frames, boxes, Hs, registered, kp, conf, bounds=bounds)
+    for variant in ground.VARIANTS:
+        g = params.court_ground_point(frames, boxes, Hs, reg, kp, conf, variant)
+        assert np.array_equal(g["xy"], want[variant]["xy"], equal_nan=True) and np.array_equal(g["px"], want[variant]["px"], equal_nan=True)
+        assert np.isnan(g["H"][[5, 6]]).all() and np.isfinite(g["H"][[0, 7]]).all()
+    g = params.court_ground_point(frames, boxes, Hs, reg, kp, conf)
+    assert sorted(set(g["src"].tolist())) == [params.GP_BOX_OFFSET, params.GP_ANKLE] and np.isnan(g["xy"][[5, 6]]).all() and np.isfinite(g["xy"][7]).all()
+    xy2, src2 = params.court_positions(frames, boxes, {f: H_VIEW for f in range(70)}, reg, kp, conf)  # a dict of homographies reads the same
+    assert np.array_equal(xy2, g["xy"], equal_nan=True) and np.array_equal(src2, g["src"])
+    assert np.array_equal(params.court_signals(frames, boxes, Hs, reg, kp=kp, conf=conf, smoother="moving_average")["x_m"],
+                          params._smooth(g["xy"][:, 0], 15, frames), equal_nan=True)  # and court_signals smooths that very point
+
+
+def test_court_kinematics_known_answers_for_both_smoothers():
+    from msu_alpha.vision import kinematics as kin
+    T = 90; frames = np.arange(T); xy = np.stack([np.full(T, 1.0), 2.0 + 3.0 * frames / params.FPS], 1)  # 3 m/s along the court, no noise
+    ma = params.court_kinematics(frames, xy, "moving_average"); rts = params.court_kinematics(frames, xy, "rts")
+    assert np.isfinite(ma["speed"]).sum() == T - 24 and np.isfinite(ma["accel_abs"]).sum() == T - 62 and np.allclose(ma["speed"][12:-12], 3.0)
+    assert np.isfinite(rts["speed"]).all() and np.allclose(rts["speed"], 3.0, atol=1e-3) and np.allclose(rts["y"], xy[:, 1], atol=1e-3)  # every sample, the ends too
+    assert np.nanmax(np.abs(rts["accel_t"])) < 0.05 and np.nanmax(rts["accel_abs"]) < 0.05 and (rts["piece"] == 0).all() and (ma["piece"] == 0).all()
+    assert all(np.array_equal(params.court_kinematics(frames, xy)[k], params.court_kinematics(frames, xy, params.DEFAULT_SMOOTHER)[k], equal_nan=True) for k in ma)
+    with pytest.raises(ValueError, match="smoother must be one of"):
+        params.court_kinematics(frames, xy, "savgol")
+    # it is the smoother of kinematics.py with the frozen settings, run by run
+    rng = np.random.default_rng(3); noisy = xy + rng.normal(0, 0.05, xy.shape); R = np.full(T, 0.05 ** 2)
+    want = kin.smooth_track(frames, noisy, R, params.FPS, params.RTS_MODEL, params.RTS_Q, params.RTS_MAX_STEP_M, params.RTS_MIN_LEN)
+    got = params.court_kinematics(frames, noisy, "rts", R=R)
+    assert np.allclose(got["speed"], want["speed_mps"]) and np.allclose(got["accel_t"], want["accel_mps2"]) and np.allclose(got["accel_abs"], np.hypot(want["ax"], want["ay"]))
+    other = params.court_kinematics(frames, noisy, "rts", R=R, rts={"model": "ca", "q": 10.0, "sigma_px": 9.9})  # another setting is another reading
+    assert np.allclose(other["speed"], kin.smooth_track(frames, noisy, R, params.FPS, "ca", 10.0)["speed_mps"]) and not np.allclose(other["speed"], got["speed"])
+    assert np.std(got["speed"]) < np.std(np.hypot(*np.diff(noisy, axis=0).T) * params.FPS) / 5  # and it does smooth
+    # a hole in the frame numbers, a registration break, a missing position and a 1 m step each end a piece; nothing is carried across
+    f2 = np.r_[np.arange(30), np.arange(60, 90)]; two = np.r_[np.tile([1.0, 4.0], (30, 1)), np.tile([1.0, 16.0], (30, 1))]
+    r = params.court_kinematics(f2, two, "rts")
+    assert np.allclose(r["speed"], 0.0, atol=1e-9) and set(np.round(r["y"], 9)) == {4.0, 16.0} and r["piece"].tolist() == [0] * 30 + [1] * 30
+    still = np.tile([1.0, 4.0], (60, 1)); still[30:] += [6.0, 0.0]
+    assert np.nanmax(params.court_kinematics(np.arange(60), still, "rts", breaks={30})["speed"]) < 1e-9  # a new registration 6 m away is not a sprint
+    r = params.court_kinematics(np.arange(60), still, "rts")  # without the break the 6 m step is above RTS_MAX_STEP_M: still two pieces
+    assert np.nanmax(r["speed"]) < 1e-9 and r["piece"].tolist() == [0] * 30 + [1] * 30
+    creep = np.stack([1.0 + 0.9 * (np.arange(60) >= 30), np.full(60, 4.0)], 1)  # a 0.9 m step is under the limit: one piece, and it reads as motion
+    r = params.court_kinematics(np.arange(60), creep, "rts"); assert (r["piece"] == 0).all() and np.nanmax(r["speed"]) > 1.0
+    gap = np.tile([1.0, 4.0], (40, 1)); gap[20] = np.nan; gap[37] = np.nan  # pieces of 20, 16 and 2 samples: the last is under RTS_MIN_LEN
+    r = params.court_kinematics(np.arange(40), gap, "rts")
+    assert np.isfinite(r["speed"]).tolist() == [True] * 20 + [False] + [True] * 16 + [False] * 3 and len(set(r["piece"].tolist())) == 2 + 4
+    r = params.court_kinematics(np.arange(4), np.tile([1.0, 4.0], (4, 1)), "rts"); assert np.isnan(r["speed"]).all() and len(r["x"]) == 4
+    assert len(params.court_kinematics(np.zeros(0, int), np.zeros((0, 2)), "rts")["speed"]) == 0
+
+
+def test_court_signals_with_the_rts_smoother():
+    frames, boxes, Hs, ok = _walker(3.0, T=120)
+    S = params.court_signals(frames, boxes, Hs, ok, smoother="rts"); M = params.court_signals(frames, boxes, Hs, ok, smoother="moving_average")
+    assert np.isfinite(S["speed_mps"]).all() and np.allclose(S["speed_mps"], 3.0, atol=1e-3) and np.isfinite(M["speed_mps"]).sum() == 120 - 24
+    assert np.nanmax(np.abs(S["accel_mps2"])) < 0.05 and np.nanmax(S["accel_abs_mps2"]) < 0.05 and np.allclose(S["x_m"], 1.0, atol=1e-6)
+    assert np.nanmax(S["moving_fast"]) == 0 and np.nanmax(S["standing"]) == 0 and np.allclose(S["turn_rate_dps"][np.isfinite(S["turn_rate_dps"])], 0.0, atol=1e-3)
+    assert np.array_equal(S["box_height_px"], M["box_height_px"]) and set(S) == set(M)  # same signals, and the box signals do not depend on the smoother
+    D = params.court_signals(frames, boxes, Hs, ok)
+    assert all(np.array_equal(D[k], (S if params.DEFAULT_SMOOTHER == "rts" else M)[k], equal_nan=True) for k in D)
+    with pytest.raises(ValueError):
+        params.court_signals(frames, boxes, Hs, ok, smoother="kalman")
+    # an id lost for 30 frames and revived 12 m away: no speed, no position in between, and no turn across the two pieces
+    f2 = np.r_[np.arange(90), np.arange(120, 210)]; b2 = _standing(np.r_[np.tile([1.0, 4.0], (90, 1)), np.tile([1.0, 16.0], (90, 1))], f2)
+    H2 = {f: H_CM for f in range(210)}; S = params.court_signals(f2, b2, H2, set(range(210)), smoother="rts")
+    assert np.isfinite(S["speed_mps"]).all() and np.nanmax(S["speed_mps"]) < 1e-9 and set(np.round(S["y_m"], 6)) == {4.0, 16.0} and np.nanmin(S["standing"]) == 1
+    # two straight runs at right angles in one run of frames, joined by a 3 m jump: the turn rate never reads the 90 degrees between the pieces
+    a = np.stack([1.0 + 2.0 * np.arange(40) / 30, np.full(40, 4.0)], 1); b = np.stack([np.full(40, 8.0), 4.0 + 2.0 * np.arange(40) / 30], 1)
+    S = params.court_signals(np.arange(80), _standing(np.r_[a, b], np.arange(80)), H2, set(range(80)), smoother="rts")
+    t = S["turn_rate_dps"]; assert np.isfinite(t).sum() == 2 * (40 - 10) and np.nanmax(np.abs(t)) < 1.0 and np.allclose(S["speed_mps"], 2.0, atol=0.01)
+    # the weight of a sample follows what a pixel is worth on the floor: through a perspective view the frozen pixel noise is used
+    T = 80; fr = np.arange(T); xy = np.stack([-3.0 + 0.05 * fr, 6.0 + 0.1 * fr], 1); foot = court.apply_h(H_VIEW, xy)
+    rng = np.random.default_rng(5); foot = foot + rng.normal(0, 2.0, foot.shape); bx = np.stack([foot[:, 0] - 15, foot[:, 1] - 120, foot[:, 0] + 15, foot[:, 1]], 1)
+    S = params.court_signals(fr, bx, {f: H_VIEW for f in fr}, set(fr.tolist()), smoother="rts")
+    true = np.hypot(0.05, 0.1) * params.FPS
+    assert abs(np.median(S["speed_mps"]) - true) < 0.3 and np.isfinite(S["speed_mps"]).all()
+    loose = params.court_signals(fr, bx, {f: H_VIEW for f in fr}, set(fr.tolist()), smoother="rts", rts={"sigma_px": 0.05})  # told the pixels are exact, it follows the jitter
+    assert np.std(loose["speed_mps"]) > 2 * np.std(S["speed_mps"])
+
+
+def _kin_fixture(choice="moving_average", confirmation=None):
+    pair = lambda a, b: {"rts": a, "moving_average": b, "rts_minus_moving_average": round(a - b, 3), "difference_ci95": [-0.1, 0.2], "segments": 8, "frames": 400}
+    lim = lambda s, n: {"share": s, "frames": n}
+    cov = lambda n, sh: {"speed": {"frames": n, "share_of_frames_with_a_court_position": sh}, "accel_abs": {"frames": n, "share_of_frames_with_a_court_position": sh / 2}}
+    comp = {"game": "G30", "standing": {"segments": 8, "tracks": 5, "frames": 400, "speed_mps": {"p95_on_frames_both_have": pair(0.31, 0.42)},
+                                        "accel_vector_mps2": {"p95_on_frames_both_have": pair(1.25, 0.55)}, "accel_tangential_abs_mps2": {"p95_on_frames_both_have": pair(0.8, 0.4)}},
+            "coverage": {"track_frames_with_a_court_position": 1000, "rts": cov(930, 0.93), "moving_average": cov(610, 0.61)},
+            "impossible_values": {"limits": {"speed_mps": 10.0, "accel_abs_mps2": 10.0}, "rts": {"speed_over_limit": lim(0.0125, 930), "accel_abs_over_limit": lim(0.0, 930)},
+                                  "moving_average": {"speed_over_limit": lim(0.0, 610), "accel_abs_over_limit": lim(0.0, 300)}}}
+    return {"ground_point": {"variant": "ankle_fallback"}, "default_in_code": choice, "fit": comp, "choice": {"choice": choice, "why": "Because of the numbers."}, "confirmation": confirmation,
+            "smoothers": {"moving_average": {"speed_window_and_lag_frames": [15, 5], "accel_window_and_lag_frames": [31, 8]},
+                          "rts": {"model": "cv", "q": 0.1, "sigma_px": 2.84, "source": "results/vision/kinematics_sim.json", "chosen_in": ["a", "b"], "tuning_conditions": 4}}}
+
+
+def test_markdown_has_the_court_kinematics_section_only_with_a_comparison():
+    assert "## Court kinematics" not in params.markdown()
+    md = params.markdown(kin=_kin_fixture())
+    assert "## Court kinematics" in md and "**The default is `moving_average`.**" in md and "Choice: `moving_average`. Because of the numbers." in md
+    assert "rts 0.31 against moving average 0.42 (difference -0.11, 95% interval -0.1 to 0.2" in md and "8 segments on 5 tracks (400 frames)" in md
+    assert "speed 1.25% of 930 frames with rts against none of 610 with the moving average" in md and "speed on 93% with rts against 61%" in md
+    assert "model `cv`, q = 0.1, pixel noise 2.84 px" in md and "(2 of 4)" in md and "Confirmation on a second clip: not run." in md
+    assert all(t in md for t in params.CANNOT_SHOW) and "no position truth" in md and "Against this stands the simulation" not in md
+    sim = {"source": "results/vision/kinematics_sim.json", "conditions": ["a", "b", "c"], "gate_ratio": {"moving_average_current": [3.1, 3.0, 3.2], "cv_rts": [1.5, 1.8, 1.4]}}
+    md = params.markdown(kin=_kin_fixture() | {"simulation": sim})
+    assert "worst line over its threshold 3.0 to 3.2 over 3 conditions, against 1.4 to 1.8 for this RTS model; 1.0 or less passes, nothing passes" in md and "position truth (clicked foot contacts) is needed" in md
+    conf = {"game": "G31", "enough_standing_segments": False, "comparison": {"standing": {"segments": 2}}, "verdict": {"standing_speed_p95_not_higher_with_rts": "not readable", "speed_frames_not_fewer_with_rts": "confirms"}}
+    md = params.markdown(kin=_kin_fixture("rts", conf))
+    assert "**The default is `rts`.**" in md and "Confirmation on G31 with everything frozen (nothing chosen there): 2 standing segments, too few to read the standing checks (known beforehand from the ground-point test of that clip)." in md and "whichever way that answer went" in md
+    assert "standing speed p95 not higher with rts: not readable; speed frames not fewer with rts: confirms." in md and "not run" not in md
+
+
+def test_published_kinematics_comparison_matches_the_code():
+    """results/vision/kinematics_in_params.json is generated: the default in code is the choice its rule gives on the fitting
+    clip, the RTS constants are the simulation's, and the confirmation is a reading of the stored numbers, nothing else."""
+    from msu_alpha.vision import param_error as pe
+    kin = json.loads((RESULTS / "kinematics_in_params.json").read_text()); fit, ch, cf = kin["fit"], kin["choice"], kin["confirmation"]
+    assert kin["tier"] == "computable" and kin["default_in_code"] == params.DEFAULT_SMOOTHER == ch["choice"] and ch["matches_default_in_code"] is True
+    again = pe.choose_smoother(fit); assert again["choice"] == ch["choice"] and again["checks"] == ch["checks"] and ch["rule"] == pe.CHOICE_RULE and ch["why"] == pe.choice_text(again, fit)
+    r = kin["smoothers"]["rts"]; assert (r["model"], r["q"], r["sigma_px"]) == (params.RTS_MODEL, params.RTS_Q, params.RTS_SIGMA_PX) and r["code_matches_rule"] is True and r["source"] == params.RTS_SOURCE
+    assert kin["smoothers"]["moving_average"]["speed_window_and_lag_frames"] == list(params.MA_SPEED) and kin["ground_point"]["variant"] == params.GROUND_VARIANT
+    st = fit["standing"]; assert fit["game"] == "G30" and st["rule"] == pe.HIP_RULE
+    ref = json.loads((RESULTS / "ground_point_G30.json").read_text())  # the same rule gives the same standing segments as the ground-point test
+    assert (st["segments"], st["tracks"], st["frames"]) == tuple(ref["standing"][pe.HIP_RULE["name"]][k] for k in ("segments", "tracks", "frames"))
+    assert ref["standing_definition"]["net_speed_window_frames"] == pe.HIP_RULE["net_speed_window_frames"] and ref["standing_definition"]["hip_min_conf"] == pe.HIP_RULE["hip_min_conf"]
+    assert all(ref["standing"][pe.HIP_RULE["name"]][k] == pe.HIP_RULE[k] for k in ("net_speed_limit_mps", "min_segment_frames"))
+    for m in params.SMOOTHERS:  # every share comes with its n
+        assert fit["impossible_values"][m]["speed_over_limit"]["frames"] == fit["coverage"][m]["speed"]["frames"] <= fit["coverage"]["track_frames_with_a_court_position"]
+    assert cf["game"] == "G31" and "frozen" in cf and pe.confirm_smoother(ch, cf["comparison"])["verdict"] == cf["verdict"]
+    assert cf["enough_standing_segments"] is (cf["comparison"]["standing"]["segments"] >= pe.MIN_STANDING_SEGMENTS)
+    assert kin["cannot_show"] == list(params.CANNOT_SHOW) and any("truth" in t for t in kin["not_done"]) and "validated" in kin["note"]
+
+
+def _clip_with_poses(folder, tracks, T, cam_shift=0.0):
+    """_write_clip plus a keypoint cache (a standing skeleton in every box) and a camera-motion cache (a still camera)."""
+    args = _write_clip(folder, tracks, T)
+    rows = [(int(f), t, b) for t, (fr, bx) in tracks.items() for f, b in zip(fr, bx)]
+    kp = np.array([_skeleton((b[0] + b[2]) / 2, b[3]) for _, _, b in rows]); kp[~np.isfinite(kp)] = 0.0
+    np.savez(folder / "kp.npz", frame=[r[0] for r in rows], track=[r[1] for r in rows], kp=kp, conf=np.ones((len(rows), 17)), box=np.array([r[2] for r in rows]))
+    np.savez(folder / "dets.npz", cam_frame=np.arange(T), cam=np.tile([1.0, 0, cam_shift, 0, 1.0, 0], (T, 1)))
+    return args + ["--kp", str(folder / "kp.npz"), "--cam", str(folder / "dets.npz")]
+
+
+def test_the_tool_compares_the_smoothers_and_confirms_without_choosing(tmp_path):
+    import subprocess, sys
+    root = RESULTS.parents[1]; tool = [sys.executable, str(root / "tools/vision/params_run.py")]
+    run = lambda *more: subprocess.run(tool + [str(m) for m in more], capture_output=True, text=True, env={"PYTHONPATH": str(root / "src")})
+    (tmp_path / "fit").mkdir(); (tmp_path / "test").mkdir(); kinf = tmp_path / "kin.json"
+    fit = _clip_with_poses(tmp_path / "fit", _still_world(8, 2.0, seed=1)[0], 150); test = _clip_with_poses(tmp_path / "test", _still_world(3, 2.0, seed=2)[0], 150)
+    r = run(*fit[:6], "--out", tmp_path / "x", "--game", "G30", "--kinematics", kinf)
+    assert r.returncode != 0 and "needs --game" in r.stderr and not (tmp_path / "x").exists()  # no hips and no camera motion: refused before anything is made
+    r = run(*test, "--out", tmp_path / "x", "--game", "G31", "--kinematics", kinf, "--fit-game", "G30", *[x.replace("--", "--fit-") if x.startswith("--") else x for x in fit[:6]])
+    assert r.returncode != 0 and "does not exist" in r.stderr  # a confirmation without the fitting clip's file
+    r = run(*fit, "--out", tmp_path / "o", "--agg", tmp_path / "agg.json", "--md", tmp_path / "cat.md", "--game", "G30", "--kinematics", kinf, "--draws", 3)
+    assert r.returncode == 0, r.stderr
+    kin = json.loads(kinf.read_text()); st = kin["fit"]["standing"]; cov = kin["fit"]["coverage"]
+    assert kin["fit"]["game"] == "G30" and kin["confirmation"] is None and kin["default_in_code"] == params.DEFAULT_SMOOTHER and kin["smoothers"]["rts"]["code_matches_rule"] is True
+    assert st["segments"] == 8 and st["tracks"] == 8 and st["frames"] == 8 * (150 - 30) and st["enough_segments_to_read"] is True  # the hips never move: every sample with a full 1 s window
+    assert cov["track_frames_with_a_court_position"] == 8 * 150 == cov["rts"]["speed"]["frames"] and cov["moving_average"]["speed"]["frames"] == 8 * (150 - 24)
+    assert kin["choice"]["choice"] in params.SMOOTHERS and kin["choice"]["checks"]["speed_frames_not_fewer_with_rts"] is True and len(st["other_rts_settings_of_the_simulation"]["settings"]) == 7
+    assert kin["choice"]["matches_default_in_code"] is (kin["choice"]["choice"] == params.DEFAULT_SMOOTHER)
+    assert json.loads((tmp_path / "agg.json").read_text())["court_kinematics"]["smoother"] == params.DEFAULT_SMOOTHER and "## Court kinematics" in (tmp_path / "cat.md").read_text()
+    text = kinf.read_text(); assert str(tmp_path) not in text and "params_per_track" not in text  # aggregates only
+    conf = lambda: run(*test, "--out", tmp_path / "o2", "--agg", tmp_path / "agg2.json", "--game", "G31", "--kinematics", kinf, "--fit-game", "G30", "--draws", 3,
+                       *[x.replace("--", "--fit-") if x.startswith("--") else x for x in fit[:6]])
+    r = conf()
+    if not kin["choice"]["matches_default_in_code"]:  # the synthetic clip may favour the other smoother: then the tool refuses to confirm a default the code does not have
+        assert r.returncode != 0 and "run the fitting clip first" in r.stderr
+        return
+    assert r.returncode == 0, r.stderr
+    k2 = json.loads(kinf.read_text()); c = k2["confirmation"]
+    assert k2["fit"] == kin["fit"] and k2["choice"] == kin["choice"] and c["game"] == "G31" and c["comparison"]["standing"]["segments"] == 3
+    assert c["enough_standing_segments"] is False and c["verdict"]["standing_speed_p95_not_higher_with_rts"] == "not readable" and c["verdict"]["speed_frames_not_fewer_with_rts"] == "confirms"
+    r = run(*fit, "--out", tmp_path / "o", "--agg", tmp_path / "agg.json", "--game", "G30", "--kinematics", kinf, "--draws", 3)  # the fitting clip again, unchanged: the confirmation stays
+    assert r.returncode == 0 and json.loads(kinf.read_text())["confirmation"] == c
+
+
+
+# ---------- added in review
+
+def test_rts_carries_nothing_across_unregistered_frames_or_a_broken_homography():
+    """A walker whose frames 50-59 are not registered, and a registered frame whose homography is nan: the rts smoother
+    has no value there, a value everywhere else, and each side reads exactly what it reads when it is smoothed alone."""
+    frames, boxes, Hs, ok = _walker(3.0, T=120); rng = np.random.default_rng(5); boxes = boxes + np.tile(rng.normal(0, 3.0, (120, 2)), 2)
+    part = ok - set(range(50, 60))
+    S = params.court_signals(frames, boxes, Hs, part, smoother="rts")
+    assert np.isnan(S["speed_mps"][50:60]).all() and np.isfinite(S["speed_mps"][:50]).all() and np.isfinite(S["speed_mps"][60:]).all()
+    A = params.court_signals(frames[:50], boxes[:50], Hs, part, smoother="rts"); B = params.court_signals(frames[60:], boxes[60:], Hs, part, smoother="rts")
+    for k in ("x_m", "y_m", "speed_mps", "accel_mps2", "accel_abs_mps2"):
+        assert np.allclose(S[k][:50], A[k]) and np.allclose(S[k][60:], B[k]), k
+    assert np.isnan(S["turn_rate_dps"][45:65]).all()  # no change of heading is read through the hole either
+    bad = dict(Hs); bad[70] = np.full((3, 3), np.nan)
+    S2 = params.court_signals(frames, boxes, bad, ok, smoother="rts"); M2 = params.court_signals(frames, boxes, bad, ok, smoother="moving_average")
+    assert np.isnan(S2["speed_mps"][70]) and np.isfinite(np.delete(S2["speed_mps"], 70)).all() and np.isnan(M2["x_m"][70])
+    assert np.allclose(S2["speed_mps"][:70], params.court_signals(frames[:70], boxes[:70], Hs, ok, smoother="rts")["speed_mps"])
+    g = params.court_ground_point(frames, boxes, bad, ok)
+    assert np.isnan(g["xy"][70]).all() and np.isfinite(np.delete(g["xy"], 70, 0)).all()
+
+
+def test_a_hard_stop_is_flattened_by_both_smoothers_and_more_by_the_default():
+    """What the standing checks cannot see. A noise-free stop from 5 m/s to rest in 0.5 s is 10 m/s^2. The default moving
+    average reads under half of it; the rts smoother with the frozen q reads more of it but not all. Synthetic, no noise:
+    this says how much each flattens, not which is nearer the truth on real clips."""
+    fps = params.FPS; T = 150; t = np.arange(T) / fps
+    v = np.where(t < 2.0, 5.0, np.where(t < 2.5, 5.0 - 10.0 * (t - 2.0), 0.0)); xy = np.stack([np.full(T, 1.0), 2.0 + np.cumsum(v) / fps], 1)
+    ma = params.court_kinematics(np.arange(T), xy, "moving_average"); rts = params.court_kinematics(np.arange(T), xy, "rts")
+    peak = lambda k: float(-np.nanmin(k["accel_t"]))
+    assert 4.0 < peak(ma) < 5.0 and peak(ma) < peak(rts) < 10.0 and abs(peak(rts) - 6.45) < 0.2
+    assert abs(float(np.nanmax(ma["accel_abs"])) - peak(ma)) < 1e-6  # straight-line braking: the vector is all along the path
+    assert int((ma["accel_t"] < -3).sum()) > 15 and int((rts["accel_t"] < -3).sum()) > 15  # and both smear it over more than its 15 frames
+    tight = params.court_kinematics(np.arange(T), xy, "rts", R=0.0008)  # a ground point trusted to 3 cm, as near the camera
+    assert peak(rts) < peak(tight) < 10.0
+
+
+def test_published_kinematics_section_is_the_one_the_code_writes_and_says_what_it_did_not_do_blind():
+    kin = json.loads((RESULTS / "kinematics_in_params.json").read_text()); md = (RESULTS / "params_catalogue.md").read_text()
+    for line in params.kinematics_markdown(kin):
+        assert line in md, line[:80]
+    imp = kin["fit"]["impossible_values"]
+    for m in params.SMOOTHERS:
+        for k in ("speed_over_limit", "accel_abs_over_limit"):
+            d = imp[m][k]; assert d["share"] == round(d["frames_beyond"] / d["frames"], 4)
+    assert imp["moving_average"]["speed_over_limit"]["frames_beyond"] == 0 < imp["rts"]["speed_over_limit"]["frames_beyond"]
+    assert imp["rts"]["speed_over_limit_on_frames_both_have"]["frames_beyond"] == 0  # every rts speed over the limit sits where the moving average has no value
+    o = kin["fit"]["standing"]["other_rts_settings_of_the_simulation"]
+    assert o["settings_read"] == 7 and o["settings_that_would_meet_the_standing_checks"]["accel_vector"] == 0  # the default does not hang on the setting wired in
+    assert "not_blind" in kin["smoothers"]["rts"] and "not_blind" in kin["confirmation"] and "not picked blind" in md
+    assert "12 no speed, 31 no acceleration" in md and "15 for the acceleration" not in md

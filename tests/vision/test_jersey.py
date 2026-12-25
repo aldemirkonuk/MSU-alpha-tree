@@ -1,7 +1,7 @@
 """Known-answer tests for the jersey-number reader (decision record 03: only team plus jersey number, read twice, may
 name a player). No footage and no recogniser: digits are drawn on coloured patches with blur and partial hiding, the
 "recogniser" is a script that says what a perfect reader would see, and the vote is checked exactly."""
-import ast, importlib.util, json, pathlib, sys
+import ast, importlib.util, json, os, pathlib, re, shutil, subprocess, sys, types
 import numpy as np
 import pytest
 
@@ -621,10 +621,414 @@ def test_the_notebook_keeps_the_safety_design():
     assert set(ns["TRAINING_GAMES"]) == set(jersey.TRAINING_GAMES) and ns["GPU_REQUIRED"] == "T4"
     assert ns["PRIV_DIR"].endswith("/work/vision_colab_private") and ns["OUT_DIR"] != ns["PRIV_DIR"] and "private" not in ns["OUT_DIR"]
     assert len(ns["PARSEQ_REF"]) == 40 and int(ns["PARSEQ_REF"], 16) >= 0
-    import re
     assert not re.search(r"G2[5-9]|G0\d|G1\d", text) and "HF_TOKEN" in text and "STOP:" in text
     assert "pip install" not in text.replace('"-m", "pip", "install"', "") and "!" not in [s.lstrip()[:1] for src in code for s in src.splitlines()]
-    assert ns["REPO_REF"] == "" or (len(ns["REPO_REF"]) == 40 and int(ns["REPO_REF"], 16) >= 0)
-    assert 'if not REPO_REF' in text                                     # an unpinned repo stops the run
+    assert ns["REPO_REF"] == ns["REPO_REF_PLACEHOLDER"] or ns["pin_problem"](ns["REPO_REF"]) == ""   # the placeholder until the push, then a full hash
+    assert code[1].lstrip().splitlines()[1].startswith("if pin_problem(REPO_REF):") and "drive.mount" in code[2]   # an unpinned repo stops the run before Drive is mounted
+    assert ns["ROSTER_DIR"].endswith("/work/vision_rosters") and "roster_" in code[3] and "is missing in" in code[3]   # a missing roster stops the run
+    assert "@" not in text and "/Users/" not in text and not re.search(r"michigan|detroit|penn", text, re.I)     # no address, no home path, no team of a real roster
     for word in ("imwrite", "VideoWriter", "files.download", "drive.MountFile"):
         assert word not in text
+
+
+def test_the_notebook_pin_roster_and_kit_checks_one_by_one():
+    nb = json.loads(NB.read_text()); ns = {}; exec("".join(nb["cells"][1]["source"]), ns)
+    pin, roster_problem, kit = ns["pin_problem"], ns["roster_problem"], ns["kit_light_of"]
+    assert pin(ns["REPO_REF_PLACEHOLDER"]) and pin("") and pin(None) and pin("main") and pin("a337e12") and pin("A" * 40) and pin("g" * 40) and pin("a" * 41)
+    assert pin("0123456789abcdef0123456789abcdef01234567") == "" and pin("c" * 40) == ""
+    good = {"home": [0, 7, "00", "23", 99], "away": [1, 2]}
+    assert roster_problem(good) == ""
+    bad = [None, [], {}, {"home": [1]}, {"a": [1], "b": [2], "c": [3]}, {"home": [], "away": [1]}, {"home": "12", "away": [1]}, {"home": [1, 1], "away": [2]},
+           {"home": [1, "1"], "away": [2]}, {"home": [100], "away": [2]}, {"home": [-1], "away": [2]}, {"home": ["07"], "away": [2]}, {"home": [True], "away": [2]},
+           {"home": [1.0], "away": [2]}, {"home": ["x"], "away": [2]}, {"home": [None], "away": [2]}, {"home": ["000"], "away": [2]}]
+    assert all(roster_problem(b) for b in bad)
+    # the same verdict as the loader the tool uses, on every two-team case (the loader also takes one team or three; the notebook does not)
+    import tempfile
+    with tempfile.TemporaryDirectory() as d:
+        for i, obj in enumerate([good] + bad):
+            if not isinstance(obj, dict) or len(obj) != 2:
+                continue
+            f = pathlib.Path(d) / f"roster_{i}.json"; f.write_text(json.dumps(obj))
+            try:
+                jersey.load_roster(str(f), "G30"); loads = True
+            except ValueError:
+                loads = False
+            assert loads == (roster_problem(obj) == ""), obj
+    kits = {"G30": {"light": "home", "seen_on_video": False}, "G31": {"light": "away", "seen_on_video": True}, "G32": {"light": "nobody"}, "G33": "home"}
+    assert kit("G30", ["home", "away"], kits, "") == ("home", False, "") and kit("G31", ["away", "home"], kits, "") == ("away", True, "")
+    assert kit("G30", ["home", "away"], kits, "away") == ("away", None, "")              # the settings cell overrides the file; whether it was seen is then not recorded
+    assert kit("G30", ["light", "dark"], kits, "") == ("", None, "") and kit("G30", ["dark", "light"], {}, "light") == ("", None, "")
+    for clip, teams, k, override in (("G30", ["light", "dark"], kits, "dark"), ("G32", ["home", "away"], kits, ""), ("G33", ["home", "away"], kits, ""),
+                                     ("G34", ["home", "away"], kits, ""), ("G30", ["home", "away"], {}, ""), ("G30", ["home", "away"], kits, "guests"), ("G30", ["home", "away"], [], "")):
+        name, seen, why = kit(clip, teams, k, override); assert name == "" and seen is None and why, (clip, override)
+
+
+# ---------------------------------------------------------------- the roster a run can use, and the kit hint
+
+def test_a_roster_the_check_cannot_use_is_an_error_not_a_silent_run(tmp_path, monkeypatch):
+    two = {"home": frozenset({"1"}), "away": frozenset({"2"})}; named = {"light": frozenset({"1"}), "dark": frozenset({"2"})}
+    assert jr.require_usable_roster(two, "home") == {"light": "home", "dark": "away"} and jr.require_usable_roster(named, "") == {"light": "light", "dark": "dark"}
+    assert jr.require_usable_roster(named, "light") == {"light": "light", "dark": "dark"}
+    for roster, kit, word in ((two, "", "say which"), (two, "guests", "not one of the two"), (named, "dark", "leave it out"), ({"home": frozenset({"1"})}, "home", "1 team"),
+                              ({**two, "third": frozenset({"3"})}, "home", "3 team")):
+        with pytest.raises(ValueError, match=word):
+            jr.require_usable_roster(roster, kit)
+    with pytest.raises(SystemExit):                                     # --kit-light without a roster
+        jr.parse_args(["--reads", "reads_G30.json", "--game", "G30", "--out", "o", "--kit-light", "home"])
+    roster = tmp_path / "roster.json"; roster.write_text(json.dumps({"home": [1], "away": [2]}))
+    monkeypatch.setattr(sys, "argv", ["jersey_read.py", "--reads", str(tmp_path / "no_such_reads.json"), "--game", "G30", "--out", str(tmp_path / "o"), "--roster", str(roster)])
+    with pytest.raises(ValueError, match="say which"):                  # stops on the roster before the reads file is even opened
+        jr.main()
+    assert not (tmp_path / "o").exists()
+
+
+def test_the_kit_hint_counts_reads_off_the_roster_both_ways():
+    roster = {"home": frozenset({"15", "3", "10"}), "away": frozenset({"13", "4", "10"})}
+    reads = {1: [rd("15", f) for f in range(0, 30, 3)],                     # 10 confident reads, on home only
+             2: [rd("13", f) for f in range(0, 12, 3)],                     # 4, on away only
+             3: [rd("10", f) for f in range(0, 9, 3)],                      # 3, on both rosters: says nothing
+             4: [rd("77", 0), rd("15", 3, conf=0.5), rd("x1", 6)],          # 1 confident read, on neither; the other two are not confident
+             5: [rd("15", f) for f in range(0, 60, 3)]}                     # no team: not counted
+    got = jr.kit_swap_check(reads, {1: "home", 2: "home", 3: "away", 4: "away"}, roster)
+    assert (got["confident_reads"], got["tracklets_with_a_team_and_a_confident_read"], got["numbers_on_both_rosters"]) == (18, 4, 1)
+    assert got["off_roster_as_given"] == {"k": 5, "share": round(5 / 18, 4), "interval_95_wilson_reads_as_independent": jersey.wilson(5, 18)}     # track 2 and the 77
+    assert got["off_roster_if_swapped"]["k"] == 11 and got["reading"] == "fewer off the roster as given"                                         # track 1 and the 77
+    turned = jr.kit_swap_check(reads, {1: "away", 2: "away", 3: "home", 4: "home"}, roster)
+    assert (turned["off_roster_as_given"]["k"], turned["off_roster_if_swapped"]["k"]) == (11, 5) and turned["reading"].startswith("fewer off the roster if swapped")
+    assert jr.kit_swap_check({3: reads[3]}, {3: "home"}, roster)["reading"].startswith("the same either way")
+    assert jr.kit_swap_check({}, {}, roster)["reading"].startswith("no confident read") and jr.kit_swap_check({}, {}, roster)["off_roster_as_given"]["share"] is None
+    assert jr.kit_swap_check(reads, {1: "home"}, None) is None and jr.kit_swap_check(reads, {1: "home"}, {"home": frozenset({"1"})}) is None
+
+
+# ---------------------------------------------------------------- end to end: the command line and the notebook on a drawn clip with a stand-in recogniser
+
+STUB_HUBCONF = """
+dependencies = ["torch"]
+import torch
+
+CHARS = "0123456789abcdefghijklmnopqrstuvwxyz"
+ANSWERS = (("15", 0, 1, 2), ("13", 2, 0, 1), ("77", 1, 0, 2))   # red marks, blue marks, green marks: (text, bright channel, dark, dark) of the RGB input
+
+
+class _Tokenizer:
+    def __init__(self):
+        self._itos = ("[E]",) + tuple(CHARS) + ("[B]", "[P]"); self.eos_id = 0; self.bos_id = len(CHARS) + 1; self.pad_id = len(CHARS) + 2
+
+
+class _HParams:
+    img_size = [32, 128]
+
+
+class Stub(torch.nn.Module):
+    \"\"\"NOT a recogniser and not a network: answers from the colour of the marks in the crop. The same attributes and output
+    shape as the model jersey_read.Parseq expects (tokenizer._itos, tokenizer.eos_id, hparams.img_size, logits (n, 26, classes)).\"\"\"
+
+    def __init__(self):
+        super().__init__(); self.tokenizer = _Tokenizer(); self.hparams = _HParams(); self.anchor = torch.nn.Parameter(torch.zeros(1))
+
+    def forward(self, x):
+        assert x.ndim == 4 and tuple(x.shape[1:]) == (3, 32, 128) and x.dtype == torch.float32 and float(x.min()) >= -1.0001 and float(x.max()) <= 1.0001
+        itos = self.tokenizer._itos; out = torch.zeros((x.shape[0], 26, len(itos) - 2), device=x.device)
+        for i in range(x.shape[0]):
+            text = ""
+            for answer, hi, lo1, lo2 in ANSWERS:
+                if float(((x[i, hi] > 0.3) & (x[i, lo1] < 0.0) & (x[i, lo2] < 0.0)).float().mean()) > 0.01:
+                    text = answer
+            for k in range(26):
+                out[i, k, itos.index(text[k]) if k < len(text) else 0] = 12.0
+        return out
+
+
+def parseq(pretrained=False, **kwargs):
+    return Stub()
+"""
+MARKS = {"red": (30, 30, 230), "blue": (230, 30, 30), "green": (30, 230, 30)}   # BGR, as the frames are
+DRAWN = {1: ("light", "red"), 2: ("light", "blue"), 3: ("light", None), 4: ("dark", "blue"), 5: ("dark", "green"), 6: ("dark", "blue"), 7: ("ref", "red"), 8: ("ref", None)}
+KIT_BGR = {"light": (220, 220, 220), "dark": (50, 50, 50), "ref": (125, 125, 125)}
+KIT_LAB = {"light": (200.0, 128.0, 128.0, 5.0), "dark": (60.0, 128.0, 128.0, 5.0), "ref": (125.0, 128.0, 128.0, 45.0)}   # what the detection cache holds per box
+
+
+def stub_recogniser(folder) -> str:
+    folder = pathlib.Path(folder); folder.mkdir(parents=True, exist_ok=True)
+    (folder / "hubconf.py").write_text(STUB_HUBCONF); (folder / "LICENSE").write_text("Apache License\nVersion 2.0 (a stand-in for the tests; no recogniser is in this folder)\n")
+    return str(folder)
+
+
+def drawn_clip(folder, clip: str, seg_name: str, track_sets=("t",), det="d", pose_on="t", pose="p") -> dict:
+    """A 60-frame clip drawn here (no footage) and the caches the notebook expects for it. Eight standing boxes: three in a
+    light kit, three in a dark kit, two referees; coloured blocks stand for the numbers (red 15, blue 13, green 77, see the
+    stand-in recogniser). Track 1 has a square-on pose, the others none. Returns the paths."""
+    from msu_alpha.vision import track
+    folder = pathlib.Path(folder); (folder / "segs").mkdir(parents=True, exist_ok=True); (folder / "cache").mkdir(parents=True, exist_ok=True)
+    boxes = {t: [40.0 + 150 * (t - 1), 100.0, 120.0 + 150 * (t - 1), 300.0] for t in DRAWN}
+    frame = np.full((720, 1280, 3), 110, np.uint8)
+    for t, (kit, mark) in DRAWN.items():
+        x = int(boxes[t][0]); frame[136:216, x + 8:x + 72] = KIT_BGR[kit]
+        if mark:
+            frame[150:195, x + 28:x + 52] = MARKS[mark]
+    seg = folder / "segs" / seg_name
+    w = cv2.VideoWriter(str(seg), cv2.VideoWriter_fourcc(*"mp4v"), 30.0, (1280, 720)); assert w.isOpened()
+    for _ in range(60):
+        w.write(frame)
+    w.release()
+    rows = [[f, t, b, 0.9] for f in range(60) for t, b in boxes.items()]
+    out = {"segment": str(seg), "tracks": {}}
+    for run in track_sets:
+        out["tracks"][run] = str(folder / "cache" / f"tracks_{clip}_{det}_{run}.json"); pathlib.Path(out["tracks"][run]).write_text(json.dumps({"tracks": rows}))
+    kp = np.zeros((17, 2), np.float32); kp[[jersey.L_SH, jersey.R_SH, jersey.L_HIP, jersey.R_HIP]] = [[105, 140], [55, 140], [100, 215], [60, 215]]
+    out["kp"] = str(folder / "cache" / f"kp_{clip}_{det}_{pose_on}_{pose}.npz")
+    np.savez_compressed(out["kp"], frame=np.arange(60, dtype=np.int32), track=np.ones(60, np.int32), kp=np.repeat(kp[None], 60, 0), conf=np.ones((60, 17), np.float32),
+                        box=np.repeat(np.array([boxes[1]], np.float32), 60, 0))
+    out["dets"] = str(folder / "cache" / f"dets_{clip}_{det}.npz")
+    track.save_dets(out["dets"], [(f, b, 0.9, "person", True, tuple(v + 0.5 * t if i == 0 else v for i, v in enumerate(KIT_LAB[DRAWN[t][0]]))) for f in range(60) for t, b in boxes.items()],
+                    [(f, [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]]) for f in range(60)])
+    return out
+
+
+# what the drawn clip must give when the team in the light kit is "home" (rosters below), per track: status
+ROSTER_DRAWN = {"home": [15, 3], "away": [13, 4]}
+ROSTER_DRAWN_2 = {"north": [15, 3], "south": [13, 4, 88]}   # a second game: other team names and another roster size, the same verdicts for the drawn numbers
+EXPECT_HOME_LIGHT = {"accepted": 3, "agreed_unchecked": 1, "off_roster": 2, "may_be_partial": 0, "disagreement": 0, "reads_too_close": 0, "single_read": 0, "no_confident_read": 2}
+EXPECT_AWAY_LIGHT = {**EXPECT_HOME_LIGHT, "accepted": 1, "off_roster": 4}
+
+
+def test_the_command_line_reads_a_drawn_clip_through_the_recogniser_class(tmp_path, monkeypatch, capsys):
+    """The video form of the tool from its command line, with jersey_read.Parseq loading a stand-in through torch.hub
+    exactly as it loads the real model: frames decoded, crops cut, padded, turned to RGB tensors, decoded, voted."""
+    pytest.importorskip("torch")
+    monkeypatch.setenv("TORCH_HOME", str(tmp_path / "torch_home"))
+    c = drawn_clip(tmp_path, "G30", "seg_G30_580_120.mp4"); stub = stub_recogniser(tmp_path / "recogniser"); priv = tmp_path / "private"; agg = tmp_path / "agg.json"
+    teams = tmp_path / "teams_v2.json"; teams.write_text(json.dumps({str(t): {"team": {"light": "team_b", "dark": "team_a", "ref": "other"}[k], "margin": 0.9} for t, (k, _) in DRAWN.items()}))
+    feats = tmp_path / "team_features.json"; feats.write_text(json.dumps({"ids": list(DRAWN), "features": [list(KIT_LAB[k]) for k, _ in DRAWN.values()], "samples": [60] * 8}))
+    roster = tmp_path / "roster.json"; roster.write_text(json.dumps(ROSTER_DRAWN))
+    base = ["jersey_read.py", c["segment"], c["tracks"]["t"], "--game", "G30", "--parseq-dir", stub, "--out", str(priv), "--kp", c["kp"], "--teams", str(teams),
+            "--team-features", str(feats), "--roster", str(roster), "--agg", str(agg), "--every", "3", "--device", "cpu", "--tag", "drawn"]
+    monkeypatch.setattr(sys, "argv", base + ["--kit-light", "home"]); jr.main(); capsys.readouterr()
+    a = json.loads(agg.read_text()); votes = json.loads((priv / "votes_drawn.json").read_text()); reads = json.loads((priv / "reads_drawn.json").read_text())
+    assert a["crops_and_frames"]["frames_read"] == 20 and a["crops_and_frames"]["crops"] == 160 and a["crops_and_frames"]["crops_from_pose"] == 20
+    assert a["recogniser"]["input_hw"] == [32, 128] and a["recogniser"]["classes"] == 37 and a["teams_and_roster"]["roster_check"] == "on"
+    assert {t: (v["status"], v["agreed"], v["team"]) for t, v in votes.items()} == {
+        "1": ("accepted", "15", "home"), "2": ("off_roster", "13", "home"), "3": ("no_confident_read", None, "home"), "4": ("accepted", "13", "away"),
+        "5": ("off_roster", "77", "away"), "6": ("accepted", "13", "away"), "7": ("agreed_unchecked", "15", None), "8": ("no_confident_read", None, None)}
+    assert votes["1"]["n_confident"] == 20 and reads["tracklets"]["3"]["reads"][0]["text"] == "" and reads["tracklets"]["1"]["reads"][0]["source"] == "pose"
+    assert a["all_tracklets"]["status_counts"] == EXPECT_HOME_LIGHT and a["all_tracklets"]["pairs_of_one_team_with_the_same_accepted_number_at_once"] == 1   # tracks 4 and 6
+    swap = a["kit_swap_check"]; assert (swap["confident_reads"], swap["off_roster_as_given"]["k"], swap["off_roster_if_swapped"]["k"]) == (100, 40, 80)
+    # the other kit entry, from the saved reads alone (no video, no model): what a wrong kit entry costs is one command on any machine
+    monkeypatch.setattr(sys, "argv", ["jersey_read.py", "--reads", str(priv / "reads_drawn.json"), "--game", "G30", "--out", str(priv), "--teams", str(teams),
+                                      "--team-features", str(feats), "--roster", str(roster), "--kit-light", "away", "--agg", str(agg)]); jr.main(); capsys.readouterr()
+    b = json.loads(agg.read_text()); assert b["all_tracklets"]["status_counts"] == EXPECT_AWAY_LIGHT and b["kit_swap_check"]["reading"].startswith("fewer off the roster if swapped")
+    assert b["settings_sha256"] == a["settings_sha256"]
+    # an unusable roster stops before the model is loaded and before the segment is opened
+    monkeypatch.setattr(sys, "argv", base + ["--kit-light", "guests"])
+    with pytest.raises(ValueError, match="not one of the two"):
+        jr.main()
+
+
+class _NotebookWorld:
+    """What Colab gives the notebook, for a run on this machine: `subprocess` answers git, pip, nvidia-smi and the package
+    check itself (a "clone" of the repo is a copy of the working tree's vision code, a clone of the recogniser is the
+    stand-in) and runs everything else for real, so the repo's tools are called through their real command lines."""
+
+    def __init__(self, root: pathlib.Path):
+        self.root, self.calls, self.head = root, [], {}
+        for name in ("PIPE", "DEVNULL", "STDOUT"):
+            setattr(self, name, getattr(subprocess, name))
+
+    def run(self, cmd, **kw):
+        self.calls.append(list(cmd)); R = lambda out="", code=0: types.SimpleNamespace(returncode=code, stdout=out, stderr="")
+        if cmd[0] == "nvidia-smi":
+            return R("Tesla T4, 15360 MiB\n")
+        if cmd[0] == "git" and "clone" in cmd:
+            dest = pathlib.Path(cmd[-1])
+            if "parseq" in cmd[-2]:
+                stub_recogniser(dest)
+            else:
+                (dest / "src" / "msu_alpha" / "vision").mkdir(parents=True); (dest / "tools" / "vision").mkdir(parents=True)
+                shutil.copy(ROOT / "src" / "msu_alpha" / "__init__.py", dest / "src" / "msu_alpha")
+                for f in (ROOT / "src" / "msu_alpha" / "vision").glob("*.py"):
+                    shutil.copy(f, dest / "src" / "msu_alpha" / "vision")
+                for f in ("jersey_read.py", "team_assign.py", "requirements.txt"):
+                    shutil.copy(ROOT / "tools" / "vision" / f, dest / "tools" / "vision")
+            return R()
+        if cmd[0] == "git" and "checkout" in cmd:
+            self.head[cmd[2]] = cmd[-1]; return R()
+        if cmd[0] == "git" and "rev-parse" in cmd:
+            return R(self.head[cmd[2]] + "\n")
+        if cmd[1:4] == ["-m", "pip", "install"]:
+            return R()
+        if cmd[1] == "-c" and "pytorch_lightning" in cmd[2]:
+            return R(json.dumps({"torch": "x", "torchvision": "x", "timm": "x", "pytorch_lightning": "x", "numpy": "x", "opencv": "x", "cuda": True, "gpu": "Tesla T4"}) + "\n")
+        return subprocess.run(cmd, **kw)
+
+    def tools_run(self) -> list:
+        return [c[1].rsplit("/", 1)[-1] + (" --reads" if "--reads" in c else "") for c in self.calls if len(c) > 2 and c[1].startswith("tools/vision/") and c[2] not in ("--help", "--selfcheck")]
+
+
+def test_the_notebook_runs_end_to_end_on_drawn_clips_with_the_real_command_lines(tmp_path, monkeypatch):
+    """Every code cell of the notebook, in order, against the current tools/vision/jersey_read.py and team_assign.py run as
+    subprocesses; only Colab itself (Drive, GPU query, git, pip) and the recogniser are stand-ins. Checks the stops for a
+    placeholder commit, a missing or unusable roster and an unknown kit, then the results, the folders and the resume rule."""
+    pytest.importorskip("torch")
+    nb = json.loads(NB.read_text()); code = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]
+    root = tmp_path / "drive"; world = _NotebookWorld(root); ns = {}
+    exec(code[0], ns)
+    ns.update(subprocess=world, DRIVE_ROOT=str(root), SEG_DIR=str(root / "segs"), PRIV_DIR=str(root / "cache"), ROSTER_DIR=str(root / "rosters"), OUT_DIR=str(root / "out"),
+              TMP_DIR=str(tmp_path / "tmp"), REPO_DIR=str(tmp_path / "repo"), PARSEQ_DIR=str(tmp_path / "recogniser"), DEVICE="cpu")
+    for clip, seg in ns["SEGMENTS"].items():
+        drawn_clip(root, clip, seg, ns["TRACK_SETS"], ns["DET_NAME"], ns["POSE_ON"], ns["POSE_NAME"])
+    colab = types.ModuleType("google.colab"); flushed = []
+    colab.drive = types.SimpleNamespace(mount=lambda path: None, flush_and_unmount=lambda: flushed.append(1))
+    monkeypatch.setitem(sys.modules, "google.colab", colab)
+    if "google" not in sys.modules:
+        monkeypatch.setitem(sys.modules, "google", types.ModuleType("google"))
+
+    def stops(cell: int, *words):
+        with pytest.raises(RuntimeError) as e:
+            exec(code[cell], ns)
+        assert str(e.value).startswith("STOP:") and all(w in str(e.value) for w in words), str(e.value)
+
+    assert ns["REPO_REF"] == ns["REPO_REF_PLACEHOLDER"]
+    stops(1, "placeholder"); assert world.calls == []                    # the placeholder stops before the GPU query and before Drive
+    ns["REPO_REF"] = "c" * 40
+    exec(code[1], ns); exec(code[2], ns)
+    stops(3, "roster_G30.json", "is missing in")                         # no roster folder at all
+    (root / "rosters").mkdir(); (root / "rosters" / "roster_G30.json").write_text(json.dumps(ROSTER_DRAWN))
+    stops(3, "roster_G31.json", "is missing in")
+    (root / "rosters" / "roster_G31.json").write_text(json.dumps({"home": [15, 3]}))
+    stops(3, "kit_light.json")                                           # G30 has a roster but nobody said which team wears the lighter kit
+    (root / "rosters" / "kit_light.json").write_text('{"G30": {"light": "home"')
+    stops(3, "kit_light.json", "not readable JSON")                      # a half-written kit file
+    (root / "rosters" / "kit_light.json").write_text(json.dumps({"G30": {"light": "home", "seen_on_video": False}, "G31": {"light": "south", "seen_on_video": True}}))
+    stops(3, "roster_G31.json", "exactly two teams")
+    (root / "rosters" / "roster_G31.json").write_text('{"north": [15, 3], "south": [13')
+    stops(3, "roster_G31.json", "cannot be used")                        # a half-written roster
+    (root / "rosters" / "roster_G31.json").write_text(json.dumps(ROSTER_DRAWN))
+    stops(3, "for G31", "'south'", "not a team of the roster")           # the kit file names a team the G31 roster does not have
+    (root / "rosters" / "roster_G31.json").write_text(json.dumps(ROSTER_DRAWN_2))   # the second game has other teams, as the real games do
+    assert not (root / "out").exists() and not ns["SEGMENTS_OK"] and world.tools_run() == []
+    exec(code[3], ns); assert ns["KITS"] == {"G30": "home", "G31": "south"} and ns["KIT_SEEN"] == {"G30": False, "G31": True}
+    for cell in (4, 5, 6, 7):
+        exec(code[cell], ns)
+    assert ns["COMMIT"] == "c" * 40 and ns["RECOGNISER"]["classes"] == 37 and ns["TOOLS_OK"]
+    world.calls.clear(); exec(code[8], ns)
+    assert world.tools_run() == ["team_assign.py", "jersey_read.py"] * 4 and len(ns["RAN"]) == 4 and not ns["SKIPPED"]
+    out = root / "out"; tags = [c + "_" + ns["DET_NAME"] + "_" + r for c in ns["SEGMENTS"] for r in ns["TRACK_SETS"]]
+    for tag in tags:
+        a = json.loads((out / f"jerseyagg_{tag}.json").read_text()); light_home = tag.startswith("G30")
+        assert a["all_tracklets"]["status_counts"] == (EXPECT_HOME_LIGHT if light_home else EXPECT_AWAY_LIGHT), tag
+        assert a["teams_and_roster"]["roster_check"] == "on" and a["teams_and_roster"]["of_those_with_a_confident_margin"] == 6 and a["roster_supplied"] is True
+        assert a["teams_and_roster"]["roster_sizes"] == ([2, 2] if light_home else [2, 3]) and a["kit_swap_check"]["numbers_on_both_rosters"] == 0
+        assert a["kit_light_seen_on_video_when_run"] is (not light_home) and a["args"]["kit_light"] == ("home" if light_home else "south")
+        assert a["kit_swap_check"]["reading"].startswith("fewer off the roster as given" if light_home else "fewer off the roster if swapped")
+        assert a["role_of_this_clip"] == ("fitting" if light_home else "confirmation") and a["repo_commit"] == "c" * 40 and a["crops_and_frames"]["frames_read"] == 20
+        assert not any(k in a for k in ("tracklets", "votes", "reads"))
+        for name in ("jersey_reads_", "jersey_votes_", "jersey_teams_", "jersey_teamfeat_"):
+            assert (root / "cache" / f"{name}{tag}.json").stat().st_size > 0
+    assert sorted(f.name for f in out.iterdir()) == sorted([f"jerseyagg_{t}.json" for t in tags] + [f"done_jersey_{t}.json" for t in tags])
+    assert len({json.loads((out / f"jerseyagg_{t}.json").read_text())["settings_sha256"] for t in tags}) == 1      # the confirmation clip was read with the fitting clip's settings
+    assert not (tmp_path / "tmp").exists() or not any((tmp_path / "tmp").iterdir())
+    media = [f for f in root.rglob("*") if f.suffix.lower() in (".png", ".jpg", ".jpeg", ".mp4", ".avi") and f.parent.name != "segs"]; assert media == []
+    # resume: nothing runs again; the kit being confirmed on video changes no result and runs nothing; another kit entry runs that clip only
+    world.calls.clear(); exec(code[8], ns); assert world.tools_run() == [] and len(ns["SKIPPED"]) == 4
+    (root / "rosters" / "kit_light.json").write_text(json.dumps({"G30": {"light": "home", "seen_on_video": True}, "G31": {"light": "north", "seen_on_video": True}}))
+    exec(code[3], ns); world.calls.clear(); exec(code[8], ns)
+    assert world.tools_run() == ["team_assign.py", "jersey_read.py"] * 2 and sorted(ns["RAN"]) == sorted("jersey_" + t for t in tags if t.startswith("G31"))
+    assert json.loads((out / f"jerseyagg_{tags[2]}.json").read_text())["all_tracklets"]["status_counts"] == EXPECT_HOME_LIGHT
+    exec(code[9].replace('for f in ["summary.json"]', "for f in []"), ns)
+    s = json.loads((out / "summary.json").read_text())
+    assert s["rosters_supplied"] == ["G30", "G31"] and s["kit_light_seen_on_video_now"] == {"G30": True, "G31": True} and set(s["jersey"]) == set(tags) and s["errors"] == []
+    assert s["jersey"][tags[0]]["kit_light_seen_on_video_when_run"] is False and s["jersey"][tags[0]]["roster_check"] == "on" and s["jersey"][tags[0]]["kit_swap_check"]["confident_reads"] == 100
+    exec(code[10], ns); assert flushed == [1] and not (tmp_path / "recogniser").exists()
+
+
+# ---------------------------------------------------------------- second review: tests that try to break the kit hint, the aggregate and the roster guards
+
+def test_the_kit_hint_against_a_second_count_and_against_the_aggregate_on_random_reads():
+    """kit_swap_check counted again from its definition on random tracklets (numbers on one roster, both, neither; reads
+    that are not numbers, weak, covered, one digit without a pose; tracklets without a team), then with the teams turned
+    round (the two counts must change places), then against jersey.aggregate, which counts the confident reads off the
+    roster by another path through vote()."""
+    rng = np.random.default_rng(7)
+    roster = {"east": frozenset({"0", "00", "1", "2", "3", "10", "15", "20", "35", "55", "99"}), "west": frozenset({"1", "2", "4", "5", "10", "11", "23", "33"})}
+    pool = ["0", "00", "1", "2", "3", "4", "5", "7", "10", "11", "15", "20", "23", "33", "35", "55", "77", "99", "x", "123", "", "07"]
+    seen_readings = set()
+    for trial in range(60):
+        reads, team_of = {}, {}
+        for t in range(1, 26):
+            reads[t] = [rd(pool[int(rng.integers(len(pool)))], frame=3 * i, conf=float(rng.choice([0.97, 0.9, 0.6])), side_on=[False, True, None][int(rng.integers(3))],
+                           edge=[False, True, None][int(rng.integers(3))], occluded=float(rng.choice([0.0, 0.25, 0.5]))) for i in range(int(rng.integers(0, 10)))]
+            team = ["east", "west", None][int(rng.integers(3))] if trial % 4 else "east"        # every fourth trial: everybody in one team
+            if team:
+                team_of[t] = team
+        got = jr.kit_swap_check(reads, team_of, roster)
+        n = off = swapped = with_read = 0
+        for t, L in reads.items():
+            if t not in team_of:
+                continue
+            mine, theirs = roster[team_of[t]], roster["west" if team_of[t] == "east" else "east"]; numbers = [jersey.parse_number(r.text) for r in L if jersey.is_confident(r)[0]]
+            assert None not in numbers
+            n += len(numbers); with_read += bool(numbers); off += sum(m not in mine for m in numbers); swapped += sum(m not in theirs for m in numbers)
+        assert (got["confident_reads"], got["tracklets_with_a_team_and_a_confident_read"], got["off_roster_as_given"]["k"], got["off_roster_if_swapped"]["k"]) == (n, with_read, off, swapped)
+        assert got["numbers_on_both_rosters"] == 3 and got["off_roster_as_given"]["share"] == (round(off / n, 4) if n else None)
+        assert got["off_roster_as_given"]["interval_95_wilson_reads_as_independent"] == jersey.wilson(off, n)
+        assert got["reading"].startswith("no confident read" if not n else "fewer off the roster as given" if off < swapped else "fewer off the roster if swapped" if off > swapped else "the same either way")
+        seen_readings.add(got["reading"][:12])
+        turned = jr.kit_swap_check(reads, {t: "west" if v == "east" else "east" for t, v in team_of.items()}, roster)
+        assert (turned["confident_reads"], turned["off_roster_as_given"]["k"], turned["off_roster_if_swapped"]["k"]) == (n, swapped, off)
+        frames = {t: 40 for t in reads}; votes = jr.decide(reads, {t: {"n_frames": 40, "first": 0, "last": 39} for t in reads}, team_of, roster)
+        a = jersey.aggregate(votes, frames, {t: (0, 39) for t in reads}, team_of)["off_roster"]
+        assert (a["confident_reads_checked"], a["confident_reads_off_roster"]) == (n, off)
+        assert jr.kit_swap_check({t: L for t, L in reads.items() if t not in team_of}, team_of, roster)["confident_reads"] == 0   # reads without a team never count
+    assert len(seen_readings) >= 2                                              # the trials did reach more than one verdict
+
+
+def test_a_revote_of_real_size_stays_an_aggregate_and_its_settings_hash_ignores_roster_and_kit(tmp_path, monkeypatch, capsys):
+    """300 tracklets and rosters of 15 and 14 numbers through the --reads command line, three times: the lighter kit on one
+    team, on the other, and with another game's roster (other names and sizes). The aggregate must pass the notebook's own
+    filter with nothing dropped, the settings hash must be the same all three times (the notebook lets the confirmation
+    clip through only on an equal hash, and the two games have different rosters), and turning the kit entry round must
+    change the two counts of the kit hint into each other. Then the roster guards: a roster file named after another
+    game, one under a folder named after a holdout game, and a team listed with a number twice."""
+    rng = np.random.default_rng(11); ids = list(range(1, 301))
+    east, west = sorted(int(v) for v in rng.choice(100, 15, replace=False)), sorted(int(v) for v in rng.choice(100, 14, replace=False))
+    reads = {t: [rd(str(10 + (7 * t) % 90) if t % 7 or rng.random() < 0.8 else str(int(rng.integers(0, 100))), frame=3 * i) for i in range(int(rng.integers(0, 40)))] for t in ids}   # six of seven tracklets read one number throughout
+    tracklets = {t: {"n_frames": 120, "first": 0, "last": 119} for t in ids}; priv = tmp_path / "private"
+    jr.write_out(str(priv), "", "G30", "big", 3, tracklets, {t: L for t, L in reads.items() if L}, {"frames_read": 40}, {}, {"roster_check": "off"}, None, {"name": "none"}, "fitting")
+    group = {t: ("team_a", "team_b", "other")[t % 3] for t in ids}
+    teams = tmp_path / "teams_v2.json"; teams.write_text(json.dumps({str(t): {"team": g, "margin": 0.2 if t % 10 == 0 else 0.8} for t, g in group.items()}))
+    feats = tmp_path / "team_features.json"; feats.write_text(json.dumps({"ids": ids, "features": [[{"team_a": 200.0, "team_b": 60.0, "other": 120.0}[group[t]], 128, 128, 5] for t in ids], "samples": [120] * 300}))
+    one = tmp_path / "roster_G30.json"; one.write_text(json.dumps({"east": east, "west": west}))
+    (tmp_path / "second").mkdir(); two = tmp_path / "second" / "roster.json"; two.write_text(json.dumps({"north": west[:13], "south": east[:9] + ["00"]}))
+    agg = tmp_path / "agg.json"; base = ["jersey_read.py", "--reads", str(priv / "reads_big.json"), "--game", "G30", "--out", str(priv), "--teams", str(teams), "--team-features", str(feats), "--agg", str(agg)]
+    nb = json.loads(NB.read_text()); code = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]; ns = {}
+    exec(code[0], ns); ns.update(SEGMENTS_OK=True, TOOLS_OK=True); exec(code[7], ns); capsys.readouterr()
+    got = {}
+    for name, roster, kit in (("east", one, "east"), ("west", one, "west"), ("second", two, "north")):
+        monkeypatch.setattr(sys, "argv", base + ["--roster", str(roster), "--kit-light", kit]); jr.main(); capsys.readouterr()
+        got[name] = json.loads(agg.read_text()); clean, dropped = ns["aggregate_only"](got[name])
+        assert dropped == [] and clean == got[name], (name, dropped)                    # nothing in it is a table by the notebook's rule
+        assert got[name]["teams_and_roster"]["roster_check"] == "on" and got[name]["teams_and_roster"]["of_those_with_a_confident_margin"] == 180
+        assert not any(k in got[name] for k in ("tracklets", "votes", "reads")) and got[name]["all_tracklets"]["tracklets"] == 300
+    assert got["east"]["settings_sha256"] == got["west"]["settings_sha256"] == got["second"]["settings_sha256"] == jr.sha_obj(jr.settings(3))
+    assert got["east"]["teams_and_roster"]["roster_sizes"] == [14, 15] and got["second"]["teams_and_roster"]["roster_sizes"] == [10, 13]
+    e, w = got["east"]["kit_swap_check"], got["west"]["kit_swap_check"]
+    assert e["confident_reads"] == w["confident_reads"] > 1000 and e["off_roster_as_given"] == w["off_roster_if_swapped"] and e["off_roster_if_swapped"] == w["off_roster_as_given"]
+    assert e["numbers_on_both_rosters"] == len(set(east) & set(west)) and 0 < e["off_roster_as_given"]["k"] < e["confident_reads"]
+    assert got["east"]["all_tracklets"]["off_roster"]["confident_reads_off_roster"] == e["off_roster_as_given"]["k"]
+    assert got["east"]["all_tracklets"]["status_counts"] != got["second"]["all_tracklets"]["status_counts"] and got["east"]["all_tracklets"]["status_counts"]["accepted"] > 5   # the roster does decide something here
+    votes = json.loads((priv / "votes_big.json").read_text())
+    assert {v["team"] for v in votes.values()} == {"north", "south", None} and all(v["number"] is None or v["number"] in {str(n) for n in (west[:13] if v["team"] == "north" else east[:9] + ["00"])} for v in votes.values())
+    # the guards
+    other_game = tmp_path / "roster_G31.json"; other_game.write_text(one.read_text())
+    monkeypatch.setattr(sys, "argv", base + ["--roster", str(other_game), "--kit-light", "east"])
+    with pytest.raises(SystemExit):                                                                                        # a roster file named after another game than --game
+        jr.main()
+    (tmp_path / "G27").mkdir(); held = tmp_path / "G27" / "roster.json"; held.write_text(one.read_text())
+    monkeypatch.setattr(sys, "argv", base + ["--roster", str(held), "--kit-light", "east"])
+    with pytest.raises(jersey.GameRefused):
+        jr.main()
+    twice = tmp_path / "second" / "twice.json"; twice.write_text(json.dumps({"east": [1, 2, "2"], "west": [3]}))
+    monkeypatch.setattr(sys, "argv", base + ["--roster", str(twice), "--kit-light", "east"])
+    with pytest.raises(ValueError, match="more than once"):
+        jr.main()
+    capsys.readouterr(); agg_after = json.loads(agg.read_text()); assert agg_after == got["second"]                         # a refused run wrote nothing over the last aggregate

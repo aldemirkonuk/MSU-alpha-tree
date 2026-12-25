@@ -10,7 +10,9 @@ solved jointly from clicked frames (solve_centre), then three numbers per frame 
 matches coming from clicked keyframes of the same game (match_sift, fit_from_keyframe). Line pixels fit nothing here.
 The per-game procedure with its 6 px gate is solve_game; every frame of a clip is registered by SequenceRegistrar (matches to
 keyframes through a swappable matcher, MATCHERS), with the record's runtime score: the disagreement in metres over the
-visible floor between the fits from two different keyframes.
+visible floor between the fits from two different keyframes. A frame is accepted only when EVERY pair of its keyframe
+sources agrees within the limit (the stream owner's call of 2026-12-25); the score of the two sources with the most
+inliers is kept as a reported extra.
 """
 from __future__ import annotations
 
@@ -26,6 +28,7 @@ STATIC_PX = 1.5          # a match that did not move between two pictures of dif
 MIN_SPREAD_SHARE = 0.025 # sequence only: inliers that cover less of the picture than this (a logo, one board) fix no camera;
 #                          0.025 is an evenly filled box of 4% of the picture (spread_share).
 #                          Provisional: set on synthetic clips, not fitted on any real clip.
+ACCEPT_PAIRS = ("all", "top2")  # sequence only: which pairs of sources must agree within ACCEPT_M; "all" is the default
 ACCEPT_M = 0.30          # sequence only: largest runtime score of an accepted frame. Provisional (the size of R-CG-03's median
 #                          line); the acceptance test of record 02 has not been run, so this threshold is not validated.
 
@@ -443,18 +446,30 @@ class SequenceRegistrar:
     SOURCE with its own pan, tilt and focal length; the frame's camera is one three-number fit to the inlier rays of all
     sources together, started at the previous frame's fit (the chain through time; the best source's fit is the start of
     the first frame and the fallback when the chained start ends above the matched rule's residual).
-    Runtime score (record 02): the disagreement in metres over the visible floor between the fits of the two sources with
-    the most inliers (score_m; score_max_m is the largest over all pairs of sources). One source only: no score, not
-    accepted. Acceptance reads score_m only: a third source that disagrees does not unaccept a frame (it shows in
-    score_max_m), and an error ALL keyframes share (a wrong camera centre, the same misclick) moves no score at all. A frame no keyframe matches is carried from the previous registered frame by the same matching for at most
+    Runtime score (record 02): the disagreement in metres over the visible floor between the fits of two sources:
+    score_max_m is the largest over ALL pairs of sources, score_m that of the two sources with the most inliers (a
+    reported extra). One source only: no score, not accepted. Acceptance (accept_pairs "all", the default, the stream
+    owner's call of 2026-12-25): every pair must agree within accept_m, so one source that disagrees with any other
+    unaccepts the frame (accepted is score_max_m <= accept_m). accepted_top_two says what the earlier rule, the top two
+    sources alone, would have decided; accept_pairs "top2" makes that rule the acceptance again. Neither sees an error
+    ALL keyframes share (a wrong camera centre, the same misclick): it moves no score at all.
+    A frame no keyframe matches is carried from the previous registered frame by the same matching for at most
     max_chain frames (status 'chained': usable for continuity, never accepted, drift unbounded by anything measured here);
     after that it is 'lost'.
     keyframes: [{"name", "cam": (pan, tilt, f), "feat": matcher.features(...)}]. max_keyframes > 0 tries the keyframes
     nearest in viewing direction to the previous fit first and stops after that many once two sources are found (all are
-    tried when there is no previous fit, and the search goes on past that many while fewer than two have matched)."""
+    tried when there is no previous fit, and the search goes on past that many while fewer than two have matched). That
+    early stop leaves keyframes untried, so "every pair agrees" could not be said of the frame: max_keyframes > 0 goes
+    with accept_pairs "top2" only and is refused with "all"."""
 
     def __init__(self, C: np.ndarray, keyframes: list[dict], matcher, c: dict, shape: tuple[int, int] = (720, 1280), max_keyframes: int = 0,
-                 max_chain: int = 30, accept_m: float = ACCEPT_M, pp=None):
+                 max_chain: int = 30, accept_m: float = ACCEPT_M, pp=None, accept_pairs: str = "all"):
+        if accept_pairs not in ACCEPT_PAIRS:
+            raise ValueError(f"accept_pairs must be one of {ACCEPT_PAIRS}, not {accept_pairs!r}")
+        self.accept_pairs = accept_pairs
+        if int(max_keyframes) > 0 and accept_pairs == "all":  # a keyframe that was never tried cannot object to anything
+            raise ValueError("max_keyframes > 0 stops the search before every keyframe is tried, so a frame could be accepted although an untried "
+                             "keyframe disagrees; use it with accept_pairs='top2' only")
         names = [k["name"] for k in keyframes]
         if len(set(names)) != len(names):
             raise ValueError("keyframe names must be unique: the score needs two DIFFERENT keyframes")
@@ -489,7 +504,7 @@ class SequenceRegistrar:
         row = {"frame": int(index), "status": "lost", "pan": None, "tilt": None, "f": None, "inliers": 0, "rms_px": None, "n_sources": len(sources),
                "keyframes": [{"keyframe": s["keyframe"], "inliers": s["inliers"], "rms_px": round(float(s["rms_px"]), 3), "pan": float(s["pan"]),
                               "tilt": float(s["tilt"]), "f": float(s["f"])} for s in sources],
-               "score_m": None, "score_max_m": None, "accepted": False, "chain": 0, "keyframes_tried": tried}
+               "score_m": None, "score_max_m": None, "accepted": False, "accepted_top_two": False, "chain": 0, "keyframes_tried": tried}
         if sources:
             R_, P_ = np.vstack([s["rays"] for s in sources]), np.vstack([s["px"] for s in sources])
             best = (sources[0]["pan"], sources[0]["tilt"], sources[0]["f"])
@@ -504,8 +519,9 @@ class SequenceRegistrar:
                 cams = [(s["pan"], s["tilt"], s["f"]) for s in sources]
                 d = [[disagreement_m(self.C, cams[i], cams[j], px, self.pp) for j in range(i + 1, len(cams))] for i in range(len(cams) - 1)]
                 score, worst = d[0][0], max(v for r in d for v in r) if not any(np.isnan(v) for r in d for v in r) else float("nan")
+                top_two, every = bool(np.isfinite(score) and score <= self.accept_m), bool(np.isfinite(worst) and worst <= self.accept_m)
                 row.update(score_m=None if np.isnan(score) else score, score_max_m=None if np.isnan(worst) else worst,
-                           accepted=bool(np.isfinite(score) and score <= self.accept_m))
+                           accepted=every if self.accept_pairs == "all" else top_two, accepted_top_two=top_two)
         elif self.prev_cam is not None and self.chain < self.max_chain:
             s = keyframe_source(*self.matcher.match(feat, self.prev_feat), self.prev_cam, self.shape, drop_static=False, pp=self.pp)
             if s is None:
