@@ -24,11 +24,13 @@ from scipy.stats import spearmanr
 from msu_alpha.vision import court, ptz
 
 TRAINING_GAMES = frozenset({"G30", "G31", "G32", "G33", "G34", "G35", "G36", "G38"})
-GATE_PX = 6.0          # a frame the common centre fits worse than this is not from the main camera (or is misclicked)
-MIN_INLIERS = 15       # SIFT: a keyframe pair counts as matched with at least this many RANSAC inliers ...
-MAX_MATCH_RMS_PX = 3.0  # ... that the three-number camera model also fits this well
-BOTTOM_CUT = 0.82      # rows below this share of the picture hold the score graphic (as in court.line_mask)
-STATIC_PX = 1.5        # a match that did not move between two clips is a broadcast graphic, not the arena
+# The per-game solve, its gate and the matched rule live in msu_alpha.vision.ptz (the sequence tool uses them too); the names
+# stay importable from here (tools/vision/score_run.py reads GATE_PX and solve_game from this file).
+GATE_PX = ptz.GATE_PX                    # a frame the common centre fits worse than this is not from the main camera (or is misclicked)
+MIN_INLIERS = ptz.MIN_INLIERS            # SIFT: a keyframe pair counts as matched with at least this many RANSAC inliers ...
+MAX_MATCH_RMS_PX = ptz.MAX_MATCH_RMS_PX  # ... that the three-number camera model also fits this well
+BOTTOM_CUT = ptz.BOTTOM_CUT              # rows below this share of the picture hold the score graphic (as in court.line_mask)
+STATIC_PX = ptz.STATIC_PX                # a match that did not move between two clips is a broadcast graphic, not the arena
 
 
 def training_game(game: str) -> str:
@@ -58,24 +60,12 @@ def rank_corr(rows: list[dict]) -> dict:
 
 
 def solve_game(clicks: dict[str, dict], c: dict, gate_px: float = GATE_PX) -> dict:
-    """Names, one centre and every frame's fit for one game. Returns C, frames {name: resolved fit}, dropped [(name, rms px,
-    single-frame camera height m)], few (names of frames with 3 points, fitted after the centre and not used for it)."""
-    first = {k: r for k, r in ((k, ptz.resolve_names(v, c)) for k, v in clicks.items()) if r is not None}
-    use, dropped = dict(first), []
-    while True:
-        if len(use) < 2:
-            raise SystemExit("fewer than 2 frames agree on one camera centre")
-        C, _, _ = ptz.solve_centre([(r["court"], r["img"]) for r in use.values()])
-        fits = {k: ptz.resolve_names(clicks[k], c, C=C) for k in use}
-        worst = max(fits, key=lambda k: fits[k]["rms_px"])
-        if fits[worst]["rms_px"] <= gate_px:
-            break
-        dropped.append((worst, round(fits[worst]["rms_px"], 1), round(-float(first[worst]["C"][2]), 1)))
-        del use[worst]
-    C, _, _ = ptz.solve_centre([(r["court"], r["img"]) for r in fits.values()], C0=C)  # once more with the names the centre chose
-    fits = {k: ptz.resolve_names(clicks[k], c, C=C) for k in fits}
-    few = {k: r for k, r in ((k, ptz.resolve_names(v, c, C=C)) for k, v in clicks.items() if k not in first) if r is not None and r["rms_px"] <= gate_px}
-    return {"C": C, "frames": fits, "few": few, "dropped": dropped, "single": {k: first[k] for k in fits}}
+    """Names, one centre and every frame's fit for one game: ptz.solve_game (see there for what it returns), stopping the
+    run when fewer than 2 frames agree on one camera centre."""
+    try:
+        return ptz.solve_game(clicks, c, gate_px)
+    except ptz.NoCommonCentre as e:
+        raise SystemExit(str(e))
 
 
 def held_out(frames: dict[str, dict], C: np.ndarray, min_points: int) -> dict[str, list]:
@@ -123,8 +113,7 @@ def sift_pairs(names: list[str], frame_dir: str) -> dict[tuple[str, str], tuple[
 
 def pair_fit(pa: np.ndarray, pb: np.ndarray, key: tuple[float, float, float]):
     """The frozen 'matched' rule for one (new frame, keyframe) pair: the fit of ptz.fit_from_keyframe, or None."""
-    fit = ptz.fit_from_keyframe(pa, pb, key)
-    return fit if fit is not None and fit[3] >= MIN_INLIERS and fit[4] <= MAX_MATCH_RMS_PX else None
+    return ptz.matched_fit(pa, pb, key)
 
 
 def keyframe_test(solved: dict, frame_dir: str, negatives: tuple[str, ...] = ()) -> dict:

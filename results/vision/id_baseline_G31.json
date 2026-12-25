@@ -1,0 +1,2378 @@
+{
+ "note": "Second step of decision record 03 on the detection cache of one TRAINING clip. Truth-free: no identity labels exist, so IDF1, AssA, purity and the true wrong-link share are NOT reportable and nothing here is validated. Fewer ids is not better by itself: a wrong join also removes an id. Speed and colour flags are evidence against a join, not proof, and their no-join control shows what they flag where nothing was joined. Offline links pass the speed rule (with slack) and the team rule by construction; their flags are judged by the no-slack speed and by the colour windows. The colour windows are NOT independent of the team rule: both read the same cached torso colour under the same team model, so the team rule has already removed most links whose colour changes (see links_a_rule_would_have_refused_when_it_is_switched_off) and the colour flag favours the offline links by construction. The more-than-5 count mixes wrong team labels with wrong joins and grows with the share of boxes that carry a label (it is lowest for pass 1 alone, which joins nothing and labels the fewest boxes), so a lower count for one joining method is weak evidence at most. Teams are unsupervised and unvalidated; one team model, fitted on the pass-1 tracks, labels the colour windows of every system, the ids of every system in the more-than-5 count and (unless a team file is given for them) the online tracks. The 15-frame gap limit was chosen in the first step with the cut test on training clip G30 (older tracks), not on this clip; nothing else is tuned and nothing is fitted here. The cut test draws its cuts at random: 5 draws give few cuts and the count moves from draw to draw, so the 40-draw entry is the steadier one (the same long tracklets are cut again in every draw, so its interval is still too narrow). Intervals are 95 percent Wilson intervals that treat joins (or frames, or cuts) as independent, which they are not within one clip. Aggregates only.",
+ "clip": "training clip G31, 120 s, 3,601 frames; detection cache rtdetr_r18_640; pass 1 = tracker with online revival off (354 ids), online = tracker v2 with revival (277 ids); line-based court registration",
+ "frames": 3601,
+ "registered_frame_share": 0.364,
+ "settings": {
+  "fps": 30.0,
+  "max_gap_frames": 15,
+  "max_speed_m_s": 10.0,
+  "slack_m": 1.0,
+  "body_height_m_for_reach": 1.9,
+  "per_team_cap": 5,
+  "cap_premise_tolerance": 0.01,
+  "team_used_at_or_above_margin": 0.3,
+  "colour_window_boxes": 10
+ },
+ "systems": {
+  "tracker_v2_with_online_revival": {
+   "ids_as_numbered_by_the_tracker": 277,
+   "ids_counted_per_shot": {
+    "ids": 277,
+    "shots": 5,
+    "shots_rated": 2,
+    "ids_in_rated_shots": [
+     163,
+     107
+    ],
+    "most_boxes_in_one_frame": [
+     17,
+     17
+    ],
+    "ids_per_most_boxes_in_one_frame": [
+     9.59,
+     6.29
+    ],
+    "boxes": 38166,
+    "ids_of_1_s_or_more": 192,
+    "ids_of_5_s_or_more": 94,
+    "share_of_boxes_in_ids_of_5_s_or_more": 0.7865,
+    "share_of_boxes_in_ids_of_10_s_or_more": 0.5226,
+    "median_id_length_s": 2.3,
+    "length_of_the_id_of_an_average_box_s": 10.6
+   },
+   "share_of_boxes_on_a_tracklet_with_a_confident_team": 0.8741,
+   "joins_audited": {
+    "all_joins": {
+     "joins": 1483,
+     "gap_frames": {
+      "median": 3.0,
+      "p90": 10.0,
+      "max": 61
+     },
+     "joins_on_the_next_frame": 7,
+     "over_max_speed_no_slack_among_both_ends_registered_and_frames_missing": {
+      "k": 42,
+      "n": 458,
+      "share": 0.0917,
+      "interval_95": [
+       0.0686,
+       0.1216
+      ]
+     },
+     "over_max_speed_no_slack_among_both_ends_registered": {
+      "k": 44,
+      "n": 460,
+      "share": 0.0957,
+      "interval_95": [
+       0.072,
+       0.126
+      ]
+     },
+     "break_speed_rule_with_slack_among_both_ends_registered": {
+      "k": 13,
+      "n": 460,
+      "share": 0.0283,
+      "interval_95": [
+       0.0166,
+       0.0477
+      ]
+     },
+     "colour_seen_on_both_sides": 365,
+     "colour_changes_group_among_confident_on_both_sides": {
+      "k": 17,
+      "n": 220,
+      "share": 0.0773,
+      "interval_95": [
+       0.0488,
+       0.1203
+      ]
+     },
+     "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+      "k": 549,
+      "n": 1138,
+      "share": 0.4824,
+      "interval_95": [
+       0.4535,
+       0.5115
+      ]
+     }
+    },
+    "resumed_after_missing_frames": {
+     "joins": 1391,
+     "gap_frames": {
+      "median": 2.0,
+      "p90": 8.0,
+      "max": 61
+     },
+     "joins_on_the_next_frame": 0,
+     "over_max_speed_no_slack_among_both_ends_registered_and_frames_missing": {
+      "k": 39,
+      "n": 428,
+      "share": 0.0911,
+      "interval_95": [
+       0.0674,
+       0.1221
+      ]
+     },
+     "over_max_speed_no_slack_among_both_ends_registered": {
+      "k": 39,
+      "n": 428,
+      "share": 0.0911,
+      "interval_95": [
+       0.0674,
+       0.1221
+      ]
+     },
+     "break_speed_rule_with_slack_among_both_ends_registered": {
+      "k": 12,
+      "n": 428,
+      "share": 0.028,
+      "interval_95": [
+       0.0161,
+       0.0484
+      ]
+     },
+     "colour_seen_on_both_sides": 333,
+     "colour_changes_group_among_confident_on_both_sides": {
+      "k": 12,
+      "n": 202,
+      "share": 0.0594,
+      "interval_95": [
+       0.0343,
+       0.101
+      ]
+     },
+     "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+      "k": 517,
+      "n": 1068,
+      "share": 0.4841,
+      "interval_95": [
+       0.4542,
+       0.5141
+      ]
+     }
+    },
+    "online_revival": {
+     "joins": 92,
+     "gap_frames": {
+      "median": 14.5,
+      "p90": 40.9,
+      "max": 59
+     },
+     "joins_on_the_next_frame": 7,
+     "over_max_speed_no_slack_among_both_ends_registered_and_frames_missing": {
+      "k": 3,
+      "n": 30,
+      "share": 0.1,
+      "interval_95": [
+       0.0346,
+       0.2562
+      ]
+     },
+     "over_max_speed_no_slack_among_both_ends_registered": {
+      "k": 5,
+      "n": 32,
+      "share": 0.1562,
+      "interval_95": [
+       0.0686,
+       0.3175
+      ]
+     },
+     "break_speed_rule_with_slack_among_both_ends_registered": {
+      "k": 1,
+      "n": 32,
+      "share": 0.0312,
+      "interval_95": [
+       0.0055,
+       0.1574
+      ]
+     },
+     "colour_seen_on_both_sides": 32,
+     "colour_changes_group_among_confident_on_both_sides": {
+      "k": 5,
+      "n": 18,
+      "share": 0.2778,
+      "interval_95": [
+       0.125,
+       0.5087
+      ]
+     },
+     "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+      "k": 32,
+      "n": 70,
+      "share": 0.4571,
+      "interval_95": [
+       0.3457,
+       0.573
+      ]
+     }
+    },
+    "no_join_control": {
+     "as_if_3_frames_were_a_join": {
+      "joins": 379,
+      "over_max_speed_no_slack_among_both_ends_registered": {
+       "k": 1,
+       "n": 125,
+       "share": 0.008,
+       "interval_95": [
+        0.0014,
+        0.0439
+       ]
+      },
+      "break_speed_rule_with_slack_among_both_ends_registered": {
+       "k": 0,
+       "n": 125,
+       "share": 0.0,
+       "interval_95": [
+        0.0,
+        0.0298
+       ]
+      },
+      "colour_seen_on_both_sides": 379,
+      "colour_changes_group_among_confident_on_both_sides": {
+       "k": 8,
+       "n": 256,
+       "share": 0.0312,
+       "interval_95": [
+        0.0159,
+        0.0604
+       ]
+      }
+     },
+     "as_if_10_frames_were_a_join": {
+      "joins": 312,
+      "over_max_speed_no_slack_among_both_ends_registered": {
+       "k": 0,
+       "n": 106,
+       "share": 0.0,
+       "interval_95": [
+        0.0,
+        0.035
+       ]
+      },
+      "break_speed_rule_with_slack_among_both_ends_registered": {
+       "k": 0,
+       "n": 106,
+       "share": 0.0,
+       "interval_95": [
+        0.0,
+        0.035
+       ]
+      },
+      "colour_seen_on_both_sides": 312,
+      "colour_changes_group_among_confident_on_both_sides": {
+       "k": 8,
+       "n": 210,
+       "share": 0.0381,
+       "interval_95": [
+        0.0194,
+        0.0734
+       ]
+      }
+     }
+    }
+   },
+   "more_than_5_of_a_team_at_once": {
+    "every_id_labelled_by_its_own_median_colour": {
+     "frames_with_a_box": 3570,
+     "share_of_boxes_with_a_team_of_five": 0.838,
+     "team_a": 0.3594,
+     "team_b": 0.2333,
+     "either_team": {
+      "k": 1790,
+      "n": 3570,
+      "share": 0.5014,
+      "interval_95": [
+       0.485,
+       0.5178
+      ]
+     },
+     "most_of_one_team_in_a_frame": 10
+    },
+    "teams_of_the_tracklets_as_the_linker_used_them": {
+     "frames_with_a_box": 3570,
+     "share_of_boxes_with_a_team_of_five": 0.838,
+     "team_a": 0.3594,
+     "team_b": 0.2333,
+     "either_team": {
+      "k": 1790,
+      "n": 3570,
+      "share": 0.5014,
+      "interval_95": [
+       0.485,
+       0.5178
+      ]
+     },
+     "most_of_one_team_in_a_frame": 10
+    },
+    "team_of_the_chain_given_to_its_tracklets_without_one": {
+     "frames_with_a_box": 3570,
+     "share_of_boxes_with_a_team_of_five": 0.838,
+     "team_a": 0.3594,
+     "team_b": 0.2333,
+     "either_team": {
+      "k": 1790,
+      "n": 3570,
+      "share": 0.5014,
+      "interval_95": [
+       0.485,
+       0.5178
+      ]
+     },
+     "most_of_one_team_in_a_frame": 10
+    }
+   }
+  },
+  "pass_1_alone": {
+   "ids_as_numbered_by_the_tracker": 354,
+   "ids_counted_per_shot": {
+    "ids": 354,
+    "shots": 5,
+    "shots_rated": 2,
+    "ids_in_rated_shots": [
+     204,
+     143
+    ],
+    "most_boxes_in_one_frame": [
+     17,
+     17
+    ],
+    "ids_per_most_boxes_in_one_frame": [
+     12.0,
+     8.41
+    ],
+    "boxes": 38158,
+    "ids_of_1_s_or_more": 233,
+    "ids_of_5_s_or_more": 92,
+    "share_of_boxes_in_ids_of_5_s_or_more": 0.7027,
+    "share_of_boxes_in_ids_of_10_s_or_more": 0.3816,
+    "median_id_length_s": 1.97,
+    "length_of_the_id_of_an_average_box_s": 8.98
+   },
+   "share_of_boxes_on_a_tracklet_with_a_confident_team": 0.8832,
+   "joins_audited": {
+    "all_joins": {
+     "joins": 1417,
+     "gap_frames": {
+      "median": 2.0,
+      "p90": 8.0,
+      "max": 61
+     },
+     "joins_on_the_next_frame": 0,
+     "over_max_speed_no_slack_among_both_ends_registered_and_frames_missing": {
+      "k": 38,
+      "n": 432,
+      "share": 0.088,
+      "interval_95": [
+       0.0648,
+       0.1184
+      ]
+     },
+     "over_max_speed_no_slack_among_both_ends_registered": {
+      "k": 38,
+      "n": 432,
+      "share": 0.088,
+      "interval_95": [
+       0.0648,
+       0.1184
+      ]
+     },
+     "break_speed_rule_with_slack_among_both_ends_registered": {
+      "k": 10,
+      "n": 432,
+      "share": 0.0231,
+      "interval_95": [
+       0.0126,
+       0.0421
+      ]
+     },
+     "colour_seen_on_both_sides": 336,
+     "colour_changes_group_among_confident_on_both_sides": {
+      "k": 11,
+      "n": 197,
+      "share": 0.0558,
+      "interval_95": [
+       0.0315,
+       0.0972
+      ]
+     },
+     "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+      "k": 547,
+      "n": 1104,
+      "share": 0.4955,
+      "interval_95": [
+       0.466,
+       0.5249
+      ]
+     }
+    },
+    "resumed_after_missing_frames": {
+     "joins": 1417,
+     "gap_frames": {
+      "median": 2.0,
+      "p90": 8.0,
+      "max": 61
+     },
+     "joins_on_the_next_frame": 0,
+     "over_max_speed_no_slack_among_both_ends_registered_and_frames_missing": {
+      "k": 38,
+      "n": 432,
+      "share": 0.088,
+      "interval_95": [
+       0.0648,
+       0.1184
+      ]
+     },
+     "over_max_speed_no_slack_among_both_ends_registered": {
+      "k": 38,
+      "n": 432,
+      "share": 0.088,
+      "interval_95": [
+       0.0648,
+       0.1184
+      ]
+     },
+     "break_speed_rule_with_slack_among_both_ends_registered": {
+      "k": 10,
+      "n": 432,
+      "share": 0.0231,
+      "interval_95": [
+       0.0126,
+       0.0421
+      ]
+     },
+     "colour_seen_on_both_sides": 336,
+     "colour_changes_group_among_confident_on_both_sides": {
+      "k": 11,
+      "n": 197,
+      "share": 0.0558,
+      "interval_95": [
+       0.0315,
+       0.0972
+      ]
+     },
+     "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+      "k": 547,
+      "n": 1104,
+      "share": 0.4955,
+      "interval_95": [
+       0.466,
+       0.5249
+      ]
+     }
+    },
+    "no_join_control": {
+     "as_if_3_frames_were_a_join": {
+      "joins": 381,
+      "over_max_speed_no_slack_among_both_ends_registered": {
+       "k": 1,
+       "n": 128,
+       "share": 0.0078,
+       "interval_95": [
+        0.0014,
+        0.0429
+       ]
+      },
+      "break_speed_rule_with_slack_among_both_ends_registered": {
+       "k": 0,
+       "n": 128,
+       "share": 0.0,
+       "interval_95": [
+        0.0,
+        0.0291
+       ]
+      },
+      "colour_seen_on_both_sides": 381,
+      "colour_changes_group_among_confident_on_both_sides": {
+       "k": 10,
+       "n": 259,
+       "share": 0.0386,
+       "interval_95": [
+        0.0211,
+        0.0696
+       ]
+      }
+     },
+     "as_if_10_frames_were_a_join": {
+      "joins": 307,
+      "over_max_speed_no_slack_among_both_ends_registered": {
+       "k": 0,
+       "n": 105,
+       "share": 0.0,
+       "interval_95": [
+        0.0,
+        0.0353
+       ]
+      },
+      "break_speed_rule_with_slack_among_both_ends_registered": {
+       "k": 0,
+       "n": 105,
+       "share": 0.0,
+       "interval_95": [
+        0.0,
+        0.0353
+       ]
+      },
+      "colour_seen_on_both_sides": 307,
+      "colour_changes_group_among_confident_on_both_sides": {
+       "k": 10,
+       "n": 209,
+       "share": 0.0478,
+       "interval_95": [
+        0.0262,
+        0.0858
+       ]
+      }
+     }
+    }
+   },
+   "more_than_5_of_a_team_at_once": {
+    "every_id_labelled_by_its_own_median_colour": {
+     "frames_with_a_box": 3570,
+     "share_of_boxes_with_a_team_of_five": 0.8454,
+     "team_a": 0.3524,
+     "team_b": 0.2504,
+     "either_team": {
+      "k": 1770,
+      "n": 3570,
+      "share": 0.4958,
+      "interval_95": [
+       0.4794,
+       0.5122
+      ]
+     },
+     "most_of_one_team_in_a_frame": 10
+    },
+    "teams_of_the_tracklets_as_the_linker_used_them": {
+     "frames_with_a_box": 3570,
+     "share_of_boxes_with_a_team_of_five": 0.8454,
+     "team_a": 0.3524,
+     "team_b": 0.2504,
+     "either_team": {
+      "k": 1770,
+      "n": 3570,
+      "share": 0.4958,
+      "interval_95": [
+       0.4794,
+       0.5122
+      ]
+     },
+     "most_of_one_team_in_a_frame": 10
+    },
+    "team_of_the_chain_given_to_its_tracklets_without_one": {
+     "frames_with_a_box": 3570,
+     "share_of_boxes_with_a_team_of_five": 0.8454,
+     "team_a": 0.3524,
+     "team_b": 0.2504,
+     "either_team": {
+      "k": 1770,
+      "n": 3570,
+      "share": 0.4958,
+      "interval_95": [
+       0.4794,
+       0.5122
+      ]
+     },
+     "most_of_one_team_in_a_frame": 10
+    }
+   }
+  },
+  "pass_1_plus_offline_linking": {
+   "ids_as_numbered_by_the_tracker": null,
+   "ids_counted_per_shot": {
+    "ids": 254,
+    "shots": 5,
+    "shots_rated": 2,
+    "ids_in_rated_shots": [
+     141,
+     106
+    ],
+    "most_boxes_in_one_frame": [
+     17,
+     17
+    ],
+    "ids_per_most_boxes_in_one_frame": [
+     8.29,
+     6.24
+    ],
+    "boxes": 38158,
+    "ids_of_1_s_or_more": 189,
+    "ids_of_5_s_or_more": 85,
+    "share_of_boxes_in_ids_of_5_s_or_more": 0.7729,
+    "share_of_boxes_in_ids_of_10_s_or_more": 0.5363,
+    "median_id_length_s": 2.48,
+    "length_of_the_id_of_an_average_box_s": 11.85
+   },
+   "share_of_boxes_on_a_tracklet_with_a_confident_team": 0.8832,
+   "joins_audited": {
+    "all_joins": {
+     "joins": 1517,
+     "gap_frames": {
+      "median": 3.0,
+      "p90": 10.0,
+      "max": 61
+     },
+     "joins_on_the_next_frame": 7,
+     "over_max_speed_no_slack_among_both_ends_registered_and_frames_missing": {
+      "k": 42,
+      "n": 457,
+      "share": 0.0919,
+      "interval_95": [
+       0.0687,
+       0.1219
+      ]
+     },
+     "over_max_speed_no_slack_among_both_ends_registered": {
+      "k": 44,
+      "n": 460,
+      "share": 0.0957,
+      "interval_95": [
+       0.072,
+       0.126
+      ]
+     },
+     "break_speed_rule_with_slack_among_both_ends_registered": {
+      "k": 10,
+      "n": 460,
+      "share": 0.0217,
+      "interval_95": [
+       0.0119,
+       0.0396
+      ]
+     },
+     "colour_seen_on_both_sides": 367,
+     "colour_changes_group_among_confident_on_both_sides": {
+      "k": 12,
+      "n": 210,
+      "share": 0.0571,
+      "interval_95": [
+       0.033,
+       0.0972
+      ]
+     },
+     "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+      "k": 586,
+      "n": 1186,
+      "share": 0.4941,
+      "interval_95": [
+       0.4657,
+       0.5225
+      ]
+     }
+    },
+    "resumed_after_missing_frames": {
+     "joins": 1417,
+     "gap_frames": {
+      "median": 2.0,
+      "p90": 8.0,
+      "max": 61
+     },
+     "joins_on_the_next_frame": 0,
+     "over_max_speed_no_slack_among_both_ends_registered_and_frames_missing": {
+      "k": 38,
+      "n": 432,
+      "share": 0.088,
+      "interval_95": [
+       0.0648,
+       0.1184
+      ]
+     },
+     "over_max_speed_no_slack_among_both_ends_registered": {
+      "k": 38,
+      "n": 432,
+      "share": 0.088,
+      "interval_95": [
+       0.0648,
+       0.1184
+      ]
+     },
+     "break_speed_rule_with_slack_among_both_ends_registered": {
+      "k": 10,
+      "n": 432,
+      "share": 0.0231,
+      "interval_95": [
+       0.0126,
+       0.0421
+      ]
+     },
+     "colour_seen_on_both_sides": 336,
+     "colour_changes_group_among_confident_on_both_sides": {
+      "k": 11,
+      "n": 197,
+      "share": 0.0558,
+      "interval_95": [
+       0.0315,
+       0.0972
+      ]
+     },
+     "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+      "k": 547,
+      "n": 1104,
+      "share": 0.4955,
+      "interval_95": [
+       0.466,
+       0.5249
+      ]
+     }
+    },
+    "offline_link": {
+     "joins": 100,
+     "gap_frames": {
+      "median": 9.0,
+      "p90": 15.0,
+      "max": 15
+     },
+     "joins_on_the_next_frame": 7,
+     "over_max_speed_no_slack_among_both_ends_registered_and_frames_missing": {
+      "k": 4,
+      "n": 25,
+      "share": 0.16,
+      "interval_95": [
+       0.064,
+       0.3465
+      ]
+     },
+     "over_max_speed_no_slack_among_both_ends_registered": {
+      "k": 6,
+      "n": 28,
+      "share": 0.2143,
+      "interval_95": [
+       0.1021,
+       0.3954
+      ]
+     },
+     "break_speed_rule_with_slack_among_both_ends_registered": {
+      "k": 0,
+      "n": 28,
+      "share": 0.0,
+      "interval_95": [
+       0.0,
+       0.1206
+      ]
+     },
+     "colour_seen_on_both_sides": 31,
+     "colour_changes_group_among_confident_on_both_sides": {
+      "k": 1,
+      "n": 13,
+      "share": 0.0769,
+      "interval_95": [
+       0.0137,
+       0.3331
+      ]
+     },
+     "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+      "k": 39,
+      "n": 82,
+      "share": 0.4756,
+      "interval_95": [
+       0.371,
+       0.5824
+      ]
+     }
+    },
+    "no_join_control": {
+     "as_if_3_frames_were_a_join": {
+      "joins": 381,
+      "over_max_speed_no_slack_among_both_ends_registered": {
+       "k": 1,
+       "n": 128,
+       "share": 0.0078,
+       "interval_95": [
+        0.0014,
+        0.0429
+       ]
+      },
+      "break_speed_rule_with_slack_among_both_ends_registered": {
+       "k": 0,
+       "n": 128,
+       "share": 0.0,
+       "interval_95": [
+        0.0,
+        0.0291
+       ]
+      },
+      "colour_seen_on_both_sides": 381,
+      "colour_changes_group_among_confident_on_both_sides": {
+       "k": 10,
+       "n": 259,
+       "share": 0.0386,
+       "interval_95": [
+        0.0211,
+        0.0696
+       ]
+      }
+     },
+     "as_if_10_frames_were_a_join": {
+      "joins": 307,
+      "over_max_speed_no_slack_among_both_ends_registered": {
+       "k": 0,
+       "n": 105,
+       "share": 0.0,
+       "interval_95": [
+        0.0,
+        0.0353
+       ]
+      },
+      "break_speed_rule_with_slack_among_both_ends_registered": {
+       "k": 0,
+       "n": 105,
+       "share": 0.0,
+       "interval_95": [
+        0.0,
+        0.0353
+       ]
+      },
+      "colour_seen_on_both_sides": 307,
+      "colour_changes_group_among_confident_on_both_sides": {
+       "k": 10,
+       "n": 209,
+       "share": 0.0478,
+       "interval_95": [
+        0.0262,
+        0.0858
+       ]
+      }
+     }
+    }
+   },
+   "more_than_5_of_a_team_at_once": {
+    "every_id_labelled_by_its_own_median_colour": {
+     "frames_with_a_box": 3570,
+     "share_of_boxes_with_a_team_of_five": 0.8754,
+     "team_a": 0.3821,
+     "team_b": 0.2695,
+     "either_team": {
+      "k": 1899,
+      "n": 3570,
+      "share": 0.5319,
+      "interval_95": [
+       0.5155,
+       0.5483
+      ]
+     },
+     "most_of_one_team_in_a_frame": 10
+    },
+    "teams_of_the_tracklets_as_the_linker_used_them": {
+     "frames_with_a_box": 3570,
+     "share_of_boxes_with_a_team_of_five": 0.8454,
+     "team_a": 0.3524,
+     "team_b": 0.2504,
+     "either_team": {
+      "k": 1770,
+      "n": 3570,
+      "share": 0.4958,
+      "interval_95": [
+       0.4794,
+       0.5122
+      ]
+     },
+     "most_of_one_team_in_a_frame": 10
+    },
+    "team_of_the_chain_given_to_its_tracklets_without_one": {
+     "frames_with_a_box": 3570,
+     "share_of_boxes_with_a_team_of_five": 0.8866,
+     "team_a": 0.4059,
+     "team_b": 0.2759,
+     "either_team": {
+      "k": 2007,
+      "n": 3570,
+      "share": 0.5622,
+      "interval_95": [
+       0.5459,
+       0.5784
+      ]
+     },
+     "most_of_one_team_in_a_frame": 11
+    }
+   }
+  },
+  "pass_1_cut_at_overlaps_plus_offline_linking": {
+   "ids_as_numbered_by_the_tracker": null,
+   "ids_counted_per_shot": {
+    "ids": 291,
+    "shots": 5,
+    "shots_rated": 2,
+    "ids_in_rated_shots": [
+     163,
+     121
+    ],
+    "most_boxes_in_one_frame": [
+     17,
+     17
+    ],
+    "ids_per_most_boxes_in_one_frame": [
+     9.59,
+     7.12
+    ],
+    "boxes": 38158,
+    "ids_of_1_s_or_more": 205,
+    "ids_of_5_s_or_more": 87,
+    "share_of_boxes_in_ids_of_5_s_or_more": 0.7421,
+    "share_of_boxes_in_ids_of_10_s_or_more": 0.4647,
+    "median_id_length_s": 2.33,
+    "length_of_the_id_of_an_average_box_s": 10.88
+   },
+   "share_of_boxes_on_a_tracklet_with_a_confident_team": 0.8832,
+   "joins_audited": {
+    "all_joins": {
+     "joins": 2766,
+     "gap_frames": {
+      "median": 2.0,
+      "p90": 6.0,
+      "max": 61
+     },
+     "joins_on_the_next_frame": 1282,
+     "over_max_speed_no_slack_among_both_ends_registered_and_frames_missing": {
+      "k": 44,
+      "n": 462,
+      "share": 0.0952,
+      "interval_95": [
+       0.0717,
+       0.1254
+      ]
+     },
+     "over_max_speed_no_slack_among_both_ends_registered": {
+      "k": 111,
+      "n": 977,
+      "share": 0.1136,
+      "interval_95": [
+       0.0952,
+       0.135
+      ]
+     },
+     "break_speed_rule_with_slack_among_both_ends_registered": {
+      "k": 7,
+      "n": 977,
+      "share": 0.0072,
+      "interval_95": [
+       0.0035,
+       0.0147
+      ]
+     },
+     "colour_seen_on_both_sides": 316,
+     "colour_changes_group_among_confident_on_both_sides": {
+      "k": 13,
+      "n": 201,
+      "share": 0.0647,
+      "interval_95": [
+       0.0382,
+       0.1075
+      ]
+     },
+     "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+      "k": 573,
+      "n": 1166,
+      "share": 0.4914,
+      "interval_95": [
+       0.4628,
+       0.5201
+      ]
+     }
+    },
+    "resumed_after_missing_frames": {
+     "joins": 1093,
+     "gap_frames": {
+      "median": 2.0,
+      "p90": 7.0,
+      "max": 61
+     },
+     "joins_on_the_next_frame": 0,
+     "over_max_speed_no_slack_among_both_ends_registered_and_frames_missing": {
+      "k": 24,
+      "n": 361,
+      "share": 0.0665,
+      "interval_95": [
+       0.0451,
+       0.097
+      ]
+     },
+     "over_max_speed_no_slack_among_both_ends_registered": {
+      "k": 24,
+      "n": 361,
+      "share": 0.0665,
+      "interval_95": [
+       0.0451,
+       0.097
+      ]
+     },
+     "break_speed_rule_with_slack_among_both_ends_registered": {
+      "k": 7,
+      "n": 361,
+      "share": 0.0194,
+      "interval_95": [
+       0.0094,
+       0.0395
+      ]
+     },
+     "colour_seen_on_both_sides": 165,
+     "colour_changes_group_among_confident_on_both_sides": {
+      "k": 4,
+      "n": 110,
+      "share": 0.0364,
+      "interval_95": [
+       0.0142,
+       0.0898
+      ]
+     },
+     "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+      "k": 402,
+      "n": 844,
+      "share": 0.4763,
+      "interval_95": [
+       0.4428,
+       0.51
+      ]
+     }
+    },
+    "offline_link": {
+     "joins": 1673,
+     "gap_frames": {
+      "median": 1.0,
+      "p90": 5.0,
+      "max": 15
+     },
+     "joins_on_the_next_frame": 1282,
+     "over_max_speed_no_slack_among_both_ends_registered_and_frames_missing": {
+      "k": 20,
+      "n": 101,
+      "share": 0.198,
+      "interval_95": [
+       0.132,
+       0.2862
+      ]
+     },
+     "over_max_speed_no_slack_among_both_ends_registered": {
+      "k": 87,
+      "n": 616,
+      "share": 0.1412,
+      "interval_95": [
+       0.116,
+       0.171
+      ]
+     },
+     "break_speed_rule_with_slack_among_both_ends_registered": {
+      "k": 0,
+      "n": 616,
+      "share": 0.0,
+      "interval_95": [
+       0.0,
+       0.0062
+      ]
+     },
+     "colour_seen_on_both_sides": 151,
+     "colour_changes_group_among_confident_on_both_sides": {
+      "k": 9,
+      "n": 91,
+      "share": 0.0989,
+      "interval_95": [
+       0.0529,
+       0.1774
+      ]
+     },
+     "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+      "k": 171,
+      "n": 322,
+      "share": 0.5311,
+      "interval_95": [
+       0.4765,
+       0.5849
+      ]
+     }
+    },
+    "no_join_control": {
+     "as_if_3_frames_were_a_join": {
+      "joins": 384,
+      "over_max_speed_no_slack_among_both_ends_registered": {
+       "k": 0,
+       "n": 127,
+       "share": 0.0,
+       "interval_95": [
+        0.0,
+        0.0294
+       ]
+      },
+      "break_speed_rule_with_slack_among_both_ends_registered": {
+       "k": 0,
+       "n": 127,
+       "share": 0.0,
+       "interval_95": [
+        0.0,
+        0.0294
+       ]
+      },
+      "colour_seen_on_both_sides": 384,
+      "colour_changes_group_among_confident_on_both_sides": {
+       "k": 5,
+       "n": 255,
+       "share": 0.0196,
+       "interval_95": [
+        0.0084,
+        0.0451
+       ]
+      }
+     },
+     "as_if_10_frames_were_a_join": {
+      "joins": 308,
+      "over_max_speed_no_slack_among_both_ends_registered": {
+       "k": 0,
+       "n": 106,
+       "share": 0.0,
+       "interval_95": [
+        0.0,
+        0.035
+       ]
+      },
+      "break_speed_rule_with_slack_among_both_ends_registered": {
+       "k": 0,
+       "n": 106,
+       "share": 0.0,
+       "interval_95": [
+        0.0,
+        0.035
+       ]
+      },
+      "colour_seen_on_both_sides": 308,
+      "colour_changes_group_among_confident_on_both_sides": {
+       "k": 5,
+       "n": 204,
+       "share": 0.0245,
+       "interval_95": [
+        0.0105,
+        0.0561
+       ]
+      }
+     }
+    }
+   },
+   "more_than_5_of_a_team_at_once": {
+    "every_id_labelled_by_its_own_median_colour": {
+     "frames_with_a_box": 3570,
+     "share_of_boxes_with_a_team_of_five": 0.8494,
+     "team_a": 0.3115,
+     "team_b": 0.3143,
+     "either_team": {
+      "k": 1890,
+      "n": 3570,
+      "share": 0.5294,
+      "interval_95": [
+       0.513,
+       0.5457
+      ]
+     },
+     "most_of_one_team_in_a_frame": 11
+    },
+    "teams_of_the_tracklets_as_the_linker_used_them": {
+     "frames_with_a_box": 3570,
+     "share_of_boxes_with_a_team_of_five": 0.8454,
+     "team_a": 0.3524,
+     "team_b": 0.2504,
+     "either_team": {
+      "k": 1770,
+      "n": 3570,
+      "share": 0.4958,
+      "interval_95": [
+       0.4794,
+       0.5122
+      ]
+     },
+     "most_of_one_team_in_a_frame": 10
+    },
+    "team_of_the_chain_given_to_its_tracklets_without_one": {
+     "frames_with_a_box": 3570,
+     "share_of_boxes_with_a_team_of_five": 0.9077,
+     "team_a": 0.3975,
+     "team_b": 0.3723,
+     "either_team": {
+      "k": 2224,
+      "n": 3570,
+      "share": 0.623,
+      "interval_95": [
+       0.6069,
+       0.6387
+      ]
+     },
+     "most_of_one_team_in_a_frame": 10
+    }
+   }
+  }
+ },
+ "pass_1_cut_at_overlaps": {
+  "cuts_by_reason": {
+   "resumes_far_from_last_box": 160,
+   "overlap": 1450
+  },
+  "tracklets": 1964
+ },
+ "pass_2_on_pass_1": {
+  "tracklets": 354,
+  "links": 100,
+  "chains": 254,
+  "links_kinematic": 100,
+  "links_forced_by_5_per_team": 0,
+  "share_of_links_where_the_rule_could_act": {
+   "speed_both_ends_registered": 0.28,
+   "reach_an_end_not_registered": 0.72,
+   "team_both_confident": 0.41,
+   "cap_team_of_five_known_and_gap_over_1_frame": 0.82
+  },
+  "link_gap_frames": {
+   "median": 9.0,
+   "p90": 15.0,
+   "max": 15
+  },
+  "candidate_pairs": {
+   "pairs_close_in_time": 4296,
+   "removed_by_time_overlap": 3762,
+   "pairs_after_time": 534,
+   "both_ends_registered": 138,
+   "both_teams_confident": 253,
+   "broken_reach": 246,
+   "broken_team": 126,
+   "pass_every_rule": 171,
+   "broken_speed": 83,
+   "refused_team_through_chain": 7,
+   "share_of_pairs_after_time_broken_by": {
+    "team": 0.236,
+    "speed": 0.1554,
+    "reach": 0.4607,
+    "cap": 0.0
+   },
+   "share_broken_by_speed_among_both_ends_registered": 0.6014,
+   "share_broken_by_team_among_both_teams_confident": 0.498
+  },
+  "cap_rule": {
+   "used_for_shot_team_pairs": 6,
+   "of_shot_team_pairs": 10,
+   "share_of_frames_with_more_than_cap_seen": {
+    "team_a": 0.3524,
+    "team_b": 0.2504
+   }
+  },
+  "links_if_one_rule_is_switched_off": {
+   "team": 117,
+   "speed": 120,
+   "reach": 140,
+   "cap": 100,
+   "forced": 100
+  },
+  "refused_because_the_chains_carry_two_teams": 7,
+  "if_the_cap_rule_is_used_whatever_its_premise": {
+   "links": 66,
+   "links_forced_by_5_per_team": 2,
+   "candidate_pairs_broken_by_cap": 200
+  },
+  "links_if_slack_m": {
+   "0.0": 84,
+   "0.5": 94,
+   "1.0": 100,
+   "2.0": 111
+  }
+ },
+ "pass_2_on_pass_1_cut_at_overlaps": {
+  "tracklets": 1964,
+  "links": 1673,
+  "chains": 291,
+  "links_kinematic": 1673,
+  "links_forced_by_5_per_team": 0,
+  "share_of_links_where_the_rule_could_act": {
+   "speed_both_ends_registered": 0.3682,
+   "reach_an_end_not_registered": 0.6318,
+   "team_both_confident": 0.7998,
+   "cap_team_of_five_known_and_gap_over_1_frame": 0.1925
+  },
+  "link_gap_frames": {
+   "median": 1.0,
+   "p90": 5.0,
+   "max": 15
+  },
+  "candidate_pairs": {
+   "pairs_close_in_time": 41824,
+   "removed_by_time_overlap": 19832,
+   "pairs_after_time": 21992,
+   "both_ends_registered": 7317,
+   "both_teams_confident": 15503,
+   "broken_reach": 5625,
+   "broken_team": 6329,
+   "pass_every_rule": 10003,
+   "broken_speed": 3242,
+   "refused_team_through_chain": 7,
+   "share_of_pairs_after_time_broken_by": {
+    "team": 0.2878,
+    "speed": 0.1474,
+    "reach": 0.2558,
+    "cap": 0.0
+   },
+   "share_broken_by_speed_among_both_ends_registered": 0.4431,
+   "share_broken_by_team_among_both_teams_confident": 0.4082
+  }
+ },
+ "links_a_rule_would_have_refused_when_it_is_switched_off": {
+  "speed": {
+   "k": 20,
+   "n": 120,
+   "share": 0.1667,
+   "interval_95": [
+    0.1106,
+    0.2435
+   ]
+  },
+  "team": {
+   "k": 18,
+   "n": 117,
+   "share": 0.1538,
+   "interval_95": [
+    0.0996,
+    0.2301
+   ]
+  },
+  "cap": {
+   "k": 0,
+   "n": 100,
+   "share": 0.0,
+   "interval_95": [
+    0.0,
+    0.037
+   ]
+  }
+ },
+ "do_the_two_methods_make_the_same_joins": {
+  "offline_links_of_pass_2_looked_up_in_tracker_v2": {
+   "joins": 100,
+   "both_sides_found_in_the_other_system": 95,
+   "the_other_system_has_one_id_there": {
+    "k": 21,
+    "n": 95,
+    "share": 0.2211,
+    "interval_95": [
+     0.1494,
+     0.3144
+    ]
+   }
+  },
+  "online_revivals_of_tracker_v2_looked_up_in_pass_1_plus_linking": {
+   "joins": 92,
+   "both_sides_found_in_the_other_system": 75,
+   "the_other_system_has_one_id_there": {
+    "k": 21,
+    "n": 75,
+    "share": 0.28,
+    "interval_95": [
+     0.191,
+     0.3904
+    ]
+   }
+  },
+  "online_revivals_of_tracker_v2_looked_up_in_pass_1_alone": {
+   "joins": 92,
+   "both_sides_found_in_the_other_system": 75,
+   "the_other_system_has_one_id_there": {
+    "k": 4,
+    "n": 75,
+    "share": 0.0533,
+    "interval_95": [
+     0.0209,
+     0.1293
+    ]
+   }
+  }
+ },
+ "cut_test": {
+  "meaning": "long tracklets are cut on purpose away from occlusions, pass 2 runs, and each cut is relinked to its own other half, to something else (a wrong relink) or left open; optimistic, because real breaks happen at occlusions",
+  "on_pass_1_tracklets_cut_inside_a_stretch_without_missing_frames": {
+   "max_gap_15_frames": {
+    "cut_of_7_frames": {
+     "cuts": 133,
+     "relinked_to_own_half": 0.9925,
+     "linked_to_something_else": 0.0075,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 115,
+     "draws": 5,
+     "wrong_relinks": 1,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.0013,
+      0.0414
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 1,
+      "n": 133,
+      "share": 0.0075,
+      "interval_95": [
+       0.0013,
+       0.0414
+      ]
+     }
+    },
+    "cut_of_15_frames": {
+     "cuts": 127,
+     "relinked_to_own_half": 0.937,
+     "linked_to_something_else": 0.0551,
+     "left_open": 0.0079,
+     "long_tracklets_that_can_be_cut": 109,
+     "draws": 5,
+     "wrong_relinks": 7,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.027,
+      0.1094
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 7,
+      "n": 126,
+      "share": 0.0556,
+      "interval_95": [
+       0.0272,
+       0.1102
+      ]
+     }
+    }
+   },
+   "max_gap_30_frames": {
+    "cut_of_15_frames": {
+     "cuts": 127,
+     "relinked_to_own_half": 0.9291,
+     "linked_to_something_else": 0.063,
+     "left_open": 0.0079,
+     "long_tracklets_that_can_be_cut": 109,
+     "draws": 5,
+     "wrong_relinks": 8,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.0323,
+      0.1194
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 8,
+      "n": 126,
+      "share": 0.0635,
+      "interval_95": [
+       0.0325,
+       0.1203
+      ]
+     }
+    },
+    "cut_of_30_frames": {
+     "cuts": 110,
+     "relinked_to_own_half": 0.7818,
+     "linked_to_something_else": 0.2182,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 95,
+     "draws": 5,
+     "wrong_relinks": 24,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.1512,
+      0.3042
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 24,
+      "n": 110,
+      "share": 0.2182,
+      "interval_95": [
+       0.1512,
+       0.3042
+      ]
+     }
+    }
+   },
+   "max_gap_60_frames": {
+    "cut_of_30_frames": {
+     "cuts": 110,
+     "relinked_to_own_half": 0.7636,
+     "linked_to_something_else": 0.2364,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 95,
+     "draws": 5,
+     "wrong_relinks": 26,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.1667,
+      0.3238
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 26,
+      "n": 110,
+      "share": 0.2364,
+      "interval_95": [
+       0.1667,
+       0.3238
+      ]
+     }
+    },
+    "cut_of_60_frames": {
+     "cuts": 76,
+     "relinked_to_own_half": 0.6316,
+     "linked_to_something_else": 0.3684,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 68,
+     "draws": 5,
+     "wrong_relinks": 28,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.2688,
+      0.4808
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 28,
+      "n": 76,
+      "share": 0.3684,
+      "interval_95": [
+       0.2688,
+       0.4808
+      ]
+     }
+    }
+   }
+  },
+  "on_pass_1_tracklets_at_the_gap_limit_in_use_40_draws": {
+   "cuts": 1077,
+   "relinked_to_own_half": 0.9489,
+   "linked_to_something_else": 0.0474,
+   "left_open": 0.0037,
+   "long_tracklets_that_can_be_cut": 109,
+   "draws": 40,
+   "wrong_relinks": 51,
+   "wrong_relinks_interval_95_cuts_as_independent": [
+    0.0362,
+    0.0617
+   ],
+   "wrong_share_of_the_relinks_made": {
+    "k": 51,
+    "n": 1073,
+    "share": 0.0475,
+    "interval_95": [
+     0.0363,
+     0.062
+    ]
+   }
+  },
+  "on_pass_1_tracklets_that_miss_no_frame_at_all": {
+   "max_gap_15_frames": {
+    "cut_of_7_frames": {
+     "cuts": 12,
+     "relinked_to_own_half": 1.0,
+     "linked_to_something_else": 0.0,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 9,
+     "draws": 5,
+     "wrong_relinks": 0,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.0,
+      0.2425
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 0,
+      "n": 12,
+      "share": 0.0,
+      "interval_95": [
+       0.0,
+       0.2425
+      ]
+     }
+    },
+    "cut_of_15_frames": {
+     "cuts": 12,
+     "relinked_to_own_half": 1.0,
+     "linked_to_something_else": 0.0,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 8,
+     "draws": 5,
+     "wrong_relinks": 0,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.0,
+      0.2425
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 0,
+      "n": 12,
+      "share": 0.0,
+      "interval_95": [
+       0.0,
+       0.2425
+      ]
+     }
+    }
+   },
+   "max_gap_30_frames": {
+    "cut_of_15_frames": {
+     "cuts": 12,
+     "relinked_to_own_half": 1.0,
+     "linked_to_something_else": 0.0,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 8,
+     "draws": 5,
+     "wrong_relinks": 0,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.0,
+      0.2425
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 0,
+      "n": 12,
+      "share": 0.0,
+      "interval_95": [
+       0.0,
+       0.2425
+      ]
+     }
+    },
+    "cut_of_30_frames": {
+     "cuts": 9,
+     "relinked_to_own_half": 0.8889,
+     "linked_to_something_else": 0.1111,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 7,
+     "draws": 5,
+     "wrong_relinks": 1,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.0199,
+      0.435
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 1,
+      "n": 9,
+      "share": 0.1111,
+      "interval_95": [
+       0.0199,
+       0.435
+      ]
+     }
+    }
+   },
+   "max_gap_60_frames": {
+    "cut_of_30_frames": {
+     "cuts": 9,
+     "relinked_to_own_half": 0.8889,
+     "linked_to_something_else": 0.1111,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 7,
+     "draws": 5,
+     "wrong_relinks": 1,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.0199,
+      0.435
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 1,
+      "n": 9,
+      "share": 0.1111,
+      "interval_95": [
+       0.0199,
+       0.435
+      ]
+     }
+    },
+    "cut_of_60_frames": {
+     "cuts": 8,
+     "relinked_to_own_half": 0.75,
+     "linked_to_something_else": 0.25,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 5,
+     "draws": 5,
+     "wrong_relinks": 2,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.0715,
+      0.5907
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 2,
+      "n": 8,
+      "share": 0.25,
+      "interval_95": [
+       0.0715,
+       0.5907
+      ]
+     }
+    }
+   }
+  },
+  "on_pass_1_cut_at_overlaps_as_in_the_first_step": {
+   "max_gap_15_frames": {
+    "cut_of_7_frames": {
+     "cuts": 83,
+     "relinked_to_own_half": 1.0,
+     "linked_to_something_else": 0.0,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 76,
+     "draws": 5,
+     "wrong_relinks": 0,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.0,
+      0.0442
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 0,
+      "n": 83,
+      "share": 0.0,
+      "interval_95": [
+       0.0,
+       0.0442
+      ]
+     }
+    },
+    "cut_of_15_frames": {
+     "cuts": 71,
+     "relinked_to_own_half": 0.9718,
+     "linked_to_something_else": 0.0282,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 66,
+     "draws": 5,
+     "wrong_relinks": 2,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.0078,
+      0.097
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 2,
+      "n": 71,
+      "share": 0.0282,
+      "interval_95": [
+       0.0078,
+       0.097
+      ]
+     }
+    }
+   },
+   "max_gap_30_frames": {
+    "cut_of_15_frames": {
+     "cuts": 71,
+     "relinked_to_own_half": 0.9577,
+     "linked_to_something_else": 0.0423,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 66,
+     "draws": 5,
+     "wrong_relinks": 3,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.0145,
+      0.117
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 3,
+      "n": 71,
+      "share": 0.0423,
+      "interval_95": [
+       0.0145,
+       0.117
+      ]
+     }
+    },
+    "cut_of_30_frames": {
+     "cuts": 56,
+     "relinked_to_own_half": 0.8571,
+     "linked_to_something_else": 0.1429,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 55,
+     "draws": 5,
+     "wrong_relinks": 8,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.0742,
+      0.2574
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 8,
+      "n": 56,
+      "share": 0.1429,
+      "interval_95": [
+       0.0742,
+       0.2574
+      ]
+     }
+    }
+   },
+   "max_gap_60_frames": {
+    "cut_of_30_frames": {
+     "cuts": 56,
+     "relinked_to_own_half": 0.8393,
+     "linked_to_something_else": 0.1607,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 55,
+     "draws": 5,
+     "wrong_relinks": 9,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.0869,
+      0.2781
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 9,
+      "n": 56,
+      "share": 0.1607,
+      "interval_95": [
+       0.0869,
+       0.2781
+      ]
+     }
+    },
+    "cut_of_60_frames": {
+     "cuts": 32,
+     "relinked_to_own_half": 0.625,
+     "linked_to_something_else": 0.375,
+     "left_open": 0.0,
+     "long_tracklets_that_can_be_cut": 31,
+     "draws": 5,
+     "wrong_relinks": 12,
+     "wrong_relinks_interval_95_cuts_as_independent": [
+      0.2293,
+      0.5475
+     ],
+     "wrong_share_of_the_relinks_made": {
+      "k": 12,
+      "n": 32,
+      "share": 0.375,
+      "interval_95": [
+       0.2293,
+       0.5475
+      ]
+     }
+    }
+   }
+  }
+ },
+ "if_max_gap_frames": {
+  "15": {
+   "links": 100,
+   "ids_counted_per_shot": 254,
+   "offline_links_audited": {
+    "joins": 100,
+    "gap_frames": {
+     "median": 9.0,
+     "p90": 15.0,
+     "max": 15
+    },
+    "joins_on_the_next_frame": 7,
+    "over_max_speed_no_slack_among_both_ends_registered_and_frames_missing": {
+     "k": 4,
+     "n": 25,
+     "share": 0.16,
+     "interval_95": [
+      0.064,
+      0.3465
+     ]
+    },
+    "over_max_speed_no_slack_among_both_ends_registered": {
+     "k": 6,
+     "n": 28,
+     "share": 0.2143,
+     "interval_95": [
+      0.1021,
+      0.3954
+     ]
+    },
+    "break_speed_rule_with_slack_among_both_ends_registered": {
+     "k": 0,
+     "n": 28,
+     "share": 0.0,
+     "interval_95": [
+      0.0,
+      0.1206
+     ]
+    },
+    "colour_seen_on_both_sides": 31,
+    "colour_changes_group_among_confident_on_both_sides": {
+     "k": 1,
+     "n": 13,
+     "share": 0.0769,
+     "interval_95": [
+      0.0137,
+      0.3331
+     ]
+    },
+    "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+     "k": 39,
+     "n": 82,
+     "share": 0.4756,
+     "interval_95": [
+      0.371,
+      0.5824
+     ]
+    }
+   }
+  },
+  "30": {
+   "links": 158,
+   "ids_counted_per_shot": 196,
+   "offline_links_audited": {
+    "joins": 158,
+    "gap_frames": {
+     "median": 14.0,
+     "p90": 26.0,
+     "max": 30
+    },
+    "joins_on_the_next_frame": 7,
+    "over_max_speed_no_slack_among_both_ends_registered_and_frames_missing": {
+     "k": 7,
+     "n": 47,
+     "share": 0.1489,
+     "interval_95": [
+      0.0741,
+      0.2769
+     ]
+    },
+    "over_max_speed_no_slack_among_both_ends_registered": {
+     "k": 9,
+     "n": 50,
+     "share": 0.18,
+     "interval_95": [
+      0.0977,
+      0.308
+     ]
+    },
+    "break_speed_rule_with_slack_among_both_ends_registered": {
+     "k": 0,
+     "n": 50,
+     "share": 0.0,
+     "interval_95": [
+      0.0,
+      0.0714
+     ]
+    },
+    "colour_seen_on_both_sides": 49,
+    "colour_changes_group_among_confident_on_both_sides": {
+     "k": 3,
+     "n": 23,
+     "share": 0.1304,
+     "interval_95": [
+      0.0454,
+      0.3213
+     ]
+    },
+    "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+     "k": 62,
+     "n": 132,
+     "share": 0.4697,
+     "interval_95": [
+      0.3866,
+      0.5545
+     ]
+    }
+   }
+  },
+  "60": {
+   "links": 206,
+   "ids_counted_per_shot": 148,
+   "offline_links_audited": {
+    "joins": 206,
+    "gap_frames": {
+     "median": 19.0,
+     "p90": 50.5,
+     "max": 60
+    },
+    "joins_on_the_next_frame": 7,
+    "over_max_speed_no_slack_among_both_ends_registered_and_frames_missing": {
+     "k": 5,
+     "n": 64,
+     "share": 0.0781,
+     "interval_95": [
+      0.0338,
+      0.1702
+     ]
+    },
+    "over_max_speed_no_slack_among_both_ends_registered": {
+     "k": 7,
+     "n": 67,
+     "share": 0.1045,
+     "interval_95": [
+      0.0515,
+      0.2003
+     ]
+    },
+    "break_speed_rule_with_slack_among_both_ends_registered": {
+     "k": 0,
+     "n": 67,
+     "share": 0.0,
+     "interval_95": [
+      0.0,
+      0.0542
+     ]
+    },
+    "colour_seen_on_both_sides": 66,
+    "colour_changes_group_among_confident_on_both_sides": {
+     "k": 7,
+     "n": 35,
+     "share": 0.2,
+     "interval_95": [
+      0.1004,
+      0.3589
+     ]
+    },
+    "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+     "k": 91,
+     "n": 174,
+     "share": 0.523,
+     "interval_95": [
+      0.4491,
+      0.5959
+     ]
+    }
+   }
+  }
+ },
+ "confirmation": {
+  "reference_clip": "G30",
+  "clip": "G31",
+  "rules": "Reading rules of the confirmation, written before the confirmation clip's results were read (the two id counts of that clip were already on the board from a private rerun); conventions, not fitted values. Offline linking CLEARLY BEATS online revival only when all three hold: it leaves fewer ids counted per shot; on at least one of the three flags of the audited joins (implied speed over the limit without slack, kit colour changes group, five others of the team seen in the gap) the 95% interval of the offline links lies wholly below that of the online revivals; on none of them the online interval lies wholly below the offline one. The headline 'does not clearly beat' holds when that is not the case. The cut-test headline holds when the wrong share of the relinks made at the gap limit in use (40 draws) is above the record's 3 percent. No id count is thresholded: fewer ids is not better by itself. Nothing in the analysis depends on these rules.",
+  "rules_added_in_review": "Added in review AFTER the confirmation clip had been read, so not blind; they add caveats and change no verdict. (1) The cut test's interval treats every cut of the 40 draws as independent, but the same long tracklets are cut again in every draw: the interval is also given with every long tracklet counted once (the same share on as many units as there are long tracklets), and only that one is used to say whether the share lies clearly above the record's limit. (2) Where more than five of a team are seen in more than the linker's own tolerance of frames, the team groups are not two teams of five there, and the flag 'five others of the team seen in the gap', the colour flag and the more-than-5 count say little about joins: this is listed under cautions.",
+  "headlines": {
+   "offline_linking_does_not_clearly_beat_online_revival": {
+    "verdict": "confirms",
+    "G31": {
+     "parts": {
+      "does_not_clearly_beat": true
+     },
+     "numbers": {
+      "ids_counted_per_shot": {
+       "online_revival": 277,
+       "offline_linking": 254,
+       "pass_1_alone": 354
+      },
+      "joins": {
+       "online_revival": 92,
+       "offline_link": 100
+      },
+      "flags_of_the_audited_joins": {
+       "over_max_speed_no_slack_among_both_ends_registered": {
+        "online_revival": {
+         "k": 5,
+         "n": 32,
+         "share": 0.1562,
+         "interval_95": [
+          0.0686,
+          0.3175
+         ]
+        },
+        "offline_link": {
+         "k": 6,
+         "n": 28,
+         "share": 0.2143,
+         "interval_95": [
+          0.1021,
+          0.3954
+         ]
+        },
+        "reading": "intervals overlap"
+       },
+       "colour_changes_group_among_confident_on_both_sides": {
+        "online_revival": {
+         "k": 5,
+         "n": 18,
+         "share": 0.2778,
+         "interval_95": [
+          0.125,
+          0.5087
+         ]
+        },
+        "offline_link": {
+         "k": 1,
+         "n": 13,
+         "share": 0.0769,
+         "interval_95": [
+          0.0137,
+          0.3331
+         ]
+        },
+        "reading": "intervals overlap"
+       },
+       "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+        "online_revival": {
+         "k": 32,
+         "n": 70,
+         "share": 0.4571,
+         "interval_95": [
+          0.3457,
+          0.573
+         ]
+        },
+        "offline_link": {
+         "k": 39,
+         "n": 82,
+         "share": 0.4756,
+         "interval_95": [
+          0.371,
+          0.5824
+         ]
+        },
+        "reading": "intervals overlap"
+       }
+      },
+      "measures": {
+       "ids_counted_per_shot": {
+        "online_revival": 277,
+        "offline_linking": 254,
+        "lower": "offline_linking"
+       },
+       "share_of_boxes_in_ids_of_5_s_or_more": {
+        "online_revival": 0.7865,
+        "offline_linking": 0.7729,
+        "lower": "offline_linking"
+       },
+       "length_of_the_id_of_an_average_box_s": {
+        "online_revival": 10.6,
+        "offline_linking": 11.85,
+        "lower": "online_revival"
+       },
+       "share_of_frames_with_more_than_5_of_a_team": {
+        "online_revival": 0.5014,
+        "offline_linking": 0.5319,
+        "lower": "online_revival"
+       },
+       "joins_flagged|over_max_speed_no_slack_among_both_ends_registered": {
+        "online_revival": 0.1562,
+        "offline_linking": 0.2143,
+        "lower": "online_revival"
+       },
+       "joins_flagged|colour_changes_group_among_confident_on_both_sides": {
+        "online_revival": 0.2778,
+        "offline_linking": 0.0769,
+        "lower": "offline_linking"
+       },
+       "joins_flagged|five_others_of_the_team_seen_in_the_gap_among_checkable": {
+        "online_revival": 0.4571,
+        "offline_linking": 0.4756,
+        "lower": "online_revival"
+       }
+      }
+     }
+    },
+    "G30": {
+     "parts": {
+      "does_not_clearly_beat": true
+     },
+     "numbers": {
+      "ids_counted_per_shot": {
+       "online_revival": 200,
+       "offline_linking": 204,
+       "pass_1_alone": 268
+      },
+      "joins": {
+       "online_revival": 101,
+       "offline_link": 64
+      },
+      "flags_of_the_audited_joins": {
+       "over_max_speed_no_slack_among_both_ends_registered": {
+        "online_revival": {
+         "k": 14,
+         "n": 71,
+         "share": 0.1972,
+         "interval_95": [
+          0.1213,
+          0.3042
+         ]
+        },
+        "offline_link": {
+         "k": 13,
+         "n": 42,
+         "share": 0.3095,
+         "interval_95": [
+          0.1907,
+          0.4603
+         ]
+        },
+        "reading": "intervals overlap"
+       },
+       "colour_changes_group_among_confident_on_both_sides": {
+        "online_revival": {
+         "k": 5,
+         "n": 16,
+         "share": 0.3125,
+         "interval_95": [
+          0.1416,
+          0.556
+         ]
+        },
+        "offline_link": {
+         "k": 1,
+         "n": 10,
+         "share": 0.1,
+         "interval_95": [
+          0.0179,
+          0.4042
+         ]
+        },
+        "reading": "intervals overlap"
+       },
+       "five_others_of_the_team_seen_in_the_gap_among_checkable": {
+        "online_revival": {
+         "k": 12,
+         "n": 51,
+         "share": 0.2353,
+         "interval_95": [
+          0.14,
+          0.3676
+         ]
+        },
+        "offline_link": {
+         "k": 9,
+         "n": 41,
+         "share": 0.2195,
+         "interval_95": [
+          0.12,
+          0.3671
+         ]
+        },
+        "reading": "intervals overlap"
+       }
+      },
+      "measures": {
+       "ids_counted_per_shot": {
+        "online_revival": 200,
+        "offline_linking": 204,
+        "lower": "online_revival"
+       },
+       "share_of_boxes_in_ids_of_5_s_or_more": {
+        "online_revival": 0.8344,
+        "offline_linking": 0.8679,
+        "lower": "online_revival"
+       },
+       "length_of_the_id_of_an_average_box_s": {
+        "online_revival": 15.11,
+        "offline_linking": 14.36,
+        "lower": "offline_linking"
+       },
+       "share_of_frames_with_more_than_5_of_a_team": {
+        "online_revival": 0.1589,
+        "offline_linking": 0.118,
+        "lower": "offline_linking"
+       },
+       "joins_flagged|over_max_speed_no_slack_among_both_ends_registered": {
+        "online_revival": 0.1972,
+        "offline_linking": 0.3095,
+        "lower": "online_revival"
+       },
+       "joins_flagged|colour_changes_group_among_confident_on_both_sides": {
+        "online_revival": 0.3125,
+        "offline_linking": 0.1,
+        "lower": "offline_linking"
+       },
+       "joins_flagged|five_others_of_the_team_seen_in_the_gap_among_checkable": {
+        "online_revival": 0.2353,
+        "offline_linking": 0.2195,
+        "lower": "offline_linking"
+       }
+      }
+     }
+    }
+   },
+   "wrong_relinks_at_the_gap_limit_above_the_record": {
+    "verdict": "confirms",
+    "G31": {
+     "parts": {
+      "above_3_percent": true
+     },
+     "numbers": {
+      "max_gap_frames": 15,
+      "wrong_share_of_the_relinks_made_cuts_taken_as_independent": {
+       "k": 51,
+       "n": 1073,
+       "share": 0.0475,
+       "interval_95": [
+        0.0363,
+        0.062
+       ]
+      },
+      "record_limit": 0.03,
+      "long_tracklets_that_can_be_cut": 109,
+      "draws": 40,
+      "interval_95_with_every_long_tracklet_counted_once": [
+       0.0198,
+       0.1029
+      ],
+      "clearly_above_the_limit": false
+     }
+    },
+    "G30": {
+     "parts": {
+      "above_3_percent": true
+     },
+     "numbers": {
+      "max_gap_frames": 15,
+      "wrong_share_of_the_relinks_made_cuts_taken_as_independent": {
+       "k": 41,
+       "n": 981,
+       "share": 0.0418,
+       "interval_95": [
+        0.031,
+        0.0562
+       ]
+      },
+      "record_limit": 0.03,
+      "long_tracklets_that_can_be_cut": 100,
+      "draws": 40,
+      "interval_95_with_every_long_tracklet_counted_once": [
+       0.0157,
+       0.0984
+      ],
+      "clearly_above_the_limit": false
+     }
+    }
+   }
+  },
+  "where_the_clips_differ": [
+   {
+    "measure": "ids_counted_per_shot",
+    "G30": {
+     "online_revival": 200,
+     "offline_linking": 204,
+     "lower": "online_revival"
+    },
+    "G31": {
+     "online_revival": 277,
+     "offline_linking": 254,
+     "lower": "offline_linking"
+    }
+   },
+   {
+    "measure": "share_of_boxes_in_ids_of_5_s_or_more",
+    "G30": {
+     "online_revival": 0.8344,
+     "offline_linking": 0.8679,
+     "lower": "online_revival"
+    },
+    "G31": {
+     "online_revival": 0.7865,
+     "offline_linking": 0.7729,
+     "lower": "offline_linking"
+    }
+   },
+   {
+    "measure": "length_of_the_id_of_an_average_box_s",
+    "G30": {
+     "online_revival": 15.11,
+     "offline_linking": 14.36,
+     "lower": "offline_linking"
+    },
+    "G31": {
+     "online_revival": 10.6,
+     "offline_linking": 11.85,
+     "lower": "online_revival"
+    }
+   },
+   {
+    "measure": "share_of_frames_with_more_than_5_of_a_team",
+    "G30": {
+     "online_revival": 0.1589,
+     "offline_linking": 0.118,
+     "lower": "offline_linking"
+    },
+    "G31": {
+     "online_revival": 0.5014,
+     "offline_linking": 0.5319,
+     "lower": "online_revival"
+    }
+   },
+   {
+    "measure": "joins_flagged|five_others_of_the_team_seen_in_the_gap_among_checkable",
+    "G30": {
+     "online_revival": 0.2353,
+     "offline_linking": 0.2195,
+     "lower": "offline_linking"
+    },
+    "G31": {
+     "online_revival": 0.4571,
+     "offline_linking": 0.4756,
+     "lower": "online_revival"
+    }
+   }
+  ],
+  "cautions": [
+   "G30: more than 5 of a team are seen in 5.7% (team_a), 3.2% (team_b) of the frames (the linker's tolerance is 1%), so the groups are not two teams of five there: the flag 'five others of the team seen in the gap', the colour flag and the more-than-5 count say little about joins on this clip",
+   "G30: the wrong share of the cut test is above the record's limit as a point value, but with every long tracklet counted once (100 tracklets, cut again in each of 40 draws) its 95% interval is [0.0157, 0.0984], which includes the limit: 'above 3 percent' is a tendency on this clip, not a finding",
+   "G31: more than 5 of a team are seen in 35.2% (team_a), 25.0% (team_b) of the frames (the linker's tolerance is 1%), so the groups are not two teams of five there: the flag 'five others of the team seen in the gap', the colour flag and the more-than-5 count say little about joins on this clip",
+   "G31: the wrong share of the cut test is above the record's limit as a point value, but with every long tracklet counted once (109 tracklets, cut again in each of 40 draws) its 95% interval is [0.0198, 0.1029], which includes the limit: 'above 3 percent' is a tendency on this clip, not a finding"
+  ],
+  "note": "Settings, rules and thresholds are those of the G30 run; nothing was chosen on G31. No identity labels on either clip. For the flags a lower share is the better direction; for the share of boxes in long ids and the id length a higher value is, and fewer ids is not better by itself. One clip each, one game each."
+ }
+}

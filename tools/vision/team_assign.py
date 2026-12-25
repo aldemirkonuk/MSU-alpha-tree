@@ -8,6 +8,8 @@ per detection): every track box takes the colour of the cached person detection 
 when that overlap is at least --match-iou; the share of track boxes that found their detection is reported. Its
 --agg also reports the margins by box, how often more than 5 confident players of one team are seen at once, and what
 lightness does to the split between the lighter kit and the rest group; it is refused for a game outside training.
+On a second clip, --confirm-of FIRST_AGG.json [--confirm-names G30,G31] (with --agg and --agg-key) adds a "confirmation"
+block to the --agg file: do the margins of the blocks with the same key look the same on the two clips, by fixed rules.
 Per track: median Lab colour of the torso region (box rows 18-50 percent, columns 25-75 percent) and the spread of its
 lightness over sampled frames; standardised; k-means with 3 groups (two teams and a rest group for referees and others).
 The two groups with the most samples are team_a and team_b, the third is "other".
@@ -308,6 +310,95 @@ def aggregate(ids, X, weights, too_short: int, v2: dict, by_f: dict, clip: str =
             "with_confident_teams_only": frame_counts(by_f, conf)}
 
 
+CONFIRM_TOL = {"share_of_track_boxes_with_a_confident_group": 0.05, "share_of_tracks_confident": 0.10, "cluster_margin_median": 0.10}
+LIGHTNESS_D_PRIME = 2.0
+RULE_FIRST = "set before the confirmation clip was read"
+RULE_LATER = ("added after the confirmation clip's result had been seen, because the rules set first do not look at who is in the groups; not blind. Rule: the 95% "
+              "intervals (frames taken as independent, so too narrow) of the share of frames with more than 5 confident tracks of one team overlap on the two clips")
+REST_GROUP_FACTOR = 2.0  # the rest groups are "alike" when their head count per full frame differs by less than this factor between the clips
+RULE_REVIEW = ("added in review after the confirmation clip's result had been seen; not blind. Rule: the mean number of rest-group tracks per frame with 8 to 13 "
+               f"tracked differs by less than a factor of {REST_GROUP_FACTOR:g} between the two clips. Where it does not, the 'rest group' of the two clips is not the same "
+               "kind of group (on the fitting clip it was read as the referees), and a lightness distance to it is not the same finding")
+CONFIRM_RULES = ("Reading rules of the confirmation, written before the confirmation clip was read; conventions, not fitted values and not intervals. "
+                 "Margins look the same: per tracks file, the share of track boxes on a confident group differs by at most 0.05, the share of confident "
+                 "tracks by at most 0.10 and the median margin by at most 0.10 between the two clips; all three = confirms, some = confirms in part. "
+                 f"Lightness separates the lighter kit from the rest group: their distance in lightness is at least {LIGHTNESS_D_PRIME:g} pooled spreads "
+                 "(d-prime, weighted by boxes). The two clips are different games with different kits, so group names are not comparable across them. "
+                 "Nothing in the analysis depends on these rules.")
+
+
+def team_headlines(block: dict) -> dict:
+    """The numbers of ONE aggregate block (one tracks file of one clip) that the team headlines of round three rest on."""
+    cb, li = block.get("confident_teams_by_box_and_frame") or {}, block.get("lightness_between_lighter_kit_and_rest_group") or {}
+    over = (cb.get("share_of_frames_with_more_than_5_confident_of_one_team") or {}).get("all_frames_with_a_box") or {}
+    ok = bool(li.get("computable"))
+    return {"margins": {"share_of_track_boxes_with_a_confident_group": cb.get("share_of_track_boxes_with_a_confident_group"),
+                        "share_of_tracks_confident": (block.get("margins") or {}).get("share_of_tracks_confident"), "cluster_margin_median": block.get("cluster_margin_median")},
+            "also": {"tracks_assigned": block.get("tracks_assigned"), "track_boxes": cb.get("track_boxes"), "margin_quartiles": (block.get("margins") or {}).get("margin_quartiles"),
+                     "share_of_track_boxes_with_a_confident_team_of_five": cb.get("share_of_track_boxes_with_a_confident_team_of_five"),
+                     "share_confident_among_boxes_of_each_group": cb.get("share_confident_among_boxes_of_each_group"),
+                     "share_of_frames_with_more_than_5_confident_of_one_team": over.get("either_team"),
+                     "group_colour_lab_median": block.get("group_colour_lab_median")},
+            "five_per_team": {"share_of_frames_with_more_than_5_confident_of_one_team": over.get("either_team"), "frames": over.get("frames"),
+                              "interval_95_frames_as_independent": over.get("either_team_interval_95_frames_as_independent"),
+                              "most_confident_of_one_team_in_a_frame": over.get("most_confident_of_one_team_in_a_frame"), "tracks_by_group": block.get("tracks_by_group"),
+                              "mean_per_frame_in_frames_with_8_to_13_tracked": block.get("mean_per_frame_in_those"), "frames_with_8_to_13_tracked": block.get("frames_with_8_to_13_tracked"),
+                              "share_of_frames_with_8_to_13_tracked_with_at_most_5_per_team": block.get("share_of_those_frames_with_at_most_5_per_team")},
+            "lightness": {"computable": ok, "d_prime_lightness": li["lightness_L"]["d_prime"] if ok else None,
+                          "d_prime_colour_a": li["colour_a"]["d_prime"] if ok else None, "d_prime_colour_b": li["colour_b"]["d_prime"] if ok else None,
+                          "share_of_boxes_of_both_that_change_group_without_lightness": li["clustered_again_without_lightness"]["share_of_the_boxes_of_both_that_change_group"] if ok else None,
+                          "separates": bool(li["lightness_L"]["d_prime"] is not None and li["lightness_L"]["d_prime"] >= LIGHTNESS_D_PRIME) if ok else None}}
+
+
+def team_confirmation(ref: dict, new: dict, ref_name: str = "reference", new_name: str = "confirmation") -> dict:
+    """Do the team aggregates of a second clip (`new`) look like those of the first (`ref`)? Both are --agg files of the
+    cache route with the same keys (one block per tracks file); every block present in both is read by the rules of
+    CONFIRM_RULES. Unsupervised on both clips: 'confirms' is the same reading twice, not a validated team assignment."""
+    if "confirmation" in ref:
+        raise ValueError(f"the reference file is itself a confirmation (of {ref['confirmation'].get('reference_clip')}): the reference must be the fitting clip's own --agg file")
+    out = {"reference_clip": ref_name, "clip": new_name, "rules": CONFIRM_RULES, "headlines": {}}
+    for key in ref:
+        if isinstance(ref[key], dict) and isinstance(new.get(key), dict):
+            ga, gb = (set(re.findall(r"G\d\d", str(d.get("clip", "")))) for d in (ref[key], new[key]))
+            if ga and gb and ga & gb:
+                raise ValueError(f"block {key}: the reference file and this run are both of {sorted(ga & gb)}: a clip cannot confirm its own headlines")
+            for name, games, what in ((ref_name, ga, "reference"), (new_name, gb, "confirmation")):
+                if games and re.fullmatch(r"G\d\d", name) and name not in games:
+                    raise ValueError(f"block {key}: the {what} clip is called {name} but its block says {sorted(games)}")
+        if not (isinstance(ref[key], dict) and isinstance(new.get(key), dict) and "tracks_assigned" in ref[key] and "tracks_assigned" in new[key]):
+            continue
+        a, b = team_headlines(ref[key]), team_headlines(new[key]); rows = {}
+        for m, tol in CONFIRM_TOL.items():
+            x, y = a["margins"][m], b["margins"][m]
+            rows[m] = {ref_name: x, new_name: y, "difference": None if x is None or y is None else round(y - x, 4), "tolerance": tol,
+                       "within": None if x is None or y is None else bool(abs(y - x) <= tol + 1e-9)}
+        w = [r["within"] for r in rows.values()]
+        same = "cannot be read on this clip" if None in w else "confirms" if all(w) else "confirms in part" if any(w) else "does not confirm"
+        la, lb = a["lightness"]["separates"], b["lightness"]["separates"]
+        light = ("cannot be read on this clip" if lb is None else "cannot be read: the rule does not give the headline on the reference clip" if not la
+                 else "confirms" if lb else "does not confirm")
+        ia, ib = a["five_per_team"]["interval_95_frames_as_independent"], b["five_per_team"]["interval_95_frames_as_independent"]
+        five = "cannot be read on this clip" if not ia or not ib else "confirms" if (ib[0] <= ia[1] and ia[0] <= ib[1]) else "does not confirm"
+        rest = lambda h: {"rest_group_tracks": (h["five_per_team"]["tracks_by_group"] or {}).get("other", 0), "rest_group_mean_per_frame_with_8_to_13_tracked": (h["five_per_team"]["mean_per_frame_in_frames_with_8_to_13_tracked"] or {}).get("other"),
+                          "frames_with_8_to_13_tracked": h["five_per_team"]["frames_with_8_to_13_tracked"], "d_prime_colour_a_to_the_lighter_kit": h["lightness"]["d_prime_colour_a"]}
+        ra, rb = rest(a), rest(b); xa, xb = ra["rest_group_mean_per_frame_with_8_to_13_tracked"], rb["rest_group_mean_per_frame_with_8_to_13_tracked"]
+        alike = ("cannot be read on this clip" if xa is None or xb is None else "confirms" if max(xa, xb) < REST_GROUP_FACTOR * min(xa, xb) or xa == xb else "does not confirm")
+        first = light
+        if light == "confirms" and alike == "does not confirm":
+            light = "confirms by the rule set first only: the rest group is not alike on the two clips (rest_group_looks_the_same), so this is not the same finding"
+        out["headlines"][key] = {"team_margins_look_the_same": {"verdict": same, "rule_set": RULE_FIRST, "numbers": rows, "also": {new_name: b["also"], ref_name: a["also"]}},
+                                 "lightness_separates_the_lighter_kit_from_the_rest_group": {"verdict": light, "by_the_rule_set_first_alone": first, "rule_set": RULE_FIRST, new_name: b["lightness"], ref_name: a["lightness"]},
+                                 "five_per_team_check_looks_the_same": {"verdict": five, "rule_set": RULE_LATER, new_name: b["five_per_team"], ref_name: a["five_per_team"]},
+                                 "rest_group_looks_the_same": {"verdict": alike, "rule_set": RULE_REVIEW, new_name: rb, ref_name: ra}}
+    out["disagreements"] = [f"{key}: {h}{': ' + m if m else ''}" for key, H in out["headlines"].items() for h, v in H.items()
+                            for m in ([n for n, r in v["numbers"].items() if r["within"] is False] if "numbers" in v else ([""] if v["verdict"] == "does not confirm" else []))]
+    out["reading"] = ("The margin says how clearly a track sits in its colour group, not that the groups are the two teams and a rest group: where the five-per-team "
+                      "check or the rest-group check does not confirm, alike margins do not make the team labels alike, and the 0.3 margin does not protect a rule "
+                      "that needs teams of five.")
+    out["note"] = (f"Settings and thresholds are those of the {ref_name} run; nothing was chosen on {new_name}. No team labels on either clip. One clip each, one game each.")
+    return out
+
+
 def sample_video(segment: str, by_f: dict, every: int) -> dict:
     """{track id: rows of (L, a, b, spread of L)} from the video, one row per box on every `every`-th frame."""
     from msu_alpha.vision import video
@@ -332,13 +423,17 @@ def main() -> None:
     ap.add_argument("--dets", default="", help="raw detection cache (m0_track.py --save-dets): kit colour from the cache, no video")
     ap.add_argument("--match-iou", type=float, default=0.5, help="with --dets: least IoU of a track box with its cached detection")
     ap.add_argument("--agg-key", default="", help="write the aggregates under this key of the --agg file and keep its other keys")
+    ap.add_argument("--confirm-of", default="", help="with --dets and --agg: the --agg file of the fitting clip; adds the looks the same / does not reading to the --agg file")
+    ap.add_argument("--confirm-names", default="G30,G31", help="with --confirm-of: short names of the fitting clip and of this clip")
     argv = ap.parse_args()
+    if argv.confirm_of and not (argv.dets and argv.agg and argv.agg_key):
+        ap.error("--confirm-of needs --dets, --agg and --agg-key (the blocks of the two files are matched by their key)")
     if argv.dets and (argv.segment or argv.features):
         ap.error("with --dets give the tracks file only (no video, no feature cache)")
     if not argv.dets and bool(argv.segment) == bool(argv.features):
         ap.error("give either SEGMENT.mp4 TRACKS or --features FILE TRACKS or --dets CACHE TRACKS")
     if argv.dets and argv.agg:
-        refuse_other_games(argv.dets, argv.tracks)
+        refuse_other_games(argv.dets, argv.tracks, argv.confirm_of)
     os.makedirs(argv.out, exist_ok=True)
     boxes_f = collections.defaultdict(list)
     for row in json.load(open(argv.tracks))["tracks"]:
@@ -383,6 +478,11 @@ def main() -> None:
         if argv.agg_key:
             old = json.load(open(argv.agg)) if os.path.exists(argv.agg) else {}
             agg = {**(old if isinstance(old, dict) and "tracks_assigned" not in old else {}), argv.agg_key: agg}
+        if argv.confirm_of:
+            names = [n.strip() for n in argv.confirm_names.split(",")]
+            if len(names) != 2 or not all(names) or names[0] == names[1]:
+                ap.error("--confirm-names takes two different names: FITTING,THIS")
+            agg["confirmation"] = team_confirmation(json.load(open(argv.confirm_of)), {k: v for k, v in agg.items() if k != "confirmation"}, *names)
         json.dump(agg, open(argv.agg, "w"), indent=1)
 
 

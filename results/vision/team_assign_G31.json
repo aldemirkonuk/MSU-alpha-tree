@@ -1,0 +1,946 @@
+{
+ "pass_1_tracklets": {
+  "note": "Unsupervised team assignment from the torso colour of the cached detections (Lab with lightness); NOT validated against labels: no team or identity labels exist. The margin is not a calibrated probability and 0.3 is a convention, not a fitted value. Frames of one clip are not independent, so the intervals on per-frame shares are too narrow. Counts and summaries only.",
+  "clip": "training clip G31, 120 s, 3,601 frames; pass-1 tracklets (tracker with online revival off, 354 ids) on the detection cache rtdetr_r18_640",
+  "tracks_assigned": 305,
+  "tracks_too_short": 49,
+  "tracks_by_group": {
+   "team_b": 155,
+   "team_a": 132,
+   "other": 18
+  },
+  "group_colour_lab_median": {
+   "team_a": [
+    57.4,
+    131.6,
+    131.2
+   ],
+   "team_b": [
+    155.7,
+    132.2,
+    134.3
+   ],
+   "other": [
+    86.1,
+    95.7,
+    148.2
+   ]
+  },
+  "frames_with_8_to_13_tracked": 2656,
+  "mean_per_frame_in_those": {
+   "team_a": 5.59,
+   "team_b": 4.83,
+   "other": 0.41,
+   "unassigned": 0.04
+  },
+  "share_of_those_frames_with_at_most_5_per_team": 0.306,
+  "share_with_4_or_5_in_both_teams": 0.206,
+  "cluster_margin_median": 0.562,
+  "margins": {
+   "n_tracks": 305,
+   "confident_margin": 0.3,
+   "margin_quartiles": [
+    0.346,
+    0.562,
+    0.689
+   ],
+   "share_of_tracks_confident": 0.813,
+   "tracks_below_margin": 57,
+   "share_confident_by_group": {
+    "team_a": 0.795,
+    "team_b": 0.806,
+    "other": 1.0
+   },
+   "share_of_samples_on_confident_tracks": 0.886
+  },
+  "with_confident_teams_only": {
+   "frames_with_8_to_13_tracked": 2656,
+   "mean_per_frame_in_those": {
+    "team_a": 4.81,
+    "team_b": 4.47,
+    "other": 0.41,
+    "unassigned": 1.17
+   },
+   "share_of_those_frames_with_at_most_5_per_team": 0.511,
+   "share_with_4_or_5_in_both_teams": 0.227
+  },
+  "colour_source": "detection cache",
+  "detection_match": {
+   "track_boxes": 38158,
+   "found_their_detection": 38105,
+   "share_found": 0.9986,
+   "min_iou": 0.5,
+   "median_iou_of_the_matches": 0.905,
+   "share_of_track_boxes_with_a_usable_colour": 0.9986
+  },
+  "margin_distribution": {
+   "n_tracks": 305,
+   "percentiles": [
+    10,
+    25,
+    50,
+    75,
+    90
+   ],
+   "over_tracks": [
+    0.185,
+    0.346,
+    0.562,
+    0.689,
+    0.79
+   ],
+   "over_boxes": [
+    0.29,
+    0.431,
+    0.597,
+    0.702,
+    0.782
+   ],
+   "by_group": {
+    "team_a": {
+     "tracks": 132,
+     "boxes": 19116,
+     "over_tracks": [
+      0.174,
+      0.335,
+      0.536,
+      0.659,
+      0.73
+     ],
+     "over_boxes": [
+      0.25,
+      0.416,
+      0.56,
+      0.658,
+      0.722
+     ]
+    },
+    "team_b": {
+     "tracks": 155,
+     "boxes": 17475,
+     "over_tracks": [
+      0.192,
+      0.342,
+      0.56,
+      0.681,
+      0.759
+     ],
+     "over_boxes": [
+      0.31,
+      0.431,
+      0.623,
+      0.709,
+      0.79
+     ]
+    },
+    "other": {
+     "tracks": 18,
+     "boxes": 1443,
+     "over_tracks": [
+      0.756,
+      0.856,
+      0.881,
+      0.92,
+      0.935
+     ],
+     "over_boxes": [
+      0.592,
+      0.855,
+      0.879,
+      0.926,
+      0.933
+     ]
+    }
+   },
+   "share_of_tracks_under": {
+    "0.1": 0.049,
+    "0.2": 0.115,
+    "0.3": 0.187,
+    "0.5": 0.413
+   },
+   "share_of_boxes_on_tracks_under": {
+    "0.1": 0.031,
+    "0.2": 0.063,
+    "0.3": 0.114,
+    "0.5": 0.323
+   }
+  },
+  "confident_teams_by_box_and_frame": {
+   "track_boxes": 38158,
+   "frames": 3570,
+   "confident_margin": 0.3,
+   "share_of_track_boxes_with_a_confident_group": 0.8832,
+   "share_of_track_boxes_with_a_confident_team_of_five": 0.8454,
+   "share_of_track_boxes_on_tracks_too_short_or_unassigned": 0.0032,
+   "share_confident_among_boxes_of_each_group": {
+    "team_a": 0.8544,
+    "team_b": 0.9113,
+    "other": 1.0
+   },
+   "share_of_frames_with_more_than_5_confident_of_one_team": {
+    "all_frames_with_a_box": {
+     "frames": 3570,
+     "team_a": 0.3524,
+     "team_b": 0.2504,
+     "either_team": 0.4958,
+     "either_team_frames": 1770,
+     "either_team_interval_95_frames_as_independent": [
+      0.4794,
+      0.5122
+     ],
+     "most_confident_of_one_team_in_a_frame": 10
+    },
+    "frames_with_8_to_13_boxes": {
+     "frames": 2656,
+     "team_a": 0.3449,
+     "team_b": 0.1837,
+     "either_team": 0.4887,
+     "either_team_frames": 1298,
+     "either_team_interval_95_frames_as_independent": [
+      0.4697,
+      0.5077
+     ],
+     "most_confident_of_one_team_in_a_frame": 10
+    }
+   },
+   "confident_rest_group_per_frame": {
+    "mean": 0.4,
+    "share_of_frames_with_more_than_3": 0.0
+   }
+  },
+  "lightness_between_lighter_kit_and_rest_group": {
+   "computable": true,
+   "note": "The groups compared here were formed by a clustering that used lightness, so a large lightness distance between two of them is partly circular; the runs without lightness are the check that is not. No labels say the rest group is the referees.",
+   "lighter_kit": "team_b",
+   "darker_kit": "team_a",
+   "tracks": {
+    "lighter_kit": 155,
+    "rest_group": 18
+   },
+   "boxes": {
+    "lighter_kit": 17446,
+    "rest_group": 1441
+   },
+   "lightness_L": {
+    "mean_lighter_kit": 161.9,
+    "mean_rest_group": 87.9,
+    "pooled_spread": 19.7,
+    "d_prime": 3.76,
+    "share_of_boxes_on_the_wrong_side_of_the_midpoint": {
+     "lighter_kit": 0.0864,
+     "rest_group": 0.0
+    }
+   },
+   "colour_a": {
+    "mean_lighter_kit": 132.0,
+    "mean_rest_group": 95.3,
+    "pooled_spread": 3.9,
+    "d_prime": 9.45,
+    "share_of_boxes_on_the_wrong_side_of_the_midpoint": {
+     "lighter_kit": 0.0,
+     "rest_group": 0.0
+    }
+   },
+   "colour_b": {
+    "mean_lighter_kit": 132.8,
+    "mean_rest_group": 148.5,
+    "pooled_spread": 3.1,
+    "d_prime": 5.01,
+    "share_of_boxes_on_the_wrong_side_of_the_midpoint": {
+     "lighter_kit": 0.0515,
+     "rest_group": 0.0
+    }
+   },
+   "spread_of_L": {
+    "mean_lighter_kit": 48.3,
+    "mean_rest_group": 19.3,
+    "pooled_spread": 8.3,
+    "d_prime": 3.49,
+    "share_of_boxes_on_the_wrong_side_of_the_midpoint": {
+     "lighter_kit": 0.1187,
+     "rest_group": 0.0
+    }
+   },
+   "darker_kit_against_rest_group_d_prime": {
+    "lightness_L": 1.77,
+    "colour_a": 9.48,
+    "colour_b": 4.03,
+    "spread_of_L": 4.3
+   },
+   "clustered_again_without_lightness": {
+    "share_of_lighter_kit_boxes_now_with_the_rest_group": 0.0,
+    "share_of_rest_group_boxes_now_with_the_lighter_kit": 0.0,
+    "share_of_the_boxes_of_both_that_change_group": 0.2972,
+    "groups_of_this_run_that_map_to_distinct_groups": 3
+   },
+   "clustered_again_on_a_and_b_only": {
+    "share_of_lighter_kit_boxes_now_with_the_rest_group": 0.0,
+    "share_of_rest_group_boxes_now_with_the_lighter_kit": 0.0,
+    "share_of_the_boxes_of_both_that_change_group": 0.9237,
+    "groups_of_this_run_that_map_to_distinct_groups": 2
+   }
+  }
+ },
+ "confirmation": {
+  "reference_clip": "G30",
+  "clip": "G31",
+  "rules": "Reading rules of the confirmation, written before the confirmation clip was read; conventions, not fitted values and not intervals. Margins look the same: per tracks file, the share of track boxes on a confident group differs by at most 0.05, the share of confident tracks by at most 0.10 and the median margin by at most 0.10 between the two clips; all three = confirms, some = confirms in part. Lightness separates the lighter kit from the rest group: their distance in lightness is at least 2 pooled spreads (d-prime, weighted by boxes). The two clips are different games with different kits, so group names are not comparable across them. Nothing in the analysis depends on these rules.",
+  "headlines": {
+   "pass_1_tracklets": {
+    "team_margins_look_the_same": {
+     "verdict": "confirms in part",
+     "rule_set": "set before the confirmation clip was read",
+     "numbers": {
+      "share_of_track_boxes_with_a_confident_group": {
+       "G30": 0.8326,
+       "G31": 0.8832,
+       "difference": 0.0506,
+       "tolerance": 0.05,
+       "within": false
+      },
+      "share_of_tracks_confident": {
+       "G30": 0.796,
+       "G31": 0.813,
+       "difference": 0.017,
+       "tolerance": 0.1,
+       "within": true
+      },
+      "cluster_margin_median": {
+       "G30": 0.614,
+       "G31": 0.562,
+       "difference": -0.052,
+       "tolerance": 0.1,
+       "within": true
+      }
+     },
+     "also": {
+      "G31": {
+       "tracks_assigned": 305,
+       "track_boxes": 38158,
+       "margin_quartiles": [
+        0.346,
+        0.562,
+        0.689
+       ],
+       "share_of_track_boxes_with_a_confident_team_of_five": 0.8454,
+       "share_confident_among_boxes_of_each_group": {
+        "team_a": 0.8544,
+        "team_b": 0.9113,
+        "other": 1.0
+       },
+       "share_of_frames_with_more_than_5_confident_of_one_team": 0.4958,
+       "group_colour_lab_median": {
+        "team_a": [
+         57.4,
+         131.6,
+         131.2
+        ],
+        "team_b": [
+         155.7,
+         132.2,
+         134.3
+        ],
+        "other": [
+         86.1,
+         95.7,
+         148.2
+        ]
+       }
+      },
+      "G30": {
+       "tracks_assigned": 225,
+       "track_boxes": 37876,
+       "margin_quartiles": [
+        0.347,
+        0.614,
+        0.729
+       ],
+       "share_of_track_boxes_with_a_confident_team_of_five": 0.6706,
+       "share_confident_among_boxes_of_each_group": {
+        "team_a": 0.842,
+        "team_b": 0.9244,
+        "other": 0.6916
+       },
+       "share_of_frames_with_more_than_5_confident_of_one_team": 0.0893,
+       "group_colour_lab_median": {
+        "team_a": [
+         136.8,
+         129.6,
+         134.1
+        ],
+        "team_b": [
+         76.6,
+         146.4,
+         142.0
+        ],
+        "other": [
+         70.0,
+         130.3,
+         127.3
+        ]
+       }
+      }
+     }
+    },
+    "lightness_separates_the_lighter_kit_from_the_rest_group": {
+     "verdict": "confirms by the rule set first only: the rest group is not alike on the two clips (rest_group_looks_the_same), so this is not the same finding",
+     "by_the_rule_set_first_alone": "confirms",
+     "rule_set": "set before the confirmation clip was read",
+     "G31": {
+      "computable": true,
+      "d_prime_lightness": 3.76,
+      "d_prime_colour_a": 9.45,
+      "d_prime_colour_b": 5.01,
+      "share_of_boxes_of_both_that_change_group_without_lightness": 0.2972,
+      "separates": true
+     },
+     "G30": {
+      "computable": true,
+      "d_prime_lightness": 3.0,
+      "d_prime_colour_a": 0.1,
+      "d_prime_colour_b": 2.07,
+      "share_of_boxes_of_both_that_change_group_without_lightness": 0.2518,
+      "separates": true
+     }
+    },
+    "five_per_team_check_looks_the_same": {
+     "verdict": "does not confirm",
+     "rule_set": "added after the confirmation clip's result had been seen, because the rules set first do not look at who is in the groups; not blind. Rule: the 95% intervals (frames taken as independent, so too narrow) of the share of frames with more than 5 confident tracks of one team overlap on the two clips",
+     "G31": {
+      "share_of_frames_with_more_than_5_confident_of_one_team": 0.4958,
+      "frames": 3570,
+      "interval_95_frames_as_independent": [
+       0.4794,
+       0.5122
+      ],
+      "most_confident_of_one_team_in_a_frame": 10,
+      "tracks_by_group": {
+       "team_b": 155,
+       "team_a": 132,
+       "other": 18
+      },
+      "mean_per_frame_in_frames_with_8_to_13_tracked": {
+       "team_a": 5.59,
+       "team_b": 4.83,
+       "other": 0.41,
+       "unassigned": 0.04
+      },
+      "frames_with_8_to_13_tracked": 2656,
+      "share_of_frames_with_8_to_13_tracked_with_at_most_5_per_team": 0.306
+     },
+     "G30": {
+      "share_of_frames_with_more_than_5_confident_of_one_team": 0.0893,
+      "frames": 3550,
+      "interval_95_frames_as_independent": [
+       0.0804,
+       0.0991
+      ],
+      "most_confident_of_one_team_in_a_frame": 7,
+      "tracks_by_group": {
+       "team_b": 74,
+       "other": 53,
+       "team_a": 98
+      },
+      "mean_per_frame_in_frames_with_8_to_13_tracked": {
+       "team_a": 4.64,
+       "team_b": 3.72,
+       "other": 2.43,
+       "unassigned": 0.03
+      },
+      "frames_with_8_to_13_tracked": 3020,
+      "share_of_frames_with_8_to_13_tracked_with_at_most_5_per_team": 0.713
+     }
+    },
+    "rest_group_looks_the_same": {
+     "verdict": "does not confirm",
+     "rule_set": "added in review after the confirmation clip's result had been seen; not blind. Rule: the mean number of rest-group tracks per frame with 8 to 13 tracked differs by less than a factor of 2 between the two clips. Where it does not, the 'rest group' of the two clips is not the same kind of group (on the fitting clip it was read as the referees), and a lightness distance to it is not the same finding",
+     "G31": {
+      "rest_group_tracks": 18,
+      "rest_group_mean_per_frame_with_8_to_13_tracked": 0.41,
+      "frames_with_8_to_13_tracked": 2656,
+      "d_prime_colour_a_to_the_lighter_kit": 9.45
+     },
+     "G30": {
+      "rest_group_tracks": 53,
+      "rest_group_mean_per_frame_with_8_to_13_tracked": 2.43,
+      "frames_with_8_to_13_tracked": 3020,
+      "d_prime_colour_a_to_the_lighter_kit": 0.1
+     }
+    }
+   },
+   "tracker_v2_tracks_clustered_on_their_own": {
+    "team_margins_look_the_same": {
+     "verdict": "confirms",
+     "rule_set": "set before the confirmation clip was read",
+     "numbers": {
+      "share_of_track_boxes_with_a_confident_group": {
+       "G30": 0.8651,
+       "G31": 0.8782,
+       "difference": 0.0131,
+       "tolerance": 0.05,
+       "within": true
+      },
+      "share_of_tracks_confident": {
+       "G30": 0.786,
+       "G31": 0.811,
+       "difference": 0.025,
+       "tolerance": 0.1,
+       "within": true
+      },
+      "cluster_margin_median": {
+       "G30": 0.613,
+       "G31": 0.572,
+       "difference": -0.041,
+       "tolerance": 0.1,
+       "within": true
+      }
+     },
+     "also": {
+      "G31": {
+       "tracks_assigned": 243,
+       "track_boxes": 38166,
+       "margin_quartiles": [
+        0.371,
+        0.572,
+        0.695
+       ],
+       "share_of_track_boxes_with_a_confident_team_of_five": 0.8421,
+       "share_confident_among_boxes_of_each_group": {
+        "team_a": 0.8685,
+        "team_b": 0.8833,
+        "other": 1.0
+       },
+       "share_of_frames_with_more_than_5_confident_of_one_team": 0.5081,
+       "group_colour_lab_median": {
+        "team_a": [
+         57.7,
+         131.4,
+         131.0
+        ],
+        "team_b": [
+         154.3,
+         132.3,
+         134.1
+        ],
+        "other": [
+         86.6,
+         95.0,
+         148.5
+        ]
+       }
+      },
+      "G30": {
+       "tracks_assigned": 173,
+       "track_boxes": 37789,
+       "margin_quartiles": [
+        0.36,
+        0.613,
+        0.743
+       ],
+       "share_of_track_boxes_with_a_confident_team_of_five": 0.7021,
+       "share_confident_among_boxes_of_each_group": {
+        "team_a": 0.871,
+        "team_b": 0.9538,
+        "other": 0.7172
+       },
+       "share_of_frames_with_more_than_5_confident_of_one_team": 0.1769,
+       "group_colour_lab_median": {
+        "team_a": [
+         136.0,
+         129.6,
+         134.3
+        ],
+        "team_b": [
+         75.5,
+         146.3,
+         141.9
+        ],
+        "other": [
+         67.2,
+         130.7,
+         127.0
+        ]
+       }
+      }
+     }
+    },
+    "lightness_separates_the_lighter_kit_from_the_rest_group": {
+     "verdict": "confirms by the rule set first only: the rest group is not alike on the two clips (rest_group_looks_the_same), so this is not the same finding",
+     "by_the_rule_set_first_alone": "confirms",
+     "rule_set": "set before the confirmation clip was read",
+     "G31": {
+      "computable": true,
+      "d_prime_lightness": 3.47,
+      "d_prime_colour_a": 10.96,
+      "d_prime_colour_b": 5.32,
+      "share_of_boxes_of_both_that_change_group_without_lightness": 0.3611,
+      "separates": true
+     },
+     "G30": {
+      "computable": true,
+      "d_prime_lightness": 3.28,
+      "d_prime_colour_a": 0.01,
+      "d_prime_colour_b": 2.35,
+      "share_of_boxes_of_both_that_change_group_without_lightness": 0.254,
+      "separates": true
+     }
+    },
+    "five_per_team_check_looks_the_same": {
+     "verdict": "does not confirm",
+     "rule_set": "added after the confirmation clip's result had been seen, because the rules set first do not look at who is in the groups; not blind. Rule: the 95% intervals (frames taken as independent, so too narrow) of the share of frames with more than 5 confident tracks of one team overlap on the two clips",
+     "G31": {
+      "share_of_frames_with_more_than_5_confident_of_one_team": 0.5081,
+      "frames": 3570,
+      "interval_95_frames_as_independent": [
+       0.4917,
+       0.5245
+      ],
+      "most_confident_of_one_team_in_a_frame": 10,
+      "tracks_by_group": {
+       "team_b": 126,
+       "team_a": 100,
+       "other": 17
+      },
+      "mean_per_frame_in_frames_with_8_to_13_tracked": {
+       "team_a": 5.69,
+       "team_b": 4.76,
+       "other": 0.39,
+       "unassigned": 0.02
+      },
+      "frames_with_8_to_13_tracked": 2632,
+      "share_of_frames_with_8_to_13_tracked_with_at_most_5_per_team": 0.226
+     },
+     "G30": {
+      "share_of_frames_with_more_than_5_confident_of_one_team": 0.1769,
+      "frames": 3550,
+      "interval_95_frames_as_independent": [
+       0.1647,
+       0.1898
+      ],
+      "most_confident_of_one_team_in_a_frame": 7,
+      "tracks_by_group": {
+       "team_b": 52,
+       "other": 43,
+       "team_a": 78
+      },
+      "mean_per_frame_in_frames_with_8_to_13_tracked": {
+       "team_a": 4.35,
+       "team_b": 4.08,
+       "other": 2.33,
+       "unassigned": 0.02
+      },
+      "frames_with_8_to_13_tracked": 3020,
+      "share_of_frames_with_8_to_13_tracked_with_at_most_5_per_team": 0.678
+     }
+    },
+    "rest_group_looks_the_same": {
+     "verdict": "does not confirm",
+     "rule_set": "added in review after the confirmation clip's result had been seen; not blind. Rule: the mean number of rest-group tracks per frame with 8 to 13 tracked differs by less than a factor of 2 between the two clips. Where it does not, the 'rest group' of the two clips is not the same kind of group (on the fitting clip it was read as the referees), and a lightness distance to it is not the same finding",
+     "G31": {
+      "rest_group_tracks": 17,
+      "rest_group_mean_per_frame_with_8_to_13_tracked": 0.39,
+      "frames_with_8_to_13_tracked": 2632,
+      "d_prime_colour_a_to_the_lighter_kit": 10.96
+     },
+     "G30": {
+      "rest_group_tracks": 43,
+      "rest_group_mean_per_frame_with_8_to_13_tracked": 2.33,
+      "frames_with_8_to_13_tracked": 3020,
+      "d_prime_colour_a_to_the_lighter_kit": 0.01
+     }
+    }
+   }
+  },
+  "disagreements": [
+   "pass_1_tracklets: team_margins_look_the_same: share_of_track_boxes_with_a_confident_group",
+   "pass_1_tracklets: five_per_team_check_looks_the_same",
+   "pass_1_tracklets: rest_group_looks_the_same",
+   "tracker_v2_tracks_clustered_on_their_own: five_per_team_check_looks_the_same",
+   "tracker_v2_tracks_clustered_on_their_own: rest_group_looks_the_same"
+  ],
+  "reading": "The margin says how clearly a track sits in its colour group, not that the groups are the two teams and a rest group: where the five-per-team check or the rest-group check does not confirm, alike margins do not make the team labels alike, and the 0.3 margin does not protect a rule that needs teams of five.",
+  "note": "Settings and thresholds are those of the G30 run; nothing was chosen on G31. No team labels on either clip. One clip each, one game each."
+ },
+ "tracker_v2_tracks_clustered_on_their_own": {
+  "note": "Unsupervised team assignment from the torso colour of the cached detections (Lab with lightness); NOT validated against labels: no team or identity labels exist. The margin is not a calibrated probability and 0.3 is a convention, not a fitted value. Frames of one clip are not independent, so the intervals on per-frame shares are too narrow. Counts and summaries only.",
+  "clip": "training clip G31, 120 s, 3,601 frames; tracker v2 tracks (online revival on, 277 ids) on the same detection cache",
+  "tracks_assigned": 243,
+  "tracks_too_short": 34,
+  "tracks_by_group": {
+   "team_b": 126,
+   "team_a": 100,
+   "other": 17
+  },
+  "group_colour_lab_median": {
+   "team_a": [
+    57.7,
+    131.4,
+    131.0
+   ],
+   "team_b": [
+    154.3,
+    132.3,
+    134.1
+   ],
+   "other": [
+    86.6,
+    95.0,
+    148.5
+   ]
+  },
+  "frames_with_8_to_13_tracked": 2632,
+  "mean_per_frame_in_those": {
+   "team_a": 5.69,
+   "team_b": 4.76,
+   "other": 0.39,
+   "unassigned": 0.02
+  },
+  "share_of_those_frames_with_at_most_5_per_team": 0.226,
+  "share_with_4_or_5_in_both_teams": 0.141,
+  "cluster_margin_median": 0.572,
+  "margins": {
+   "n_tracks": 243,
+   "confident_margin": 0.3,
+   "margin_quartiles": [
+    0.371,
+    0.572,
+    0.695
+   ],
+   "share_of_tracks_confident": 0.811,
+   "tracks_below_margin": 46,
+   "share_confident_by_group": {
+    "team_a": 0.82,
+    "team_b": 0.778,
+    "other": 1.0
+   },
+   "share_of_samples_on_confident_tracks": 0.88
+  },
+  "with_confident_teams_only": {
+   "frames_with_8_to_13_tracked": 2632,
+   "mean_per_frame_in_those": {
+    "team_a": 4.98,
+    "team_b": 4.27,
+    "other": 0.39,
+    "unassigned": 1.23
+   },
+   "share_of_those_frames_with_at_most_5_per_team": 0.493,
+   "share_with_4_or_5_in_both_teams": 0.236
+  },
+  "colour_source": "detection cache",
+  "detection_match": {
+   "track_boxes": 38166,
+   "found_their_detection": 38110,
+   "share_found": 0.9985,
+   "min_iou": 0.5,
+   "median_iou_of_the_matches": 0.903,
+   "share_of_track_boxes_with_a_usable_colour": 0.9985
+  },
+  "margin_distribution": {
+   "n_tracks": 243,
+   "percentiles": [
+    10,
+    25,
+    50,
+    75,
+    90
+   ],
+   "over_tracks": [
+    0.178,
+    0.371,
+    0.572,
+    0.695,
+    0.793
+   ],
+   "over_boxes": [
+    0.285,
+    0.451,
+    0.616,
+    0.707,
+    0.768
+   ],
+   "by_group": {
+    "team_a": {
+     "tracks": 100,
+     "boxes": 19263,
+     "over_tracks": [
+      0.179,
+      0.37,
+      0.561,
+      0.671,
+      0.73
+     ],
+     "over_boxes": [
+      0.273,
+      0.449,
+      0.612,
+      0.685,
+      0.73
+     ]
+    },
+    "team_b": {
+     "tracks": 126,
+     "boxes": 17448,
+     "over_tracks": [
+      0.167,
+      0.332,
+      0.563,
+      0.679,
+      0.757
+     ],
+     "over_boxes": [
+      0.285,
+      0.44,
+      0.606,
+      0.717,
+      0.807
+     ]
+    },
+    "other": {
+     "tracks": 17,
+     "boxes": 1377,
+     "over_tracks": [
+      0.816,
+      0.865,
+      0.89,
+      0.927,
+      0.942
+     ],
+     "over_boxes": [
+      0.807,
+      0.865,
+      0.89,
+      0.93,
+      0.948
+     ]
+    }
+   },
+   "share_of_tracks_under": {
+    "0.1": 0.041,
+    "0.2": 0.111,
+    "0.3": 0.189,
+    "0.5": 0.383
+   },
+   "share_of_boxes_on_tracks_under": {
+    "0.1": 0.037,
+    "0.2": 0.059,
+    "0.3": 0.12,
+    "0.5": 0.279
+   }
+  },
+  "confident_teams_by_box_and_frame": {
+   "track_boxes": 38166,
+   "frames": 3570,
+   "confident_margin": 0.3,
+   "share_of_track_boxes_with_a_confident_group": 0.8782,
+   "share_of_track_boxes_with_a_confident_team_of_five": 0.8421,
+   "share_of_track_boxes_on_tracks_too_short_or_unassigned": 0.002,
+   "share_confident_among_boxes_of_each_group": {
+    "team_a": 0.8685,
+    "team_b": 0.8833,
+    "other": 1.0
+   },
+   "share_of_frames_with_more_than_5_confident_of_one_team": {
+    "all_frames_with_a_box": {
+     "frames": 3570,
+     "team_a": 0.3594,
+     "team_b": 0.2462,
+     "either_team": 0.5081,
+     "either_team_frames": 1814,
+     "either_team_interval_95_frames_as_independent": [
+      0.4917,
+      0.5245
+     ],
+     "most_confident_of_one_team_in_a_frame": 10
+    },
+    "frames_with_8_to_13_boxes": {
+     "frames": 2632,
+     "team_a": 0.359,
+     "team_b": 0.1729,
+     "either_team": 0.5068,
+     "either_team_frames": 1334,
+     "either_team_interval_95_frames_as_independent": [
+      0.4877,
+      0.5259
+     ],
+     "most_confident_of_one_team_in_a_frame": 9
+    }
+   },
+   "confident_rest_group_per_frame": {
+    "mean": 0.39,
+    "share_of_frames_with_more_than_3": 0.0
+   }
+  },
+  "lightness_between_lighter_kit_and_rest_group": {
+   "computable": true,
+   "note": "The groups compared here were formed by a clustering that used lightness, so a large lightness distance between two of them is partly circular; the runs without lightness are the check that is not. No labels say the rest group is the referees.",
+   "lighter_kit": "team_b",
+   "darker_kit": "team_a",
+   "tracks": {
+    "lighter_kit": 126,
+    "rest_group": 17
+   },
+   "boxes": {
+    "lighter_kit": 17419,
+    "rest_group": 1375
+   },
+   "lightness_L": {
+    "mean_lighter_kit": 160.2,
+    "mean_rest_group": 88.3,
+    "pooled_spread": 20.7,
+    "d_prime": 3.47,
+    "share_of_boxes_on_the_wrong_side_of_the_midpoint": {
+     "lighter_kit": 0.1599,
+     "rest_group": 0.0
+    }
+   },
+   "colour_a": {
+    "mean_lighter_kit": 132.0,
+    "mean_rest_group": 94.7,
+    "pooled_spread": 3.4,
+    "d_prime": 10.96,
+    "share_of_boxes_on_the_wrong_side_of_the_midpoint": {
+     "lighter_kit": 0.0,
+     "rest_group": 0.0
+    }
+   },
+   "colour_b": {
+    "mean_lighter_kit": 132.9,
+    "mean_rest_group": 148.7,
+    "pooled_spread": 3.0,
+    "d_prime": 5.32,
+    "share_of_boxes_on_the_wrong_side_of_the_midpoint": {
+     "lighter_kit": 0.0358,
+     "rest_group": 0.0
+    }
+   },
+   "spread_of_L": {
+    "mean_lighter_kit": 48.2,
+    "mean_rest_group": 19.1,
+    "pooled_spread": 8.1,
+    "d_prime": 3.6,
+    "share_of_boxes_on_the_wrong_side_of_the_midpoint": {
+     "lighter_kit": 0.1135,
+     "rest_group": 0.0
+    }
+   },
+   "darker_kit_against_rest_group_d_prime": {
+    "lightness_L": 1.73,
+    "colour_a": 11.06,
+    "colour_b": 4.53,
+    "spread_of_L": 4.4
+   },
+   "clustered_again_without_lightness": {
+    "share_of_lighter_kit_boxes_now_with_the_rest_group": 0.0,
+    "share_of_rest_group_boxes_now_with_the_lighter_kit": 0.0,
+    "share_of_the_boxes_of_both_that_change_group": 0.3611,
+    "groups_of_this_run_that_map_to_distinct_groups": 3
+   },
+   "clustered_again_on_a_and_b_only": {
+    "share_of_lighter_kit_boxes_now_with_the_rest_group": 0.0,
+    "share_of_rest_group_boxes_now_with_the_lighter_kit": 0.0,
+    "share_of_the_boxes_of_both_that_change_group": 0.9268,
+    "groups_of_this_run_that_map_to_distinct_groups": 2
+   }
+  }
+ }
+}

@@ -4,6 +4,9 @@ counts (defined, measured, resolved) and, for a training game, the error cards (
   PYTHONPATH=src python tools/vision/params_run.py --tracks RUN/tracks_rows.json --H REG/H_per_frame.npy --H-rows REG/register_rows.json
       [--kp kp.pkl | kp.npz] [--teams teams.json [--teams-tracks RUN/tracks.json]] --out PRIVATE_DIR
       [--game G30 --error results/vision/param_error_G30.json] [--agg results/vision/params_catalogue_G30.json] [--md results/vision/params_catalogue.md]
+      [--cam dets.npz] [--confirm results/vision/params_catalogue_G31.json]
+  confirmation on a second training clip, every setting frozen (decision 04, test 2):
+      --game G31 --fit-game G30 --fit-tracks ... --fit-H ... --fit-H-rows ... [--fit-kp ...] --agg results/vision/params_catalogue_G31.json
 --tracks: {"tracks": [[frame, id, [x1, y1, x2, y2], score], ...]} (tracks_rows.json of m0_track.py or a Colab tracks_*.json).
 --kp: the pickle of bakeoff_pose.py, or the npz keypoint cache of a Colab run (frame, track, kp, conf, box; one row per
 person pose). Track ids mean nothing across runs: an npz whose rows are not the boxes of --tracks is refused.
@@ -12,7 +15,17 @@ that is --tracks itself: labels whose ids do not name the same boxes in at least
 are labels with an id that --tracks does not have. Every label is used whatever its margin; the margins are only counted.
 Per-track values go to PRIVATE_DIR (private). --agg, --error and --md get aggregates only. --game turns the error replay on and
 must be a development training game. Nothing here is checked against truth: every parameter is tier "computable", and an error
-card is a simulated precision, not a validation."""
+card is a simulated precision, not a validation.
+Three guards against measurement artefacts, each shown on training clip G30 (block "guards" of the aggregate):
+- every smoothing and difference stays inside one run of consecutive frames of a track (no value across a hole);
+- a frame whose registration status is "search" (the registration was found anew) starts a new run: positions before
+  and after it are not on one floor map. --cam (a detection cache with the camera-motion affine per frame) only adds
+  the measurement of how far the registration steps there; the break itself needs --H-rows alone;
+- a pose that two tracks of one frame share (one skeleton for two overlapping boxes) is dropped for both.
+The registered frames are passed on as a params.Registered, which carries the breaks, so the error replay and the standing
+checks of msu_alpha.vision.param_error use the same runs as the catalogue.
+--fit-*: the standing jitter is measured on the fitting clip and replayed on the standing people of --game; nothing is
+chosen on --game, no error card is written for it (--error is refused) and both games must be training games."""
 import argparse, collections, json, os, pickle
 import numpy as np
 from msu_alpha.vision import param_error, params
@@ -21,30 +34,49 @@ ap = argparse.ArgumentParser(); ap.add_argument("--tracks", required=True); ap.a
 ap.add_argument("--kp", default=""); ap.add_argument("--out", required=True); ap.add_argument("--agg", default=""); ap.add_argument("--min-frames", type=int, default=60)
 ap.add_argument("--clip", default=""); ap.add_argument("--teams", default=""); ap.add_argument("--teams-tracks", default=""); ap.add_argument("--md", default="")
 ap.add_argument("--game", default=""); ap.add_argument("--error", default=""); ap.add_argument("--draws", type=int, default=50); ap.add_argument("--seed", type=int, default=0)
+ap.add_argument("--cam", default=""); ap.add_argument("--confirm", default="")
+ap.add_argument("--fit-game", default=""); ap.add_argument("--fit-tracks", default=""); ap.add_argument("--fit-H", default=""); ap.add_argument("--fit-H-rows", default=""); ap.add_argument("--fit-kp", default="")
 a = ap.parse_args()
 if a.game:
     param_error.require_training(a.game)  # before anything is created or read
+if a.fit_game or a.fit_tracks:
+    param_error.require_training(a.fit_game); param_error.require_training(a.game)
+    if a.fit_game == a.game or a.error or not (a.fit_tracks and a.fit_H and a.fit_H_rows):
+        raise SystemExit("--fit-*: a confirmation needs --fit-game, --fit-tracks, --fit-H and --fit-H-rows of ANOTHER training game than --game, and writes no error cards (no --error).")
 os.makedirs(a.out, exist_ok=True)
-rows = json.load(open(a.tracks))["tracks"]; Hs = np.load(a.H)
-reg_ok = {r[0] for r in json.load(open(a.H_rows))["rows"] if r[1] in ("flow", "search")}
-by_t = collections.defaultdict(list)
-for f, tid, b, s in rows:
-    by_t[tid].append((f, b))
-tracks = {int(t): (np.array([f for f, _ in L]), np.array([b for _, b in L], float)) for t, L in ((t, sorted(L)) for t, L in by_t.items())}
-poses = {}; pose_report = None
-if a.kp.endswith(".npz"):
-    z = np.load(a.kp)
-    if "box" not in z.files:
-        raise SystemExit("--kp: this npz has no 'box' array, so its rows cannot be checked against the boxes of --tracks; keypoints that may be of another run are not used.")
-    poses, pose_report = param_error.poses_from_rows(tracks, z["frame"], z["track"], z["kp"], z["conf"], z["box"])
-elif a.kp:
-    pose = pickle.load(open(a.kp, "rb"))
-    for tid in pose["kp"]:
-        frames = tracks[tid][0]; kp = np.full((len(frames), 17, 2), np.nan); cf = np.zeros((len(frames), 17))
-        for i, f in enumerate(frames):
-            if f in pose["kp"][tid]:
-                kp[i] = pose["kp"][tid][f]; cf[i] = pose["conf"][tid][f]
-        poses[tid] = (kp, cf)
+
+
+def load_clip(tracks_path, H_path, rows_path, kp_path, flag="--kp"):
+    """One private clip run: tracks {id: (frames, boxes)}, Hs, the registered frames, the frames at which the registration
+    was found anew ("search"), the poses laid on the tracks (same run only) with every shared pose dropped, and two reports."""
+    rows = json.load(open(tracks_path))["tracks"]; Hs = np.load(H_path); reg_rows = json.load(open(rows_path))["rows"]
+    breaks = {r[0] for r in reg_rows if r[1] == "search"}; reg_ok = params.Registered((r[0] for r in reg_rows if r[1] in ("flow", "search")), breaks)
+    by_t = collections.defaultdict(list)
+    for f, tid, b, s in rows:
+        by_t[tid].append((f, b))
+    tracks = {int(t): (np.array([f for f, _ in L]), np.array([b for _, b in L], float)) for t, L in ((t, sorted(L)) for t, L in by_t.items())}
+    poses = {}; pose_report = None
+    if kp_path.endswith(".npz"):
+        z = np.load(kp_path)
+        if "box" not in z.files:
+            raise SystemExit(f"{flag}: this npz has no 'box' array, so its rows cannot be checked against the boxes of --tracks; keypoints that may be of another run are not used.")
+        poses, pose_report = param_error.poses_from_rows(tracks, z["frame"], z["track"], z["kp"], z["conf"], z["box"])
+    elif kp_path:
+        pose = pickle.load(open(kp_path, "rb"))
+        for tid in pose["kp"]:
+            frames = tracks[tid][0]; kp = np.full((len(frames), 17, 2), np.nan); cf = np.zeros((len(frames), 17))
+            for i, f in enumerate(frames):
+                if f in pose["kp"][tid]:
+                    kp[i] = pose["kp"][tid][f]; cf[i] = pose["conf"][tid][f]
+            poses[tid] = (kp, cf)
+    shared = params.shared_poses(tracks, poses); n_shared = int(sum(m.sum() for m in shared.values())); n_pose = int(sum(np.isfinite(k[:, params.BODY, 0]).any(1).sum() for k, _ in poses.values()))
+    shared_report = {"max_joint_distance_in_box_heights": params.SHARED_POSE_MAX, "track_frames_with_a_shared_pose": n_shared, "track_frames_with_a_pose": n_pose,
+                     "share": round(n_shared / n_pose, 4) if n_pose else None, "tracks_with_a_shared_pose": sum(1 for m in shared.values() if m.any()),
+                     "track_frames_at_other_limits": {str(d): int(sum(m.sum() for m in params.shared_poses(tracks, poses, d).values())) for d in (0.03, 0.1)} if n_shared else None}
+    return tracks, Hs, reg_ok, breaks, params.without_shared_poses(poses, shared), poses, shared, pose_report, shared_report
+
+
+tracks, Hs, reg_ok, breaks, poses, poses_as_read, shared, pose_report, shared_report = load_clip(a.tracks, a.H, a.H_rows, a.kp)
 teams = None; teams_report = None
 if a.teams:
     raw = json.load(open(a.teams)); teams = {int(k): (v["team"] if isinstance(v, dict) else v) for k, v in raw.items()}
@@ -62,40 +94,91 @@ if a.teams:
             raise SystemExit(f"--teams: the labelled ids name the same boxes in this run on {teams_report['share_of_frames_agreeing']} of their frames "
                              f"({teams_report['frames']} frames, {teams_report['ids']} ids); labels of another run are not used. Run without --teams.")
 # every track's court position from its ground point (ankles where a pose exists), then who is where in each frame
-at = collections.defaultdict(list); source = {}
-for tid, (frames, boxes) in tracks.items():
-    xy, source[tid] = params.court_positions(frames, boxes, Hs, reg_ok, *poses.get(tid, (None, None)))
-    for f, p in zip(frames, xy):
-        if f in reg_ok:
-            at[int(f)].append((tid, p))
-others = {f: (np.array([t for t, _ in L]), np.array([p for _, p in L])) for f, L in at.items()}
+def world(pz):
+    """Unsmoothed court positions and ground-point sources of every track, and others[f] = (ids, positions) per registered frame."""
+    at = collections.defaultdict(list); xy = {}; src = {}
+    for tid, (frames, boxes) in tracks.items():
+        xy[tid], src[tid] = params.court_positions(frames, boxes, Hs, reg_ok, *pz.get(tid, (None, None)))
+        for f, q in zip(frames, xy[tid]):
+            if f in reg_ok:
+                at[int(f)].append((tid, q))
+    return xy, src, {f: (np.array([t for t, _ in L]), np.array([q for _, q in L])) for f, L in at.items()}
+
+
+raw, source, others = world(poses)
+raw_as_read, _, others_as_read = world(poses_as_read) if shared_report["track_frames_with_a_shared_pose"] else (raw, source, others)
+row_of = {t: {int(f): i for i, f in enumerate(fr)} for t, (fr, _) in tracks.items()}
 cat = params.catalogue(); kept = [t for t, (frames, _) in tracks.items() if len(frames) >= a.min_frames]
 per_track = {}; avail = collections.Counter(); pooled = collections.defaultdict(list); apart = []
-# A speed value reads positions of the 12 samples either side of it (0.5 s smoothing, half 7, then a difference over +-5).
-# params.court_signals smooths over array indexes, so where that window crosses a hole in the track (a revived id) the
-# value mixes positions that are not neighbours in time. The frames it touches are counted, never removed from the catalogue.
-SPEED_HALF = 15 // 2 + 5; HOLE = 15; holes = collections.defaultdict(list); tracks_with_a_hole = 0
+# speed_and_holes_in_tracks describes the speed read the OLD way (smoothed over array indexes, as before the per-run rule):
+# a value read 12 samples either side of it (0.5 s smoothing, half 7, then a difference over +-5), so where that window
+# crossed a hole in the track (a revived id) it mixed positions that are not neighbours in time. The catalogue no longer
+# has those values; the block stays to count what the rule removes.
+SPEED_HALF = 15 // 2 + 5; HOLE = 15; holes = collections.defaultdict(list); tracks_with_a_hole = 0; n_runs = 0
+# the catalogue's speed (0.5 s average, difference over +-5 frames) with the average taken over array indexes (runs=None, as
+# before the per-run rule) or inside each run of consecutive frames (runs=frames); neither knows the registration breaks
+speed_of = lambda xy, frames, runs: np.hypot(*(params._rate(params._smooth(xy[:, j], 15, runs), frames, lag=5) for j in (0, 1)))
+speed_by = collections.defaultdict(list); close = []; close_as_read = [0, 0, set()]; n_near = 0; turn_by = collections.defaultdict(list)
+
+
+def turn_with_invented_heading(xy, frames):
+    """The turn rate as it was read before: a sample without velocity was given heading 0 and the difference read it."""
+    vx, vy = (params._rate(params._smooth(xy[:, j], 15, frames, breaks), frames, lag=5, breaks=breaks) for j in (0, 1))
+    tr = np.degrees(params._rate(np.unwrap(np.where(np.isfinite(vx), np.arctan2(vy, vx), 0.0)), frames, lag=5, breaks=breaks)); tr[~(np.hypot(vx, vy) > 1.5)] = np.nan
+    return tr[np.isfinite(tr)]
+
+
 for tid in kept:
     frames, boxes = tracks[tid]; o = dict(others); o["_own"] = tid; kp, cf = poses.get(tid, (None, None))
-    S = params.court_signals(frames, boxes, Hs, reg_ok, o, teams=teams, kp=kp, conf=cf)
+    S = params.court_signals(frames, boxes, Hs, reg_ok, o, teams=teams, kp=kp, conf=cf, breaks=breaks)
     if kp is not None:
         S.update(params.pose_signals(frames, kp, cf))
-        xa, sa = params.court_positions(frames, boxes, Hs, reg_ok, kp, cf); xb, _ = params.court_positions(frames, boxes, Hs, reg_ok)
-        m = (sa == params.GP_ANKLE) & np.isfinite(xa).all(1) & np.isfinite(xb).all(1); apart.append(np.hypot(*(xa[m] - xb[m]).T))
+        xb, _ = params.court_positions(frames, boxes, Hs, reg_ok)
+        m = (source[tid] == params.GP_ANKLE) & np.isfinite(raw[tid]).all(1) & np.isfinite(xb).all(1); apart.append(np.hypot(*(raw[tid][m] - xb[m]).T))
     vals = params.summarise(S); per_track[tid] = {"frames": int(len(frames)), "params": vals}
     avail.update(k for k, v in vals.items() if v is not None)
-    fin = np.isfinite(S["speed_mps"]); tracks_with_a_hole += bool((np.diff(frames) > 1).any())
-    for k, v in (("speed", S["speed_mps"]), ("hole", param_error.gap_spanning(frames, SPEED_HALF)), ("long_hole", param_error.gap_spanning(frames, SPEED_HALF, HOLE)),
+    tracks_with_a_hole += bool((np.diff(frames) > 1).any()); n_runs += len(params._runs(frames, breaks))
+    old = speed_of(raw[tid], frames, None); fin = np.isfinite(old); per_run = speed_of(raw[tid], frames, frames)
+    speed_by["as_before"].append(old[fin]); speed_by["per_run"].append(per_run[np.isfinite(per_run)]); speed_by["catalogue"].append(S["speed_mps"][np.isfinite(S["speed_mps"])])
+    turn_by["heading_invented"].append(turn_with_invented_heading(raw[tid], frames)); turn_by["catalogue"].append(S["turn_rate_dps"][np.isfinite(S["turn_rate_dps"])])
+    for k, v in (("speed", old), ("hole", param_error.gap_spanning(frames, SPEED_HALF)), ("long_hole", param_error.gap_spanning(frames, SPEED_HALF, HOLE)),
                  ("switch", param_error.near_change(np.diff(source[tid]) != 0, SPEED_HALF))):
         holes[k].append(v[fin])
+    # frames in which the closest other player is nearer than a body allows, and what the two boxes and ground points are like
+    near_id, near_d = params.nearest_other(frames, S["x_m"], S["y_m"], o); n_near += int(np.isfinite(near_d).sum())
+    for i in np.flatnonzero(near_d < 0.3):
+        u = int(near_id[i]); j = row_of[u][int(frames[i])]
+        close.append((tid, u, float(params.box_iou(boxes[i], tracks[u][1][j])[0]), int(source[tid][i]), int(source[u][j]),
+                      bool(shared.get(tid, np.zeros(len(frames), bool))[i] or shared.get(u, np.zeros(len(tracks[u][0]), bool))[j]), len(tracks[u][0]) < a.min_frames))
+    if raw_as_read is not raw:
+        oa = dict(others_as_read); oa["_own"] = tid
+        da = params.nearest_other(frames, *(params._smooth(raw_as_read[tid][:, j], 15, frames, breaks) for j in (0, 1)), oa)[1]
+        close_as_read[0] += int((da < 0.3).sum()); close_as_read[1] += int(np.isfinite(da).sum()); close_as_read[2] |= {tid} if (da < 0.3).any() else set()
     for k in ("speed_mps", "accel_abs_mps2", "nearest_player_m", "nearest_opponent_m", "nearest_teammate_m", "own_team_spread_m", "knee_l_deg", "crouch_ratio", "hands_up"):
         if k in S:
             pooled[k].append(S[k][np.isfinite(S[k])])  # one array per track: the intervals below redraw whole tracks
 json.dump(per_track, open(os.path.join(a.out, "params_per_track.json"), "w"))
 n_tracks = len(kept); apart = np.concatenate(apart) if apart else np.array([])
 kept_tracks = {t: tracks[t] for t in kept}; gp_reg = param_error.ground_point_split(kept_tracks, poses, reg_ok)
-error = None
-if a.game:
+error = None; confirmation = None
+test_run = json.load(open(a.confirm)) if a.confirm and os.path.exists(a.confirm) else None  # the aggregate of the run on the test clip, for the texts only
+confirm = (test_run or {}).get("standing_speed_confirmation")
+if a.fit_tracks:
+    # decision 04, test 2: the jitter of the fitting clip's standing people, replayed on the standing people of this clip
+    f_tracks, f_Hs, f_reg, _, f_poses, *_ = load_clip(a.fit_tracks, a.fit_H, a.fit_H_rows, a.fit_kp, "--fit-kp")
+    fit_segments = param_error.still_segments(f_tracks, f_Hs, f_reg, a.fit_game, f_poses); segments = param_error.still_segments(tracks, Hs, reg_ok, a.game, poses)
+    confirmation = {"note": f"Decision 04, test 2. Ground-point jitter of people standing still on {a.fit_game} is replayed on the trend paths of the people standing still on "
+                            f"{a.game}; the predicted and the observed 95th percentile of their speed are compared. Every setting was fixed before {a.game} was read; nothing is "
+                            f"chosen on it. No truth is involved: 'met' says the replay reproduces the standing noise of a second clip, not that any speed is right.",
+                    "fit_game": a.fit_game, "game": a.game, "seed": a.seed,
+                    "residual_pool_of_the_fit_game": param_error.pool_summary(fit_segments), "residual_pool_of_this_game": param_error.pool_summary(segments),
+                    "standing_segments_spanning_a_registration_break": sum(1 for sg in segments if breaks & set(sg["frames"][1:].tolist())),
+                    "changed_after_the_test_clip_was_first_read": "Two faults found in review on synthetic known answers, not on this clip, were fixed after its first run: the turn rate no "
+                                                                  "longer reads an invented heading (turn-rate values and their share of tracks changed on both clips), and set operations on "
+                                                                  "the registered frames keep the breaks (no number changed). No limit, window or rule was changed; the speed, acceleration and "
+                                                                  "distance blocks and this confirmation block were reproduced unchanged."}
+    confirmation |= params.standing_transfer([sg["res"] for sg in fit_segments], segments, Hs, reg_ok, a.draws, a.seed)
+elif a.game:
     segments = param_error.still_segments(tracks, Hs, reg_ok, a.game, poses)
     error = {"note": "Error cards of the vision parameters: a SIMULATED PRECISION, not a validation. Ground-point jitter of people standing still on a training clip is "
                      "replayed in time blocks on every track's smoothed path and every parameter is recomputed; error = root mean square of replayed minus clean value. "
@@ -105,17 +188,63 @@ if a.game:
                             "typical, track_sd = median and spread of the clean value between tracks (context only, not the unit of the resolved test).",
              "game": a.game, "clip": a.clip, "file": a.error, "draws": a.draws, "seed": a.seed, "tracks": n_tracks, "min_frames": a.min_frames,
              "residual_pool": param_error.pool_summary(segments), "standing_speed_check": param_error.standing_check(segments, Hs, reg_ok, a.draws, a.seed)}
-    error["standing_speed_check"]["note"] = "Same clip the jitter comes from, each stretch predicted from the others: a consistency check. Decision 04 test 2 needs G31; not run."
+    error["standing_speed_check"]["note"] = ("Same clip the jitter comes from, each stretch predicted from the others: a consistency check. Decision 04 test 2 is the transfer to a second training clip: "
+                                             + (f"{a.confirm} (ratio {confirm['ratio']}, {'met' if confirm['met'] else 'not met'})." if confirm else "not run."))
     error["cards"] = param_error.error_cards(tracks, Hs, reg_ok, [s["res"] for s in segments], a.game, teams, a.draws, a.seed, a.min_frames, poses=poses)
     error["counts"] = params.counts(error["cards"])
     if a.error:
         json.dump(error, open(a.error, "w"), indent=1)
+steps = None
+if a.cam:
+    cz = np.load(a.cam); cam = {int(f): c for f, c in zip(cz["cam_frame"], cz["cam"])} | {f: np.full(6, np.nan) for f in range(len(Hs)) if f not in set(cz["cam_frame"].tolist())}
+    foot = np.vstack([np.stack([(b[:, 0] + b[:, 2]) / 2, b[:, 3]], 1) for _, b in tracks.values()])  # where the players stand in the image
+    grid = np.array([(x, y) for x in np.percentile(foot[:, 0], [10, 50, 90]) for y in np.percentile(foot[:, 1], [25, 75])])
+    st = params.registration_steps(Hs, reg_ok, cam, grid); new = np.array([d for f, g, d in st if f in breaks]); old_ = np.array([d for f, g, d in st if f not in breaks])
+    r3 = lambda x: round(float(x), 3)
+    steps = {"how": "six image points where the players stand, carried from one registered frame to the next by the camera motion measured on the image, read as court positions in both; "
+                    "median distance. No truth involved: a step says the two frames disagree, not which is right.",
+             "at_a_new_registration": {"n": int(len(new)), "min_m": r3(new.min()), "median_m": r3(np.median(new)), "max_m": r3(new.max())} if len(new) else {"n": 0},
+             "new_registrations_without_a_measurable_step": len(breaks & reg_ok) - int(len(new)),
+             "between_all_other_registered_frames": {"n": int(len(old_)), "median_m": r3(np.median(old_)), "p95_m": r3(np.percentile(old_, 95)), "max_m": r3(old_.max())} if len(old_) else {"n": 0}}
+guards = {
+    "note": "Three rules that keep measurement artefacts out of the values. Each was shown on training clip G30 and is applied unchanged to any other clip. None involves truth.",
+    "runs_of_consecutive_frames": {"rule": "every smoothing and every difference stays inside one run of consecutive frames of a track; the 7 samples either side of a hole "
+                                           "have no court value (15 for the acceleration)", "tracks": n_tracks, "tracks_with_a_hole": tracks_with_a_hole, "runs": n_runs},
+    "registration_breaks": {"rule": "a frame at which the court registration was found anew (status 'search') starts a new run: positions before and after are not on one floor map",
+                            "new_registrations": len(breaks & reg_ok), "registration_step": steps or "not measured in this run (no camera-motion cache given)",
+                            "consequence": "where the registration steps by metres, the positions on at least one side of the step are wrong by about that much; the rule removes "
+                                           "the speed this fakes, not the wrong positions"},
+    "shared_poses": {"rule": "a pose that two tracks of one frame share (median joint distance under 0.05 heights of the smaller box: one skeleton returned for two overlapping "
+                             "boxes) is dropped for both; the ground point of such a frame is the box moved by the track's own ankle offset"} | shared_report}
+count = lambda units, bad: {"frames": int(sum(bad(v).sum() for v in units)), "of_frames": int(sum(len(v) for v in units)), "tracks": sum(1 for v in units if bad(v).any())}
+iou_c = np.array([c[2] for c in close]); src_c = [(c[3] == params.GP_ANKLE) + (c[4] == params.GP_ANKLE) for c in close]
+impossible = {
+    "note": "Frames beyond a stated physical limit, counted by cause. No truth involved. 'as_before' = positions averaged over array indexes, across holes in a track (the "
+            "reviewed fault); 'per_run' = averaged inside runs of consecutive frames only; 'catalogue' = per run and broken at new registrations (what the catalogue holds). "
+            "Frames near a hole or a break have no value in the later rows, so the three rows count different frames.",
+    "speed_over_10_mps": {k: count(speed_by[k], lambda v: v > 10.0) for k in ("as_before", "per_run", "catalogue")},
+    "turn_rate_over_360_dps": {"note": "Not a physical limit (a hard cut can turn the direction of travel that fast): a count of what one fault added. Before, a sample without "
+                                       "velocity was given heading 0, so the 5 turn-rate samples at each end of every stretch of speed read the difference to that 0 "
+                                       "('heading_invented'); the catalogue has no turn rate there. Shown on a synthetic straight run (tests), counted here.",
+                               } | {k: count(turn_by[k], lambda v: np.abs(v) > 360.0) for k in ("heading_invented", "catalogue")},
+    "nearest_player_under_0.3_m": {
+        "with_shared_poses_kept": {"frames": close_as_read[0], "of_frames": close_as_read[1], "tracks": len(close_as_read[2])} if raw_as_read is not raw else "no shared pose in this run: same as catalogue",
+        "catalogue": {"frames": len(close), "of_frames": n_near, "tracks": len({c[0] for c in close}), "pairs_of_tracks": len({(min(c[0], c[1]), max(c[0], c[1])) for c in close}),
+                      "by_box_overlap_with_that_neighbour": {"iou_0.5_or_more": int((iou_c >= 0.5).sum()), "iou_0.3_to_0.5": int(((iou_c >= 0.3) & (iou_c < 0.5)).sum()),
+                                                             "iou_0.1_to_0.3": int(((iou_c >= 0.1) & (iou_c < 0.3)).sum()), "iou_under_0.1": int((iou_c < 0.1).sum())},
+                      "by_ground_point_of_the_two": {"both_ankles": src_c.count(2), "one_ankles_one_box": src_c.count(1), "both_box": src_c.count(0)},
+                      "the_two_shared_a_pose_in_that_frame": sum(c[5] for c in close), "neighbour_is_a_track_shorter_than_min_frames": sum(c[6] for c in close)},
+        "reading": "What is left sits where two boxes overlap: one player in front of another, the feet of the one behind hidden. Whether the two are then truly that close "
+                   "on the floor is not measured, so no rule removes these frames."},
+    "boxes_overlapping_iou_0.5_or_more": params.overlap_pairs(tracks) | {"reading": "a pair counts as a possible duplicate (one person boxed twice) when the overlap lasts half of the "
+                                                                                "shorter track or more; every other pair is two tracks passing"}}
 groups = collections.defaultdict(lambda: [0, 0.0, []])
 hv = {k: np.concatenate(v) if v else np.array([]) for k, v in holes.items()}; over = hv["speed"] > 10.0 if len(hv["speed"]) else np.zeros(0, bool)
 mean = lambda m: round(float(m.mean()), 4) if len(m) else None
 no_hole = [v[~h] for v, h in zip(holes["speed"], holes["hole"])]
 speed_and_holes = {
-    "note": "Diagnostic of the speed tail, no truth involved. A hole is a run of frames in which a track has no box (the tracker lost the id and revived it). "
+    "note": "THE SPEED AS IT WAS READ BEFORE the per-run rule (positions averaged over array indexes, across holes), kept to count what the rule removes; the catalogue "
+            "holds none of the frames that span a hole. Diagnostic of the speed tail, no truth involved. A hole is a run of frames in which a track has no box (the tracker lost the id and revived it). "
             f"A speed frame 'spans a hole' when the {SPEED_HALF} samples either side of it, which its smoothing and difference read, include one. "
             "Counts are associations on few tracks, not a proof of cause; holes fall where players are occluded, so the frames without one are not a fair sample of all play. "
             f"The two hole sizes (any, {HOLE} or more missing frames) are descriptive and were not fitted.",
@@ -146,7 +275,7 @@ agg = {"note": "Parameter catalogue run. Every parameter is tier 'computable': n
        "counts": params.counts(error["cards"] if error else None),
        "counts_meaning": {"defined": "in the catalogue", "measured": "has an error card with a number (simulated precision; see the error-card file)",
                        "resolved": "error variance at most 25% of the variance between possessions or labelled windows and |r| under 0.95 with every kept parameter; no such units exist yet"},
-       "error_cards": a.error if error else None,
+       "error_cards": a.error if error else None, "standing_speed_confirmation": confirmation,
        "tiers": dict(collections.Counter(c["tier"] for c in cat)),
        "parameters_by_group": {g: v[0] for g, v in groups.items()},
        "signals_by_number_of_summaries": {str(k): v for k, v in sorted(collections.Counter(len(params.stats_for(s)) for s, *_ in params.SIGNALS).items())},
@@ -159,17 +288,19 @@ agg = {"note": "Parameter catalogue run. Every parameter is tier 'computable': n
                                       "note": "court distance between the ankle point and the box bottom of the same frame; which is nearer the true foot position is not measured"} if len(apart) else None,
        "plausibility_note": "Percentiles over frames pooled from all tracks; interval_95 redraws whole tracks (frames of one track are not independent). "
                             "outside_stated_limits = share of frames beyond a stated physical limit. A plausible distribution is not a correct one: nothing here is compared with truth. "
-                            "The interval of p100 (a maximum) only shows how much it hangs on single tracks. Speed and acceleration are smoothed across holes in a track: see speed_and_holes_in_tracks.",
+                            "The interval of p100 (a maximum) only shows how much it hangs on single tracks. Nothing is smoothed or differenced across a hole in a track or a new registration: see guards and impossible_values.",
        "outside_stated_limits": {k: param_error.share_outside(pooled[k], lo, hi, seed=a.seed) for k, (lo, hi) in LIMITS.items()},
-       "speed_and_holes_in_tracks": speed_and_holes,
+       "guards": guards, "impossible_values": impossible, "speed_and_holes_in_tracks": speed_and_holes,
        "plausibility": {"speed_mps": q("speed_mps", (50, 95, 99, 100)), "accel_abs_mps2": q("accel_abs_mps2", (50, 95, 99)), "nearest_player_m": q("nearest_player_m", (5, 50, 95)), "nearest_opponent_m": q("nearest_opponent_m", (5, 50, 95)), "nearest_teammate_m": q("nearest_teammate_m", (5, 50, 95)), "own_team_spread_m": q("own_team_spread_m", (5, 50, 95)),
                         "knee_l_deg": q("knee_l_deg", (1, 5, 50, 95)), "crouch_ratio": q("crouch_ratio", (1, 5, 50, 95, 99)), "hands_up": q("hands_up", (50, 95)),
                         "hands_up_share_of_frames": {str(n): round(float(np.mean(np.concatenate(pooled["hands_up"]) == n)), 3) for n in (0, 1, 2)} if pooled["hands_up"] else None},
        "parameters": [{"name": c["name"], "group": c["group"], "unit": c["unit"], "tier": c["tier"], "share_of_tracks_with_a_value": round(avail[c["name"]] / max(1, n_tracks), 3)} for c in cat]}
+if confirmation:
+    del agg["speed_and_holes_in_tracks"]  # a record of the fitting clip's old reading; not part of a confirmation
 print(json.dumps({k: v for k, v in agg.items() if k != "parameters"}, indent=1))
 if error:
     print(json.dumps({k: v for k, v in error.items() if k != "cards"}, indent=1))
 if a.agg:
     json.dump(agg, open(a.agg, "w"), indent=1)
 if a.md:
-    open(a.md, "w").write(params.markdown(agg, error))
+    open(a.md, "w").write(params.markdown(agg, error, test_run))

@@ -32,7 +32,8 @@ tracklets with the team used only where its margin is confident (--team-margin; 
 compares, on equal terms and without truth, the online tracker with revival, pass 1 alone and pass 1 plus pass 2:
 ids and how long they are, every join that is not a plain frame-to-frame association audited the same way (implied
 court speed, kit colour before and after, 5 others of the team seen in the gap) next to a no-join control, more than
-5 of a team at once, where the two methods made the same join, and the cut test.
+5 of a team at once, where the two methods made the same join, and the cut test. On a second clip, --confirm-of FIRST.json
+[--confirm-names G30,G31] adds a "confirmation" block: the headlines of the first clip's file read on both by fixed rules.
 --agg writes the truth-free baseline, aggregates only, and is refused for inputs of a game outside training; it includes the cut test (long tracklets are cut on purpose
 and the linker has to find the other half). Nothing here is validated against identity labels; none exist yet.
 """
@@ -746,6 +747,123 @@ def baseline(rows: dict, cams: list, teams: dict, Hinv: dict | None, R: Rules, c
                 "cap_rule_used_whatever_its_premise": sweep(cap_tol=1.0)}}
 
 
+# ---- confirmation on a second clip: the headlines of the three-way file read by fixed rules ---------------------------
+
+ON, OFF = "tracker_v2_with_online_revival", "pass_1_plus_offline_linking"
+JOIN_FLAGS = ("over_max_speed_no_slack_among_both_ends_registered", "colour_changes_group_among_confident_on_both_sides", "five_others_of_the_team_seen_in_the_gap_among_checkable")
+RECORD_WRONG_RELINKS = 0.03  # decision record 03: at most 3 percent wrong relinks in the cut test
+CONFIRM_RULES = ("Reading rules of the confirmation, written before the confirmation clip's results were read (the two id counts of that clip were already "
+                 "on the board from a private rerun); conventions, not fitted values. Offline linking CLEARLY BEATS online revival only when all three hold: "
+                 "it leaves fewer ids counted per shot; on at least one of the three flags of the audited joins (implied speed over the limit without slack, "
+                 "kit colour changes group, five others of the team seen in the gap) the 95% interval of the offline links lies wholly below that of the "
+                 "online revivals; on none of them the online interval lies wholly below the offline one. The headline 'does not clearly beat' holds when "
+                 "that is not the case. The cut-test headline holds when the wrong share of the relinks made at the gap limit in use (40 draws) is above "
+                 "the record's 3 percent. No id count is thresholded: fewer ids is not better by itself. Nothing in the analysis depends on these rules.")
+REVIEW_RULES = ("Added in review AFTER the confirmation clip had been read, so not blind; they add caveats and change no verdict. (1) The cut test's interval "
+                "treats every cut of the 40 draws as independent, but the same long tracklets are cut again in every draw: the interval is also given with "
+                "every long tracklet counted once (the same share on as many units as there are long tracklets), and only that one is used to say whether "
+                "the share lies clearly above the record's limit. (2) Where more than five of a team are seen in more than the linker's own tolerance of "
+                "frames, the team groups are not two teams of five there, and the flag 'five others of the team seen in the gap', the colour flag and the "
+                "more-than-5 count say little about joins: this is listed under cautions.")
+
+
+def id_headlines(res: dict) -> dict:
+    """The two identity headlines of round three as yes/no readings of ONE three-way file, by the rules of CONFIRM_RULES,
+    with the numbers they rest on and, per measure, which of the two joining methods has the lower value."""
+    on, off = res["systems"][ON], res["systems"][OFF]; ja, jb = on["joins_audited"].get("online_revival", {}), off["joins_audited"].get("offline_link", {})
+    ids = {"online_revival": on["ids_counted_per_shot"]["ids"], "offline_linking": off["ids_counted_per_shot"]["ids"], "pass_1_alone": res["systems"]["pass_1_alone"]["ids_counted_per_shot"]["ids"]}
+    flags = {}
+    for name in JOIN_FLAGS:
+        a, b = ja.get(name) or {"n": 0}, jb.get(name) or {"n": 0}
+        if not a["n"] or not b["n"]:
+            flags[name] = {"online_revival": a if a["n"] else None, "offline_link": b if b["n"] else None, "reading": "not checkable"}
+            continue
+        flags[name] = {"online_revival": a, "offline_link": b, "reading": "offline clearly lower" if b["interval_95"][1] < a["interval_95"][0] else
+                       "online clearly lower" if a["interval_95"][1] < b["interval_95"][0] else "intervals overlap"}
+    readings = [f["reading"] for f in flags.values()]
+    clearly = bool(ids["offline_linking"] < ids["online_revival"] and "offline clearly lower" in readings and "online clearly lower" not in readings)
+    cap = lambda s: ((s["more_than_5_of_a_team_at_once"].get("every_id_labelled_by_its_own_median_colour") or {}).get("either_team") or {}).get("share")
+    pair = lambda f: {"online_revival": f(on), "offline_linking": f(off)}
+    measures = {"ids_counted_per_shot": pair(lambda s: s["ids_counted_per_shot"]["ids"]),
+                "share_of_boxes_in_ids_of_5_s_or_more": pair(lambda s: s["ids_counted_per_shot"]["share_of_boxes_in_ids_of_5_s_or_more"]),
+                "length_of_the_id_of_an_average_box_s": pair(lambda s: s["ids_counted_per_shot"]["length_of_the_id_of_an_average_box_s"]),
+                "share_of_frames_with_more_than_5_of_a_team": pair(cap),
+                **{f"joins_flagged|{n}": {"online_revival": f["online_revival"]["share"] if f["online_revival"] else None, "offline_linking": f["offline_link"]["share"] if f["offline_link"] else None}
+                   for n, f in flags.items()}}
+    for m in measures.values():
+        x, y = m["online_revival"], m["offline_linking"]
+        m["lower"] = None if x is None or y is None else "offline_linking" if y < x else "online_revival" if x < y else "equal"
+    entry = res.get("cut_test", {}).get("on_pass_1_tracklets_at_the_gap_limit_in_use_40_draws") or {}; cut = entry.get("wrong_share_of_the_relinks_made") or {"n": 0}
+    units = min(int(entry.get("long_tracklets_that_can_be_cut") or 0), cut["n"])  # every long tracklet once: the draws cut the same tracklets again and again
+    once = team_assign().wilson(int(round(cut["share"] * units)), units) if cut["n"] and units else None
+    return {"offline_linking_does_not_clearly_beat_online_revival": {
+                "parts": {"does_not_clearly_beat": not clearly},
+                "numbers": {"ids_counted_per_shot": ids, "joins": {"online_revival": ja.get("joins", 0), "offline_link": jb.get("joins", 0)}, "flags_of_the_audited_joins": flags, "measures": measures}},
+            "wrong_relinks_at_the_gap_limit_above_the_record": {
+                "parts": {"above_3_percent": bool(cut["share"] > RECORD_WRONG_RELINKS) if cut["n"] else None},
+                "numbers": {"max_gap_frames": res["settings"]["max_gap_frames"], "wrong_share_of_the_relinks_made_cuts_taken_as_independent": cut if cut["n"] else None, "record_limit": RECORD_WRONG_RELINKS,
+                            "long_tracklets_that_can_be_cut": entry.get("long_tracklets_that_can_be_cut"), "draws": entry.get("draws"),
+                            "interval_95_with_every_long_tracklet_counted_once": once,
+                            "clearly_above_the_limit": bool(once[0] > RECORD_WRONG_RELINKS) if once else None}}}
+
+
+def cap_premise(res: dict) -> dict:
+    """How often more than the cap of one team is seen, as the linker counted it on the pass-1 tracklets, against its own tolerance."""
+    seen = ((res.get("pass_2_on_pass_1") or {}).get("cap_rule") or {}).get("share_of_frames_with_more_than_cap_seen") or {}
+    tol = (res.get("settings") or {}).get("cap_premise_tolerance")
+    return {"share_of_frames_with_more_than_cap_seen": seen, "tolerance": tol, "holds_for_both_teams": bool(seen and tol is not None and max(seen.values()) <= tol) if seen else None}
+
+
+def clip_games(text) -> set:
+    """Game codes (G30, ...) named in a clip description."""
+    return set(re.findall(r"G\d\d", str(text)))
+
+
+def verdict_of(ref_parts: dict, new_parts: dict) -> str:
+    """One word for a headline. It can only confirm what held on the reference clip by the same rule."""
+    if any(v is None for v in new_parts.values()):
+        return "cannot be read on this clip"
+    if not all(ref_parts.get(k) for k in new_parts):
+        return "cannot be read: the rule does not give the headline on the reference clip"
+    held = sum(bool(v) for v in new_parts.values())
+    return "confirms" if held == len(new_parts) else "confirms in part" if held else "does not confirm"
+
+
+def id_confirmation(ref: dict, new: dict, ref_name: str = "reference", new_name: str = "confirmation") -> dict:
+    """Does the three-way file `new` confirm the headlines of the three-way file `ref`? The same rules read both and
+    both readings are kept. where_the_clips_differ lists every measure on which the method with the lower value is not
+    the same on the two clips. Truth-free, like the files: 'confirms' is the same reading twice, not a validated result."""
+    if "confirmation" in ref:
+        raise ValueError(f"the reference file is itself a confirmation (of {ref['confirmation'].get('reference_clip')}): the reference must be the fitting clip's own three-way file")
+    ga, gb = clip_games(ref.get("clip")), clip_games(new.get("clip"))
+    if ga and gb and ga & gb:
+        raise ValueError(f"the reference file and this run are both of {sorted(ga & gb)}: a clip cannot confirm its own headlines")
+    for name, games, what in ((ref_name, ga, "reference"), (new_name, gb, "confirmation")):
+        if games and re.fullmatch(r"G\d\d", name) and name not in games:
+            raise ValueError(f"the {what} clip is called {name} but its file says {sorted(games)}")
+    a, b = id_headlines(ref), id_headlines(new)
+    out = {"reference_clip": ref_name, "clip": new_name, "rules": CONFIRM_RULES, "rules_added_in_review": REVIEW_RULES,
+           "headlines": {k: {"verdict": verdict_of(a[k]["parts"], b[k]["parts"]), new_name: b[k], ref_name: a[k]} for k in a}}
+    ma, mb = (h["offline_linking_does_not_clearly_beat_online_revival"]["numbers"]["measures"] for h in (a, b))
+    out["where_the_clips_differ"] = [{"measure": k, ref_name: ma[k], new_name: mb[k]} for k in ma if ma[k]["lower"] != mb[k]["lower"]]
+    out["cautions"] = []
+    for name, r, h in ((ref_name, ref, a), (new_name, new, b)):
+        cp = cap_premise(r); c = h["wrong_relinks_at_the_gap_limit_above_the_record"]["numbers"]
+        if cp["holds_for_both_teams"] is False:
+            seen = ", ".join(f"{100 * v:.1f}% ({t})" for t, v in sorted(cp["share_of_frames_with_more_than_cap_seen"].items()))
+            out["cautions"].append(f"{name}: more than {r['settings'].get('per_team_cap', 5)} of a team are seen in {seen} of the frames (the linker's tolerance "
+                                   f"is {100 * cp['tolerance']:g}%), so the groups are not two teams of five there: the flag 'five others of the team seen in the gap', the colour flag and "
+                                   "the more-than-5 count say little about joins on this clip")
+        if c["clearly_above_the_limit"] is False and h["wrong_relinks_at_the_gap_limit_above_the_record"]["parts"]["above_3_percent"]:
+            out["cautions"].append(f"{name}: the wrong share of the cut test is above the record's limit as a point value, but with every long tracklet counted once "
+                                   f"({c['long_tracklets_that_can_be_cut']} tracklets, cut again in each of {c['draws']} draws) its 95% interval is {c['interval_95_with_every_long_tracklet_counted_once']}, "
+                                   "which includes the limit: 'above 3 percent' is a tendency on this clip, not a finding")
+    out["note"] = (f"Settings, rules and thresholds are those of the {ref_name} run; nothing was chosen on {new_name}. No identity labels on either clip. "
+                   "For the flags a lower share is the better direction; for the share of boxes in long ids and the id length a higher value is, "
+                   "and fewer ids is not better by itself. One clip each, one game each.")
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--tracks", default=""); ap.add_argument("--dets", default=""); ap.add_argument("--out", required=True)
@@ -757,13 +875,17 @@ def main():
     ap.add_argument("--online-tracks", default="", help="with --three-way: tracks of the tracker with online revival on the same detections")
     ap.add_argument("--online-teams", default=""); ap.add_argument("--online-detail", default="", help="its m0_track detail file (revival_log)")
     ap.add_argument("--colour-dets", default="", help="with --three-way: the detection cache, for the kit colour before and after every join")
+    ap.add_argument("--confirm-of", default="", help="with --three-way: the three-way file of the fitting clip; adds the confirms / does not confirm reading of its headlines")
+    ap.add_argument("--confirm-names", default="G30,G31", help="with --confirm-of: short names of the fitting clip and of this clip")
     a = ap.parse_args()
+    if a.confirm_of and not a.three_way:
+        ap.error("--confirm-of needs --three-way")
     if bool(a.tracks) == bool(a.dets):
         ap.error("give exactly one of --tracks and --dets")
     if a.three_way and not (a.tracks and a.online_tracks):
         ap.error("--three-way needs --tracks (pass 1) and --online-tracks")
     if a.agg or a.three_way:
-        refuse_other_games(a.tracks, a.dets, a.teams, a.reg, a.online_tracks, a.online_teams, a.online_detail, a.colour_dets)
+        refuse_other_games(a.tracks, a.dets, a.teams, a.reg, a.online_tracks, a.online_teams, a.online_detail, a.colour_dets, a.confirm_of)
     os.makedirs(a.out, exist_ok=True); teams = {}
     if a.tracks:
         rows, cams = read_tracks(a.tracks)
@@ -795,8 +917,15 @@ def main():
                 ids2, X2, _, _ = ta.track_features(per); g2, m2 = ta.apply_teams(model, X2.round(3))
                 online_teams = {t: g for t, g, m in zip(ids2, g2, m2) if g in ta.GROUPS and m >= a.team_margin}
         revived = frozenset((int(t), int(f)) for f, t, _ in json.load(open(a.online_detail))["revival_log"]) if a.online_detail else frozenset()
-        json.dump(three_way(rows, v2, cams, teams, read_teams(a.online_teams, a.team_margin) if a.online_teams else online_teams, Hinv, R, a.clip, lab_p1, lab_v2, model, revived, a.team_margin),
-                  open(a.three_way, "w"), indent=1)
+        tw = three_way(rows, v2, cams, teams, read_teams(a.online_teams, a.team_margin) if a.online_teams else online_teams, Hinv, R, a.clip, lab_p1, lab_v2, model, revived, a.team_margin)
+        if a.confirm_of:  # a second clip: the gap limit was not chosen on it, and the headlines of the first clip are read on it
+            names = [n.strip() for n in a.confirm_names.split(",")]
+            if len(names) != 2 or not all(names) or names[0] == names[1]:
+                ap.error("--confirm-names takes two different names: FITTING,THIS")
+            ref_name, new_name = names
+            tw["note"] = tw["note"].replace("with the cut test on this same clip (older tracks)", f"with the cut test on training clip {ref_name} (older tracks), not on this clip")
+            tw["confirmation"] = id_confirmation(json.load(open(a.confirm_of)), tw, ref_name, new_name)
+        json.dump(tw, open(a.three_way, "w"), indent=1)
 
 
 if __name__ == "__main__":

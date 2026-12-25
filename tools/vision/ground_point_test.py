@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Which ground point is steadier on a real clip: box bottom, ankle midpoint, or ankle with the corrected box fallback?
   PYTHONPATH=src python tools/vision/ground_point_test.py [--clip G30] [--out results/vision/ground_point_G30.json]
+  PYTHONPATH=src python tools/vision/ground_point_test.py --clip G31 --confirm-of results/vision/ground_point_G30.json   (confirmation: same settings, plus a reading per headline)
 
 Decision record results/vision/decisions/01-ground-point-and-kinematics.md, on the whole-clip poses of the cache.
 Measured: (1) how often the ankle point exists on registered player-frames (line 3 asks 70%); (2) how far the ankle
@@ -344,10 +345,152 @@ def reading(st: dict, vc: dict) -> dict:
             "how_to_read": "which_is_steadier names a point only when, on the primary rule, the paired 95% interval of ankle minus box excludes zero for the median jitter and for the smoothed speed p95 at every setting. Pooled p95 figures are carried by a few segments, so a lower pooled value with an interval that includes zero is a tendency, not a finding. Rules picked by one of the points are circular in that point's favour; rules added later were not blind. Segments are resampled as independent although several share a track and a player can hold several track ids. No position truth: noise readings at computable tier, nothing validated; line 2 proper (30 free-throw segments per game) and the G31 confirmation are not done."}
 
 
+TAIL_RATIO = 2.0  # the box bottom "shows the large episodes" when its jitter p95 is at least this many times the ankle point's
+AWAY_SHARE = 0.9  # the offset is "systematic" when the ankle point lands farther from the camera on at least this share of frames
+MIN_SEGMENTS = 6  # review: fewer standing segments carry no paired 95% reading (a two-sided sign test on 5 pairs cannot go below 0.0625; with 2 the "interval" is the range of 3 values)
+LATER_RULES = tuple(r for r, v in RULES.items() if v[4] == LATER)  # the two hip rules added to raise the segment count; not blind on the fitting clip
+CONFIRM_RULES = ("Reading rules of the confirmation, written before the confirmation clip was read; conventions, not fitted values. "
+                 "Coverage: line_3_met of the clip. Typical jitter the same: on the primary rule and the same frames, the paired 95% interval of "
+                 "ankle minus box of the jitter median includes zero. Box bottom shows the large episodes: its jitter p95 is at least "
+                 f"{TAIL_RATIO:g} times the ankle point's. Smoothed speed: the ankle point's p95 is below the box point's at every simulation setting. "
+                 f"Offset: the ankle point lands farther from the camera on at least {AWAY_SHARE:g} of the frames, and the size agrees when the two "
+                 "clips' 95% intervals of the median (over tracks) overlap. A headline with two parts confirms only when both hold; one of two is "
+                 "'confirms in part'. Nothing in the analysis depends on these rules.")
+REVIEW_RULES = ("Added in review AFTER the confirmation clip had been read, so not blind; they can withdraw a reading or add a weaker one and cannot turn a "
+                f"disagreement into 'confirms'. (1) A standing reading needs at least {MIN_SEGMENTS} segments under its rule on both clips: with fewer, 'the "
+                "interval includes zero' says nothing and a ratio of two pooled p95 values rests on a few seconds of one or two players. The reading by the rules "
+                "set first alone is kept next to it (by_the_rules_set_first_alone). (2) The same three standing rules are also read on the two hip rules that "
+                "were added later to raise the segment count; those rules were not blind on the fitting clip, so this is weaker evidence in either direction.")
+
+
+def standing_parts(res: dict, rule: str) -> dict | None:
+    """The three standing readings of ONE rule of a result file, from its standing and verdict_counts blocks; None when
+    the file has no same-frame comparison for the rule (fewer than 2 segments)."""
+    S = (res.get("standing") or {}).get(rule) or {}
+    sp = next((r for r in (res.get("verdict_counts") or {}).get("ankle_against_box|speed_p95_mps", []) if r["rule"] == rule), None)
+    if "same_frames_all_three" not in S or sp is None:
+        return None
+    raw = S["same_frames_all_three"]["raw"]; j50, j95 = raw["jitter_m_p50"], raw["jitter_m_p95"]; lo, hi = j50["ankle"]["minus_box"]["ci95"]
+    ok = S["segments"] >= MIN_SEGMENTS
+    return {"segments": S["segments"], "tracks": S["tracks"], "frames": S["frames"], "enough_segments": bool(ok),
+            "parts": {"typical_jitter_same": bool(lo <= 0 <= hi) if ok else None,
+                      "box_bottom_has_the_large_episodes": bool(j95["box"]["value"] >= TAIL_RATIO * j95["ankle"]["value"]) if ok else None,
+                      "ankle_below_box_at_every_setting": bool(sp["value_min_max"][1] < sp["box_value_min_max"][0]) if ok else None},
+            "numbers": {"jitter_m_p50": {"ankle": j50["ankle"]["value"], "box": j50["box"]["value"], "ankle_minus_box_ci95": j50["ankle"]["minus_box"]["ci95"]},
+                        "jitter_m_p95": {"ankle": j95["ankle"]["value"], "box": j95["box"]["value"], "ankle_minus_box_ci95": j95["ankle"]["minus_box"]["ci95"],
+                                         "box_over_ankle": r3(j95["box"]["value"] / j95["ankle"]["value"]) if j95["ankle"]["value"] else None},
+                        "rts_speed_p95_mps_ankle_min_max": sp["value_min_max"], "rts_speed_p95_mps_box_min_max": sp["box_value_min_max"],
+                        "rts_speed_p95_ankle_over_box_min_median_max": sp["ratio_to_box_min_median_max"],
+                        "settings_where_the_paired_difference_excludes_zero": sp["lower_ci_excludes_zero"] + sp["higher_ci_excludes_zero"]}}
+
+
+def headlines(res: dict) -> dict:
+    """The headlines of round three as yes/no readings of ONE result file, by the fixed rules of CONFIRM_RULES.
+    Each entry: parts = {reading: True/False, or None when the clip cannot say}, and the numbers the reading rests on.
+    The standing headlines also say whether the primary rule has MIN_SEGMENTS segments (enough_segments) and carry the
+    same readings on the rules added later (on_the_rules_added_later), as REVIEW_RULES describes."""
+    cov, off, rd = res["coverage"], res["ankle_against_box_offset"], res["reading"]
+    out = {"ankle_coverage_above_70_percent": {
+        "parts": {"line_3_met": bool(cov["line_3_met"])},
+        "numbers": {"both_ankles_confident_share": cov["ankle_share_of_registered_track_frames"], "ankle_point_on_floor_share": cov["ankle_share_of_registered_track_frames_on_floor"],
+                    "on_floor_share_ci95_over_tracks": cov["ankle_share_on_floor_ci95_over_tracks"], "registered_track_frames": cov["registered_track_frames"], "tracks": cov["tracks"],
+                    "registered_frames_of_clip": cov.get("registered_frames_of_clip"), "frames_in_clip": cov.get("frames_in_clip")}}}
+    have = "typical_jitter_m_p50" in rd
+    j50, j95, sp = (rd["typical_jitter_m_p50"], rd["tail_jitter_m_p95"], rd["rts_speed_p95_mps"]) if have else ({}, {}, {})
+    seg = {"segments": rd.get("segments", 0), "tracks": rd.get("tracks", 0), "rule": rd.get("primary_rule", PRIMARY_RULE)}
+    enough = bool(seg["segments"] >= MIN_SEGMENTS); later = {r: p for r in LATER_RULES if (p := standing_parts(res, r)) is not None}
+    pick = lambda names, extra: {r: {"segments": p["segments"], "tracks": p["tracks"], "frames": p["frames"], "enough_segments": p["enough_segments"],
+                                     "parts": {n: p["parts"][n] for n in names}, "numbers": {n: p["numbers"][n] for n in extra}} for r, p in later.items()}
+    out["typical_jitter_same_and_box_bottom_has_the_large_episodes"] = {
+        "parts": {"typical_jitter_same": bool(j50["ankle_minus_box_ci95"][0] <= 0 <= j50["ankle_minus_box_ci95"][1]) if have else None,
+                  "box_bottom_has_the_large_episodes": bool(j95["box"] >= TAIL_RATIO * j95["ankle"]) if have else None},
+        "enough_segments": enough,
+        "numbers": {**seg, **({"jitter_m_p50": {"ankle": j50["ankle"], "box": j50["box"], "ankle_minus_box_ci95": j50["ankle_minus_box_ci95"]},
+                               "jitter_m_p95": {"ankle": j95["ankle"], "ankle_ci95": j95["ankle_ci95"], "box": j95["box"], "box_ci95": j95["box_ci95"], "ankle_minus_box_ci95": j95["ankle_minus_box_ci95"],
+                                                "box_over_ankle": r3(j95["box"] / j95["ankle"]) if j95["ankle"] else None}} if have else {})},
+        "on_the_rules_added_later": pick(("typical_jitter_same", "box_bottom_has_the_large_episodes"), ("jitter_m_p50", "jitter_m_p95"))}
+    out["smoothed_standing_speed_lower_with_the_ankle_point"] = {
+        "parts": {"ankle_below_box_at_every_setting": bool(sp["ankle_min_max"][1] < sp["box_min_max"][0]) if have else None},
+        "enough_segments": enough,
+        "numbers": {**seg, **({"rts_speed_p95_mps_ankle_min_max": sp["ankle_min_max"], "rts_speed_p95_mps_box_min_max": sp["box_min_max"], "settings": rd["settings"],
+                               "settings_where_the_paired_difference_excludes_zero": sp["settings_where_the_difference_excludes_zero"]} if have else {})},
+        "on_the_rules_added_later": pick(("ankle_below_box_at_every_setting",), ("rts_speed_p95_mps_ankle_min_max", "rts_speed_p95_mps_box_min_max", "rts_speed_p95_ankle_over_box_min_median_max",
+                                                                               "settings_where_the_paired_difference_excludes_zero"))}
+    ap, aw = off["apart_m"], off["away_from_camera_m"]
+    out["systematic_offset_between_ankle_point_and_box_bottom"] = {
+        "parts": {"ankle_point_farther_from_the_camera": bool(aw["share_positive"] >= AWAY_SHARE)},
+        "numbers": {"apart_m_median": ap["median"], "median_ci95_over_tracks": ap["median_ci95_over_tracks"], "apart_m_p25_p75": ap["p25_p75"], "share_of_frames_ankle_farther_from_camera": aw["share_positive"],
+                    "away_from_camera_m_median": aw.get("median"),
+                    "box_bottom_below_ankles_as_share_of_box_height_median": off["in_pixels"]["as_share_of_box_height_median"],
+                    "floor_metres_per_pixel_down_median": off["floor_metres_per_pixel_down_at_the_feet"]["median"], "frames_with_both": off["frames_with_both"], "tracks": off["tracks"]}}
+    return out
+
+
+def verdict_of(ref_parts: dict, new_parts: dict) -> str:
+    """One word for a headline. It can only confirm what held on the reference clip by the same rule."""
+    if any(v is None for v in new_parts.values()):
+        return "cannot be read on this clip"
+    if not all(ref_parts.get(k) for k in new_parts):
+        return "cannot be read: the rule does not give the headline on the reference clip"
+    held = sum(bool(v) for v in new_parts.values())
+    return "confirms" if held == len(new_parts) else "confirms in part" if held else "does not confirm"
+
+
+def check_reference(ref: dict, clip: str) -> None:
+    """A reference file must be the plain result of another training clip: not this clip, not a file that is itself a
+    confirmation (a chain of confirmations would let the second clip stand in for the fitting clip)."""
+    if ref.get("clip") == clip:
+        raise SystemExit(f"--confirm-of is the result of clip {clip} itself: a clip cannot confirm its own headlines")
+    if ref.get("clip") not in TRAIN_CLIPS:
+        raise SystemExit(f"--confirm-of names clip {ref.get('clip')!r}: only results of training clips {TRAIN_CLIPS} may be a reference")
+    if "confirmation" in ref:
+        raise SystemExit(f"--confirm-of is itself a confirmation file (of {ref['confirmation'].get('reference_clip')}): the reference must be the fitting clip's own result")
+
+
+def confirmation(ref: dict, new: dict) -> dict:
+    """Does the clip `new` confirm the headlines of the reference clip `ref`? Both are result files of this tool; the
+    same rules read both, and the reference clip's own reading is shown next to the new one. Truth-free, like the files.
+    A standing headline is read on the primary rule only where both clips have MIN_SEGMENTS segments under it; the
+    reading by the rules set first alone and the readings on the rules added later are given beside it."""
+    a, b = headlines(ref), headlines(new); rc, nc = ref["clip"], new["clip"]
+    out = {"reference_clip": rc, "clip": nc, "rules": CONFIRM_RULES, "rules_added_in_review": REVIEW_RULES, "headlines": {}, "disagreements": []}
+    key = "systematic_offset_between_ankle_point_and_box_bottom"  # its size is a comparison of the two clips
+    (lo_a, hi_a), (lo_b, hi_b) = a[key]["numbers"]["median_ci95_over_tracks"], b[key]["numbers"]["median_ci95_over_tracks"]
+    a[key]["parts"]["size_agrees_with_the_reference"] = True; b[key]["parts"]["size_agrees_with_the_reference"] = bool(lo_b <= hi_a and lo_a <= hi_b)
+    for k in a:
+        first = verdict_of(a[k]["parts"], b[k]["parts"]); row = {"verdict": first}
+        if "enough_segments" in b[k]:  # a standing headline
+            la, lb = a[k]["on_the_rules_added_later"], b[k]["on_the_rules_added_later"]; n_a, n_b = a[k]["numbers"]["segments"], b[k]["numbers"]["segments"]
+            later = {r: verdict_of(la[r]["parts"], lb[r]["parts"]) if r in la and r in lb else "cannot be read on this clip" for r in LATER_RULES if r in la or r in lb}
+            thin = not (a[k]["enough_segments"] and b[k]["enough_segments"])
+            if thin and not first.startswith("cannot be read"):
+                row["verdict"] = (f"cannot be read on the primary rule: {n_b} standing segments on {nc} and {n_a} on {rc}, at least {MIN_SEGMENTS} needed on both"
+                                  + ("; on the rules added later (not blind): " + "; ".join(f"{r}: {v}" for r, v in later.items()) if later else ""))
+            row |= {"by_the_rules_set_first_alone": first, "on_the_rules_added_later": later}
+            out["disagreements"] += [f"{k}: {p}" + (f" (primary rule; {n_b} standing segments on {nc}, too few to read)" if thin else "")
+                                     for p, v in b[k]["parts"].items() if v is False and a[k]["parts"].get(p)]
+            out["disagreements"] += [f"{k}: {p} (rule {r}, added later and not blind; {lb[r]['segments']} standing segments on {nc})"
+                                     for r in LATER_RULES if r in la and r in lb for p, v in lb[r]["parts"].items() if v is False and la[r]["parts"].get(p)]
+        else:
+            out["disagreements"] += [f"{k}: {p}" for p, v in b[k]["parts"].items() if v is False and a[k]["parts"].get(p)]
+        out["headlines"][k] = {**row, nc: b[k], rc: a[k]}
+    st = "typical_jitter_same_and_box_bottom_has_the_large_episodes"  # the standing readings rest on few segments
+    out["cautions"] = [f"{c}: {h[st]['numbers']['segments']} standing segments on {h[st]['numbers']['tracks']} tracks under the primary rule; the tool's own mark for enough is 30, "
+                       "so the jitter and smoothed-speed readings of this clip are weak either way" for c, h in ((rc, a), (nc, b)) if h[st]["numbers"]["segments"] < 30]
+    cv = "ankle_coverage_above_70_percent"
+    out["cautions"] += [f"{c}: {n['registered_frames_of_clip']} of {n['frames_in_clip']} frames are registered; every reading here is on registered frames only"
+                        for c, n in ((rc, a[cv]["numbers"]), (nc, b[cv]["numbers"])) if n["frames_in_clip"] and n["registered_frames_of_clip"] < 0.5 * n["frames_in_clip"]]
+    out["note"] = (f"Settings, rules and thresholds are those of the {rc} run; nothing was chosen on {nc}. No position truth on either clip: these are noise readings "
+                   "at computable tier, so 'confirms' means the same reading on a second clip, not a validated result, and 'does not confirm' means the reading "
+                   "was not repeated, not that it was shown wrong. One clip each, one game each.")
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--clip", default="G30"); ap.add_argument("--out", default=None); ap.add_argument("--boot", type=int, default=1000)
     ap.add_argument("--sim", default=str(REPO / "results" / "vision" / "kinematics_sim.json"))
+    ap.add_argument("--confirm-of", default=None, help="result file of the fitting clip: add the confirms / does not confirm reading of its headlines")
     a = ap.parse_args(); t0 = time.time()
     d = load_clip(a.clip); settings = sim_settings(Path(a.sim))
     c = court.court_block()
@@ -376,6 +519,17 @@ def main() -> None:
            "not_done": ["line 2 proper (30 or more free-throw segments from play-by-play)", "line 4 (clicked foot contacts): no position truth is used anywhere here",
                         "any tuning: thresholds and smoother settings are fixed inputs"],
            "seconds": round(time.time() - t0)}
+    if a.clip != "G30":  # three texts above are written for the fitting clip
+        res["coverage"]["line_3_note"] = f"clip {a.clip}; the gate and the ankle confidence were fixed before this clip was read"
+        res["confirmation_on_G31"] = "this file is the G31 run" if a.clip == "G31" else res["confirmation_on_G31"]
+        if "how_to_read" in res["reading"]:
+            res["reading"]["how_to_read"] = res["reading"]["how_to_read"].replace(" and the G31 confirmation are not done.", " is not done.")
+    if 0 < res["reading"].get("segments", MIN_SEGMENTS) < MIN_SEGMENTS:  # (the fitting clip has 16, so its file is unchanged)
+        res["reading"]["too_few_segments"] = (f"{res['reading']['segments']} standing segments under the primary rule: the bootstrap over segments has only a handful of distinct outcomes, so every "
+                                              "interval and every 'excludes zero' count of this rule above and in verdict_counts is the spread of those few segments, not a 95% interval")
+    if a.confirm_of:
+        ref = json.loads(Path(a.confirm_of).read_text()); check_reference(ref, a.clip)
+        res["confirmation"] = confirmation(ref, res)
     out = Path(a.out) if a.out else REPO / "results" / "vision" / f"ground_point_{a.clip}.json"
     text = re.sub(r"\[\s+((?:-?[\d.eE+-]+|null)(?:,\s+(?:-?[\d.eE+-]+|null))*)\s+\]", lambda m: "[" + re.sub(r"\s+", " ", m.group(1)) + "]", json.dumps(res, indent=1))
     out.write_text(text + "\n")  # short lists of numbers on one line

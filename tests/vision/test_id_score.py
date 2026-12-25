@@ -701,6 +701,18 @@ def test_three_way_compares_the_systems_in_a_known_world(tmp_path, monkeypatch, 
     def leaves(x):
         return [y for u in (x.values() if isinstance(x, dict) else x) for y in leaves(u)] if isinstance(x, (dict, list)) else [x]
     assert len(leaves(a)) < 1500  # aggregates only: nothing in the public file grows with the number of tracks or frames
+    # the same world as a second clip: --confirm-of adds the reading, changes nothing else but the sentence about where the gap limit was chosen
+    monkeypatch.setattr(sys, "argv", sys.argv + ["--three-way", str(tmp_path / "second.json"), "--confirm-of", str(out), "--confirm-names", "first,second"]); lt.main()
+    b = json.loads((tmp_path / "second.json").read_text()); c = b.pop("confirmation")
+    assert "on training clip first (older tracks), not on this clip" in b["note"] and "this same clip" not in b["note"] and {k: v for k, v in b.items() if k != "note"} == {k: v for k, v in a.items() if k != "note"}
+    assert c["reference_clip"] == "first" and c["clip"] == "second" and c["where_the_clips_differ"] == [] and c == lt.id_confirmation(a, b, "first", "second")
+    h = c["headlines"]["offline_linking_does_not_clearly_beat_online_revival"]  # the same 8 joins, no flag on either: nothing is clearly better
+    assert h["verdict"] == "confirms" and h["second"]["numbers"]["ids_counted_per_shot"] == {"online_revival": 10, "offline_linking": 10, "pass_1_alone": 18}
+    assert h["second"]["numbers"]["measures"]["ids_counted_per_shot"]["lower"] == "equal" and len(leaves(c)) < 600
+    assert c["headlines"]["wrong_relinks_at_the_gap_limit_above_the_record"]["verdict"].startswith("cannot be read: the rule does not give")  # no wrong relink in this world
+    monkeypatch.setattr(sys, "argv", ["link_tracklets.py", "--tracks", str(tmp_path / "pass1.json"), "--out", str(tmp_path / "o2"), "--confirm-of", str(out)])
+    with pytest.raises(SystemExit):  # the reading belongs to the three-way file
+        lt.main()
     # the comparison is refused for a game outside training, and needs the online tracks
     monkeypatch.setattr(sys, "argv", ["link_tracklets.py", "--tracks", str(tmp_path / "pass1.json"), "--out", str(tmp_path / "o2"), "--three-way", str(tmp_path / "t.json"), "--online-tracks", "/x/G26/t.json"])
     with pytest.raises(PermissionError):
@@ -758,3 +770,91 @@ def test_the_team_rule_never_acts_on_a_team_whose_margin_is_missing_or_not_a_num
         (tmp_path / "teams_v2.json").write_text(body)
         tl, C, _ = tracklets(rows, teams=lt.read_teams(tmp_path / "teams_v2.json"))
         assert len(lt.link(tl, C)["links"]) == links, body
+
+
+def _three(on_ids=200, off_ids=204, speed=((14, 71), (13, 42)), colour=((5, 16), (1, 10)), five=((12, 51), (9, 41)), cut=(41, 981), cap=(0.16, 0.12), long=100, clip=None, seen=None):
+    """A three-way file with only the fields the confirmation reads; each flag is ((k, n) online revivals, (k, n) offline links)."""
+    flag = lambda i: {n: lt.share_of(*v[i]) for n, v in zip(lt.JOIN_FLAGS, (speed, colour, five))}
+    sysm = lambda ids, kind, i: {"ids_counted_per_shot": {"ids": ids, "share_of_boxes_in_ids_of_5_s_or_more": 0.8 + 0.01 * i, "length_of_the_id_of_an_average_box_s": 15.0 - i},
+                                 "joins_audited": {kind: {"joins": 100, **flag(i)}} if kind else {},
+                                 "more_than_5_of_a_team_at_once": {"every_id_labelled_by_its_own_median_colour": {"either_team": {"share": cap[i]}}}}
+    return {"settings": {"max_gap_frames": 15, "per_team_cap": 5, "cap_premise_tolerance": 0.01}, "systems": {lt.ON: sysm(on_ids, "online_revival", 0), lt.OFF: sysm(off_ids, "offline_link", 1), "pass_1_alone": sysm(268, "", 0)},
+            **({"clip": clip} if clip else {}), **({"pass_2_on_pass_1": {"cap_rule": {"share_of_frames_with_more_than_cap_seen": {"team_a": seen[0], "team_b": seen[1]}}}} if seen else {}),
+            "cut_test": {"on_pass_1_tracklets_at_the_gap_limit_in_use_40_draws": {"wrong_share_of_the_relinks_made": lt.share_of(*cut), "draws": 40, **({"long_tracklets_that_can_be_cut": long} if long else {})}}}
+
+
+def test_offline_linking_clearly_beats_online_revival_only_when_every_part_of_the_rule_holds():
+    key = "offline_linking_does_not_clearly_beat_online_revival"; H = lambda **kw: lt.id_headlines(_three(**kw))[key]
+    h = H()  # the numbers of the fitting clip: more ids, every interval overlaps
+    assert h["parts"] == {"does_not_clearly_beat": True} and {f["reading"] for f in h["numbers"]["flags_of_the_audited_joins"].values()} == {"intervals overlap"}
+    assert h["numbers"]["measures"]["ids_counted_per_shot"]["lower"] == "online_revival" and h["numbers"]["measures"]["share_of_frames_with_more_than_5_of_a_team"]["lower"] == "offline_linking"
+    clear = ((60, 100), (5, 100))  # 60% against 5% of 100 joins: the offline interval lies wholly below
+    assert H(off_ids=150, speed=clear)["parts"] == {"does_not_clearly_beat": False}  # fewer ids and a clearly lower flag, none clearly higher
+    assert H(off_ids=204, speed=clear)["parts"] == {"does_not_clearly_beat": True}  # not fewer ids
+    assert H(off_ids=150)["parts"] == {"does_not_clearly_beat": True}  # fewer ids alone is not enough
+    assert H(off_ids=150, speed=clear, five=((5, 100), (60, 100)))["parts"] == {"does_not_clearly_beat": True}  # one flag clearly worse
+    assert H(off_ids=150, speed=clear, five=((5, 100), (60, 100)))["numbers"]["flags_of_the_audited_joins"][lt.JOIN_FLAGS[2]]["reading"] == "online clearly lower"
+    f = H(colour=((0, 0), (1, 10)))["numbers"]["flags_of_the_audited_joins"][lt.JOIN_FLAGS[1]]  # nothing to check on one side
+    assert f["reading"] == "not checkable" and f["online_revival"] is None
+    cut = "wrong_relinks_at_the_gap_limit_above_the_record"
+    assert lt.id_headlines(_three())[cut]["parts"] == {"above_3_percent": True}
+    assert lt.id_headlines(_three(cut=(3, 100)))[cut]["parts"] == {"above_3_percent": False}  # exactly the record's 3 percent is not above it
+    assert lt.id_headlines(_three(cut=(4, 100)))[cut]["numbers"]["clearly_above_the_limit"] is False  # above, but the interval reaches under 3 percent
+    assert lt.id_headlines(_three(cut=(0, 0)))[cut]["parts"] == {"above_3_percent": None} and lt.id_headlines(_three(cut=(0, 0)))[cut]["numbers"]["clearly_above_the_limit"] is None
+
+
+def test_cuts_of_the_same_tracklets_drawn_40_times_do_not_make_the_cut_test_clear():
+    """41 wrong of 981 relinks looks clearly above 3 percent when the cuts count as independent (interval 3.1-5.6%), but
+    the 981 cuts are 100 long tracklets cut again in every draw. Counted once each, the interval includes the limit."""
+    cut = "wrong_relinks_at_the_gap_limit_above_the_record"; n = lt.id_headlines(_three())[cut]["numbers"]
+    assert n["wrong_share_of_the_relinks_made_cuts_taken_as_independent"]["interval_95"][0] > 0.03  # what the earlier flag rested on
+    assert n["interval_95_with_every_long_tracklet_counted_once"] == ta_wilson(4, 100) and n["interval_95_with_every_long_tracklet_counted_once"][0] < 0.03 and n["clearly_above_the_limit"] is False
+    assert "interval_wholly_above_the_limit" not in n and n["long_tracklets_that_can_be_cut"] == 100 and n["draws"] == 40
+    assert lt.id_headlines(_three(cut=(300, 1000)))[cut]["numbers"]["clearly_above_the_limit"] is True  # 30 percent of 100 tracklets is clear either way
+    assert lt.id_headlines(_three(cut=(41, 50), long=100))[cut]["numbers"]["interval_95_with_every_long_tracklet_counted_once"] == ta_wilson(41, 50)  # never more units than relinks made
+    assert lt.id_headlines(_three(long=None))[cut]["numbers"]["clearly_above_the_limit"] is None  # a file without the tracklet count cannot say
+    c = lt.id_confirmation(_three(), _three(cut=(51, 1073), long=109), "G30", "G31")
+    assert c["headlines"][cut]["verdict"] == "confirms" and [x[:4] for x in c["cautions"]] == ["G30:", "G31:"] and all("a tendency on this clip, not a finding" in x for x in c["cautions"])
+    assert "109 tracklets, cut again in each of 40 draws" in c["cautions"][1] and "not blind" in c["rules_added_in_review"]
+    assert lt.id_confirmation(_three(cut=(300, 1000)), _three(cut=(10, 1000)), "G30", "G31")["cautions"] == []  # under the limit: no 'above as a point value' caution
+
+
+def ta_wilson(k, n):
+    return lt.team_assign().wilson(k, n)
+
+
+def test_id_confirmation_refuses_a_wrong_reference_and_flags_a_failed_team_premise():
+    ref, new = _three(clip="training clip G30, 120 s"), _three(clip="training clip G31, 120 s")
+    assert lt.id_confirmation(ref, new, "G30", "G31")["reference_clip"] == "G30"
+    for a, b, names, word in ((ref, _three(clip="training clip G30, again"), ("G30", "G31"), "cannot confirm its own"), ({**new, "confirmation": {"reference_clip": "G30"}}, _three(clip="clip G32"), ("G31", "G32"), "itself a confirmation"),
+                              (ref, new, ("G31", "G30"), "is called G31 but its file says"), (ref, new, ("G30", "G32"), "is called G32 but its file says")):
+        with pytest.raises(ValueError, match=word):
+            lt.id_confirmation(a, b, *names)
+    assert lt.clip_games("training clip G31, 120 s; G31 again") == {"G31"} and lt.clip_games(None) == set()
+    # more than 5 of a team seen in a third of the frames: the flags that lean on teams of five are named as weak, on the clip where it happens
+    c = lt.id_confirmation(_three(seen=(0.004, 0.009)), _three(seen=(0.3524, 0.2504)), "G30", "G31")
+    assert lt.cap_premise(_three(seen=(0.004, 0.009)))["holds_for_both_teams"] is True and lt.cap_premise(_three())["holds_for_both_teams"] is None
+    prem = [x for x in c["cautions"] if "not two teams of five" in x]
+    assert len(prem) == 1 and prem[0].startswith("G31: more than 5 of a team are seen in 35.2% (team_a), 25.0% (team_b) of the frames (the linker's tolerance is 1%)")
+
+
+def test_id_confirmation_names_the_measures_on_which_the_clips_point_the_other_way():
+    ref = _three(); c = lt.id_confirmation(ref, _three(on_ids=277, off_ids=254, cap=(0.50, 0.53), cut=(51, 1073)), "G30", "G31")
+    assert {k: v["verdict"] for k, v in c["headlines"].items()} == {"offline_linking_does_not_clearly_beat_online_revival": "confirms", "wrong_relinks_at_the_gap_limit_above_the_record": "confirms"}
+    assert [d["measure"] for d in c["where_the_clips_differ"]] == ["ids_counted_per_shot", "share_of_frames_with_more_than_5_of_a_team"]  # fewer ids offline on the second clip only
+    assert c["where_the_clips_differ"][0]["G30"]["lower"] == "online_revival" and c["where_the_clips_differ"][0]["G31"]["lower"] == "offline_linking"
+    c = lt.id_confirmation(ref, _three(off_ids=150, speed=((60, 100), (5, 100)), cut=(10, 1000)), "G30", "G31")
+    assert [v["verdict"] for v in c["headlines"].values()] == ["does not confirm", "does not confirm"]  # there offline linking clearly beats, and the cut test is under 3 percent
+    assert lt.id_confirmation(ref, _three(cut=(0, 0)))["headlines"]["wrong_relinks_at_the_gap_limit_above_the_record"]["verdict"] == "cannot be read on this clip"
+    assert "No identity labels" in c["note"] and "before the confirmation clip" in c["rules"]
+
+
+def test_committed_identity_confirmation_uses_the_settings_of_the_fitting_clip():
+    a, b = (TOOLS.parents[1] / "results" / "vision" / f"id_baseline_{c}.json" for c in ("G30", "G31"))
+    if not (a.exists() and b.exists()):
+        pytest.skip("results not written yet")
+    text = b.read_text(); r30, r31 = json.loads(a.read_text()), json.loads(text)
+    assert "/Users" not in text and "MSU-Alpha-3-private" not in text and "G31" in r31["clip"] and set(r31) == set(r30) | {"confirmation"}
+    assert r31["settings"] == r30["settings"] and set(r31["if_max_gap_frames"]) == set(r30["if_max_gap_frames"]) and "not on this clip" in r31["note"]
+    assert r31["confirmation"] == lt.id_confirmation(r30, {k: v for k, v in r31.items() if k != "confirmation"}, "G30", "G31")
+    assert all(set(h["parts"].values()) == {True} for h in lt.id_headlines(r30).values())  # the rules give both headlines on the fitting clip

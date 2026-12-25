@@ -1,0 +1,5557 @@
+{
+ "note": "Decision record results/vision/decisions/01-ground-point-and-kinematics.md, on the whole-clip poses of the cache. Measured: (1) how often the ankle point exists on registered player-frames (line 3 asks 70%); (2) how far the ankle point and the box bottom land apart on the floor and what that depends on; (3) the noise of standing players for the three points ON THE SAME FRAMES, raw and after the RTS smoother with the settings the simulation chose (results/vision/kinematics_sim.json; nothing is tuned here), against line 2 (speed p95 0.5 m/s, acceleration p95 1.0 m/s^2). \"Standing\" is never chosen by the smoothed speed of the point under test: see RULES. Not line 2 itself: that asks for free-throw segments from play-by-play. There is no position truth here, so every number is a noise reading at computable tier, not a validated error. Reads private caches of TRAINING clips only; writes aggregates only (no rows, no track ids, no paths). ",
+ "clip": "G31",
+ "tier": "computable",
+ "inputs": {
+  "poses": "kp_G31_rtdetr_r18_640_v2_frozen_vitpose_base (COCO-17, every frame of the tracker-v2 tracks)",
+  "registration": "line-based per-frame homographies; registered = flow or search",
+  "camera_motion": "cached per-frame affine of the detection cache",
+  "smoother_settings": "results/vision/kinematics_sim.json, all four tuning conditions, both models; the simulation chose no single one",
+  "sigma_px_note": "the simulation fitted sigma_px on box-bottom residuals; the same value is used for all three points here"
+ },
+ "gates": {
+  "line_2": {
+   "speed_p95_mps": 0.5,
+   "accel_p95_mps2": 1.0
+  },
+  "line_3_ankle_coverage": 0.7
+ },
+ "standing_definition": {
+  "net_speed_window_frames": 30,
+  "hip_min_conf": 0.3,
+  "text": "a frame is slow when the picking signal's net displacement over the centred 1 s window is below the rule's limit; a segment is a run of slow frames of the rule's shortest length or more inside one smoothing piece. Each rule says when it was set. Segments of one track are not independent, and one player can hold several track ids."
+ },
+ "coverage": {
+  "registered_frames_of_clip": 1307,
+  "frames_in_clip": 3601,
+  "tracks": 277,
+  "track_frames": 38166,
+  "registered_track_frames": 14850,
+  "registered_track_frames_on_floor": 14653,
+  "ankle_min_conf": 0.5,
+  "ankle_share_of_registered_track_frames": 0.814,
+  "ankle_share_of_registered_track_frames_on_floor": 0.798,
+  "definitions": "first share: both ankles confident, over every registered track-frame (line 3 as written). Second: the ankle point exists and lands on the floor (within 1.5 m of the lines), over the registered track-frames whose box point does; line_3_met uses the lower of the two.",
+  "both_ankles_confident_share_at_other_gates": {
+   "0.3": 0.902,
+   "0.7": 0.647
+  },
+  "fallback_sources_on_floor": {
+   "ankle": 0.798,
+   "box_with_ankle_offset": 0.158,
+   "box_alone": 0.018,
+   "point_lands_off_the_floor": 0.026
+  },
+  "per_track_ankle_share_p10_p50_p90": [0.244, 0.848, 0.97],
+  "tracks_with_30_registered_frames": 101,
+  "line_3_gate": 0.7,
+  "ankle_share_on_floor_ci95_over_tracks": [0.752, 0.835],
+  "line_3_note": "clip G31; the gate and the ankle confidence were fixed before this clip was read",
+  "line_3_met": true
+ },
+ "ankle_against_box_offset": {
+  "frames_with_both": 11700,
+  "tracks": 148,
+  "apart_m": {
+   "median": 0.604,
+   "p25_p75": [0.417, 0.8],
+   "p10_p90": [0.27, 0.983],
+   "median_ci95_over_tracks": [0.545, 0.654]
+  },
+  "earlier_check_said_median_m": 0.78,
+  "away_from_camera_m": {
+   "median": 0.458,
+   "p25_p75": [0.262, 0.68],
+   "share_positive": 0.958,
+   "note": "the part of (ankle point minus box point) that points away from the camera's rough floor position; positive = the ankle point lands farther from the camera"
+  },
+  "in_pixels": {
+   "box_bottom_below_ankles_px_median": 18.033,
+   "p25_p75": [13.834, 23.03],
+   "as_share_of_box_height_median": 0.129,
+   "as_share_of_box_height_p25_p75": [0.102, 0.162],
+   "sideways_px_median_abs": 5.041
+  },
+  "floor_metres_per_pixel_down_at_the_feet": {
+   "median": 0.029,
+   "p10_p90": [0.018, 0.052]
+  },
+  "depends_on": {
+   "box_height_px": {
+    "spearman": {
+     "rho": -0.268,
+     "ci95_over_tracks": [-0.382, -0.124]
+    },
+    "apart_m_median_by_fifths": [
+     {
+      "from": 65.1,
+      "to": 120.7,
+      "frames": 2338,
+      "median": 0.701
+     },
+     {
+      "from": 120.7,
+      "to": 133.5,
+      "frames": 2337,
+      "median": 0.674
+     },
+     {
+      "from": 133.5,
+      "to": 147.3,
+      "frames": 2345,
+      "median": 0.631
+     },
+     {
+      "from": 147.3,
+      "to": 164.52,
+      "frames": 2340,
+      "median": 0.513
+     },
+     {
+      "from": 164.52,
+      "to": 300.0,
+      "frames": 2340,
+      "median": 0.487
+     }
+    ],
+    "share_of_box_height_median_by_fifths": [
+     {
+      "from": 65.1,
+      "to": 120.7,
+      "frames": 2338,
+      "median": 0.137
+     },
+     {
+      "from": 120.7,
+      "to": 133.5,
+      "frames": 2337,
+      "median": 0.127
+     },
+     {
+      "from": 133.5,
+      "to": 147.3,
+      "frames": 2345,
+      "median": 0.136
+     },
+     {
+      "from": 147.3,
+      "to": 164.52,
+      "frames": 2340,
+      "median": 0.129
+     },
+     {
+      "from": 164.52,
+      "to": 300.0,
+      "frames": 2340,
+      "median": 0.119
+     }
+    ]
+   },
+   "metres_per_pixel_down": {
+    "spearman": {
+     "rho": 0.641,
+     "ci95_over_tracks": [0.554, 0.709]
+    },
+    "apart_m_median_by_fifths": [
+     {
+      "from": 0.011,
+      "to": 0.021,
+      "frames": 2340,
+      "median": 0.359
+     },
+     {
+      "from": 0.021,
+      "to": 0.026,
+      "frames": 2340,
+      "median": 0.511
+     },
+     {
+      "from": 0.026,
+      "to": 0.034,
+      "frames": 2340,
+      "median": 0.624
+     },
+     {
+      "from": 0.034,
+      "to": 0.045,
+      "frames": 2340,
+      "median": 0.719
+     },
+     {
+      "from": 0.045,
+      "to": 0.108,
+      "frames": 2340,
+      "median": 0.842
+     }
+    ],
+    "share_of_box_height_median_by_fifths": [
+     {
+      "from": 0.011,
+      "to": 0.021,
+      "frames": 2340,
+      "median": 0.108
+     },
+     {
+      "from": 0.021,
+      "to": 0.026,
+      "frames": 2340,
+      "median": 0.135
+     },
+     {
+      "from": 0.026,
+      "to": 0.034,
+      "frames": 2340,
+      "median": 0.141
+     },
+     {
+      "from": 0.034,
+      "to": 0.045,
+      "frames": 2340,
+      "median": 0.132
+     },
+     {
+      "from": 0.045,
+      "to": 0.108,
+      "frames": 2340,
+      "median": 0.126
+     }
+    ]
+   },
+   "rough_distance_from_camera_m": {
+    "spearman": {
+     "rho": 0.572,
+     "ci95_over_tracks": [0.47, 0.647]
+    },
+    "apart_m_median_by_fifths": [
+     {
+      "from": 1.722,
+      "to": 7.977,
+      "frames": 2340,
+      "median": 0.384
+     },
+     {
+      "from": 7.977,
+      "to": 11.118,
+      "frames": 2340,
+      "median": 0.487
+     },
+     {
+      "from": 11.118,
+      "to": 13.586,
+      "frames": 2340,
+      "median": 0.623
+     },
+     {
+      "from": 13.586,
+      "to": 17.451,
+      "frames": 2340,
+      "median": 0.693
+     },
+     {
+      "from": 17.451,
+      "to": 25.759,
+      "frames": 2340,
+      "median": 0.819
+     }
+    ],
+    "share_of_box_height_median_by_fifths": [
+     {
+      "from": 1.722,
+      "to": 7.977,
+      "frames": 2340,
+      "median": 0.109
+     },
+     {
+      "from": 7.977,
+      "to": 11.118,
+      "frames": 2340,
+      "median": 0.132
+     },
+     {
+      "from": 11.118,
+      "to": 13.586,
+      "frames": 2340,
+      "median": 0.136
+     },
+     {
+      "from": 13.586,
+      "to": 17.451,
+      "frames": 2340,
+      "median": 0.137
+     },
+     {
+      "from": 17.451,
+      "to": 25.759,
+      "frames": 2340,
+      "median": 0.125
+     }
+    ]
+   }
+  },
+  "camera_position_used": {
+   "how": "median over registered frames of the camera centre each homography implies (square pixels, principal point at the image centre)",
+   "frames_with_a_solution": 1075,
+   "height_m_p25_p50_p75": [7.247, 7.652, 8.384],
+   "floor_position_spread_m_p25_p75": [
+    [8.236, 15.705],
+    [21.029, 30.336]
+   ],
+   "note": "rough: line-based homographies fix the focal length poorly, so read the distance as an ordering, not as metres"
+  },
+  "around_the_running_offset_m": {
+   "median": 0.111,
+   "p95": 0.447,
+   "note": "ankle-minus-box floor offset minus its +-45 frame running median on the same track: how far a box point corrected by the running offset would be from the ankle point"
+  }
+ },
+ "standing": {
+  "hip_camera_compensated_0.25": {
+   "picked_by": "hip",
+   "net_speed_limit_mps": 0.25,
+   "min_segment_frames": 45,
+   "effect_on_the_comparison": "uses none of the three ground points (hips, camera motion removed); the hips come from the same pose model as the ankles, so a pose glitch that moves both drops the frame, which can only favour the ankle points",
+   "rule_set": "set before any result",
+   "standing": true,
+   "segments": 2,
+   "tracks": 2,
+   "frames": 123,
+   "segment_frames_p50_p95": [61.5, 62.85],
+   "share_of_frames_with_ankle_point": 1.0,
+   "at_least_30_segments": false,
+   "same_frames_all_three": {
+    "raw": {
+     "jitter_m_p50": {
+      "box": {
+       "value": 0.092,
+       "ci95": [0.085, 0.096],
+       "n_segments": 2,
+       "n_frames": 120
+      },
+      "ankle": {
+       "value": 0.066,
+       "ci95": [0.048, 0.099],
+       "n_segments": 2,
+       "n_frames": 120,
+       "minus_box": {
+        "difference": -0.027,
+        "ci95": [-0.037, 0.004],
+        "share_of_resamples_below_zero": 0.74,
+        "segments_lower": 1,
+        "segments_higher": 1,
+        "sign_test_p": 1.0
+       }
+      },
+      "ankle_fallback": {
+       "value": 0.066,
+       "ci95": [0.048, 0.099],
+       "n_segments": 2,
+       "n_frames": 120,
+       "minus_box": {
+        "difference": -0.027,
+        "ci95": [-0.037, 0.004],
+        "share_of_resamples_below_zero": 0.74,
+        "segments_lower": 1,
+        "segments_higher": 1,
+        "sign_test_p": 1.0
+       }
+      }
+     },
+     "jitter_m_p95": {
+      "box": {
+       "value": 0.158,
+       "ci95": [0.126, 0.17],
+       "n_segments": 2,
+       "n_frames": 120
+      },
+      "ankle": {
+       "value": 0.128,
+       "ci95": [0.109, 0.13],
+       "n_segments": 2,
+       "n_frames": 120,
+       "minus_box": {
+        "difference": -0.029,
+        "ci95": [-0.061, 0.003],
+        "share_of_resamples_below_zero": 0.74,
+        "segments_lower": 1,
+        "segments_higher": 1,
+        "sign_test_p": 1.0
+       }
+      },
+      "ankle_fallback": {
+       "value": 0.128,
+       "ci95": [0.109, 0.13],
+       "n_segments": 2,
+       "n_frames": 120,
+       "minus_box": {
+        "difference": -0.029,
+        "ci95": [-0.061, 0.003],
+        "share_of_resamples_below_zero": 0.74,
+        "segments_lower": 1,
+        "segments_higher": 1,
+        "sign_test_p": 1.0
+       }
+      }
+     },
+     "frame_to_frame_step_m_p50": {
+      "box": {
+       "value": 0.021,
+       "ci95": [0.02, 0.023],
+       "n_segments": 2,
+       "n_frames": 123
+      },
+      "ankle": {
+       "value": 0.021,
+       "ci95": [0.018, 0.029],
+       "n_segments": 2,
+       "n_frames": 123,
+       "minus_box": {
+        "difference": 0.0,
+        "ci95": [-0.002, 0.006],
+        "share_of_resamples_below_zero": 0.217,
+        "segments_lower": 1,
+        "segments_higher": 1,
+        "sign_test_p": 1.0
+       }
+      },
+      "ankle_fallback": {
+       "value": 0.021,
+       "ci95": [0.018, 0.029],
+       "n_segments": 2,
+       "n_frames": 123,
+       "minus_box": {
+        "difference": 0.0,
+        "ci95": [-0.002, 0.006],
+        "share_of_resamples_below_zero": 0.217,
+        "segments_lower": 1,
+        "segments_higher": 1,
+        "sign_test_p": 1.0
+       }
+      }
+     },
+     "moving_average_speed_p95_mps": {
+      "box": {
+       "value": 0.643,
+       "ci95": [0.486, 0.7],
+       "n_segments": 2,
+       "n_frames": 123
+      },
+      "ankle": {
+       "value": 0.584,
+       "ci95": [0.499, 0.622],
+       "n_segments": 2,
+       "n_frames": 123,
+       "minus_box": {
+        "difference": -0.059,
+        "ci95": [-0.078, 0.013],
+        "share_of_resamples_below_zero": 0.74,
+        "segments_lower": 1,
+        "segments_higher": 1,
+        "sign_test_p": 1.0
+       }
+      },
+      "ankle_fallback": {
+       "value": 0.584,
+       "ci95": [0.499, 0.622],
+       "n_segments": 2,
+       "n_frames": 123,
+       "minus_box": {
+        "difference": -0.059,
+        "ci95": [-0.078, 0.013],
+        "share_of_resamples_below_zero": 0.74,
+        "segments_lower": 1,
+        "segments_higher": 1,
+        "sign_test_p": 1.0
+       }
+      }
+     }
+    },
+    "rts": {
+     "cv_rts_q0.1_sigma1.73": {
+      "q": 0.1,
+      "sigma_px": 1.73,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.721,
+        "ci95": [0.636, 0.834],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 0.658,
+        "ci95": [0.652, 0.659],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.063,
+         "ci95": [-0.174, 0.015],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.658,
+        "ci95": [0.652, 0.659],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.063,
+         "ci95": [-0.174, 0.015],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 2.665,
+        "ci95": [2.314, 2.758],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 2.388,
+        "ci95": [1.266, 2.666],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.276,
+         "ci95": [-1.047, -0.092],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       },
+       "ankle_fallback": {
+        "value": 2.388,
+        "ci95": [1.266, 2.666],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.276,
+         "ci95": [-1.047, -0.092],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 2.948,
+        "ci95": [2.773, 3.592],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 2.623,
+        "ci95": [1.679, 2.754],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.325,
+         "ci95": [-1.913, -0.019],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       },
+       "ankle_fallback": {
+        "value": 2.623,
+        "ci95": [1.679, 2.754],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.325,
+         "ci95": [-1.913, -0.019],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "ca_rts_q0.316_sigma1.73": {
+      "q": 0.316,
+      "sigma_px": 1.73,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.562,
+        "ci95": [0.467, 0.58],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 0.539,
+        "ci95": [0.478, 0.542],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.023,
+         "ci95": [-0.037, 0.012],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.539,
+        "ci95": [0.478, 0.542],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.023,
+         "ci95": [-0.037, 0.012],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.13,
+        "ci95": [0.889, 1.209],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 1.209,
+        "ci95": [0.785, 1.284],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": 0.079,
+         "ci95": [-0.105, 0.079],
+         "share_of_resamples_below_zero": 0.217,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.209,
+        "ci95": [0.784, 1.284],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": 0.079,
+         "ci95": [-0.105, 0.079],
+         "share_of_resamples_below_zero": 0.217,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 1.631,
+        "ci95": [1.431, 1.758],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 1.397,
+        "ci95": [0.824, 1.449],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.235,
+         "ci95": [-0.934, 0.018],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.397,
+        "ci95": [0.824, 1.449],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.235,
+         "ci95": [-0.934, 0.018],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "cv_rts_q0.0316_sigma1.73": {
+      "q": 0.0316,
+      "sigma_px": 1.73,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.623,
+        "ci95": [0.532, 0.669],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 0.557,
+        "ci95": [0.541, 0.572],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.067,
+         "ci95": [-0.097, 0.009],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.557,
+        "ci95": [0.541, 0.572],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.067,
+         "ci95": [-0.097, 0.009],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.75,
+        "ci95": [1.344, 1.813],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 1.639,
+        "ci95": [0.909, 1.79],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.111,
+         "ci95": [-0.435, -0.023],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.639,
+        "ci95": [0.909, 1.79],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.111,
+         "ci95": [-0.435, -0.023],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 2.25,
+        "ci95": [1.92, 2.642],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 1.808,
+        "ci95": [1.097, 1.914],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.442,
+         "ci95": [-1.545, -0.007],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.808,
+        "ci95": [1.097, 1.914],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.442,
+         "ci95": [-1.545, -0.007],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "ca_rts_q10_sigma1.73": {
+      "q": 10.0,
+      "sigma_px": 1.73,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.773,
+        "ci95": [0.663, 0.901],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 0.692,
+        "ci95": [0.683, 0.697],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.081,
+         "ci95": [-0.203, 0.019],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.692,
+        "ci95": [0.683, 0.697],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.081,
+         "ci95": [-0.203, 0.019],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 2.793,
+        "ci95": [2.663, 2.841],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 2.577,
+        "ci95": [1.53, 2.831],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.215,
+         "ci95": [-1.132, -0.01],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       },
+       "ankle_fallback": {
+        "value": 2.577,
+        "ci95": [1.53, 2.831],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.215,
+         "ci95": [-1.132, -0.01],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 3.225,
+        "ci95": [2.961, 3.978],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 2.774,
+        "ci95": [1.95, 3.008],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.451,
+         "ci95": [-2.028, 0.047],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 2.774,
+        "ci95": [1.95, 3.008],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.451,
+         "ci95": [-2.028, 0.047],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "cv_rts_q0.1_sigma2.84": {
+      "q": 0.1,
+      "sigma_px": 2.84,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.643,
+        "ci95": [0.548, 0.687],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 0.567,
+        "ci95": [0.552, 0.582],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.076,
+         "ci95": [-0.105, 0.004],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.567,
+        "ci95": [0.552, 0.582],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.076,
+         "ci95": [-0.105, 0.004],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.871,
+        "ci95": [1.437, 1.93],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 1.758,
+        "ci95": [0.926, 1.913],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.113,
+         "ci95": [-0.511, -0.018],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.758,
+        "ci95": [0.926, 1.913],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.113,
+         "ci95": [-0.511, -0.018],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 2.33,
+        "ci95": [1.999, 2.791],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 1.912,
+        "ci95": [1.155, 2.033],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.418,
+         "ci95": [-1.635, 0.034],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.912,
+        "ci95": [1.155, 2.033],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.418,
+         "ci95": [-1.635, 0.034],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "ca_rts_q0.316_sigma2.84": {
+      "q": 0.316,
+      "sigma_px": 2.84,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.517,
+        "ci95": [0.435, 0.533],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 0.526,
+        "ci95": [0.44, 0.53],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": 0.009,
+         "ci95": [-0.004, 0.009],
+         "share_of_resamples_below_zero": 0.217,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.525,
+        "ci95": [0.44, 0.53],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": 0.009,
+         "ci95": [-0.004, 0.009],
+         "share_of_resamples_below_zero": 0.217,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 0.945,
+        "ci95": [0.685, 1.038],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 1.073,
+        "ci95": [0.685, 1.187],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": 0.128,
+         "ci95": [0.0, 0.149],
+         "share_of_resamples_below_zero": 0.0,
+         "segments_lower": 0,
+         "segments_higher": 2,
+         "sign_test_p": 0.5
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.073,
+        "ci95": [0.685, 1.187],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": 0.128,
+         "ci95": [-0.0, 0.149],
+         "share_of_resamples_below_zero": 0.217,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 1.278,
+        "ci95": [1.207, 1.356],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 1.246,
+        "ci95": [0.715, 1.274],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.032,
+         "ci95": [-0.641, 0.068],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.246,
+        "ci95": [0.714, 1.274],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.032,
+         "ci95": [-0.643, 0.068],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": true,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "ca_rts_q1_sigma2.84": {
+      "q": 1.0,
+      "sigma_px": 2.84,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.569,
+        "ci95": [0.47, 0.589],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 0.54,
+        "ci95": [0.482, 0.543],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.029,
+         "ci95": [-0.047, 0.012],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.54,
+        "ci95": [0.482, 0.543],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.029,
+         "ci95": [-0.047, 0.012],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.151,
+        "ci95": [0.937, 1.245],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 1.197,
+        "ci95": [0.804, 1.288],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": 0.046,
+         "ci95": [-0.133, 0.046],
+         "share_of_resamples_below_zero": 0.217,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.197,
+        "ci95": [0.803, 1.288],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": 0.046,
+         "ci95": [-0.133, 0.046],
+         "share_of_resamples_below_zero": 0.217,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 1.698,
+        "ci95": [1.483, 1.83],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle": {
+        "value": 1.42,
+        "ci95": [0.846, 1.494],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.278,
+         "ci95": [-0.984, 0.011],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.42,
+        "ci95": [0.846, 1.494],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.278,
+         "ci95": [-0.984, 0.011],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     }
+    }
+   },
+   "all_standing_frames_box_and_fallback": {
+    "raw": {
+     "jitter_m_p50": {
+      "box": {
+       "value": 0.092,
+       "ci95": [0.085, 0.096],
+       "n_segments": 2,
+       "n_frames": 120
+      },
+      "ankle_fallback": {
+       "value": 0.066,
+       "ci95": [0.048, 0.099],
+       "n_segments": 2,
+       "n_frames": 120,
+       "minus_box": {
+        "difference": -0.027,
+        "ci95": [-0.037, 0.004],
+        "share_of_resamples_below_zero": 0.74,
+        "segments_lower": 1,
+        "segments_higher": 1,
+        "sign_test_p": 1.0
+       }
+      }
+     },
+     "jitter_m_p95": {
+      "box": {
+       "value": 0.158,
+       "ci95": [0.126, 0.17],
+       "n_segments": 2,
+       "n_frames": 120
+      },
+      "ankle_fallback": {
+       "value": 0.128,
+       "ci95": [0.109, 0.13],
+       "n_segments": 2,
+       "n_frames": 120,
+       "minus_box": {
+        "difference": -0.029,
+        "ci95": [-0.061, 0.003],
+        "share_of_resamples_below_zero": 0.74,
+        "segments_lower": 1,
+        "segments_higher": 1,
+        "sign_test_p": 1.0
+       }
+      }
+     },
+     "frame_to_frame_step_m_p50": {
+      "box": {
+       "value": 0.021,
+       "ci95": [0.02, 0.023],
+       "n_segments": 2,
+       "n_frames": 123
+      },
+      "ankle_fallback": {
+       "value": 0.021,
+       "ci95": [0.018, 0.029],
+       "n_segments": 2,
+       "n_frames": 123,
+       "minus_box": {
+        "difference": 0.0,
+        "ci95": [-0.002, 0.006],
+        "share_of_resamples_below_zero": 0.217,
+        "segments_lower": 1,
+        "segments_higher": 1,
+        "sign_test_p": 1.0
+       }
+      }
+     },
+     "moving_average_speed_p95_mps": {
+      "box": {
+       "value": 0.643,
+       "ci95": [0.486, 0.7],
+       "n_segments": 2,
+       "n_frames": 123
+      },
+      "ankle_fallback": {
+       "value": 0.584,
+       "ci95": [0.499, 0.622],
+       "n_segments": 2,
+       "n_frames": 123,
+       "minus_box": {
+        "difference": -0.059,
+        "ci95": [-0.078, 0.013],
+        "share_of_resamples_below_zero": 0.74,
+        "segments_lower": 1,
+        "segments_higher": 1,
+        "sign_test_p": 1.0
+       }
+      }
+     }
+    },
+    "rts": {
+     "cv_rts_q0.1_sigma1.73": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.721,
+        "ci95": [0.636, 0.834],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle_fallback": {
+        "value": 0.658,
+        "ci95": [0.652, 0.659],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.063,
+         "ci95": [-0.174, 0.015],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 2.665,
+        "ci95": [2.314, 2.758],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle_fallback": {
+        "value": 2.388,
+        "ci95": [1.266, 2.666],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.276,
+         "ci95": [-1.047, -0.092],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       }
+      }
+     },
+     "ca_rts_q0.316_sigma1.73": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.562,
+        "ci95": [0.467, 0.58],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle_fallback": {
+        "value": 0.539,
+        "ci95": [0.478, 0.542],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.023,
+         "ci95": [-0.037, 0.012],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.13,
+        "ci95": [0.889, 1.209],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle_fallback": {
+        "value": 1.209,
+        "ci95": [0.784, 1.284],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": 0.079,
+         "ci95": [-0.105, 0.079],
+         "share_of_resamples_below_zero": 0.217,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      }
+     },
+     "cv_rts_q0.0316_sigma1.73": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.623,
+        "ci95": [0.532, 0.669],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle_fallback": {
+        "value": 0.557,
+        "ci95": [0.541, 0.572],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.067,
+         "ci95": [-0.097, 0.009],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.75,
+        "ci95": [1.344, 1.813],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle_fallback": {
+        "value": 1.639,
+        "ci95": [0.909, 1.79],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.111,
+         "ci95": [-0.435, -0.023],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       }
+      }
+     },
+     "ca_rts_q10_sigma1.73": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.773,
+        "ci95": [0.663, 0.901],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle_fallback": {
+        "value": 0.692,
+        "ci95": [0.683, 0.697],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.081,
+         "ci95": [-0.203, 0.019],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 2.793,
+        "ci95": [2.663, 2.841],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle_fallback": {
+        "value": 2.577,
+        "ci95": [1.53, 2.831],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.215,
+         "ci95": [-1.132, -0.01],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       }
+      }
+     },
+     "cv_rts_q0.1_sigma2.84": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.643,
+        "ci95": [0.548, 0.687],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle_fallback": {
+        "value": 0.567,
+        "ci95": [0.552, 0.582],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.076,
+         "ci95": [-0.105, 0.004],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.871,
+        "ci95": [1.437, 1.93],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle_fallback": {
+        "value": 1.758,
+        "ci95": [0.926, 1.913],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.113,
+         "ci95": [-0.511, -0.018],
+         "share_of_resamples_below_zero": 1.0,
+         "segments_lower": 2,
+         "segments_higher": 0,
+         "sign_test_p": 0.5
+        }
+       }
+      }
+     },
+     "ca_rts_q0.316_sigma2.84": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.517,
+        "ci95": [0.435, 0.533],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle_fallback": {
+        "value": 0.525,
+        "ci95": [0.44, 0.53],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": 0.009,
+         "ci95": [-0.004, 0.009],
+         "share_of_resamples_below_zero": 0.217,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 0.945,
+        "ci95": [0.685, 1.038],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle_fallback": {
+        "value": 1.073,
+        "ci95": [0.685, 1.187],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": 0.128,
+         "ci95": [-0.0, 0.149],
+         "share_of_resamples_below_zero": 0.217,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      }
+     },
+     "ca_rts_q1_sigma2.84": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.569,
+        "ci95": [0.47, 0.589],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle_fallback": {
+        "value": 0.54,
+        "ci95": [0.482, 0.543],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": -0.029,
+         "ci95": [-0.047, 0.012],
+         "share_of_resamples_below_zero": 0.74,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.151,
+        "ci95": [0.937, 1.245],
+        "n_segments": 2,
+        "n_frames": 123
+       },
+       "ankle_fallback": {
+        "value": 1.197,
+        "ci95": [0.803, 1.288],
+        "n_segments": 2,
+        "n_frames": 123,
+        "minus_box": {
+         "difference": 0.046,
+         "ci95": [-0.133, 0.046],
+         "share_of_resamples_below_zero": 0.217,
+         "segments_lower": 1,
+         "segments_higher": 1,
+         "sign_test_p": 1.0
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "hip_camera_compensated_0.15": {
+   "picked_by": "hip",
+   "net_speed_limit_mps": 0.15,
+   "min_segment_frames": 45,
+   "effect_on_the_comparison": "uses none of the three ground points (hips, camera motion removed); the hips come from the same pose model as the ankles, so a pose glitch that moves both drops the frame, which can only favour the ankle points; stricter",
+   "rule_set": "set before any result",
+   "standing": true,
+   "segments": 1,
+   "tracks": 1,
+   "frames": 47,
+   "segment_frames_p50_p95": [47.0, 47.0],
+   "share_of_frames_with_ankle_point": 1.0,
+   "at_least_30_segments": false
+  },
+  "other_point_box_0.25": {
+   "picked_by": "box",
+   "net_speed_limit_mps": 0.25,
+   "min_segment_frames": 45,
+   "effect_on_the_comparison": "picked by the box point: fair to the ankle points, flatters the box point",
+   "rule_set": "set before any result",
+   "standing": true,
+   "segments": 0,
+   "tracks": 0,
+   "frames": 0,
+   "segment_frames_p50_p95": null,
+   "share_of_frames_with_ankle_point": null,
+   "at_least_30_segments": false
+  },
+  "other_point_ankle_fallback_0.25": {
+   "picked_by": "ankle_fallback",
+   "net_speed_limit_mps": 0.25,
+   "min_segment_frames": 45,
+   "effect_on_the_comparison": "picked by the ankle point with fallback: fair to the box point, flatters the ankle points",
+   "rule_set": "set before any result",
+   "standing": true,
+   "segments": 1,
+   "tracks": 1,
+   "frames": 74,
+   "segment_frames_p50_p95": [74.0, 74.0],
+   "share_of_frames_with_ankle_point": 1.0,
+   "at_least_30_segments": false
+  },
+  "hip_camera_compensated_0.25_1s": {
+   "picked_by": "hip",
+   "net_speed_limit_mps": 0.25,
+   "min_segment_frames": 30,
+   "effect_on_the_comparison": "uses none of the three ground points (hips, camera motion removed); the hips come from the same pose model as the ankles, so a pose glitch that moves both drops the frame, which can only favour the ankle points; segments from 1.0 s",
+   "rule_set": "added after the first run gave fewer than 30 segments per rule and after its results had been seen; meant to raise the segment count, but not blind, so weaker evidence than the rules set first",
+   "standing": true,
+   "segments": 13,
+   "tracks": 9,
+   "frames": 513,
+   "segment_frames_p50_p95": [36.0, 61.2],
+   "share_of_frames_with_ankle_point": 0.91,
+   "at_least_30_segments": false,
+   "same_frames_all_three": {
+    "raw": {
+     "jitter_m_p50": {
+      "box": {
+       "value": 0.088,
+       "ci95": [0.076, 0.107],
+       "n_segments": 11,
+       "n_frames": 392
+      },
+      "ankle": {
+       "value": 0.069,
+       "ci95": [0.058, 0.094],
+       "n_segments": 11,
+       "n_frames": 392,
+       "minus_box": {
+        "difference": -0.018,
+        "ci95": [-0.031, -0.002],
+        "share_of_resamples_below_zero": 0.99,
+        "segments_lower": 8,
+        "segments_higher": 3,
+        "sign_test_p": 0.227
+       }
+      },
+      "ankle_fallback": {
+       "value": 0.07,
+       "ci95": [0.058, 0.095],
+       "n_segments": 11,
+       "n_frames": 392,
+       "minus_box": {
+        "difference": -0.018,
+        "ci95": [-0.03, -0.0],
+        "share_of_resamples_below_zero": 0.979,
+        "segments_lower": 7,
+        "segments_higher": 4,
+        "sign_test_p": 0.549
+       }
+      }
+     },
+     "jitter_m_p95": {
+      "box": {
+       "value": 0.186,
+       "ci95": [0.159, 0.233],
+       "n_segments": 11,
+       "n_frames": 392
+      },
+      "ankle": {
+       "value": 0.191,
+       "ci95": [0.128, 0.214],
+       "n_segments": 11,
+       "n_frames": 392,
+       "minus_box": {
+        "difference": 0.005,
+        "ci95": [-0.052, 0.023],
+        "share_of_resamples_below_zero": 0.524,
+        "segments_lower": 6,
+        "segments_higher": 5,
+        "sign_test_p": 1.0
+       }
+      },
+      "ankle_fallback": {
+       "value": 0.19,
+       "ci95": [0.128, 0.214],
+       "n_segments": 11,
+       "n_frames": 392,
+       "minus_box": {
+        "difference": 0.004,
+        "ci95": [-0.053, 0.022],
+        "share_of_resamples_below_zero": 0.543,
+        "segments_lower": 6,
+        "segments_higher": 5,
+        "sign_test_p": 1.0
+       }
+      }
+     },
+     "frame_to_frame_step_m_p50": {
+      "box": {
+       "value": 0.031,
+       "ci95": [0.024, 0.04],
+       "n_segments": 13,
+       "n_frames": 455
+      },
+      "ankle": {
+       "value": 0.026,
+       "ci95": [0.02, 0.036],
+       "n_segments": 13,
+       "n_frames": 455,
+       "minus_box": {
+        "difference": -0.004,
+        "ci95": [-0.007, -0.0],
+        "share_of_resamples_below_zero": 0.977,
+        "segments_lower": 9,
+        "segments_higher": 4,
+        "sign_test_p": 0.267
+       }
+      },
+      "ankle_fallback": {
+       "value": 0.026,
+       "ci95": [0.02, 0.036],
+       "n_segments": 13,
+       "n_frames": 455,
+       "minus_box": {
+        "difference": -0.004,
+        "ci95": [-0.007, -0.0],
+        "share_of_resamples_below_zero": 0.977,
+        "segments_lower": 9,
+        "segments_higher": 4,
+        "sign_test_p": 0.267
+       }
+      }
+     },
+     "moving_average_speed_p95_mps": {
+      "box": {
+       "value": 0.725,
+       "ci95": [0.604, 1.084],
+       "n_segments": 12,
+       "n_frames": 445
+      },
+      "ankle": {
+       "value": 0.816,
+       "ci95": [0.586, 0.915],
+       "n_segments": 12,
+       "n_frames": 445,
+       "minus_box": {
+        "difference": 0.091,
+        "ci95": [-0.263, 0.205],
+        "share_of_resamples_below_zero": 0.419,
+        "segments_lower": 5,
+        "segments_higher": 7,
+        "sign_test_p": 0.774
+       }
+      },
+      "ankle_fallback": {
+       "value": 0.778,
+       "ci95": [0.591, 0.93],
+       "n_segments": 12,
+       "n_frames": 445,
+       "minus_box": {
+        "difference": 0.053,
+        "ci95": [-0.302, 0.228],
+        "share_of_resamples_below_zero": 0.518,
+        "segments_lower": 6,
+        "segments_higher": 6,
+        "sign_test_p": 1.0
+       }
+      }
+     }
+    },
+    "rts": {
+     "cv_rts_q0.1_sigma1.73": {
+      "q": 0.1,
+      "sigma_px": 1.73,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.868,
+        "ci95": [0.696, 1.122],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 0.809,
+        "ci95": [0.677, 1.112],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.058,
+         "ci95": [-0.35, 0.301],
+         "share_of_resamples_below_zero": 0.627,
+         "segments_lower": 6,
+         "segments_higher": 7,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.893,
+        "ci95": [0.678, 1.081],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": 0.026,
+         "ci95": [-0.225, 0.207],
+         "share_of_resamples_below_zero": 0.618,
+         "segments_lower": 6,
+         "segments_higher": 7,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 2.662,
+        "ci95": [2.251, 3.004],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 2.266,
+        "ci95": [1.638, 2.799],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.396,
+         "ci95": [-0.999, 0.431],
+         "share_of_resamples_below_zero": 0.875,
+         "segments_lower": 11,
+         "segments_higher": 2,
+         "sign_test_p": 0.022
+        }
+       },
+       "ankle_fallback": {
+        "value": 2.302,
+        "ci95": [1.741, 2.797],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.36,
+         "ci95": [-0.942, 0.432],
+         "share_of_resamples_below_zero": 0.866,
+         "segments_lower": 10,
+         "segments_higher": 3,
+         "sign_test_p": 0.092
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 3.32,
+        "ci95": [2.759, 3.797],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 2.791,
+        "ci95": [2.217, 3.234],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.528,
+         "ci95": [-1.32, 0.175],
+         "share_of_resamples_below_zero": 0.939,
+         "segments_lower": 9,
+         "segments_higher": 4,
+         "sign_test_p": 0.267
+        }
+       },
+       "ankle_fallback": {
+        "value": 2.749,
+        "ci95": [2.244, 3.237],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.571,
+         "ci95": [-1.316, 0.174],
+         "share_of_resamples_below_zero": 0.937,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "ca_rts_q0.316_sigma1.73": {
+      "q": 0.316,
+      "sigma_px": 1.73,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.766,
+        "ci95": [0.602, 1.018],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 0.775,
+        "ci95": [0.582, 1.03],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": 0.009,
+         "ci95": [-0.364, 0.228],
+         "share_of_resamples_below_zero": 0.601,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.791,
+        "ci95": [0.583, 0.953],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": 0.025,
+         "ci95": [-0.185, 0.154],
+         "share_of_resamples_below_zero": 0.549,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.719,
+        "ci95": [1.192, 2.197],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 1.696,
+        "ci95": [1.018, 2.745],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.023,
+         "ci95": [-0.829, 0.735],
+         "share_of_resamples_below_zero": 0.52,
+         "segments_lower": 9,
+         "segments_higher": 4,
+         "sign_test_p": 0.267
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.328,
+        "ci95": [0.975, 2.212],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.391,
+         "ci95": [-0.772, 0.242],
+         "share_of_resamples_below_zero": 0.745,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 2.006,
+        "ci95": [1.744, 2.724],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 2.122,
+        "ci95": [1.41, 3.009],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": 0.115,
+         "ci95": [-0.874, 1.02],
+         "share_of_resamples_below_zero": 0.572,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.718,
+        "ci95": [1.285, 2.269],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.289,
+         "ci95": [-1.072, 0.256],
+         "share_of_resamples_below_zero": 0.848,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "cv_rts_q0.0316_sigma1.73": {
+      "q": 0.0316,
+      "sigma_px": 1.73,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.818,
+        "ci95": [0.619, 1.02],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 0.794,
+        "ci95": [0.583, 1.009],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.024,
+         "ci95": [-0.255, 0.314],
+         "share_of_resamples_below_zero": 0.602,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.825,
+        "ci95": [0.591, 0.988],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": 0.007,
+         "ci95": [-0.231, 0.177],
+         "share_of_resamples_below_zero": 0.624,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.839,
+        "ci95": [1.433, 2.158],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 1.561,
+        "ci95": [1.063, 2.015],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.278,
+         "ci95": [-0.768, 0.171],
+         "share_of_resamples_below_zero": 0.898,
+         "segments_lower": 9,
+         "segments_higher": 4,
+         "sign_test_p": 0.267
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.575,
+        "ci95": [1.063, 2.013],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.264,
+         "ci95": [-0.77, 0.169],
+         "share_of_resamples_below_zero": 0.889,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 2.317,
+        "ci95": [1.952, 2.742],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 2.003,
+        "ci95": [1.544, 2.4],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.313,
+         "ci95": [-1.02, 0.241],
+         "share_of_resamples_below_zero": 0.865,
+         "segments_lower": 9,
+         "segments_higher": 4,
+         "sign_test_p": 0.267
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.996,
+        "ci95": [1.545, 2.399],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.32,
+         "ci95": [-1.022, 0.24],
+         "share_of_resamples_below_zero": 0.863,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "ca_rts_q10_sigma1.73": {
+      "q": 10.0,
+      "sigma_px": 1.73,
+      "speed_p95_mps": {
+       "box": {
+        "value": 1.006,
+        "ci95": [0.72, 1.341],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 0.895,
+        "ci95": [0.692, 1.15],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.111,
+         "ci95": [-0.478, 0.234],
+         "share_of_resamples_below_zero": 0.712,
+         "segments_lower": 6,
+         "segments_higher": 7,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.966,
+        "ci95": [0.712, 1.406],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.04,
+         "ci95": [-0.342, 0.236],
+         "share_of_resamples_below_zero": 0.684,
+         "segments_lower": 6,
+         "segments_higher": 7,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 3.266,
+        "ci95": [2.672, 8.502],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 2.733,
+        "ci95": [2.131, 3.359],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.532,
+         "ci95": [-5.317, 0.274],
+         "share_of_resamples_below_zero": 0.931,
+         "segments_lower": 11,
+         "segments_higher": 2,
+         "sign_test_p": 0.022
+        }
+       },
+       "ankle_fallback": {
+        "value": 2.909,
+        "ci95": [2.088, 4.387],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.357,
+         "ci95": [-2.412, 0.498],
+         "share_of_resamples_below_zero": 0.843,
+         "segments_lower": 10,
+         "segments_higher": 3,
+         "sign_test_p": 0.092
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 4.189,
+        "ci95": [3.143, 8.753],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 3.242,
+        "ci95": [2.825, 4.089],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.947,
+         "ci95": [-5.509, 0.076],
+         "share_of_resamples_below_zero": 0.952,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       },
+       "ankle_fallback": {
+        "value": 3.448,
+        "ci95": [2.761, 4.693],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.741,
+         "ci95": [-4.17, 0.25],
+         "share_of_resamples_below_zero": 0.921,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "cv_rts_q0.1_sigma2.84": {
+      "q": 0.1,
+      "sigma_px": 2.84,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.829,
+        "ci95": [0.625, 1.035],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 0.797,
+        "ci95": [0.59, 1.018],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.032,
+         "ci95": [-0.26, 0.307],
+         "share_of_resamples_below_zero": 0.605,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.834,
+        "ci95": [0.594, 0.996],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": 0.005,
+         "ci95": [-0.22, 0.189],
+         "share_of_resamples_below_zero": 0.617,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.931,
+        "ci95": [1.511, 2.269],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 1.653,
+        "ci95": [1.145, 2.04],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.278,
+         "ci95": [-0.775, 0.14],
+         "share_of_resamples_below_zero": 0.911,
+         "segments_lower": 9,
+         "segments_higher": 4,
+         "sign_test_p": 0.267
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.667,
+        "ci95": [1.145, 2.04],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.264,
+         "ci95": [-0.786, 0.138],
+         "share_of_resamples_below_zero": 0.904,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 2.447,
+        "ci95": [2.049, 2.848],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 2.103,
+        "ci95": [1.624, 2.516],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.343,
+         "ci95": [-1.036, 0.27],
+         "share_of_resamples_below_zero": 0.872,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       },
+       "ankle_fallback": {
+        "value": 2.101,
+        "ci95": [1.624, 2.517],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.345,
+         "ci95": [-1.033, 0.269],
+         "share_of_resamples_below_zero": 0.872,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "ca_rts_q0.316_sigma2.84": {
+      "q": 0.316,
+      "sigma_px": 2.84,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.761,
+        "ci95": [0.548, 1.153],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 0.74,
+        "ci95": [0.532, 1.066],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.022,
+         "ci95": [-0.359, 0.274],
+         "share_of_resamples_below_zero": 0.551,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.798,
+        "ci95": [0.54, 0.971],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": 0.036,
+         "ci95": [-0.189, 0.164],
+         "share_of_resamples_below_zero": 0.532,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.463,
+        "ci95": [1.029, 2.186],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 1.382,
+        "ci95": [0.837, 1.771],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.082,
+         "ci95": [-0.931, 0.277],
+         "share_of_resamples_below_zero": 0.716,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.226,
+        "ci95": [0.828, 1.775],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.237,
+         "ci95": [-0.816, 0.213],
+         "share_of_resamples_below_zero": 0.792,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 1.882,
+        "ci95": [1.372, 2.656],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 1.702,
+        "ci95": [1.211, 1.962],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.18,
+         "ci95": [-0.992, 0.294],
+         "share_of_resamples_below_zero": 0.756,
+         "segments_lower": 9,
+         "segments_higher": 4,
+         "sign_test_p": 0.267
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.46,
+        "ci95": [1.112, 1.846],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.422,
+         "ci95": [-1.195, 0.217],
+         "share_of_resamples_below_zero": 0.843,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "ca_rts_q1_sigma2.84": {
+      "q": 1.0,
+      "sigma_px": 2.84,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.764,
+        "ci95": [0.599, 1.023],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 0.781,
+        "ci95": [0.599, 1.065],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": 0.018,
+         "ci95": [-0.323, 0.263],
+         "share_of_resamples_below_zero": 0.58,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.804,
+        "ci95": [0.593, 0.952],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": 0.04,
+         "ci95": [-0.179, 0.165],
+         "share_of_resamples_below_zero": 0.54,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.756,
+        "ci95": [1.213, 2.189],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 1.457,
+        "ci95": [1.054, 1.955],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.299,
+         "ci95": [-0.968, 0.179],
+         "share_of_resamples_below_zero": 0.812,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.37,
+        "ci95": [1.002, 2.274],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.386,
+         "ci95": [-0.761, 0.338],
+         "share_of_resamples_below_zero": 0.744,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 2.054,
+        "ci95": [1.783, 2.73],
+        "n_segments": 13,
+        "n_frames": 467
+       },
+       "ankle": {
+        "value": 1.974,
+        "ci95": [1.381, 2.241],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.08,
+         "ci95": [-1.039, 0.249],
+         "share_of_resamples_below_zero": 0.795,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.789,
+        "ci95": [1.33, 2.331],
+        "n_segments": 13,
+        "n_frames": 467,
+        "minus_box": {
+         "difference": -0.265,
+         "ci95": [-1.038, 0.309],
+         "share_of_resamples_below_zero": 0.822,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     }
+    }
+   },
+   "all_standing_frames_box_and_fallback": {
+    "raw": {
+     "jitter_m_p50": {
+      "box": {
+       "value": 0.088,
+       "ci95": [0.077, 0.103],
+       "n_segments": 12,
+       "n_frames": 401
+      },
+      "ankle_fallback": {
+       "value": 0.07,
+       "ci95": [0.058, 0.094],
+       "n_segments": 12,
+       "n_frames": 401,
+       "minus_box": {
+        "difference": -0.018,
+        "ci95": [-0.029, -0.001],
+        "share_of_resamples_below_zero": 0.981,
+        "segments_lower": 8,
+        "segments_higher": 4,
+        "sign_test_p": 0.388
+       }
+      }
+     },
+     "jitter_m_p95": {
+      "box": {
+       "value": 0.186,
+       "ci95": [0.16, 0.222],
+       "n_segments": 12,
+       "n_frames": 401
+      },
+      "ankle_fallback": {
+       "value": 0.191,
+       "ci95": [0.129, 0.214],
+       "n_segments": 12,
+       "n_frames": 401,
+       "minus_box": {
+        "difference": 0.005,
+        "ci95": [-0.049, 0.022],
+        "share_of_resamples_below_zero": 0.507,
+        "segments_lower": 6,
+        "segments_higher": 6,
+        "sign_test_p": 1.0
+       }
+      }
+     },
+     "frame_to_frame_step_m_p50": {
+      "box": {
+       "value": 0.032,
+       "ci95": [0.025, 0.04],
+       "n_segments": 13,
+       "n_frames": 512
+      },
+      "ankle_fallback": {
+       "value": 0.03,
+       "ci95": [0.021, 0.039],
+       "n_segments": 13,
+       "n_frames": 512,
+       "minus_box": {
+        "difference": -0.002,
+        "ci95": [-0.007, 0.003],
+        "share_of_resamples_below_zero": 0.844,
+        "segments_lower": 7,
+        "segments_higher": 6,
+        "sign_test_p": 1.0
+       }
+      }
+     },
+     "moving_average_speed_p95_mps": {
+      "box": {
+       "value": 0.875,
+       "ci95": [0.62, 1.568],
+       "n_segments": 13,
+       "n_frames": 504
+      },
+      "ankle_fallback": {
+       "value": 0.786,
+       "ci95": [0.626, 0.915],
+       "n_segments": 13,
+       "n_frames": 504,
+       "minus_box": {
+        "difference": -0.089,
+        "ci95": [-0.789, 0.179],
+        "share_of_resamples_below_zero": 0.682,
+        "segments_lower": 6,
+        "segments_higher": 7,
+        "sign_test_p": 1.0
+       }
+      }
+     }
+    },
+    "rts": {
+     "cv_rts_q0.1_sigma1.73": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.897,
+        "ci95": [0.702, 1.129],
+        "n_segments": 13,
+        "n_frames": 513
+       },
+       "ankle_fallback": {
+        "value": 0.922,
+        "ci95": [0.69, 1.07],
+        "n_segments": 13,
+        "n_frames": 513,
+        "minus_box": {
+         "difference": 0.026,
+         "ci95": [-0.211, 0.203],
+         "share_of_resamples_below_zero": 0.6,
+         "segments_lower": 6,
+         "segments_higher": 7,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 2.632,
+        "ci95": [2.221, 2.995],
+        "n_segments": 13,
+        "n_frames": 513
+       },
+       "ankle_fallback": {
+        "value": 2.321,
+        "ci95": [1.76, 2.796],
+        "n_segments": 13,
+        "n_frames": 513,
+        "minus_box": {
+         "difference": -0.311,
+         "ci95": [-0.894, 0.404],
+         "share_of_resamples_below_zero": 0.856,
+         "segments_lower": 10,
+         "segments_higher": 3,
+         "sign_test_p": 0.092
+        }
+       }
+      }
+     },
+     "ca_rts_q0.316_sigma1.73": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.922,
+        "ci95": [0.609, 1.018],
+        "n_segments": 13,
+        "n_frames": 513
+       },
+       "ankle_fallback": {
+        "value": 0.852,
+        "ci95": [0.606, 0.928],
+        "n_segments": 13,
+        "n_frames": 513,
+        "minus_box": {
+         "difference": -0.07,
+         "ci95": [-0.138, 0.147],
+         "share_of_resamples_below_zero": 0.651,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.731,
+        "ci95": [1.191, 2.123],
+        "n_segments": 13,
+        "n_frames": 513
+       },
+       "ankle_fallback": {
+        "value": 1.315,
+        "ci95": [0.958, 2.099],
+        "n_segments": 13,
+        "n_frames": 513,
+        "minus_box": {
+         "difference": -0.416,
+         "ci95": [-0.802, 0.197],
+         "share_of_resamples_below_zero": 0.787,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      }
+     },
+     "cv_rts_q0.0316_sigma1.73": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.897,
+        "ci95": [0.623, 1.025],
+        "n_segments": 13,
+        "n_frames": 513
+       },
+       "ankle_fallback": {
+        "value": 0.858,
+        "ci95": [0.607, 0.948],
+        "n_segments": 13,
+        "n_frames": 513,
+        "minus_box": {
+         "difference": -0.039,
+         "ci95": [-0.196, 0.166],
+         "share_of_resamples_below_zero": 0.654,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.805,
+        "ci95": [1.405, 2.151],
+        "n_segments": 13,
+        "n_frames": 513
+       },
+       "ankle_fallback": {
+        "value": 1.546,
+        "ci95": [1.132, 1.994],
+        "n_segments": 13,
+        "n_frames": 513,
+        "minus_box": {
+         "difference": -0.259,
+         "ci95": [-0.703, 0.148],
+         "share_of_resamples_below_zero": 0.892,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       }
+      }
+     },
+     "ca_rts_q10_sigma1.73": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 1.071,
+        "ci95": [0.727, 1.338],
+        "n_segments": 13,
+        "n_frames": 513
+       },
+       "ankle_fallback": {
+        "value": 1.041,
+        "ci95": [0.724, 1.465],
+        "n_segments": 13,
+        "n_frames": 513,
+        "minus_box": {
+         "difference": -0.03,
+         "ci95": [-0.282, 0.247],
+         "share_of_resamples_below_zero": 0.659,
+         "segments_lower": 6,
+         "segments_higher": 7,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 3.392,
+        "ci95": [2.754, 8.411],
+        "n_segments": 13,
+        "n_frames": 513
+       },
+       "ankle_fallback": {
+        "value": 3.181,
+        "ci95": [2.224, 4.445],
+        "n_segments": 13,
+        "n_frames": 513,
+        "minus_box": {
+         "difference": -0.211,
+         "ci95": [-4.274, 0.463],
+         "share_of_resamples_below_zero": 0.854,
+         "segments_lower": 10,
+         "segments_higher": 3,
+         "sign_test_p": 0.092
+        }
+       }
+      }
+     },
+     "cv_rts_q0.1_sigma2.84": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.882,
+        "ci95": [0.632, 1.038],
+        "n_segments": 13,
+        "n_frames": 513
+       },
+       "ankle_fallback": {
+        "value": 0.875,
+        "ci95": [0.616, 0.954],
+        "n_segments": 13,
+        "n_frames": 513,
+        "minus_box": {
+         "difference": -0.007,
+         "ci95": [-0.184, 0.166],
+         "share_of_resamples_below_zero": 0.61,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.915,
+        "ci95": [1.482, 2.235],
+        "n_segments": 13,
+        "n_frames": 513
+       },
+       "ankle_fallback": {
+        "value": 1.646,
+        "ci95": [1.167, 1.991],
+        "n_segments": 13,
+        "n_frames": 513,
+        "minus_box": {
+         "difference": -0.269,
+         "ci95": [-0.688, 0.138],
+         "share_of_resamples_below_zero": 0.902,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       }
+      }
+     },
+     "ca_rts_q0.316_sigma2.84": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.875,
+        "ci95": [0.576, 1.146],
+        "n_segments": 13,
+        "n_frames": 513
+       },
+       "ankle_fallback": {
+        "value": 0.859,
+        "ci95": [0.588, 0.969],
+        "n_segments": 13,
+        "n_frames": 513,
+        "minus_box": {
+         "difference": -0.016,
+         "ci95": [-0.201, 0.148],
+         "share_of_resamples_below_zero": 0.596,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.476,
+        "ci95": [1.031, 2.118],
+        "n_segments": 13,
+        "n_frames": 513
+       },
+       "ankle_fallback": {
+        "value": 1.197,
+        "ci95": [0.828, 1.649],
+        "n_segments": 13,
+        "n_frames": 513,
+        "minus_box": {
+         "difference": -0.28,
+         "ci95": [-0.853, 0.161],
+         "share_of_resamples_below_zero": 0.848,
+         "segments_lower": 8,
+         "segments_higher": 5,
+         "sign_test_p": 0.581
+        }
+       }
+      }
+     },
+     "ca_rts_q1_sigma2.84": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.904,
+        "ci95": [0.609, 1.022],
+        "n_segments": 13,
+        "n_frames": 513
+       },
+       "ankle_fallback": {
+        "value": 0.851,
+        "ci95": [0.607, 0.928],
+        "n_segments": 13,
+        "n_frames": 513,
+        "minus_box": {
+         "difference": -0.053,
+         "ci95": [-0.121, 0.149],
+         "share_of_resamples_below_zero": 0.644,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.775,
+        "ci95": [1.213, 2.113],
+        "n_segments": 13,
+        "n_frames": 513
+       },
+       "ankle_fallback": {
+        "value": 1.355,
+        "ci95": [0.987, 2.172],
+        "n_segments": 13,
+        "n_frames": 513,
+        "minus_box": {
+         "difference": -0.42,
+         "ci95": [-0.796, 0.222],
+         "share_of_resamples_below_zero": 0.791,
+         "segments_lower": 7,
+         "segments_higher": 6,
+         "sign_test_p": 1.0
+        }
+       }
+      }
+     }
+    }
+   }
+  },
+  "hip_camera_compensated_0.50_1s_slow": {
+   "picked_by": "hip",
+   "net_speed_limit_mps": 0.5,
+   "min_segment_frames": 30,
+   "effect_on_the_comparison": "uses none of the three ground points (hips, camera motion removed); the hips come from the same pose model as the ankles, so a pose glitch that moves both drops the frame, which can only favour the ankle points; slow, NOT standing: real motion up to 0.5 m/s is in every number, so read only the comparison between points, not line 2",
+   "rule_set": "added after the first run gave fewer than 30 segments per rule and after its results had been seen; meant to raise the segment count, but not blind, so weaker evidence than the rules set first",
+   "standing": false,
+   "segments": 20,
+   "tracks": 15,
+   "frames": 1231,
+   "segment_frames_p50_p95": [46.0, 140.65],
+   "share_of_frames_with_ankle_point": 0.957,
+   "at_least_30_segments": false,
+   "same_frames_all_three": {
+    "raw": {
+     "jitter_m_p50": {
+      "box": {
+       "value": 0.086,
+       "ci95": [0.076, 0.109],
+       "n_segments": 18,
+       "n_frames": 984
+      },
+      "ankle": {
+       "value": 0.075,
+       "ci95": [0.063, 0.097],
+       "n_segments": 18,
+       "n_frames": 984,
+       "minus_box": {
+        "difference": -0.011,
+        "ci95": [-0.025, -0.002],
+        "share_of_resamples_below_zero": 0.984,
+        "segments_lower": 10,
+        "segments_higher": 8,
+        "sign_test_p": 0.815
+       }
+      },
+      "ankle_fallback": {
+       "value": 0.078,
+       "ci95": [0.066, 0.099],
+       "n_segments": 18,
+       "n_frames": 984,
+       "minus_box": {
+        "difference": -0.009,
+        "ci95": [-0.021, -0.0],
+        "share_of_resamples_below_zero": 0.976,
+        "segments_lower": 9,
+        "segments_higher": 9,
+        "sign_test_p": 1.0
+       }
+      }
+     },
+     "jitter_m_p95": {
+      "box": {
+       "value": 0.204,
+       "ci95": [0.17, 0.257],
+       "n_segments": 18,
+       "n_frames": 984
+      },
+      "ankle": {
+       "value": 0.195,
+       "ci95": [0.147, 0.211],
+       "n_segments": 18,
+       "n_frames": 984,
+       "minus_box": {
+        "difference": -0.009,
+        "ci95": [-0.064, 0.02],
+        "share_of_resamples_below_zero": 0.733,
+        "segments_lower": 10,
+        "segments_higher": 8,
+        "sign_test_p": 0.815
+       }
+      },
+      "ankle_fallback": {
+       "value": 0.195,
+       "ci95": [0.147, 0.211],
+       "n_segments": 18,
+       "n_frames": 984,
+       "minus_box": {
+        "difference": -0.009,
+        "ci95": [-0.065, 0.02],
+        "share_of_resamples_below_zero": 0.736,
+        "segments_lower": 10,
+        "segments_higher": 8,
+        "sign_test_p": 0.815
+       }
+      }
+     },
+     "frame_to_frame_step_m_p50": {
+      "box": {
+       "value": 0.029,
+       "ci95": [0.025, 0.035],
+       "n_segments": 20,
+       "n_frames": 1165
+      },
+      "ankle": {
+       "value": 0.027,
+       "ci95": [0.022, 0.033],
+       "n_segments": 20,
+       "n_frames": 1165,
+       "minus_box": {
+        "difference": -0.002,
+        "ci95": [-0.004, 0.001],
+        "share_of_resamples_below_zero": 0.929,
+        "segments_lower": 14,
+        "segments_higher": 6,
+        "sign_test_p": 0.115
+       }
+      },
+      "ankle_fallback": {
+       "value": 0.027,
+       "ci95": [0.022, 0.033],
+       "n_segments": 20,
+       "n_frames": 1165,
+       "minus_box": {
+        "difference": -0.002,
+        "ci95": [-0.004, 0.001],
+        "share_of_resamples_below_zero": 0.929,
+        "segments_lower": 14,
+        "segments_higher": 6,
+        "sign_test_p": 0.115
+       }
+      }
+     },
+     "moving_average_speed_p95_mps": {
+      "box": {
+       "value": 0.865,
+       "ci95": [0.676, 1.094],
+       "n_segments": 20,
+       "n_frames": 1142
+      },
+      "ankle": {
+       "value": 0.841,
+       "ci95": [0.632, 1.034],
+       "n_segments": 20,
+       "n_frames": 1142,
+       "minus_box": {
+        "difference": -0.025,
+        "ci95": [-0.211, 0.082],
+        "share_of_resamples_below_zero": 0.678,
+        "segments_lower": 10,
+        "segments_higher": 10,
+        "sign_test_p": 1.0
+       }
+      },
+      "ankle_fallback": {
+       "value": 0.835,
+       "ci95": [0.632, 1.034],
+       "n_segments": 20,
+       "n_frames": 1142,
+       "minus_box": {
+        "difference": -0.031,
+        "ci95": [-0.226, 0.082],
+        "share_of_resamples_below_zero": 0.702,
+        "segments_lower": 10,
+        "segments_higher": 10,
+        "sign_test_p": 1.0
+       }
+      }
+     }
+    },
+    "rts": {
+     "cv_rts_q0.1_sigma1.73": {
+      "q": 0.1,
+      "sigma_px": 1.73,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.935,
+        "ci95": [0.759, 1.051],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 0.929,
+        "ci95": [0.732, 1.098],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.006,
+         "ci95": [-0.213, 0.175],
+         "share_of_resamples_below_zero": 0.54,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.933,
+        "ci95": [0.728, 1.079],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.002,
+         "ci95": [-0.175, 0.138],
+         "share_of_resamples_below_zero": 0.502,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 2.682,
+        "ci95": [2.291, 3.165],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 2.371,
+        "ci95": [1.972, 2.781],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.311,
+         "ci95": [-0.723, 0.111],
+         "share_of_resamples_below_zero": 0.902,
+         "segments_lower": 14,
+         "segments_higher": 6,
+         "sign_test_p": 0.115
+        }
+       },
+       "ankle_fallback": {
+        "value": 2.406,
+        "ci95": [2.02, 2.807],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.276,
+         "ci95": [-0.631, 0.116],
+         "share_of_resamples_below_zero": 0.883,
+         "segments_lower": 14,
+         "segments_higher": 6,
+         "sign_test_p": 0.115
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 3.122,
+        "ci95": [2.718, 3.712],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 2.881,
+        "ci95": [2.628, 3.245],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.241,
+         "ci95": [-0.745, 0.183],
+         "share_of_resamples_below_zero": 0.841,
+         "segments_lower": 12,
+         "segments_higher": 8,
+         "sign_test_p": 0.503
+        }
+       },
+       "ankle_fallback": {
+        "value": 2.881,
+        "ci95": [2.625, 3.256],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.241,
+         "ci95": [-0.731, 0.183],
+         "share_of_resamples_below_zero": 0.841,
+         "segments_lower": 11,
+         "segments_higher": 9,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "ca_rts_q0.316_sigma1.73": {
+      "q": 0.316,
+      "sigma_px": 1.73,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.839,
+        "ci95": [0.636, 0.969],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 0.875,
+        "ci95": [0.652, 1.007],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": 0.035,
+         "ci95": [-0.147, 0.105],
+         "share_of_resamples_below_zero": 0.292,
+         "segments_lower": 7,
+         "segments_higher": 13,
+         "sign_test_p": 0.263
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.88,
+        "ci95": [0.658, 1.007],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": 0.04,
+         "ci95": [-0.087, 0.094],
+         "share_of_resamples_below_zero": 0.233,
+         "segments_lower": 7,
+         "segments_higher": 13,
+         "sign_test_p": 0.263
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.697,
+        "ci95": [1.286, 2.376],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 1.592,
+        "ci95": [1.227, 2.332],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.105,
+         "ci95": [-0.383, 0.327],
+         "share_of_resamples_below_zero": 0.53,
+         "segments_lower": 11,
+         "segments_higher": 9,
+         "sign_test_p": 0.824
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.546,
+        "ci95": [1.22, 2.157],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.151,
+         "ci95": [-0.479, 0.158],
+         "share_of_resamples_below_zero": 0.706,
+         "segments_lower": 8,
+         "segments_higher": 12,
+         "sign_test_p": 0.503
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 2.263,
+        "ci95": [1.656, 2.724],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 2.024,
+        "ci95": [1.599, 3.005],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.239,
+         "ci95": [-0.535, 0.284],
+         "share_of_resamples_below_zero": 0.803,
+         "segments_lower": 10,
+         "segments_higher": 10,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.988,
+        "ci95": [1.59, 2.266],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.275,
+         "ci95": [-0.641, 0.131],
+         "share_of_resamples_below_zero": 0.877,
+         "segments_lower": 8,
+         "segments_higher": 12,
+         "sign_test_p": 0.503
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "cv_rts_q0.0316_sigma1.73": {
+      "q": 0.0316,
+      "sigma_px": 1.73,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.854,
+        "ci95": [0.664, 0.976],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 0.902,
+        "ci95": [0.643, 1.021],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": 0.049,
+         "ci95": [-0.135, 0.185],
+         "share_of_resamples_below_zero": 0.288,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.907,
+        "ci95": [0.652, 1.019],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": 0.053,
+         "ci95": [-0.104, 0.151],
+         "share_of_resamples_below_zero": 0.21,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.907,
+        "ci95": [1.6, 2.293],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 1.773,
+        "ci95": [1.432, 1.961],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.133,
+         "ci95": [-0.429, 0.038],
+         "share_of_resamples_below_zero": 0.928,
+         "segments_lower": 10,
+         "segments_higher": 10,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.784,
+        "ci95": [1.469, 1.949],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.123,
+         "ci95": [-0.417, 0.043],
+         "share_of_resamples_below_zero": 0.924,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 2.372,
+        "ci95": [1.97, 2.536],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 2.104,
+        "ci95": [1.877, 2.292],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.269,
+         "ci95": [-0.495, 0.122],
+         "share_of_resamples_below_zero": 0.89,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       },
+       "ankle_fallback": {
+        "value": 2.096,
+        "ci95": [1.873, 2.289],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.276,
+         "ci95": [-0.5, 0.111],
+         "share_of_resamples_below_zero": 0.89,
+         "segments_lower": 8,
+         "segments_higher": 12,
+         "sign_test_p": 0.503
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "ca_rts_q10_sigma1.73": {
+      "q": 10.0,
+      "sigma_px": 1.73,
+      "speed_p95_mps": {
+       "box": {
+        "value": 1.019,
+        "ci95": [0.801, 1.198],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 0.937,
+        "ci95": [0.74, 1.139],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.082,
+         "ci95": [-0.283, 0.104],
+         "share_of_resamples_below_zero": 0.75,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.97,
+        "ci95": [0.744, 1.152],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.049,
+         "ci95": [-0.25, 0.102],
+         "share_of_resamples_below_zero": 0.718,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 3.234,
+        "ci95": [2.657, 4.408],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 2.737,
+        "ci95": [2.245, 3.527],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.497,
+         "ci95": [-1.065, 0.07],
+         "share_of_resamples_below_zero": 0.951,
+         "segments_lower": 15,
+         "segments_higher": 5,
+         "sign_test_p": 0.041
+        }
+       },
+       "ankle_fallback": {
+        "value": 2.849,
+        "ci95": [2.333, 4.042],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.385,
+         "ci95": [-0.865, 0.205],
+         "share_of_resamples_below_zero": 0.894,
+         "segments_lower": 14,
+         "segments_higher": 6,
+         "sign_test_p": 0.115
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 3.855,
+        "ci95": [3.131, 4.953],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 3.292,
+        "ci95": [2.944, 4.032],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.563,
+         "ci95": [-1.386, 0.128],
+         "share_of_resamples_below_zero": 0.939,
+         "segments_lower": 11,
+         "segments_higher": 9,
+         "sign_test_p": 0.824
+        }
+       },
+       "ankle_fallback": {
+        "value": 3.328,
+        "ci95": [2.95, 4.583],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.527,
+         "ci95": [-1.134, 0.148],
+         "share_of_resamples_below_zero": 0.919,
+         "segments_lower": 11,
+         "segments_higher": 9,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "cv_rts_q0.1_sigma2.84": {
+      "q": 0.1,
+      "sigma_px": 2.84,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.867,
+        "ci95": [0.674, 0.982],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 0.908,
+        "ci95": [0.651, 1.024],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": 0.041,
+         "ci95": [-0.141, 0.182],
+         "share_of_resamples_below_zero": 0.302,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.918,
+        "ci95": [0.657, 1.023],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": 0.05,
+         "ci95": [-0.111, 0.151],
+         "share_of_resamples_below_zero": 0.235,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.99,
+        "ci95": [1.669, 2.379],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 1.815,
+        "ci95": [1.488, 2.034],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.175,
+         "ci95": [-0.461, 0.022],
+         "share_of_resamples_below_zero": 0.954,
+         "segments_lower": 10,
+         "segments_higher": 10,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.829,
+        "ci95": [1.517, 2.028],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.161,
+         "ci95": [-0.439, 0.029],
+         "share_of_resamples_below_zero": 0.948,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 2.439,
+        "ci95": [2.071, 2.686],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 2.197,
+        "ci95": [1.976, 2.408],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.242,
+         "ci95": [-0.511, 0.138],
+         "share_of_resamples_below_zero": 0.864,
+         "segments_lower": 10,
+         "segments_higher": 10,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 2.193,
+        "ci95": [1.972, 2.391],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.247,
+         "ci95": [-0.511, 0.125],
+         "share_of_resamples_below_zero": 0.866,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "ca_rts_q0.316_sigma2.84": {
+      "q": 0.316,
+      "sigma_px": 2.84,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.825,
+        "ci95": [0.608, 0.932],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 0.88,
+        "ci95": [0.637, 0.989],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": 0.055,
+         "ci95": [-0.116, 0.124],
+         "share_of_resamples_below_zero": 0.158,
+         "segments_lower": 5,
+         "segments_higher": 15,
+         "sign_test_p": 0.041
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.889,
+        "ci95": [0.646, 0.985],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": 0.064,
+         "ci95": [-0.066, 0.104],
+         "share_of_resamples_below_zero": 0.085,
+         "segments_lower": 5,
+         "segments_higher": 15,
+         "sign_test_p": 0.041
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.469,
+        "ci95": [1.095, 2.152],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 1.407,
+        "ci95": [1.107, 1.803],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.062,
+         "ci95": [-0.485, 0.197],
+         "share_of_resamples_below_zero": 0.61,
+         "segments_lower": 8,
+         "segments_higher": 12,
+         "sign_test_p": 0.503
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.378,
+        "ci95": [1.083, 1.818],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.09,
+         "ci95": [-0.527, 0.153],
+         "share_of_resamples_below_zero": 0.7,
+         "segments_lower": 7,
+         "segments_higher": 13,
+         "sign_test_p": 0.263
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 1.947,
+        "ci95": [1.391, 2.508],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 1.751,
+        "ci95": [1.392, 1.962],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.196,
+         "ci95": [-0.549, 0.186],
+         "share_of_resamples_below_zero": 0.815,
+         "segments_lower": 10,
+         "segments_higher": 10,
+         "sign_test_p": 1.0
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.692,
+        "ci95": [1.352, 1.969],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.255,
+         "ci95": [-0.601, 0.138],
+         "share_of_resamples_below_zero": 0.854,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     },
+     "ca_rts_q1_sigma2.84": {
+      "q": 1.0,
+      "sigma_px": 2.84,
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.844,
+        "ci95": [0.642, 0.975],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 0.876,
+        "ci95": [0.653, 1.008],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": 0.032,
+         "ci95": [-0.151, 0.111],
+         "share_of_resamples_below_zero": 0.313,
+         "segments_lower": 8,
+         "segments_higher": 12,
+         "sign_test_p": 0.503
+        }
+       },
+       "ankle_fallback": {
+        "value": 0.886,
+        "ci95": [0.659, 1.008],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": 0.042,
+         "ci95": [-0.085, 0.093],
+         "share_of_resamples_below_zero": 0.241,
+         "segments_lower": 8,
+         "segments_higher": 12,
+         "sign_test_p": 0.503
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.738,
+        "ci95": [1.337, 2.46],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 1.591,
+        "ci95": [1.253, 2.072],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.147,
+         "ci95": [-0.476, 0.147],
+         "share_of_resamples_below_zero": 0.713,
+         "segments_lower": 12,
+         "segments_higher": 8,
+         "sign_test_p": 0.503
+        }
+       },
+       "ankle_fallback": {
+        "value": 1.588,
+        "ci95": [1.258, 2.125],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.15,
+         "ci95": [-0.473, 0.139],
+         "share_of_resamples_below_zero": 0.717,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "accel_vector_p95_mps2": {
+       "box": {
+        "value": 2.322,
+        "ci95": [1.707, 2.784],
+        "n_segments": 20,
+        "n_frames": 1178
+       },
+       "ankle": {
+        "value": 2.006,
+        "ci95": [1.647, 2.251],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.316,
+         "ci95": [-0.641, 0.13],
+         "share_of_resamples_below_zero": 0.879,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       },
+       "ankle_fallback": {
+        "value": 2.007,
+        "ci95": [1.624, 2.347],
+        "n_segments": 20,
+        "n_frames": 1178,
+        "minus_box": {
+         "difference": -0.314,
+         "ci95": [-0.649, 0.143],
+         "share_of_resamples_below_zero": 0.886,
+         "segments_lower": 8,
+         "segments_higher": 12,
+         "sign_test_p": 0.503
+        }
+       }
+      },
+      "under_line_2_targets": {
+       "box": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       },
+       "ankle_fallback": {
+        "speed": false,
+        "accel_tangential": false,
+        "accel_vector": false
+       }
+      }
+     }
+    }
+   },
+   "all_standing_frames_box_and_fallback": {
+    "raw": {
+     "jitter_m_p50": {
+      "box": {
+       "value": 0.086,
+       "ci95": [0.076, 0.108],
+       "n_segments": 19,
+       "n_frames": 993
+      },
+      "ankle_fallback": {
+       "value": 0.078,
+       "ci95": [0.066, 0.097],
+       "n_segments": 19,
+       "n_frames": 993,
+       "minus_box": {
+        "difference": -0.009,
+        "ci95": [-0.02, -0.0],
+        "share_of_resamples_below_zero": 0.976,
+        "segments_lower": 10,
+        "segments_higher": 9,
+        "sign_test_p": 1.0
+       }
+      }
+     },
+     "jitter_m_p95": {
+      "box": {
+       "value": 0.203,
+       "ci95": [0.168, 0.253],
+       "n_segments": 19,
+       "n_frames": 993
+      },
+      "ankle_fallback": {
+       "value": 0.195,
+       "ci95": [0.151, 0.212],
+       "n_segments": 19,
+       "n_frames": 993,
+       "minus_box": {
+        "difference": -0.008,
+        "ci95": [-0.058, 0.021],
+        "share_of_resamples_below_zero": 0.706,
+        "segments_lower": 10,
+        "segments_higher": 9,
+        "sign_test_p": 1.0
+       }
+      }
+     },
+     "frame_to_frame_step_m_p50": {
+      "box": {
+       "value": 0.029,
+       "ci95": [0.025, 0.035],
+       "n_segments": 20,
+       "n_frames": 1230
+      },
+      "ankle_fallback": {
+       "value": 0.028,
+       "ci95": [0.023, 0.036],
+       "n_segments": 20,
+       "n_frames": 1230,
+       "minus_box": {
+        "difference": -0.001,
+        "ci95": [-0.004, 0.002],
+        "share_of_resamples_below_zero": 0.832,
+        "segments_lower": 13,
+        "segments_higher": 7,
+        "sign_test_p": 0.263
+       }
+      }
+     },
+     "moving_average_speed_p95_mps": {
+      "box": {
+       "value": 0.912,
+       "ci95": [0.699, 1.148],
+       "n_segments": 20,
+       "n_frames": 1216
+      },
+      "ankle_fallback": {
+       "value": 0.829,
+       "ci95": [0.642, 1.005],
+       "n_segments": 20,
+       "n_frames": 1216,
+       "minus_box": {
+        "difference": -0.083,
+        "ci95": [-0.341, 0.079],
+        "share_of_resamples_below_zero": 0.823,
+        "segments_lower": 9,
+        "segments_higher": 11,
+        "sign_test_p": 0.824
+       }
+      }
+     }
+    },
+    "rts": {
+     "cv_rts_q0.1_sigma1.73": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.955,
+        "ci95": [0.762, 1.07],
+        "n_segments": 20,
+        "n_frames": 1231
+       },
+       "ankle_fallback": {
+        "value": 0.935,
+        "ci95": [0.751, 1.077],
+        "n_segments": 20,
+        "n_frames": 1231,
+        "minus_box": {
+         "difference": -0.02,
+         "ci95": [-0.155, 0.138],
+         "share_of_resamples_below_zero": 0.509,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 2.657,
+        "ci95": [2.278, 3.114],
+        "n_segments": 20,
+        "n_frames": 1231
+       },
+       "ankle_fallback": {
+        "value": 2.411,
+        "ci95": [2.076, 2.795],
+        "n_segments": 20,
+        "n_frames": 1231,
+        "minus_box": {
+         "difference": -0.245,
+         "ci95": [-0.619, 0.116],
+         "share_of_resamples_below_zero": 0.864,
+         "segments_lower": 13,
+         "segments_higher": 7,
+         "sign_test_p": 0.263
+        }
+       }
+      }
+     },
+     "ca_rts_q0.316_sigma1.73": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.867,
+        "ci95": [0.638, 0.986],
+        "n_segments": 20,
+        "n_frames": 1231
+       },
+       "ankle_fallback": {
+        "value": 0.89,
+        "ci95": [0.665, 0.996],
+        "n_segments": 20,
+        "n_frames": 1231,
+        "minus_box": {
+         "difference": 0.023,
+         "ci95": [-0.091, 0.096],
+         "share_of_resamples_below_zero": 0.283,
+         "segments_lower": 7,
+         "segments_higher": 13,
+         "sign_test_p": 0.263
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.698,
+        "ci95": [1.286, 2.237],
+        "n_segments": 20,
+        "n_frames": 1231
+       },
+       "ankle_fallback": {
+        "value": 1.521,
+        "ci95": [1.215, 2.071],
+        "n_segments": 20,
+        "n_frames": 1231,
+        "minus_box": {
+         "difference": -0.177,
+         "ci95": [-0.467, 0.149],
+         "share_of_resamples_below_zero": 0.736,
+         "segments_lower": 8,
+         "segments_higher": 12,
+         "sign_test_p": 0.503
+        }
+       }
+      }
+     },
+     "cv_rts_q0.0316_sigma1.73": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.887,
+        "ci95": [0.664, 0.984],
+        "n_segments": 20,
+        "n_frames": 1231
+       },
+       "ankle_fallback": {
+        "value": 0.914,
+        "ci95": [0.667, 1.018],
+        "n_segments": 20,
+        "n_frames": 1231,
+        "minus_box": {
+         "difference": 0.026,
+         "ci95": [-0.106, 0.147],
+         "share_of_resamples_below_zero": 0.259,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.898,
+        "ci95": [1.579, 2.247],
+        "n_segments": 20,
+        "n_frames": 1231
+       },
+       "ankle_fallback": {
+        "value": 1.778,
+        "ci95": [1.468, 1.948],
+        "n_segments": 20,
+        "n_frames": 1231,
+        "minus_box": {
+         "difference": -0.12,
+         "ci95": [-0.402, 0.047],
+         "share_of_resamples_below_zero": 0.927,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      }
+     },
+     "ca_rts_q10_sigma1.73": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 1.044,
+        "ci95": [0.811, 1.219],
+        "n_segments": 20,
+        "n_frames": 1231
+       },
+       "ankle_fallback": {
+        "value": 0.978,
+        "ci95": [0.76, 1.174],
+        "n_segments": 20,
+        "n_frames": 1231,
+        "minus_box": {
+         "difference": -0.066,
+         "ci95": [-0.243, 0.107],
+         "share_of_resamples_below_zero": 0.713,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 3.297,
+        "ci95": [2.675, 5.018],
+        "n_segments": 20,
+        "n_frames": 1231
+       },
+       "ankle_fallback": {
+        "value": 3.002,
+        "ci95": [2.419, 4.173],
+        "n_segments": 20,
+        "n_frames": 1231,
+        "minus_box": {
+         "difference": -0.295,
+         "ci95": [-1.483, 0.186],
+         "share_of_resamples_below_zero": 0.873,
+         "segments_lower": 13,
+         "segments_higher": 7,
+         "sign_test_p": 0.263
+        }
+       }
+      }
+     },
+     "cv_rts_q0.1_sigma2.84": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.883,
+        "ci95": [0.678, 0.993],
+        "n_segments": 20,
+        "n_frames": 1231
+       },
+       "ankle_fallback": {
+        "value": 0.924,
+        "ci95": [0.677, 1.022],
+        "n_segments": 20,
+        "n_frames": 1231,
+        "minus_box": {
+         "difference": 0.041,
+         "ci95": [-0.11, 0.147],
+         "share_of_resamples_below_zero": 0.272,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.981,
+        "ci95": [1.643, 2.34],
+        "n_segments": 20,
+        "n_frames": 1231
+       },
+       "ankle_fallback": {
+        "value": 1.81,
+        "ci95": [1.532, 2.017],
+        "n_segments": 20,
+        "n_frames": 1231,
+        "minus_box": {
+         "difference": -0.172,
+         "ci95": [-0.423, 0.03],
+         "share_of_resamples_below_zero": 0.944,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      }
+     },
+     "ca_rts_q0.316_sigma2.84": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.847,
+        "ci95": [0.615, 1.02],
+        "n_segments": 20,
+        "n_frames": 1231
+       },
+       "ankle_fallback": {
+        "value": 0.904,
+        "ci95": [0.654, 0.979],
+        "n_segments": 20,
+        "n_frames": 1231,
+        "minus_box": {
+         "difference": 0.057,
+         "ci95": [-0.088, 0.107],
+         "share_of_resamples_below_zero": 0.137,
+         "segments_lower": 5,
+         "segments_higher": 15,
+         "sign_test_p": 0.041
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.47,
+        "ci95": [1.092, 1.941],
+        "n_segments": 20,
+        "n_frames": 1231
+       },
+       "ankle_fallback": {
+        "value": 1.358,
+        "ci95": [1.081, 1.789],
+        "n_segments": 20,
+        "n_frames": 1231,
+        "minus_box": {
+         "difference": -0.112,
+         "ci95": [-0.527, 0.142],
+         "share_of_resamples_below_zero": 0.737,
+         "segments_lower": 7,
+         "segments_higher": 13,
+         "sign_test_p": 0.263
+        }
+       }
+      }
+     },
+     "ca_rts_q1_sigma2.84": {
+      "speed_p95_mps": {
+       "box": {
+        "value": 0.866,
+        "ci95": [0.646, 0.983],
+        "n_segments": 20,
+        "n_frames": 1231
+       },
+       "ankle_fallback": {
+        "value": 0.892,
+        "ci95": [0.666, 1.002],
+        "n_segments": 20,
+        "n_frames": 1231,
+        "minus_box": {
+         "difference": 0.026,
+         "ci95": [-0.081, 0.096],
+         "share_of_resamples_below_zero": 0.282,
+         "segments_lower": 8,
+         "segments_higher": 12,
+         "sign_test_p": 0.503
+        }
+       }
+      },
+      "accel_tangential_abs_p95_mps2": {
+       "box": {
+        "value": 1.744,
+        "ci95": [1.333, 2.326],
+        "n_segments": 20,
+        "n_frames": 1231
+       },
+       "ankle_fallback": {
+        "value": 1.574,
+        "ci95": [1.257, 2.085],
+        "n_segments": 20,
+        "n_frames": 1231,
+        "minus_box": {
+         "difference": -0.17,
+         "ci95": [-0.457, 0.123],
+         "share_of_resamples_below_zero": 0.743,
+         "segments_lower": 9,
+         "segments_higher": 11,
+         "sign_test_p": 0.824
+        }
+       }
+      }
+     }
+    }
+   }
+  }
+ },
+ "verdict_counts": {
+  "ankle_against_box|speed_p95_mps": [
+   {
+    "rule": "hip_camera_compensated_0.25",
+    "standing": true,
+    "segments": 2,
+    "settings": 7,
+    "lower_ci_excludes_zero": 0,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 7,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 0,
+    "value_min_max": [0.526, 0.692],
+    "box_value_min_max": [0.517, 0.773],
+    "ratio_to_box_min_median_max": [0.882, 0.913, 1.017]
+   },
+   {
+    "rule": "hip_camera_compensated_0.25_1s",
+    "standing": true,
+    "segments": 13,
+    "settings": 7,
+    "lower_ci_excludes_zero": 0,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 7,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 0,
+    "value_min_max": [0.74, 0.895],
+    "box_value_min_max": [0.761, 1.006],
+    "ratio_to_box_min_median_max": [0.89, 0.971, 1.022]
+   },
+   {
+    "rule": "hip_camera_compensated_0.50_1s_slow",
+    "standing": false,
+    "segments": 20,
+    "settings": 7,
+    "lower_ci_excludes_zero": 0,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 7,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 1,
+    "value_min_max": [0.875, 0.937],
+    "box_value_min_max": [0.825, 1.019],
+    "ratio_to_box_min_median_max": [0.92, 1.043, 1.067]
+   }
+  ],
+  "ankle_fallback_against_box|speed_p95_mps": [
+   {
+    "rule": "hip_camera_compensated_0.25",
+    "standing": true,
+    "segments": 2,
+    "settings": 7,
+    "lower_ci_excludes_zero": 0,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 7,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 0,
+    "value_min_max": [0.525, 0.692],
+    "box_value_min_max": [0.517, 0.773],
+    "ratio_to_box_min_median_max": [0.882, 0.913, 1.015]
+   },
+   {
+    "rule": "hip_camera_compensated_0.25_1s",
+    "standing": true,
+    "segments": 13,
+    "settings": 7,
+    "lower_ci_excludes_zero": 0,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 7,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 0,
+    "value_min_max": [0.791, 0.966],
+    "box_value_min_max": [0.761, 1.006],
+    "ratio_to_box_min_median_max": [0.96, 1.029, 1.052]
+   },
+   {
+    "rule": "hip_camera_compensated_0.50_1s_slow",
+    "standing": false,
+    "segments": 20,
+    "settings": 7,
+    "lower_ci_excludes_zero": 0,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 7,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 1,
+    "value_min_max": [0.88, 0.97],
+    "box_value_min_max": [0.825, 1.019],
+    "ratio_to_box_min_median_max": [0.952, 1.05, 1.078]
+   }
+  ],
+  "ankle_against_box|accel_tangential_abs_p95_mps2": [
+   {
+    "rule": "hip_camera_compensated_0.25",
+    "standing": true,
+    "segments": 2,
+    "settings": 7,
+    "lower_ci_excludes_zero": 4,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 3,
+    "under_target": 0,
+    "box_under_target": 1,
+    "sign_test_p_below_0.05": 0,
+    "value_min_max": [1.073, 2.577],
+    "box_value_min_max": [0.945, 2.793],
+    "ratio_to_box_min_median_max": [0.896, 0.94, 1.135]
+   },
+   {
+    "rule": "hip_camera_compensated_0.25_1s",
+    "standing": true,
+    "segments": 13,
+    "settings": 7,
+    "lower_ci_excludes_zero": 0,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 7,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 2,
+    "value_min_max": [1.382, 2.733],
+    "box_value_min_max": [1.463, 3.266],
+    "ratio_to_box_min_median_max": [0.83, 0.851, 0.987]
+   },
+   {
+    "rule": "hip_camera_compensated_0.50_1s_slow",
+    "standing": false,
+    "segments": 20,
+    "settings": 7,
+    "lower_ci_excludes_zero": 0,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 7,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 1,
+    "value_min_max": [1.407, 2.737],
+    "box_value_min_max": [1.469, 3.234],
+    "ratio_to_box_min_median_max": [0.846, 0.915, 0.958]
+   }
+  ],
+  "ankle_fallback_against_box|accel_tangential_abs_p95_mps2": [
+   {
+    "rule": "hip_camera_compensated_0.25",
+    "standing": true,
+    "segments": 2,
+    "settings": 7,
+    "lower_ci_excludes_zero": 4,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 3,
+    "under_target": 0,
+    "box_under_target": 1,
+    "sign_test_p_below_0.05": 0,
+    "value_min_max": [1.073, 2.577],
+    "box_value_min_max": [0.945, 2.793],
+    "ratio_to_box_min_median_max": [0.896, 0.94, 1.135]
+   },
+   {
+    "rule": "hip_camera_compensated_0.25_1s",
+    "standing": true,
+    "segments": 13,
+    "settings": 7,
+    "lower_ci_excludes_zero": 0,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 7,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 0,
+    "value_min_max": [1.226, 2.909],
+    "box_value_min_max": [1.463, 3.266],
+    "ratio_to_box_min_median_max": [0.773, 0.856, 0.891]
+   },
+   {
+    "rule": "hip_camera_compensated_0.50_1s_slow",
+    "standing": false,
+    "segments": 20,
+    "settings": 7,
+    "lower_ci_excludes_zero": 0,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 7,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 0,
+    "value_min_max": [1.378, 2.849],
+    "box_value_min_max": [1.469, 3.234],
+    "ratio_to_box_min_median_max": [0.881, 0.914, 0.938]
+   }
+  ],
+  "ankle_against_box|accel_vector_p95_mps2": [
+   {
+    "rule": "hip_camera_compensated_0.25",
+    "standing": true,
+    "segments": 2,
+    "settings": 7,
+    "lower_ci_excludes_zero": 2,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 5,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 0,
+    "value_min_max": [1.246, 2.774],
+    "box_value_min_max": [1.278, 3.225],
+    "ratio_to_box_min_median_max": [0.804, 0.857, 0.975]
+   },
+   {
+    "rule": "hip_camera_compensated_0.25_1s",
+    "standing": true,
+    "segments": 13,
+    "settings": 7,
+    "lower_ci_excludes_zero": 0,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 7,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 0,
+    "value_min_max": [1.702, 3.242],
+    "box_value_min_max": [1.882, 4.189],
+    "ratio_to_box_min_median_max": [0.774, 0.864, 1.058]
+   },
+   {
+    "rule": "hip_camera_compensated_0.50_1s_slow",
+    "standing": false,
+    "segments": 20,
+    "settings": 7,
+    "lower_ci_excludes_zero": 0,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 7,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 0,
+    "value_min_max": [1.751, 3.292],
+    "box_value_min_max": [1.947, 3.855],
+    "ratio_to_box_min_median_max": [0.854, 0.894, 0.923]
+   }
+  ],
+  "ankle_fallback_against_box|accel_vector_p95_mps2": [
+   {
+    "rule": "hip_camera_compensated_0.25",
+    "standing": true,
+    "segments": 2,
+    "settings": 7,
+    "lower_ci_excludes_zero": 2,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 5,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 0,
+    "value_min_max": [1.246, 2.774],
+    "box_value_min_max": [1.278, 3.225],
+    "ratio_to_box_min_median_max": [0.804, 0.857, 0.975]
+   },
+   {
+    "rule": "hip_camera_compensated_0.25_1s",
+    "standing": true,
+    "segments": 13,
+    "settings": 7,
+    "lower_ci_excludes_zero": 0,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 7,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 0,
+    "value_min_max": [1.46, 3.448],
+    "box_value_min_max": [1.882, 4.189],
+    "ratio_to_box_min_median_max": [0.776, 0.856, 0.871]
+   },
+   {
+    "rule": "hip_camera_compensated_0.50_1s_slow",
+    "standing": false,
+    "segments": 20,
+    "settings": 7,
+    "lower_ci_excludes_zero": 0,
+    "higher_ci_excludes_zero": 0,
+    "ci_includes_zero": 7,
+    "under_target": 0,
+    "box_under_target": 0,
+    "sign_test_p_below_0.05": 0,
+    "value_min_max": [1.692, 3.328],
+    "box_value_min_max": [1.947, 3.855],
+    "ratio_to_box_min_median_max": [0.863, 0.878, 0.923]
+   }
+  ]
+ },
+ "reading": {
+  "which_is_steadier": "the data cannot tell",
+  "primary_rule": "hip_camera_compensated_0.25",
+  "segments": 2,
+  "tracks": 2,
+  "settings": 7,
+  "typical_jitter_m_p50": {
+   "box": 0.092,
+   "ankle": 0.066,
+   "ankle_minus_box_ci95": [-0.037, 0.004]
+  },
+  "tail_jitter_m_p95": {
+   "box": 0.158,
+   "box_ci95": [0.126, 0.17],
+   "ankle": 0.128,
+   "ankle_ci95": [0.109, 0.13],
+   "ankle_minus_box_ci95": [-0.061, 0.003],
+   "segments_where_ankle_is_lower": 1,
+   "segments_where_ankle_is_higher": 1
+  },
+  "rts_speed_p95_mps": {
+   "ankle_min_max": [0.526, 0.692],
+   "box_min_max": [0.517, 0.773],
+   "settings_where_the_difference_excludes_zero": 0,
+   "segments_where_ankle_is_lower_min_max_over_settings": [1, 1]
+  },
+  "rts_accel_tangential_p95_mps2": {
+   "ankle_min_max": [1.073, 2.577],
+   "box_min_max": [0.945, 2.793],
+   "settings_where_the_difference_excludes_zero": 4
+  },
+  "other_rules": {
+   "hip_camera_compensated_0.25_1s": {
+    "rule_set": "added after the first run gave fewer than 30 segments per rule and after its results had been seen; meant to raise the segment count, but not blind, so weaker evidence than the rules set first",
+    "standing": true,
+    "segments": 13,
+    "effect_on_the_comparison": "uses none of the three ground points (hips, camera motion removed); the hips come from the same pose model as the ankles, so a pose glitch that moves both drops the frame, which can only favour the ankle points; segments from 1.0 s",
+    "speed_p95_ankle_over_box_min_median_max": [0.89, 0.971, 1.022],
+    "speed_settings_where_ankle_is_lower_higher_undecided": [0, 0, 7],
+    "accel_settings_where_ankle_is_lower_higher_undecided": [0, 0, 7]
+   },
+   "hip_camera_compensated_0.50_1s_slow": {
+    "rule_set": "added after the first run gave fewer than 30 segments per rule and after its results had been seen; meant to raise the segment count, but not blind, so weaker evidence than the rules set first",
+    "standing": false,
+    "segments": 20,
+    "effect_on_the_comparison": "uses none of the three ground points (hips, camera motion removed); the hips come from the same pose model as the ankles, so a pose glitch that moves both drops the frame, which can only favour the ankle points; slow, NOT standing: real motion up to 0.5 m/s is in every number, so read only the comparison between points, not line 2",
+    "speed_p95_ankle_over_box_min_median_max": [0.92, 1.043, 1.067],
+    "speed_settings_where_ankle_is_lower_higher_undecided": [0, 0, 7],
+    "accel_settings_where_ankle_is_lower_higher_undecided": [0, 0, 7]
+   }
+  },
+  "how_to_read": "which_is_steadier names a point only when, on the primary rule, the paired 95% interval of ankle minus box excludes zero for the median jitter and for the smoothed speed p95 at every setting. Pooled p95 figures are carried by a few segments, so a lower pooled value with an interval that includes zero is a tendency, not a finding. Rules picked by one of the points are circular in that point's favour; rules added later were not blind. Segments are resampled as independent although several share a track and a player can hold several track ids. No position truth: noise readings at computable tier, nothing validated; line 2 proper (30 free-throw segments per game) is not done.",
+  "too_few_segments": "2 standing segments under the primary rule: the bootstrap over segments has only a handful of distinct outcomes, so every interval and every 'excludes zero' count of this rule above and in verdict_counts is the spread of those few segments, not a 95% interval"
+ },
+ "smoother_settings": [
+  {
+   "name": "cv_rts_q0.1_sigma1.73",
+   "model": "cv",
+   "q": 0.1,
+   "sigma_px": 1.73,
+   "chosen_in": [
+    "fold1_upper"
+   ]
+  },
+  {
+   "name": "ca_rts_q0.316_sigma1.73",
+   "model": "ca",
+   "q": 0.316,
+   "sigma_px": 1.73,
+   "chosen_in": [
+    "fold1_upper"
+   ]
+  },
+  {
+   "name": "cv_rts_q0.0316_sigma1.73",
+   "model": "cv",
+   "q": 0.0316,
+   "sigma_px": 1.73,
+   "chosen_in": [
+    "fold1_lower"
+   ]
+  },
+  {
+   "name": "ca_rts_q10_sigma1.73",
+   "model": "ca",
+   "q": 10.0,
+   "sigma_px": 1.73,
+   "chosen_in": [
+    "fold1_lower"
+   ]
+  },
+  {
+   "name": "cv_rts_q0.1_sigma2.84",
+   "model": "cv",
+   "q": 0.1,
+   "sigma_px": 2.84,
+   "chosen_in": [
+    "fold2_upper",
+    "fold2_lower"
+   ]
+  },
+  {
+   "name": "ca_rts_q0.316_sigma2.84",
+   "model": "ca",
+   "q": 0.316,
+   "sigma_px": 2.84,
+   "chosen_in": [
+    "fold2_upper"
+   ]
+  },
+  {
+   "name": "ca_rts_q1_sigma2.84",
+   "model": "ca",
+   "q": 1.0,
+   "sigma_px": 2.84,
+   "chosen_in": [
+    "fold2_lower"
+   ]
+  }
+ ],
+ "confirmation_on_G31": "this file is the G31 run",
+ "not_done": [
+  "line 2 proper (30 or more free-throw segments from play-by-play)",
+  "line 4 (clicked foot contacts): no position truth is used anywhere here",
+  "any tuning: thresholds and smoother settings are fixed inputs"
+ ],
+ "seconds": 18,
+ "confirmation": {
+  "reference_clip": "G30",
+  "clip": "G31",
+  "rules": "Reading rules of the confirmation, written before the confirmation clip was read; conventions, not fitted values. Coverage: line_3_met of the clip. Typical jitter the same: on the primary rule and the same frames, the paired 95% interval of ankle minus box of the jitter median includes zero. Box bottom shows the large episodes: its jitter p95 is at least 2 times the ankle point's. Smoothed speed: the ankle point's p95 is below the box point's at every simulation setting. Offset: the ankle point lands farther from the camera on at least 0.9 of the frames, and the size agrees when the two clips' 95% intervals of the median (over tracks) overlap. A headline with two parts confirms only when both hold; one of two is 'confirms in part'. Nothing in the analysis depends on these rules.",
+  "rules_added_in_review": "Added in review AFTER the confirmation clip had been read, so not blind; they can withdraw a reading or add a weaker one and cannot turn a disagreement into 'confirms'. (1) A standing reading needs at least 6 segments under its rule on both clips: with fewer, 'the interval includes zero' says nothing and a ratio of two pooled p95 values rests on a few seconds of one or two players. The reading by the rules set first alone is kept next to it (by_the_rules_set_first_alone). (2) The same three standing rules are also read on the two hip rules that were added later to raise the segment count; those rules were not blind on the fitting clip, so this is weaker evidence in either direction.",
+  "headlines": {
+   "ankle_coverage_above_70_percent": {
+    "verdict": "confirms",
+    "G31": {
+     "parts": {
+      "line_3_met": true
+     },
+     "numbers": {
+      "both_ankles_confident_share": 0.814,
+      "ankle_point_on_floor_share": 0.798,
+      "on_floor_share_ci95_over_tracks": [0.752, 0.835],
+      "registered_track_frames": 14850,
+      "tracks": 277,
+      "registered_frames_of_clip": 1307,
+      "frames_in_clip": 3601
+     }
+    },
+    "G30": {
+     "parts": {
+      "line_3_met": true
+     },
+     "numbers": {
+      "both_ankles_confident_share": 0.867,
+      "ankle_point_on_floor_share": 0.863,
+      "on_floor_share_ci95_over_tracks": [0.834, 0.886],
+      "registered_track_frames": 30116,
+      "tracks": 200,
+      "registered_frames_of_clip": 2772,
+      "frames_in_clip": 3601
+     }
+    }
+   },
+   "typical_jitter_same_and_box_bottom_has_the_large_episodes": {
+    "verdict": "cannot be read on the primary rule: 2 standing segments on G31 and 16 on G30, at least 6 needed on both; on the rules added later (not blind): hip_camera_compensated_0.25_1s: does not confirm; hip_camera_compensated_0.50_1s_slow: cannot be read: the rule does not give the headline on the reference clip",
+    "by_the_rules_set_first_alone": "confirms in part",
+    "on_the_rules_added_later": {
+     "hip_camera_compensated_0.25_1s": "does not confirm",
+     "hip_camera_compensated_0.50_1s_slow": "cannot be read: the rule does not give the headline on the reference clip"
+    },
+    "G31": {
+     "parts": {
+      "typical_jitter_same": true,
+      "box_bottom_has_the_large_episodes": false
+     },
+     "enough_segments": false,
+     "numbers": {
+      "segments": 2,
+      "tracks": 2,
+      "rule": "hip_camera_compensated_0.25",
+      "jitter_m_p50": {
+       "ankle": 0.066,
+       "box": 0.092,
+       "ankle_minus_box_ci95": [-0.037, 0.004]
+      },
+      "jitter_m_p95": {
+       "ankle": 0.128,
+       "ankle_ci95": [0.109, 0.13],
+       "box": 0.158,
+       "box_ci95": [0.126, 0.17],
+       "ankle_minus_box_ci95": [-0.061, 0.003],
+       "box_over_ankle": 1.234
+      }
+     },
+     "on_the_rules_added_later": {
+      "hip_camera_compensated_0.25_1s": {
+       "segments": 13,
+       "tracks": 9,
+       "frames": 513,
+       "enough_segments": true,
+       "parts": {
+        "typical_jitter_same": false,
+        "box_bottom_has_the_large_episodes": false
+       },
+       "numbers": {
+        "jitter_m_p50": {
+         "ankle": 0.069,
+         "box": 0.088,
+         "ankle_minus_box_ci95": [-0.031, -0.002]
+        },
+        "jitter_m_p95": {
+         "ankle": 0.191,
+         "box": 0.186,
+         "ankle_minus_box_ci95": [-0.052, 0.023],
+         "box_over_ankle": 0.974
+        }
+       }
+      },
+      "hip_camera_compensated_0.50_1s_slow": {
+       "segments": 20,
+       "tracks": 15,
+       "frames": 1231,
+       "enough_segments": true,
+       "parts": {
+        "typical_jitter_same": false,
+        "box_bottom_has_the_large_episodes": false
+       },
+       "numbers": {
+        "jitter_m_p50": {
+         "ankle": 0.075,
+         "box": 0.086,
+         "ankle_minus_box_ci95": [-0.025, -0.002]
+        },
+        "jitter_m_p95": {
+         "ankle": 0.195,
+         "box": 0.204,
+         "ankle_minus_box_ci95": [-0.064, 0.02],
+         "box_over_ankle": 1.046
+        }
+       }
+      }
+     }
+    },
+    "G30": {
+     "parts": {
+      "typical_jitter_same": true,
+      "box_bottom_has_the_large_episodes": true
+     },
+     "enough_segments": true,
+     "numbers": {
+      "segments": 16,
+      "tracks": 10,
+      "rule": "hip_camera_compensated_0.25",
+      "jitter_m_p50": {
+       "ankle": 0.041,
+       "box": 0.044,
+       "ankle_minus_box_ci95": [-0.012, 0.003]
+      },
+      "jitter_m_p95": {
+       "ankle": 0.104,
+       "ankle_ci95": [0.088, 0.114],
+       "box": 0.308,
+       "box_ci95": [0.09, 0.528],
+       "ankle_minus_box_ci95": [-0.422, 0.005],
+       "box_over_ankle": 2.962
+      }
+     },
+     "on_the_rules_added_later": {
+      "hip_camera_compensated_0.25_1s": {
+       "segments": 29,
+       "tracks": 16,
+       "frames": 1716,
+       "enough_segments": true,
+       "parts": {
+        "typical_jitter_same": true,
+        "box_bottom_has_the_large_episodes": true
+       },
+       "numbers": {
+        "jitter_m_p50": {
+         "ankle": 0.041,
+         "box": 0.046,
+         "ankle_minus_box_ci95": [-0.015, 0.001]
+        },
+        "jitter_m_p95": {
+         "ankle": 0.104,
+         "box": 0.243,
+         "ankle_minus_box_ci95": [-0.394, 0.002],
+         "box_over_ankle": 2.337
+        }
+       }
+      },
+      "hip_camera_compensated_0.50_1s_slow": {
+       "segments": 44,
+       "tracks": 31,
+       "frames": 3404,
+       "enough_segments": true,
+       "parts": {
+        "typical_jitter_same": false,
+        "box_bottom_has_the_large_episodes": false
+       },
+       "numbers": {
+        "jitter_m_p50": {
+         "ankle": 0.053,
+         "box": 0.059,
+         "ankle_minus_box_ci95": [-0.012, -0.002]
+        },
+        "jitter_m_p95": {
+         "ankle": 0.141,
+         "box": 0.21,
+         "ankle_minus_box_ci95": [-0.226, -0.013],
+         "box_over_ankle": 1.489
+        }
+       }
+      }
+     }
+    }
+   },
+   "smoothed_standing_speed_lower_with_the_ankle_point": {
+    "verdict": "cannot be read on the primary rule: 2 standing segments on G31 and 16 on G30, at least 6 needed on both; on the rules added later (not blind): hip_camera_compensated_0.25_1s: does not confirm; hip_camera_compensated_0.50_1s_slow: cannot be read: the rule does not give the headline on the reference clip",
+    "by_the_rules_set_first_alone": "does not confirm",
+    "on_the_rules_added_later": {
+     "hip_camera_compensated_0.25_1s": "does not confirm",
+     "hip_camera_compensated_0.50_1s_slow": "cannot be read: the rule does not give the headline on the reference clip"
+    },
+    "G31": {
+     "parts": {
+      "ankle_below_box_at_every_setting": false
+     },
+     "enough_segments": false,
+     "numbers": {
+      "segments": 2,
+      "tracks": 2,
+      "rule": "hip_camera_compensated_0.25",
+      "rts_speed_p95_mps_ankle_min_max": [0.526, 0.692],
+      "rts_speed_p95_mps_box_min_max": [0.517, 0.773],
+      "settings": 7,
+      "settings_where_the_paired_difference_excludes_zero": 0
+     },
+     "on_the_rules_added_later": {
+      "hip_camera_compensated_0.25_1s": {
+       "segments": 13,
+       "tracks": 9,
+       "frames": 513,
+       "enough_segments": true,
+       "parts": {
+        "ankle_below_box_at_every_setting": false
+       },
+       "numbers": {
+        "rts_speed_p95_mps_ankle_min_max": [0.74, 0.895],
+        "rts_speed_p95_mps_box_min_max": [0.761, 1.006],
+        "rts_speed_p95_ankle_over_box_min_median_max": [0.89, 0.971, 1.022],
+        "settings_where_the_paired_difference_excludes_zero": 0
+       }
+      },
+      "hip_camera_compensated_0.50_1s_slow": {
+       "segments": 20,
+       "tracks": 15,
+       "frames": 1231,
+       "enough_segments": true,
+       "parts": {
+        "ankle_below_box_at_every_setting": false
+       },
+       "numbers": {
+        "rts_speed_p95_mps_ankle_min_max": [0.875, 0.937],
+        "rts_speed_p95_mps_box_min_max": [0.825, 1.019],
+        "rts_speed_p95_ankle_over_box_min_median_max": [0.92, 1.043, 1.067],
+        "settings_where_the_paired_difference_excludes_zero": 0
+       }
+      }
+     }
+    },
+    "G30": {
+     "parts": {
+      "ankle_below_box_at_every_setting": true
+     },
+     "enough_segments": true,
+     "numbers": {
+      "segments": 16,
+      "tracks": 10,
+      "rule": "hip_camera_compensated_0.25",
+      "rts_speed_p95_mps_ankle_min_max": [0.354, 0.423],
+      "rts_speed_p95_mps_box_min_max": [0.495, 0.819],
+      "settings": 7,
+      "settings_where_the_paired_difference_excludes_zero": 0
+     },
+     "on_the_rules_added_later": {
+      "hip_camera_compensated_0.25_1s": {
+       "segments": 29,
+       "tracks": 16,
+       "frames": 1716,
+       "enough_segments": true,
+       "parts": {
+        "ankle_below_box_at_every_setting": true
+       },
+       "numbers": {
+        "rts_speed_p95_mps_ankle_min_max": [0.337, 0.423],
+        "rts_speed_p95_mps_box_min_max": [0.457, 0.639],
+        "rts_speed_p95_ankle_over_box_min_median_max": [0.662, 0.748, 0.755],
+        "settings_where_the_paired_difference_excludes_zero": 0
+       }
+      },
+      "hip_camera_compensated_0.50_1s_slow": {
+       "segments": 44,
+       "tracks": 31,
+       "frames": 3404,
+       "enough_segments": true,
+       "parts": {
+        "ankle_below_box_at_every_setting": false
+       },
+       "numbers": {
+        "rts_speed_p95_mps_ankle_min_max": [0.51, 0.616],
+        "rts_speed_p95_mps_box_min_max": [0.601, 0.807],
+        "rts_speed_p95_ankle_over_box_min_median_max": [0.763, 0.804, 0.849],
+        "settings_where_the_paired_difference_excludes_zero": 7
+       }
+      }
+     }
+    }
+   },
+   "systematic_offset_between_ankle_point_and_box_bottom": {
+    "verdict": "confirms in part",
+    "G31": {
+     "parts": {
+      "ankle_point_farther_from_the_camera": true,
+      "size_agrees_with_the_reference": false
+     },
+     "numbers": {
+      "apart_m_median": 0.604,
+      "median_ci95_over_tracks": [0.545, 0.654],
+      "apart_m_p25_p75": [0.417, 0.8],
+      "share_of_frames_ankle_farther_from_camera": 0.958,
+      "away_from_camera_m_median": 0.458,
+      "box_bottom_below_ankles_as_share_of_box_height_median": 0.129,
+      "floor_metres_per_pixel_down_median": 0.029,
+      "frames_with_both": 11700,
+      "tracks": 148
+     }
+    },
+    "G30": {
+     "parts": {
+      "ankle_point_farther_from_the_camera": true,
+      "size_agrees_with_the_reference": true
+     },
+     "numbers": {
+      "apart_m_median": 0.758,
+      "median_ci95_over_tracks": [0.725, 0.791],
+      "apart_m_p25_p75": [0.603, 0.932],
+      "share_of_frames_ankle_farther_from_camera": 0.991,
+      "away_from_camera_m_median": 0.745,
+      "box_bottom_below_ankles_as_share_of_box_height_median": 0.137,
+      "floor_metres_per_pixel_down_median": 0.037,
+      "frames_with_both": 24537,
+      "tracks": 159
+     }
+    }
+   }
+  },
+  "disagreements": [
+   "typical_jitter_same_and_box_bottom_has_the_large_episodes: box_bottom_has_the_large_episodes (primary rule; 2 standing segments on G31, too few to read)",
+   "typical_jitter_same_and_box_bottom_has_the_large_episodes: typical_jitter_same (rule hip_camera_compensated_0.25_1s, added later and not blind; 13 standing segments on G31)",
+   "typical_jitter_same_and_box_bottom_has_the_large_episodes: box_bottom_has_the_large_episodes (rule hip_camera_compensated_0.25_1s, added later and not blind; 13 standing segments on G31)",
+   "smoothed_standing_speed_lower_with_the_ankle_point: ankle_below_box_at_every_setting (primary rule; 2 standing segments on G31, too few to read)",
+   "smoothed_standing_speed_lower_with_the_ankle_point: ankle_below_box_at_every_setting (rule hip_camera_compensated_0.25_1s, added later and not blind; 13 standing segments on G31)",
+   "systematic_offset_between_ankle_point_and_box_bottom: size_agrees_with_the_reference"
+  ],
+  "cautions": [
+   "G30: 16 standing segments on 10 tracks under the primary rule; the tool's own mark for enough is 30, so the jitter and smoothed-speed readings of this clip are weak either way",
+   "G31: 2 standing segments on 2 tracks under the primary rule; the tool's own mark for enough is 30, so the jitter and smoothed-speed readings of this clip are weak either way",
+   "G31: 1307 of 3601 frames are registered; every reading here is on registered frames only"
+  ],
+  "note": "Settings, rules and thresholds are those of the G30 run; nothing was chosen on G31. No position truth on either clip: these are noise readings at computable tier, so 'confirms' means the same reading on a second clip, not a validated result, and 'does not confirm' means the reading was not repeated, not that it was shown wrong. One clip each, one game each."
+ }
+}

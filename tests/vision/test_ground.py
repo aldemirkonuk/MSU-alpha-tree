@@ -423,3 +423,137 @@ def test_standing_players_are_still_found_while_the_camera_pans():
     assert {i for i, _ in gpt.segments_of(tracks, "box", 1.2, 45)} == set(range(1, 8))  # the court position does not pan either
     still = d | {"cams": np.tile([1.0, 0, 0, 0, 1.0, 0], (120, 1))}
     assert not gpt.segments_of(gpt.build_tracks(still, BOUNDS, SETTINGS), "hip", 0.25, 45)
+
+
+# ---------- confirmation on a second clip: the headlines read by fixed rules
+
+def _result(clip="G30", met=True, ci50=(-0.01, 0.003), box95=0.30, ank95=0.10, ank_sp=(0.35, 0.42), box_sp=(0.50, 0.82), median=0.76, ci=(0.72, 0.79), away=0.99, segments=16, standing=True):
+    """A result file of the tool with only the fields the headlines read."""
+    reading = {"which_is_steadier": "the data cannot tell"}
+    if standing:
+        reading |= {"primary_rule": gpt.PRIMARY_RULE, "segments": segments, "tracks": 2, "settings": 7,
+                    "typical_jitter_m_p50": {"box": 0.044, "ankle": 0.041, "ankle_minus_box_ci95": list(ci50)},
+                    "tail_jitter_m_p95": {"box": box95, "box_ci95": [0.09, 0.5], "ankle": ank95, "ankle_ci95": [0.09, 0.11], "ankle_minus_box_ci95": [-0.4, 0.005]},
+                    "rts_speed_p95_mps": {"ankle_min_max": list(ank_sp), "box_min_max": list(box_sp), "settings_where_the_difference_excludes_zero": 0}}
+    return {"clip": clip, "reading": reading,
+            "coverage": {"line_3_met": met, "ankle_share_of_registered_track_frames": 0.87 if met else 0.6, "ankle_share_of_registered_track_frames_on_floor": 0.86 if met else 0.6,
+                         "ankle_share_on_floor_ci95_over_tracks": [0.83, 0.89], "registered_track_frames": 1000, "tracks": 20},
+            "ankle_against_box_offset": {"apart_m": {"median": median, "median_ci95_over_tracks": list(ci), "p25_p75": [0.6, 0.9]}, "away_from_camera_m": {"share_positive": away},
+                                         "in_pixels": {"as_share_of_box_height_median": 0.137}, "floor_metres_per_pixel_down_at_the_feet": {"median": 0.037}, "frames_with_both": 900, "tracks": 15}}
+
+
+def test_headlines_follow_the_fixed_rules():
+    h = gpt.headlines(_result())
+    assert [all(v["parts"].values()) for v in h.values()] == [True] * 4 and len(h) == 4
+    assert h["typical_jitter_same_and_box_bottom_has_the_large_episodes"]["numbers"]["jitter_m_p95"]["box_over_ankle"] == 3.0
+    j = "typical_jitter_same_and_box_bottom_has_the_large_episodes"
+    assert gpt.headlines(_result(box95=0.19))[j]["parts"] == {"typical_jitter_same": True, "box_bottom_has_the_large_episodes": False}  # 1.9 times: under the fixed 2
+    assert gpt.headlines(_result(box95=0.20))[j]["parts"]["box_bottom_has_the_large_episodes"]  # exactly 2 times counts
+    assert gpt.headlines(_result(ci50=(-0.03, -0.002)))[j]["parts"]["typical_jitter_same"] is False  # the paired interval excludes zero
+    assert gpt.headlines(_result(ank_sp=(0.35, 0.51)))["smoothed_standing_speed_lower_with_the_ankle_point"]["parts"] == {"ankle_below_box_at_every_setting": False}
+    assert gpt.headlines(_result(away=0.89))["systematic_offset_between_ankle_point_and_box_bottom"]["parts"] == {"ankle_point_farther_from_the_camera": False}
+    none = gpt.headlines(_result(standing=False))  # fewer than 2 standing segments: the reading has no numbers
+    assert none[j]["parts"] == {"typical_jitter_same": None, "box_bottom_has_the_large_episodes": None} and none[j]["numbers"]["segments"] == 0
+    assert none["ankle_coverage_above_70_percent"]["parts"] == {"line_3_met": True}
+
+
+def test_confirmation_says_confirms_in_part_or_not_and_lists_what_disagrees():
+    ref = _result("G30"); H = lambda **kw: gpt.confirmation(ref, _result("G31", **kw))
+    c = H(); v = {k: x["verdict"] for k, x in c["headlines"].items()}
+    assert set(v.values()) == {"confirms"} and c["disagreements"] == [] and c["reference_clip"] == "G30" and c["clip"] == "G31"
+    assert set(c["headlines"]["ankle_coverage_above_70_percent"]) == {"verdict", "G30", "G31"}  # both clips' numbers are kept side by side
+    assert len(c["cautions"]) == 2 and c["cautions"][0].startswith("G30: 16 standing segments")  # both under the tool's own mark of 30
+    assert gpt.confirmation(_result("G30", segments=30), _result("G31", segments=40))["cautions"] == []
+    c = H(met=False); assert c["headlines"]["ankle_coverage_above_70_percent"]["verdict"] == "does not confirm" and c["disagreements"] == ["ankle_coverage_above_70_percent: line_3_met"]
+    j, o, sp = "typical_jitter_same_and_box_bottom_has_the_large_episodes", "systematic_offset_between_ankle_point_and_box_bottom", "smoothed_standing_speed_lower_with_the_ankle_point"
+    c = H(box95=0.12); assert c["headlines"][j]["verdict"] == "confirms in part" and c["disagreements"] == [f"{j}: box_bottom_has_the_large_episodes"]
+    assert H(box95=0.12, ci50=(0.001, 0.02))["headlines"][j]["verdict"] == "does not confirm"
+    assert H(ank_sp=(0.5, 0.7))["headlines"][sp]["verdict"] == "does not confirm"
+    # the offset: same direction but another size is "in part"; the size agrees when the two intervals of the median overlap
+    c = H(median=0.60, ci=(0.55, 0.65)); assert c["headlines"][o]["verdict"] == "confirms in part" and c["headlines"][o]["G31"]["parts"] == {"ankle_point_farther_from_the_camera": True, "size_agrees_with_the_reference": False}
+    assert H(median=0.70, ci=(0.66, 0.72))["headlines"][o]["verdict"] == "confirms"  # touches the reference interval 0.72-0.79
+    assert H(median=0.60, ci=(0.55, 0.65), away=0.5)["headlines"][o]["verdict"] == "does not confirm"
+    c = H(standing=False); assert c["headlines"][j]["verdict"] == c["headlines"][sp]["verdict"] == "cannot be read on this clip" and c["headlines"][o]["verdict"] == "confirms"
+    # a rule that does not give the headline on the reference clip cannot confirm it on another
+    c = gpt.confirmation(_result("G30", met=False), _result("G31")); assert c["headlines"]["ankle_coverage_above_70_percent"]["verdict"].startswith("cannot be read: the rule does not give")
+    assert gpt.verdict_of({"a": True, "b": True}, {"a": True, "b": False}) == "confirms in part" and gpt.verdict_of({"a": True}, {"a": None}) == "cannot be read on this clip"
+
+
+def test_committed_confirmation_uses_the_settings_of_the_fitting_clip():
+    a, b = (gpt.REPO / "results" / "vision" / f"ground_point_{c}.json" for c in ("G30", "G31"))
+    if not (a.exists() and b.exists()):
+        pytest.skip("results not written yet")
+    text = b.read_text(); r30, r31 = json.loads(a.read_text()), json.loads(text)
+    assert r31["clip"] == "G31" and "/Users" not in text and "MSU-Alpha-3-private" not in text and len(text) < 400_000
+    assert set(r31) == set(r30) | {"confirmation"}  # the same structure plus the reading
+    for k in ("gates", "standing_definition", "smoother_settings", "tier", "inputs"):
+        assert json.dumps(r31[k]).replace("G31", "G30") == json.dumps(r30[k]), k  # nothing was changed for the second clip
+    assert set(r31["standing"]) == set(r30["standing"]) == set(gpt.RULES)
+    for rule in gpt.RULES:
+        assert all(r31["standing"][rule][k] == r30["standing"][rule][k] for k in ("picked_by", "net_speed_limit_mps", "min_segment_frames", "rule_set"))
+    assert r31["coverage"]["ankle_min_conf"] == r30["coverage"]["ankle_min_conf"] and r31["coverage"]["line_3_gate"] == 0.7
+    c = r31["confirmation"]
+    assert c == gpt.confirmation(r30, {k: v for k, v in r31.items() if k != "confirmation"})  # the block is what the code gives on the two committed files
+    assert all(set(gpt.headlines(r30)[k]["parts"].values()) == {True} for k in gpt.headlines(r30))  # the rules give every headline on the fitting clip
+    assert "not in the cache" not in text and "G31 confirmation are not done" not in text  # texts written for the fitting clip are not repeated here
+
+
+def _with_rules(res, rules):
+    """Add standing and verdict_counts blocks for later rules to a _result file. rules = {rule: (segments, ci50, box95, ank95, ankle speed range, box speed range)}."""
+    res["standing"], rows = {}, []
+    for rule, (n, ci50, box95, ank95, a_sp, b_sp) in rules.items():
+        res["standing"][rule] = {"segments": n, "tracks": 3, "frames": 40 * n, "same_frames_all_three": {"raw": {
+            "jitter_m_p50": {"box": {"value": 0.05}, "ankle": {"value": 0.04, "minus_box": {"ci95": list(ci50)}}},
+            "jitter_m_p95": {"box": {"value": box95}, "ankle": {"value": ank95, "minus_box": {"ci95": [-0.1, 0.01]}}}}}}
+        rows.append({"rule": rule, "value_min_max": list(a_sp), "box_value_min_max": list(b_sp), "ratio_to_box_min_median_max": [0.7, 0.8, 0.9], "lower_ci_excludes_zero": 0, "higher_ci_excludes_zero": 0})
+    res["verdict_counts"] = {"ankle_against_box|speed_p95_mps": rows}
+    return res
+
+
+def test_two_standing_segments_can_neither_confirm_nor_hide_a_disagreement():
+    """The case of the real confirmation clip: 2 segments under the primary rule. 'The interval includes zero' must not
+    count as a confirmation there, and the readings that failed must still be listed."""
+    j, sp = "typical_jitter_same_and_box_bottom_has_the_large_episodes", "smoothed_standing_speed_lower_with_the_ankle_point"
+    c = gpt.confirmation(_result("G30"), _result("G31", segments=2, box95=0.158, ank95=0.128, ank_sp=(0.53, 0.69), box_sp=(0.52, 0.77)))
+    assert gpt.headlines(_result(segments=2))[j]["enough_segments"] is False and gpt.headlines(_result(segments=gpt.MIN_SEGMENTS))[j]["enough_segments"] is True
+    for k in (j, sp):
+        v = c["headlines"][k]["verdict"]
+        assert v.startswith("cannot be read on the primary rule: 2 standing segments on G31 and 16 on G30, at least 6 needed") and "confirms" not in v.replace("does not confirm", "")
+    assert c["headlines"][j]["by_the_rules_set_first_alone"] == "confirms in part" and c["headlines"][sp]["by_the_rules_set_first_alone"] == "does not confirm"  # the blind reading is kept beside it
+    assert [d.split(" (")[0] for d in c["disagreements"]] == [f"{j}: box_bottom_has_the_large_episodes", f"{sp}: ankle_below_box_at_every_setting"] and all("too few to read" in d for d in c["disagreements"])
+    # a clip that agrees on every point value with 2 segments does not confirm either, and a thin REFERENCE cannot be confirmed
+    assert gpt.confirmation(_result("G30"), _result("G31", segments=2))["headlines"][j]["verdict"].startswith("cannot be read on the primary rule")
+    assert gpt.confirmation(_result("G30", segments=5), _result("G31", segments=40))["headlines"][sp]["verdict"].startswith("cannot be read on the primary rule: 40 standing segments on G31 and 5 on G30")
+    assert gpt.confirmation(_result("G30", segments=6), _result("G31", segments=6))["headlines"][j]["verdict"] == "confirms"  # 6 on both is the floor
+    assert "not blind" in c["rules_added_in_review"] and "before the confirmation clip was read" in c["rules"]  # which rule was set when is said in the file
+
+
+def test_the_rules_added_later_are_read_with_the_same_thresholds_and_their_own_segment_floor():
+    r1, r2 = gpt.LATER_RULES; j, sp = "typical_jitter_same_and_box_bottom_has_the_large_episodes", "smoothed_standing_speed_lower_with_the_ankle_point"
+    assert set(gpt.LATER_RULES) == {r for r, v in gpt.RULES.items() if v[4] == gpt.LATER} and gpt.PRIMARY_RULE not in gpt.LATER_RULES
+    ref = _with_rules(_result("G30"), {r1: (29, (-0.015, 0.001), 0.243, 0.104, (0.34, 0.42), (0.46, 0.64)), r2: (44, (-0.012, -0.002), 0.21, 0.14, (0.51, 0.62), (0.60, 0.81))})
+    new = _with_rules(_result("G31", segments=2), {r1: (13, (-0.031, -0.002), 0.186, 0.191, (0.74, 0.90), (0.76, 1.01)), r2: (5, (-0.01, 0.01), 0.5, 0.1, (0.1, 0.2), (0.5, 0.6))})
+    p = gpt.standing_parts(ref, r1)
+    assert p["parts"] == {"typical_jitter_same": True, "box_bottom_has_the_large_episodes": True, "ankle_below_box_at_every_setting": True} and p["numbers"]["jitter_m_p95"]["box_over_ankle"] == 2.337
+    assert gpt.standing_parts(new, r1)["parts"] == {"typical_jitter_same": False, "box_bottom_has_the_large_episodes": False, "ankle_below_box_at_every_setting": False}
+    assert set(gpt.standing_parts(new, r2)["parts"].values()) == {None} and gpt.standing_parts(new, r2)["enough_segments"] is False  # 5 segments: every point value agrees, and it still says nothing
+    assert gpt.standing_parts(new, gpt.PRIMARY_RULE) is None and gpt.standing_parts(_result(), r1) is None  # no comparison block for the rule
+    c = gpt.confirmation(ref, new)
+    assert c["headlines"][j]["on_the_rules_added_later"] == {r1: "does not confirm", r2: "cannot be read on this clip"} and c["headlines"][sp]["on_the_rules_added_later"][r1] == "does not confirm"
+    assert f"{r1}: does not confirm" in c["headlines"][j]["verdict"] and c["headlines"][j]["verdict"].startswith("cannot be read on the primary rule")
+    later = [d for d in c["disagreements"] if "added later and not blind" in d]
+    assert len(later) == 3 and all(f"rule {r1}" in d and "13 standing segments on G31" in d for d in later)  # the three readings that held on the reference and not here
+    # a later rule that does not give the headline on the reference cannot be confirmed or contradicted by it
+    swap = gpt.confirmation(_with_rules(_result("G30"), {r2: (44, (-0.012, -0.002), 0.21, 0.14, (0.51, 0.62), (0.60, 0.81))}), _with_rules(_result("G31"), {r2: (20, (-0.02, -0.002), 0.2, 0.19, (0.9, 0.94), (0.8, 1.0))}))
+    assert swap["headlines"][j]["on_the_rules_added_later"] == {r2: "cannot be read: the rule does not give the headline on the reference clip"} and swap["disagreements"] == [] and swap["headlines"][j]["verdict"] == "confirms"
+
+
+def test_a_reference_must_be_the_plain_result_of_another_training_clip():
+    gpt.check_reference(_result("G30"), "G31")
+    for ref, clip, word in ((_result("G31"), "G31", "itself"), (_result("G27"), "G31", "only results of training clips"), ({**_result("G31"), "confirmation": {"reference_clip": "G30"}}, "G32", "itself a confirmation")):
+        with pytest.raises(SystemExit, match=word):
+            gpt.check_reference(ref, clip)
+    with pytest.raises(SystemExit, match="refusing clip G27"):
+        gpt.load_clip("G27")
+    assert gpt.confirmation(_result("G30"), _result("G31"))["cautions"][:0] == [] and "registered frames only" in gpt.confirmation(
+        _result("G30"), {**_result("G31"), "coverage": {**_result("G31")["coverage"], "registered_frames_of_clip": 1307, "frames_in_clip": 3601}})["cautions"][-1]

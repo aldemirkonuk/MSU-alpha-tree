@@ -1,0 +1,3913 @@
+{
+ "note": "Parameter catalogue run. Every parameter is tier 'computable': no value here has been checked against labelled truth. 'measured' counts error cards, which are a simulated precision, not a validation. Aggregates only.",
+ "clip": "training clip G31, 120 s; tracker v2; ViTPose-base poses on every track-frame; no team labels; CONFIRMATION ONLY: every setting was fixed on G30 before this clip was read",
+ "tracks": 277,
+ "track_frames": 38166,
+ "tracks_with_min_frames": 155,
+ "min_frames": 60,
+ "signals": 70,
+ "registered_frames": {
+  "registered": 1307,
+  "frames": 3601
+ },
+ "poses": {
+  "rows": 38166,
+  "track_frames": 38166,
+  "share_of_track_frames_with_a_pose": 1.0,
+  "tracks_with_a_pose": 277,
+  "tracks": 277,
+  "box_max_diff_px": 0.0,
+  "note": "keypoint rows checked against the track boxes of the same run"
+ },
+ "teams": {
+  "used": false,
+  "note": "No team labels of this tracking run exist. Every team-aware parameter is without a value and its error card says unmeasurable."
+ },
+ "counts": {
+  "defined": 483,
+  "measured": 0,
+  "resolved": 0
+ },
+ "counts_meaning": {
+  "defined": "in the catalogue",
+  "measured": "has an error card with a number (simulated precision; see the error-card file)",
+  "resolved": "error variance at most 25% of the variance between possessions or labelled windows and |r| under 0.95 with every kept parameter; no such units exist yet"
+ },
+ "error_cards": null,
+ "standing_speed_confirmation": {
+  "note": "Decision 04, test 2. Ground-point jitter of people standing still on G30 is replayed on the trend paths of the people standing still on G31; the predicted and the observed 95th percentile of their speed are compared. Every setting was fixed before G31 was read; nothing is chosen on it. No truth is involved: 'met' says the replay reproduces the standing noise of a second clip, not that any speed is right.",
+  "fit_game": "G30",
+  "game": "G31",
+  "seed": 0,
+  "residual_pool_of_the_fit_game": {
+   "segments": 16,
+   "frames": 2506,
+   "spread_between_segments": {
+    "box_heights": 0.586,
+    "court_m": 0.746,
+    "how": "standard deviation over mean of the per-segment root mean square residual"
+   },
+   "rms_box_heights": {
+    "image_x": 0.0302,
+    "image_y": 0.025
+   },
+   "scatter_m": {
+    "median": 0.055,
+    "p95": 0.206
+   },
+   "share_of_frames_by_ground_point": {
+    "ankle": 0.963,
+    "box_with_ankle_offset": 0.037,
+    "box": 0.0
+   }
+  },
+  "residual_pool_of_this_game": {
+   "segments": 5,
+   "frames": 637,
+   "spread_between_segments": {
+    "box_heights": 0.513,
+    "court_m": 0.2,
+    "how": "standard deviation over mean of the per-segment root mean square residual"
+   },
+   "rms_box_heights": {
+    "image_x": 0.0357,
+    "image_y": 0.0315
+   },
+   "scatter_m": {
+    "median": 0.062,
+    "p95": 0.14
+   },
+   "share_of_frames_by_ground_point": {
+    "ankle": 0.829,
+    "box_with_ankle_offset": 0.003,
+    "box": 0.168
+   }
+  },
+  "standing_segments_spanning_a_registration_break": 0,
+  "changed_after_the_test_clip_was_first_read": "Two faults found in review on synthetic known answers, not on this clip, were fixed after its first run: the turn rate no longer reads an invented heading (turn-rate values and their share of tracks changed on both clips), and set operations on the registered frames keep the breaks (no number changed). No limit, window or rule was changed; the speed, acceleration and distance blocks and this confirmation block were reproduced unchanged.",
+  "fit_blocks": 16,
+  "fit_frames": 2506,
+  "segments": 5,
+  "frames": 637,
+  "draws": 50,
+  "bounds": [
+   0.67,
+   1.5
+  ],
+  "observed_p95_mps": 0.589,
+  "predicted_p95_mps": 0.591,
+  "ratio": 1.003,
+  "met": true,
+  "ratio_leaving_one_test_segment_out": [
+   0.965,
+   1.048
+  ],
+  "interval_95": {
+   "observed_p95_mps": [
+    0.499,
+    0.633
+   ],
+   "predicted_p95_mps": [
+    0.487,
+    0.704
+   ],
+   "ratio": [
+    0.881,
+    1.108
+   ],
+   "how": "200 redraws of whole standing segments of the test clip; the fitting clip's jitter held fixed"
+  },
+  "interval_inside_bounds": true
+ },
+ "tiers": {
+  "computable": 483
+ },
+ "parameters_by_group": {
+  "box": 21,
+  "court": 85,
+  "relation": 50,
+  "team": 64,
+  "pose": 183,
+  "pose_rate": 80
+ },
+ "signals_by_number_of_summaries": {
+  "1": 5,
+  "7": 42,
+  "8": 23
+ },
+ "mean_share_of_tracks_with_a_value_by_group": {
+  "box": 1.0,
+  "court": 0.403,
+  "relation": 0.461,
+  "team": 0.0,
+  "pose": 0.989,
+  "pose_rate": 0.969
+ },
+ "share_of_tracks_with_a_value_by_group_lowest_and_highest_parameter": {
+  "box": [
+   1.0,
+   1.0
+  ],
+  "court": [
+   0.206,
+   0.477
+  ],
+  "relation": [
+   0.374,
+   0.477
+  ],
+  "team": [
+   0.0,
+   0.0
+  ],
+  "pose": [
+   0.974,
+   1.0
+  ],
+  "pose_rate": [
+   0.948,
+   0.994
+  ]
+ },
+ "parameters_with_a_value_on_half_the_tracks_or_more": 284,
+ "ground_point_share_of_registered_frames": {
+  "frames": 14198,
+  "ankle": 0.8026,
+  "box_with_ankle_offset": 0.1822,
+  "box": 0.0151,
+  "frames_by_source": {
+   "ankle": 11396,
+   "box_with_ankle_offset": 2587,
+   "box": 215
+  },
+  "tracks": 126,
+  "tracks_by_sources_used": {
+   "ankle_only": 18,
+   "ankle_and_box_with_offset": 102,
+   "box_with_offset_only": 2,
+   "box_only": 4
+  },
+  "scope": "registered frames of the tracks of 60 frames or more"
+ },
+ "ground_point_share_of_all_track_frames": {
+  "frames": 38166,
+  "ankle": 0.7801,
+  "box_with_ankle_offset": 0.201,
+  "box": 0.0189,
+  "frames_by_source": {
+   "ankle": 29775,
+   "box_with_ankle_offset": 7670,
+   "box": 721
+  },
+  "tracks": 277,
+  "tracks_by_sources_used": {
+   "ankle_only": 13,
+   "ankle_and_box_with_offset": 235,
+   "box_with_offset_only": 0,
+   "box_only": 29
+  },
+  "scope": "every frame of every track, registered or not"
+ },
+ "ankle_against_box_bottom_m": {
+  "median": 0.6,
+  "p90": 0.99,
+  "frames": 11068,
+  "note": "court distance between the ankle point and the box bottom of the same frame; which is nearer the true foot position is not measured"
+ },
+ "plausibility_note": "Percentiles over frames pooled from all tracks; interval_95 redraws whole tracks (frames of one track are not independent). outside_stated_limits = share of frames beyond a stated physical limit. A plausible distribution is not a correct one: nothing here is compared with truth. The interval of p100 (a maximum) only shows how much it hangs on single tracks. Nothing is smoothed or differenced across a hole in a track or a new registration: see guards and impossible_values.",
+ "outside_stated_limits": {
+  "speed_mps": {
+   "low": null,
+   "high": 10.0,
+   "share": 0.0,
+   "interval_95": [
+    0.0,
+    0.0
+   ],
+   "frames": 7533,
+   "tracks": 72
+  },
+  "accel_abs_mps2": {
+   "low": null,
+   "high": 10.0,
+   "share": 0.0,
+   "interval_95": [
+    0.0,
+    0.0
+   ],
+   "frames": 4035,
+   "tracks": 48
+  },
+  "nearest_player_m": {
+   "low": 0.3,
+   "high": null,
+   "share": 0.0045,
+   "interval_95": [
+    0.002,
+    0.0075
+   ],
+   "frames": 9430,
+   "tracks": 94
+  },
+  "crouch_ratio": {
+   "low": 0.0,
+   "high": 1.0,
+   "share": 0.002,
+   "interval_95": [
+    0.0002,
+    0.0056
+   ],
+   "frames": 30857,
+   "tracks": 151
+  }
+ },
+ "guards": {
+  "note": "Three rules that keep measurement artefacts out of the values. Each was shown on training clip G30 and is applied unchanged to any other clip. None involves truth.",
+  "runs_of_consecutive_frames": {
+   "rule": "every smoothing and every difference stays inside one run of consecutive frames of a track; the 7 samples either side of a hole have no court value (15 for the acceleration)",
+   "tracks": 155,
+   "tracks_with_a_hole": 145,
+   "runs": 1634
+  },
+  "registration_breaks": {
+   "rule": "a frame at which the court registration was found anew (status 'search') starts a new run: positions before and after are not on one floor map",
+   "new_registrations": 27,
+   "registration_step": {
+    "how": "six image points where the players stand, carried from one registered frame to the next by the camera motion measured on the image, read as court positions in both; median distance. No truth involved: a step says the two frames disagree, not which is right.",
+    "at_a_new_registration": {
+     "n": 27,
+     "min_m": 0.007,
+     "median_m": 0.127,
+     "max_m": 13.985
+    },
+    "new_registrations_without_a_measurable_step": 0,
+    "between_all_other_registered_frames": {
+     "n": 1278,
+     "median_m": 0.021,
+     "p95_m": 0.063,
+     "max_m": 17.077
+    }
+   },
+   "consequence": "where the registration steps by metres, the positions on at least one side of the step are wrong by about that much; the rule removes the speed this fakes, not the wrong positions"
+  },
+  "shared_poses": {
+   "rule": "a pose that two tracks of one frame share (median joint distance under 0.05 heights of the smaller box: one skeleton returned for two overlapping boxes) is dropped for both; the ground point of such a frame is the box moved by the track's own ankle offset",
+   "max_joint_distance_in_box_heights": 0.05,
+   "track_frames_with_a_shared_pose": 955,
+   "track_frames_with_a_pose": 38166,
+   "share": 0.025,
+   "tracks_with_a_shared_pose": 141,
+   "track_frames_at_other_limits": {
+    "0.03": 803,
+    "0.1": 1039
+   }
+  }
+ },
+ "impossible_values": {
+  "note": "Frames beyond a stated physical limit, counted by cause. No truth involved. 'as_before' = positions averaged over array indexes, across holes in a track (the reviewed fault); 'per_run' = averaged inside runs of consecutive frames only; 'catalogue' = per run and broken at new registrations (what the catalogue holds). Frames near a hole or a break have no value in the later rows, so the three rows count different frames.",
+  "speed_over_10_mps": {
+   "as_before": {
+    "frames": 0,
+    "of_frames": 9400,
+    "tracks": 0
+   },
+   "per_run": {
+    "frames": 0,
+    "of_frames": 8081,
+    "tracks": 0
+   },
+   "catalogue": {
+    "frames": 0,
+    "of_frames": 7533,
+    "tracks": 0
+   }
+  },
+  "turn_rate_over_360_dps": {
+   "note": "Not a physical limit (a hard cut can turn the direction of travel that fast): a count of what one fault added. Before, a sample without velocity was given heading 0, so the 5 turn-rate samples at each end of every stretch of speed read the difference to that 0 ('heading_invented'); the catalogue has no turn rate there. Shown on a synthetic straight run (tests), counted here.",
+   "heading_invented": {
+    "frames": 155,
+    "of_frames": 2316,
+    "tracks": 26
+   },
+   "catalogue": {
+    "frames": 17,
+    "of_frames": 1662,
+    "tracks": 3
+   }
+  },
+  "nearest_player_under_0.3_m": {
+   "with_shared_poses_kept": {
+    "frames": 63,
+    "of_frames": 9430,
+    "tracks": 19
+   },
+   "catalogue": {
+    "frames": 42,
+    "of_frames": 9430,
+    "tracks": 13,
+    "pairs_of_tracks": 17,
+    "by_box_overlap_with_that_neighbour": {
+     "iou_0.5_or_more": 14,
+     "iou_0.3_to_0.5": 28,
+     "iou_0.1_to_0.3": 0,
+     "iou_under_0.1": 0
+    },
+    "by_ground_point_of_the_two": {
+     "both_ankles": 15,
+     "one_ankles_one_box": 8,
+     "both_box": 19
+    },
+    "the_two_shared_a_pose_in_that_frame": 19,
+    "neighbour_is_a_track_shorter_than_min_frames": 7
+   },
+   "reading": "What is left sits where two boxes overlap: one player in front of another, the feet of the one behind hidden. Whether the two are then truly that close on the floor is not measured, so no rule removes these frames."
+  },
+  "boxes_overlapping_iou_0.5_or_more": {
+   "min_iou": 0.5,
+   "lasting_share_of_the_shorter_track": 0.5,
+   "pairs": 133,
+   "pair_frames": 382,
+   "longest_unbroken_overlap_of_any_pair_frames": 10,
+   "possible_duplicate_pairs": 6,
+   "possible_duplicate_pair_frames": 25,
+   "longest_shorter_track_of_a_possible_duplicate_frames": 19,
+   "passing_pairs": 127,
+   "passing_pair_frames": 357,
+   "reading": "a pair counts as a possible duplicate (one person boxed twice) when the overlap lasts half of the shorter track or more; every other pair is two tracks passing"
+  }
+ },
+ "plausibility": {
+  "speed_mps": {
+   "p50": 0.97,
+   "p95": 3.56,
+   "p99": 4.96,
+   "p100": 7.87,
+   "interval_95": {
+    "p50": [
+     0.79,
+     1.17
+    ],
+    "p95": [
+     3.22,
+     3.95
+    ],
+    "p99": [
+     4.27,
+     5.84
+    ],
+    "p100": [
+     6.69,
+     7.87
+    ]
+   },
+   "frames": 7533,
+   "tracks": 72
+  },
+  "accel_abs_mps2": {
+   "p50": 0.94,
+   "p95": 3.26,
+   "p99": 4.79,
+   "interval_95": {
+    "p50": [
+     0.73,
+     1.13
+    ],
+    "p95": [
+     2.68,
+     4.05
+    ],
+    "p99": [
+     4.15,
+     5.32
+    ]
+   },
+   "frames": 4035,
+   "tracks": 48
+  },
+  "nearest_player_m": {
+   "p5": 0.79,
+   "p50": 2.25,
+   "p95": 5.11,
+   "interval_95": {
+    "p5": [
+     0.73,
+     0.89
+    ],
+    "p50": [
+     2.05,
+     2.46
+    ],
+    "p95": [
+     4.19,
+     6.34
+    ]
+   },
+   "frames": 9430,
+   "tracks": 94
+  },
+  "nearest_opponent_m": null,
+  "nearest_teammate_m": null,
+  "own_team_spread_m": null,
+  "knee_l_deg": {
+   "p1": 36.38,
+   "p5": 63.59,
+   "p50": 155.93,
+   "p95": 178.5,
+   "interval_95": {
+    "p1": [
+     28.4,
+     43.77
+    ],
+    "p5": [
+     48.67,
+     84.3
+    ],
+    "p50": [
+     153.5,
+     158.83
+    ],
+    "p95": [
+     178.07,
+     178.83
+    ]
+   },
+   "frames": 31196,
+   "tracks": 151
+  },
+  "crouch_ratio": {
+   "p1": 0.26,
+   "p5": 0.41,
+   "p50": 0.6,
+   "p95": 0.69,
+   "p99": 0.74,
+   "interval_95": {
+    "p1": [
+     0.04,
+     0.32
+    ],
+    "p5": [
+     0.33,
+     0.5
+    ],
+    "p50": [
+     0.6,
+     0.61
+    ],
+    "p95": [
+     0.67,
+     0.7
+    ],
+    "p99": [
+     0.73,
+     0.75
+    ]
+   },
+   "frames": 30857,
+   "tracks": 151
+  },
+  "hands_up": {
+   "p50": 0.0,
+   "p95": 1.0,
+   "interval_95": {
+    "p50": [
+     0.0,
+     0.0
+    ],
+    "p95": [
+     1.0,
+     1.0
+    ]
+   },
+   "frames": 31130,
+   "tracks": 155
+  },
+  "hands_up_share_of_frames": {
+   "0": 0.933,
+   "1": 0.054,
+   "2": 0.013
+  }
+ },
+ "parameters": [
+  {
+   "name": "box_height_px__mean",
+   "group": "box",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_height_px__std",
+   "group": "box",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_height_px__min",
+   "group": "box",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_height_px__p10",
+   "group": "box",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_height_px__median",
+   "group": "box",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_height_px__p90",
+   "group": "box",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_height_px__max",
+   "group": "box",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_aspect__mean",
+   "group": "box",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_aspect__std",
+   "group": "box",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_aspect__min",
+   "group": "box",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_aspect__p10",
+   "group": "box",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_aspect__median",
+   "group": "box",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_aspect__p90",
+   "group": "box",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_aspect__max",
+   "group": "box",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_foot_y_px__mean",
+   "group": "box",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_foot_y_px__std",
+   "group": "box",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_foot_y_px__min",
+   "group": "box",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_foot_y_px__p10",
+   "group": "box",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_foot_y_px__median",
+   "group": "box",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_foot_y_px__p90",
+   "group": "box",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "box_foot_y_px__max",
+   "group": "box",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "x_m__mean",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "x_m__std",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "x_m__min",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "x_m__p10",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "x_m__median",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "x_m__p90",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "x_m__max",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "x_m__abs_mean",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "y_m__mean",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "y_m__std",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "y_m__min",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "y_m__p10",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "y_m__median",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "y_m__p90",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "y_m__max",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "speed_mps__mean",
+   "group": "court",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.355
+  },
+  {
+   "name": "speed_mps__std",
+   "group": "court",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.355
+  },
+  {
+   "name": "speed_mps__min",
+   "group": "court",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.355
+  },
+  {
+   "name": "speed_mps__p10",
+   "group": "court",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.355
+  },
+  {
+   "name": "speed_mps__median",
+   "group": "court",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.355
+  },
+  {
+   "name": "speed_mps__p90",
+   "group": "court",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.355
+  },
+  {
+   "name": "speed_mps__max",
+   "group": "court",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.355
+  },
+  {
+   "name": "accel_mps2__mean",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "accel_mps2__std",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "accel_mps2__min",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "accel_mps2__p10",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "accel_mps2__median",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "accel_mps2__p90",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "accel_mps2__max",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "accel_mps2__abs_mean",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "accel_abs_mps2__mean",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "accel_abs_mps2__std",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "accel_abs_mps2__min",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "accel_abs_mps2__p10",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "accel_abs_mps2__median",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "accel_abs_mps2__p90",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "accel_abs_mps2__max",
+   "group": "court",
+   "unit": "m/s^2",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.271
+  },
+  {
+   "name": "turn_rate_dps__mean",
+   "group": "court",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.206
+  },
+  {
+   "name": "turn_rate_dps__std",
+   "group": "court",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.206
+  },
+  {
+   "name": "turn_rate_dps__min",
+   "group": "court",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.206
+  },
+  {
+   "name": "turn_rate_dps__p10",
+   "group": "court",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.206
+  },
+  {
+   "name": "turn_rate_dps__median",
+   "group": "court",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.206
+  },
+  {
+   "name": "turn_rate_dps__p90",
+   "group": "court",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.206
+  },
+  {
+   "name": "turn_rate_dps__max",
+   "group": "court",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.206
+  },
+  {
+   "name": "turn_rate_dps__abs_mean",
+   "group": "court",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.206
+  },
+  {
+   "name": "dist_near_rim_m__mean",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_near_rim_m__std",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_near_rim_m__min",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_near_rim_m__p10",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_near_rim_m__median",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_near_rim_m__p90",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_near_rim_m__max",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_far_rim_m__mean",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_far_rim_m__std",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_far_rim_m__min",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_far_rim_m__p10",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_far_rim_m__median",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_far_rim_m__p90",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_far_rim_m__max",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_closest_rim_m__mean",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_closest_rim_m__std",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_closest_rim_m__min",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_closest_rim_m__p10",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_closest_rim_m__median",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_closest_rim_m__p90",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_closest_rim_m__max",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_sideline_m__mean",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_sideline_m__std",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_sideline_m__min",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_sideline_m__p10",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_sideline_m__median",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_sideline_m__p90",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_sideline_m__max",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_baseline_m__mean",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_baseline_m__std",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_baseline_m__min",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_baseline_m__p10",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_baseline_m__median",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_baseline_m__p90",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_baseline_m__max",
+   "group": "court",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "in_paint__mean",
+   "group": "court",
+   "unit": "share",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "beyond_arc__mean",
+   "group": "court",
+   "unit": "share",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "in_corner__mean",
+   "group": "court",
+   "unit": "share",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "moving_fast__mean",
+   "group": "court",
+   "unit": "share",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.355
+  },
+  {
+   "name": "standing__mean",
+   "group": "court",
+   "unit": "share",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.355
+  },
+  {
+   "name": "nearest_player_m__mean",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "nearest_player_m__std",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "nearest_player_m__min",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "nearest_player_m__p10",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "nearest_player_m__median",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "nearest_player_m__p90",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "nearest_player_m__max",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "second_nearest_player_m__mean",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "second_nearest_player_m__std",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "second_nearest_player_m__min",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "second_nearest_player_m__p10",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "second_nearest_player_m__median",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "second_nearest_player_m__p90",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "second_nearest_player_m__max",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "players_within_2m__mean",
+   "group": "relation",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "players_within_2m__std",
+   "group": "relation",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "players_within_2m__min",
+   "group": "relation",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "players_within_2m__p10",
+   "group": "relation",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "players_within_2m__median",
+   "group": "relation",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "players_within_2m__p90",
+   "group": "relation",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "players_within_2m__max",
+   "group": "relation",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "players_within_4m__mean",
+   "group": "relation",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "players_within_4m__std",
+   "group": "relation",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "players_within_4m__min",
+   "group": "relation",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "players_within_4m__p10",
+   "group": "relation",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "players_within_4m__median",
+   "group": "relation",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "players_within_4m__p90",
+   "group": "relation",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "players_within_4m__max",
+   "group": "relation",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "mean_dist_others_m__mean",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "mean_dist_others_m__std",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "mean_dist_others_m__min",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "mean_dist_others_m__p10",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "mean_dist_others_m__median",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "mean_dist_others_m__p90",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "mean_dist_others_m__max",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_group_centre_m__mean",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_group_centre_m__std",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_group_centre_m__min",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_group_centre_m__p10",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_group_centre_m__median",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_group_centre_m__p90",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "dist_group_centre_m__max",
+   "group": "relation",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.477
+  },
+  {
+   "name": "closing_speed_nearest_mps__mean",
+   "group": "relation",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.374
+  },
+  {
+   "name": "closing_speed_nearest_mps__std",
+   "group": "relation",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.374
+  },
+  {
+   "name": "closing_speed_nearest_mps__min",
+   "group": "relation",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.374
+  },
+  {
+   "name": "closing_speed_nearest_mps__p10",
+   "group": "relation",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.374
+  },
+  {
+   "name": "closing_speed_nearest_mps__median",
+   "group": "relation",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.374
+  },
+  {
+   "name": "closing_speed_nearest_mps__p90",
+   "group": "relation",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.374
+  },
+  {
+   "name": "closing_speed_nearest_mps__max",
+   "group": "relation",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.374
+  },
+  {
+   "name": "closing_speed_nearest_mps__abs_mean",
+   "group": "relation",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.374
+  },
+  {
+   "name": "nearest_opponent_m__mean",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "nearest_opponent_m__std",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "nearest_opponent_m__min",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "nearest_opponent_m__p10",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "nearest_opponent_m__median",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "nearest_opponent_m__p90",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "nearest_opponent_m__max",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "nearest_teammate_m__mean",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "nearest_teammate_m__std",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "nearest_teammate_m__min",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "nearest_teammate_m__p10",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "nearest_teammate_m__median",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "nearest_teammate_m__p90",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "nearest_teammate_m__max",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opponents_within_2m__mean",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opponents_within_2m__std",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opponents_within_2m__min",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opponents_within_2m__p10",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opponents_within_2m__median",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opponents_within_2m__p90",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opponents_within_2m__max",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opponents_within_4m__mean",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opponents_within_4m__std",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opponents_within_4m__min",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opponents_within_4m__p10",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opponents_within_4m__median",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opponents_within_4m__p90",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opponents_within_4m__max",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "teammates_within_4m__mean",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "teammates_within_4m__std",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "teammates_within_4m__min",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "teammates_within_4m__p10",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "teammates_within_4m__median",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "teammates_within_4m__p90",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "teammates_within_4m__max",
+   "group": "team",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "closing_speed_nearest_opponent_mps__mean",
+   "group": "team",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "closing_speed_nearest_opponent_mps__std",
+   "group": "team",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "closing_speed_nearest_opponent_mps__min",
+   "group": "team",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "closing_speed_nearest_opponent_mps__p10",
+   "group": "team",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "closing_speed_nearest_opponent_mps__median",
+   "group": "team",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "closing_speed_nearest_opponent_mps__p90",
+   "group": "team",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "closing_speed_nearest_opponent_mps__max",
+   "group": "team",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "closing_speed_nearest_opponent_mps__abs_mean",
+   "group": "team",
+   "unit": "m/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "dist_own_team_centre_m__mean",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "dist_own_team_centre_m__std",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "dist_own_team_centre_m__min",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "dist_own_team_centre_m__p10",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "dist_own_team_centre_m__median",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "dist_own_team_centre_m__p90",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "dist_own_team_centre_m__max",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "own_team_spread_m__mean",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "own_team_spread_m__std",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "own_team_spread_m__min",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "own_team_spread_m__p10",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "own_team_spread_m__median",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "own_team_spread_m__p90",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "own_team_spread_m__max",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opp_team_spread_m__mean",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opp_team_spread_m__std",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opp_team_spread_m__min",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opp_team_spread_m__p10",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opp_team_spread_m__median",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opp_team_spread_m__p90",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "opp_team_spread_m__max",
+   "group": "team",
+   "unit": "m",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.0
+  },
+  {
+   "name": "knee_l_deg__mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_l_deg__std",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_l_deg__min",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_l_deg__p10",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_l_deg__median",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_l_deg__p90",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_l_deg__max",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_r_deg__mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_r_deg__std",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_r_deg__min",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_r_deg__p10",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_r_deg__median",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_r_deg__p90",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_r_deg__max",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "hip_l_deg__mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "hip_l_deg__std",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "hip_l_deg__min",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "hip_l_deg__p10",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "hip_l_deg__median",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "hip_l_deg__p90",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "hip_l_deg__max",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "hip_r_deg__mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "hip_r_deg__std",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "hip_r_deg__min",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "hip_r_deg__p10",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "hip_r_deg__median",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "hip_r_deg__p90",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "hip_r_deg__max",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "elbow_l_deg__mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_l_deg__std",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_l_deg__min",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_l_deg__p10",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_l_deg__median",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_l_deg__p90",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_l_deg__max",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_r_deg__mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_r_deg__std",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_r_deg__min",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_r_deg__p10",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_r_deg__median",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_r_deg__p90",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_r_deg__max",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "arm_raise_l_deg__mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_l_deg__std",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_l_deg__min",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_l_deg__p10",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_l_deg__median",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_l_deg__p90",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_l_deg__max",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_r_deg__mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_r_deg__std",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_r_deg__min",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_r_deg__p10",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_r_deg__median",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_r_deg__p90",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_r_deg__max",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "torso_lean_deg__mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "torso_lean_deg__std",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "torso_lean_deg__min",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "torso_lean_deg__p10",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "torso_lean_deg__median",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "torso_lean_deg__p90",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "torso_lean_deg__max",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "torso_lean_deg__abs_mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "shoulder_tilt_deg__mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "shoulder_tilt_deg__std",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "shoulder_tilt_deg__min",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "shoulder_tilt_deg__p10",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "shoulder_tilt_deg__median",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "shoulder_tilt_deg__p90",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "shoulder_tilt_deg__max",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "shoulder_tilt_deg__abs_mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "hip_tilt_deg__mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "hip_tilt_deg__std",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "hip_tilt_deg__min",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "hip_tilt_deg__p10",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "hip_tilt_deg__median",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "hip_tilt_deg__p90",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "hip_tilt_deg__max",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "hip_tilt_deg__abs_mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "wrist_l_above_shoulder__mean",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "wrist_l_above_shoulder__std",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "wrist_l_above_shoulder__min",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "wrist_l_above_shoulder__p10",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "wrist_l_above_shoulder__median",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "wrist_l_above_shoulder__p90",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "wrist_l_above_shoulder__max",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "wrist_l_above_shoulder__abs_mean",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "wrist_r_above_shoulder__mean",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "wrist_r_above_shoulder__std",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "wrist_r_above_shoulder__min",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "wrist_r_above_shoulder__p10",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "wrist_r_above_shoulder__median",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "wrist_r_above_shoulder__p90",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "wrist_r_above_shoulder__max",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "wrist_r_above_shoulder__abs_mean",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "hands_up__mean",
+   "group": "pose",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "hands_up__std",
+   "group": "pose",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "hands_up__min",
+   "group": "pose",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "hands_up__p10",
+   "group": "pose",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "hands_up__median",
+   "group": "pose",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "hands_up__p90",
+   "group": "pose",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "hands_up__max",
+   "group": "pose",
+   "unit": "count",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "wrist_spread_ratio__mean",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "wrist_spread_ratio__std",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "wrist_spread_ratio__min",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "wrist_spread_ratio__p10",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "wrist_spread_ratio__median",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "wrist_spread_ratio__p90",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "wrist_spread_ratio__max",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "stance_width_ratio__mean",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "stance_width_ratio__std",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "stance_width_ratio__min",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "stance_width_ratio__p10",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "stance_width_ratio__median",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "stance_width_ratio__p90",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "stance_width_ratio__max",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_spread_ratio__mean",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_spread_ratio__std",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_spread_ratio__min",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_spread_ratio__p10",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_spread_ratio__median",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_spread_ratio__p90",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_spread_ratio__max",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "crouch_ratio__mean",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "crouch_ratio__std",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "crouch_ratio__min",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "crouch_ratio__p10",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "crouch_ratio__median",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "crouch_ratio__p90",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "crouch_ratio__max",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "torso_length_px__mean",
+   "group": "pose",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "torso_length_px__std",
+   "group": "pose",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "torso_length_px__min",
+   "group": "pose",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "torso_length_px__p10",
+   "group": "pose",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "torso_length_px__median",
+   "group": "pose",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "torso_length_px__p90",
+   "group": "pose",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "torso_length_px__max",
+   "group": "pose",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "leg_length_px__mean",
+   "group": "pose",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "leg_length_px__std",
+   "group": "pose",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "leg_length_px__min",
+   "group": "pose",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "leg_length_px__p10",
+   "group": "pose",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "leg_length_px__median",
+   "group": "pose",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "leg_length_px__p90",
+   "group": "pose",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "leg_length_px__max",
+   "group": "pose",
+   "unit": "px",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "torso_leg_ratio__mean",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "torso_leg_ratio__std",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "torso_leg_ratio__min",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "torso_leg_ratio__p10",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "torso_leg_ratio__median",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "torso_leg_ratio__p90",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "torso_leg_ratio__max",
+   "group": "pose",
+   "unit": "ratio",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_asym_deg__mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_asym_deg__std",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_asym_deg__min",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_asym_deg__p10",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_asym_deg__median",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_asym_deg__p90",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_asym_deg__max",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "knee_asym_deg__abs_mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "elbow_asym_deg__mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_asym_deg__std",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_asym_deg__min",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_asym_deg__p10",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_asym_deg__median",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_asym_deg__p90",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_asym_deg__max",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "elbow_asym_deg__abs_mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "arm_raise_asym_deg__mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_asym_deg__std",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_asym_deg__min",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_asym_deg__p10",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_asym_deg__median",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_asym_deg__p90",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_asym_deg__max",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "arm_raise_asym_deg__abs_mean",
+   "group": "pose",
+   "unit": "deg",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "pose_conf__mean",
+   "group": "pose",
+   "unit": "0-1",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "pose_conf__std",
+   "group": "pose",
+   "unit": "0-1",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "pose_conf__min",
+   "group": "pose",
+   "unit": "0-1",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "pose_conf__p10",
+   "group": "pose",
+   "unit": "0-1",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "pose_conf__median",
+   "group": "pose",
+   "unit": "0-1",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "pose_conf__p90",
+   "group": "pose",
+   "unit": "0-1",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "pose_conf__max",
+   "group": "pose",
+   "unit": "0-1",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 1.0
+  },
+  {
+   "name": "knee_l_rate_dps__mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_l_rate_dps__std",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_l_rate_dps__min",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_l_rate_dps__p10",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_l_rate_dps__median",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_l_rate_dps__p90",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_l_rate_dps__max",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_l_rate_dps__abs_mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_r_rate_dps__mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_r_rate_dps__std",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_r_rate_dps__min",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_r_rate_dps__p10",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_r_rate_dps__median",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_r_rate_dps__p90",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_r_rate_dps__max",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "knee_r_rate_dps__abs_mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "hip_l_rate_dps__mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.955
+  },
+  {
+   "name": "hip_l_rate_dps__std",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.955
+  },
+  {
+   "name": "hip_l_rate_dps__min",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.955
+  },
+  {
+   "name": "hip_l_rate_dps__p10",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.955
+  },
+  {
+   "name": "hip_l_rate_dps__median",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.955
+  },
+  {
+   "name": "hip_l_rate_dps__p90",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.955
+  },
+  {
+   "name": "hip_l_rate_dps__max",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.955
+  },
+  {
+   "name": "hip_l_rate_dps__abs_mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.955
+  },
+  {
+   "name": "hip_r_rate_dps__mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.961
+  },
+  {
+   "name": "hip_r_rate_dps__std",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.961
+  },
+  {
+   "name": "hip_r_rate_dps__min",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.961
+  },
+  {
+   "name": "hip_r_rate_dps__p10",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.961
+  },
+  {
+   "name": "hip_r_rate_dps__median",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.961
+  },
+  {
+   "name": "hip_r_rate_dps__p90",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.961
+  },
+  {
+   "name": "hip_r_rate_dps__max",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.961
+  },
+  {
+   "name": "hip_r_rate_dps__abs_mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.961
+  },
+  {
+   "name": "elbow_l_rate_dps__mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "elbow_l_rate_dps__std",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "elbow_l_rate_dps__min",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "elbow_l_rate_dps__p10",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "elbow_l_rate_dps__median",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "elbow_l_rate_dps__p90",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "elbow_l_rate_dps__max",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "elbow_l_rate_dps__abs_mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.974
+  },
+  {
+   "name": "elbow_r_rate_dps__mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "elbow_r_rate_dps__std",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "elbow_r_rate_dps__min",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "elbow_r_rate_dps__p10",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "elbow_r_rate_dps__median",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "elbow_r_rate_dps__p90",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "elbow_r_rate_dps__max",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "elbow_r_rate_dps__abs_mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.981
+  },
+  {
+   "name": "arm_raise_l_rate_dps__mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.987
+  },
+  {
+   "name": "arm_raise_l_rate_dps__std",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.987
+  },
+  {
+   "name": "arm_raise_l_rate_dps__min",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.987
+  },
+  {
+   "name": "arm_raise_l_rate_dps__p10",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.987
+  },
+  {
+   "name": "arm_raise_l_rate_dps__median",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.987
+  },
+  {
+   "name": "arm_raise_l_rate_dps__p90",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.987
+  },
+  {
+   "name": "arm_raise_l_rate_dps__max",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.987
+  },
+  {
+   "name": "arm_raise_l_rate_dps__abs_mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.987
+  },
+  {
+   "name": "arm_raise_r_rate_dps__mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "arm_raise_r_rate_dps__std",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "arm_raise_r_rate_dps__min",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "arm_raise_r_rate_dps__p10",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "arm_raise_r_rate_dps__median",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "arm_raise_r_rate_dps__p90",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "arm_raise_r_rate_dps__max",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "arm_raise_r_rate_dps__abs_mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "torso_lean_rate_dps__mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "torso_lean_rate_dps__std",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "torso_lean_rate_dps__min",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "torso_lean_rate_dps__p10",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "torso_lean_rate_dps__median",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "torso_lean_rate_dps__p90",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "torso_lean_rate_dps__max",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "torso_lean_rate_dps__abs_mean",
+   "group": "pose_rate",
+   "unit": "deg/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.994
+  },
+  {
+   "name": "crouch_rate_ps__mean",
+   "group": "pose_rate",
+   "unit": "1/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "crouch_rate_ps__std",
+   "group": "pose_rate",
+   "unit": "1/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "crouch_rate_ps__min",
+   "group": "pose_rate",
+   "unit": "1/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "crouch_rate_ps__p10",
+   "group": "pose_rate",
+   "unit": "1/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "crouch_rate_ps__median",
+   "group": "pose_rate",
+   "unit": "1/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "crouch_rate_ps__p90",
+   "group": "pose_rate",
+   "unit": "1/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "crouch_rate_ps__max",
+   "group": "pose_rate",
+   "unit": "1/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  },
+  {
+   "name": "crouch_rate_ps__abs_mean",
+   "group": "pose_rate",
+   "unit": "1/s",
+   "tier": "computable",
+   "share_of_tracks_with_a_value": 0.948
+  }
+ ]
+}

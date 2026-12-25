@@ -8,6 +8,9 @@ Principal point at the image centre; square pixels; no distortion (a distortion 
 Decision record results/vision/decisions/02-court-registration.md makes this the registration model: one centre per game
 solved jointly from clicked frames (solve_centre), then three numbers per frame fitted to point matches (fit_points), the
 matches coming from clicked keyframes of the same game (match_sift, fit_from_keyframe). Line pixels fit nothing here.
+The per-game procedure with its 6 px gate is solve_game; every frame of a clip is registered by SequenceRegistrar (matches to
+keyframes through a swappable matcher, MATCHERS), with the record's runtime score: the disagreement in metres over the
+visible floor between the fits from two different keyframes.
 """
 from __future__ import annotations
 
@@ -15,6 +18,16 @@ import numpy as np
 from scipy.optimize import least_squares
 
 PP = (640.0, 360.0)
+GATE_PX = 6.0            # a clicked frame the game's common centre fits worse than this is not the main camera (or is misclicked)
+MIN_INLIERS = 15         # a (frame, keyframe) pair counts as matched with at least this many RANSAC inliers ...
+MAX_MATCH_RMS_PX = 3.0   # ... that the three-number camera model also fits this well
+BOTTOM_CUT = 0.82        # rows below this share of the picture hold the score graphic (as in court.line_mask)
+STATIC_PX = 1.5          # a match that did not move between two pictures of different views is a broadcast graphic
+MIN_SPREAD_SHARE = 0.025 # sequence only: inliers that cover less of the picture than this (a logo, one board) fix no camera;
+#                          0.025 is an evenly filled box of 4% of the picture (spread_share).
+#                          Provisional: set on synthetic clips, not fitted on any real clip.
+ACCEPT_M = 0.30          # sequence only: largest runtime score of an accepted frame. Provisional (the size of R-CG-03's median
+#                          line); the acceptance test of record 02 has not been run, so this threshold is not validated.
 
 
 def rotation(pan: float, tilt: float, sign: float = 1.0) -> np.ndarray:
@@ -203,6 +216,10 @@ def solve_centre(frames: list[tuple[np.ndarray, np.ndarray]], C0: np.ndarray | N
     return sol.x[:3].copy(), par, float(np.sqrt(np.mean(sol.fun ** 2)))
 
 
+class NoCommonCentre(ValueError):
+    """Fewer than two clicked frames of a game agree on one camera centre."""
+
+
 # ------------------------------------------------------------------ clicked landmark names (anchor page)
 def landmarks(c: dict, end: str = "near", s_ft: int = 1, s_base: int = 1) -> dict[str, tuple[float, float]]:
     """Court metres of the anchor page's six point names for one reading of the names. The page cannot say which lane
@@ -255,27 +272,75 @@ def resolve_names(clicks: dict[str, tuple[float, float]], c: dict, C: np.ndarray
     return {**cands[0], "runner_up_px": cands[1]["rms_px"] if len(cands) > 1 else float("nan")}
 
 
+def solve_game(clicks: dict[str, dict], c: dict, gate_px: float = GATE_PX) -> dict:
+    """Names, one centre and every frame's fit for one game (one arena, one main camera) from its clicked frames
+    {frame: {point name: (u, v)}}. The frame the common centre fits worst is dropped as "not this camera" while that fit is
+    above gate_px, and the centre solved again. Returns C, frames {name: resolved fit}, dropped [(name, rms px,
+    single-frame camera height m)], few (frames with 3 points, fitted after the centre and not used for it), single (each
+    kept frame's own single-frame reading). Raises NoCommonCentre when fewer than 2 frames are left."""
+    first = {k: r for k, r in ((k, resolve_names(v, c)) for k, v in clicks.items()) if r is not None}
+    use, dropped = dict(first), []
+    while True:
+        if len(use) < 2:
+            raise NoCommonCentre("fewer than 2 frames agree on one camera centre")
+        C, _, _ = solve_centre([(r["court"], r["img"]) for r in use.values()])
+        fits = {k: resolve_names(clicks[k], c, C=C) for k in use}
+        worst = max(fits, key=lambda k: fits[k]["rms_px"])
+        if fits[worst]["rms_px"] <= gate_px:
+            break
+        dropped.append((worst, round(fits[worst]["rms_px"], 1), round(-float(first[worst]["C"][2]), 1)))
+        del use[worst]
+    C, _, _ = solve_centre([(r["court"], r["img"]) for r in fits.values()], C0=C)  # once more with the names the centre chose
+    fits = {k: resolve_names(clicks[k], c, C=C) for k in fits}
+    few = {k: r for k, r in ((k, resolve_names(v, c, C=C)) for k, v in clicks.items() if k not in first) if r is not None and r["rms_px"] <= gate_px}
+    return {"C": C, "frames": fits, "few": few, "dropped": dropped, "single": {k: first[k] for k in fits}}
+
+
 # ------------------------------------------------------------------ keyframe matching (decision record 02, item 4)
+class SiftMatcher:
+    """SIFT features with Lowe's ratio test in both directions. The matcher interface of the sequence registration is these
+    two methods: features(gray, mask) -> anything the same matcher's match() understands, and match(a, b) -> matched pixels
+    (N x 2 in a, N x 2 in b). A stronger matcher (learned features, a dense matcher that keeps the picture as its
+    'features') is one more class with these two methods and an entry in MATCHERS; nothing else changes."""
+    name = "sift"
+
+    def __init__(self, n_features: int = 4000, ratio: float = 0.75):
+        import cv2
+        self._sift = cv2.SIFT_create(nfeatures=n_features); self._bf = cv2.BFMatcher(cv2.NORM_L2); self.ratio = ratio
+
+    def features(self, gray: np.ndarray, mask: np.ndarray | None = None):
+        k, d = self._sift.detectAndCompute(gray, mask)
+        return np.array([p.pt for p in k], float).reshape(-1, 2), d
+
+    def match(self, a, b) -> tuple[np.ndarray, np.ndarray]:
+        (pa, da), (pb, db) = a, b
+        if da is None or db is None or len(pa) < 2 or len(pb) < 2:
+            return np.zeros((0, 2)), np.zeros((0, 2))
+        fwd = {m.queryIdx: m.trainIdx for m, n in self._bf.knnMatch(da, db, k=2) if m.distance < self.ratio * n.distance}
+        back = {m.queryIdx: m.trainIdx for m, n in self._bf.knnMatch(db, da, k=2) if m.distance < self.ratio * n.distance}
+        keep = [(i, j) for i, j in fwd.items() if back.get(j) == i]
+        return pa[[i for i, _ in keep]].reshape(-1, 2), pb[[j for _, j in keep]].reshape(-1, 2)
+
+
+MATCHERS = {"sift": SiftMatcher}
+
+
+def make_matcher(name: str = "sift", **kw):
+    """A matcher by name; an unknown name is an error, not a silent fall back to SIFT."""
+    if name not in MATCHERS:
+        raise ValueError(f"unknown matcher {name!r}; known: {', '.join(sorted(MATCHERS))}")
+    return MATCHERS[name](**kw)
+
+
 def match_sift(gray_a: np.ndarray, gray_b: np.ndarray, mask_a: np.ndarray | None = None, mask_b: np.ndarray | None = None,
                ratio: float = 0.75, n_features: int = 4000) -> tuple[np.ndarray, np.ndarray]:
     """SIFT matches between two grey pictures that pass Lowe's ratio test in both directions. Returns pixels (N x 2, N x 2)."""
-    import cv2
-    sift = cv2.SIFT_create(nfeatures=n_features)
-    ka, da = sift.detectAndCompute(gray_a, mask_a); kb, db = sift.detectAndCompute(gray_b, mask_b)
-    if da is None or db is None or len(ka) < 2 or len(kb) < 2:
-        return np.zeros((0, 2)), np.zeros((0, 2))
-    bf = cv2.BFMatcher(cv2.NORM_L2)
-    fwd = {m.queryIdx: m.trainIdx for m, n in bf.knnMatch(da, db, k=2) if m.distance < ratio * n.distance}
-    back = {m.queryIdx: m.trainIdx for m, n in bf.knnMatch(db, da, k=2) if m.distance < ratio * n.distance}
-    keep = [(i, j) for i, j in fwd.items() if back.get(j) == i]
-    return (np.array([ka[i].pt for i, _ in keep], float).reshape(-1, 2), np.array([kb[j].pt for _, j in keep], float).reshape(-1, 2))
+    m = SiftMatcher(n_features, ratio)
+    return m.match(m.features(gray_a, mask_a), m.features(gray_b, mask_b))
 
 
-def fit_from_keyframe(px_new: np.ndarray, px_key: np.ndarray, key: tuple[float, float, float], ransac_px: float = 3.0, pp=PP):
-    """Pan, tilt and focal length of a new frame from pixel matches to a keyframe whose (pan, tilt, f) is known, same
-    camera centre. Each keyframe pixel is a fixed world ray (rays()); the new frame's three numbers are fitted to put those
-    rays on the matched pixels. Outliers (players, crowd, graphics) are removed first with a RANSAC homography, which a
-    rotating camera obeys for the whole scene, not only the floor. Returns (pan, tilt, f, inliers, rms px) or None under 8 inliers."""
+def _keyframe_inliers(px_new: np.ndarray, px_key: np.ndarray, key: tuple[float, float, float], ransac_px: float = 3.0, pp=PP):
+    """fit_from_keyframe with the inlier mask instead of its count: (pan, tilt, f, mask, rms px) or None."""
     import cv2
     a = np.asarray(px_new, float); b = np.asarray(px_key, float)
     if len(a) < 8:
@@ -285,4 +350,172 @@ def fit_from_keyframe(px_new: np.ndarray, px_key: np.ndarray, key: tuple[float, 
         return None
     k = inl.ravel().astype(bool)
     pan, tilt, f, rms = fit_points(np.zeros(3), rays(*key, b[k], pp), a[k], pp=pp)
-    return pan, tilt, f, int(k.sum()), rms
+    return pan, tilt, f, k, rms
+
+
+def fit_from_keyframe(px_new: np.ndarray, px_key: np.ndarray, key: tuple[float, float, float], ransac_px: float = 3.0, pp=PP):
+    """Pan, tilt and focal length of a new frame from pixel matches to a keyframe whose (pan, tilt, f) is known, same
+    camera centre. Each keyframe pixel is a fixed world ray (rays()); the new frame's three numbers are fitted to put those
+    rays on the matched pixels. Outliers (players, crowd, graphics) are removed first with a RANSAC homography, which a
+    rotating camera obeys for the whole scene, not only the floor. Returns (pan, tilt, f, inliers, rms px) or None under 8 inliers."""
+    r = _keyframe_inliers(px_new, px_key, key, ransac_px, pp)
+    return None if r is None else (r[0], r[1], r[2], int(r[3].sum()), r[4])
+
+
+def matched_fit(px_new: np.ndarray, px_key: np.ndarray, key: tuple[float, float, float], pp=PP):
+    """The frozen 'matched' rule of record 02's first step for one (new frame, keyframe) pair: the fit of fit_from_keyframe
+    when it has at least MIN_INLIERS inliers fitted within MAX_MATCH_RMS_PX, else None."""
+    fit = fit_from_keyframe(px_new, px_key, key, pp=pp)
+    return fit if fit is not None and fit[3] >= MIN_INLIERS and fit[4] <= MAX_MATCH_RMS_PX else None
+
+
+# ------------------------------------------------------------------ every frame of a clip (decision record 02, next step)
+def to_floor(C: np.ndarray, pan: float, tilt: float, f: float, px: np.ndarray, pp=PP) -> np.ndarray:
+    """Floor points (N x 2, metres) seen at pixels by the camera at C; NaN for a pixel whose ray does not come down to the floor."""
+    C = np.asarray(C, float); d = rays(pan, tilt, f, px, pp)
+    t = -C[2] / np.where(d[:, 2] > 1e-9, d[:, 2], np.nan)
+    return C[:2] + d[:, :2] * t[:, None]
+
+
+def floor_pixels(C: np.ndarray, cam: tuple[float, float, float], c: dict, shape: tuple[int, int] = (720, 1280), n: tuple[int, int] = (16, 9),
+                 margin: float = 1.0, pp=PP) -> np.ndarray:
+    """The pixels of an n[0] x n[1] lattice over the picture that show the playing floor (court plus margin metres) for
+    this camera: the 'visible floor' the runtime score is taken over. Returns M x 2 pixels, possibly none."""
+    h, w = shape
+    u, v = np.meshgrid((np.arange(n[0]) + 0.5) * w / n[0], (np.arange(n[1]) + 0.5) * h / n[1])
+    px = np.stack([u.ravel(), v.ravel()], 1)
+    X = to_floor(C, *cam, px, pp)
+    with np.errstate(invalid="ignore"):
+        on = np.isfinite(X).all(1) & (np.abs(X[:, 0]) <= c["sideline_x_m"] + margin) & (X[:, 1] >= c["end_line_y_m"] - margin) & (X[:, 1] <= c["far_end_line_y_m"] + margin)
+    return px[on]
+
+
+def disagreement_m(C: np.ndarray, cam_a: tuple[float, float, float], cam_b: tuple[float, float, float], px: np.ndarray, pp=PP) -> float:
+    """Mean distance in metres between the floor points two cameras at the same centre give the same pixels. NaN without
+    pixels; inf when one camera does not see the floor at one of them (the two fits then disagree without bound)."""
+    if len(px) == 0:
+        return float("nan")
+    d = np.linalg.norm(to_floor(C, *cam_a, px, pp) - to_floor(C, *cam_b, px, pp), axis=1)
+    return float(d.mean()) if np.isfinite(d).all() else float("inf")
+
+
+def spread_share(px: np.ndarray, shape: tuple[int, int]) -> float:
+    """How much of the picture pixels cover: the box between their 10th and 90th percentiles in u and in v, as a share of
+    the picture (0 under 3 points). Percentiles, not the hull: one stray inlier far from a logo must not make the logo 'wide'.
+    Points spread evenly over the whole picture give 0.64."""
+    px = np.asarray(px, float).reshape(-1, 2)
+    if len(px) < 3:
+        return 0.0
+    lo, hi = np.percentile(px, [10, 90], axis=0)
+    return float((hi[0] - lo[0]) * (hi[1] - lo[1]) / (shape[0] * shape[1]))
+
+
+def keyframe_source(px_new: np.ndarray, px_key: np.ndarray, key: tuple[float, float, float], shape: tuple[int, int] = (720, 1280),
+                    drop_static: bool = True, min_inliers: int = MIN_INLIERS, max_rms_px: float = MAX_MATCH_RMS_PX,
+                    min_spread: float = MIN_SPREAD_SHARE, pp=PP) -> dict | None:
+    """One keyframe as a SOURCE for a frame: the matched rule (min_inliers RANSAC inliers that the three-number model fits
+    within max_rms_px) plus two guards a clip needs. (1) Matches that did not move (STATIC_PX) are broadcast graphics when
+    the view changed, so they are left out whenever enough moving matches remain; if the moving matches alone give no fit
+    (the frame IS the keyframe's view) all matches are used. (2) The inliers must cover min_spread of the picture (spread_share).
+    Returns pan, tilt, f, inliers, rms_px, spread, px (inlier pixels in the frame) and rays (their world rays), or None."""
+    a = np.asarray(px_new, float).reshape(-1, 2); b = np.asarray(px_key, float).reshape(-1, 2)
+    tries = []
+    if drop_static and len(a):
+        moved = np.linalg.norm(a - b, axis=1) > STATIC_PX
+        if min_inliers <= int(moved.sum()) < len(a):
+            tries.append((a[moved], b[moved]))
+    tries.append((a, b))
+    for a_, b_ in tries:
+        r = _keyframe_inliers(a_, b_, key, pp=pp)
+        if r is None or int(r[3].sum()) < min_inliers or r[4] > max_rms_px or not (np.isfinite(r[2]) and 100.0 < r[2] < 5e4):
+            continue
+        spread = spread_share(a_[r[3]], shape)
+        if spread < min_spread:
+            continue
+        return {"pan": r[0], "tilt": r[1], "f": r[2], "inliers": int(r[3].sum()), "rms_px": r[4], "spread": spread, "px": a_[r[3]], "rays": rays(*key, b_[r[3]], pp)}
+    return None
+
+
+class SequenceRegistrar:
+    """Registers the frames of one clip, in order, against clicked keyframes of the same game (fixed centre C).
+
+    Per frame (step): the frame's features are matched to the keyframes; each keyframe that passes keyframe_source is one
+    SOURCE with its own pan, tilt and focal length; the frame's camera is one three-number fit to the inlier rays of all
+    sources together, started at the previous frame's fit (the chain through time; the best source's fit is the start of
+    the first frame and the fallback when the chained start ends above the matched rule's residual).
+    Runtime score (record 02): the disagreement in metres over the visible floor between the fits of the two sources with
+    the most inliers (score_m; score_max_m is the largest over all pairs of sources). One source only: no score, not
+    accepted. Acceptance reads score_m only: a third source that disagrees does not unaccept a frame (it shows in
+    score_max_m), and an error ALL keyframes share (a wrong camera centre, the same misclick) moves no score at all. A frame no keyframe matches is carried from the previous registered frame by the same matching for at most
+    max_chain frames (status 'chained': usable for continuity, never accepted, drift unbounded by anything measured here);
+    after that it is 'lost'.
+    keyframes: [{"name", "cam": (pan, tilt, f), "feat": matcher.features(...)}]. max_keyframes > 0 tries the keyframes
+    nearest in viewing direction to the previous fit first and stops after that many once two sources are found (all are
+    tried when there is no previous fit, and the search goes on past that many while fewer than two have matched)."""
+
+    def __init__(self, C: np.ndarray, keyframes: list[dict], matcher, c: dict, shape: tuple[int, int] = (720, 1280), max_keyframes: int = 0,
+                 max_chain: int = 30, accept_m: float = ACCEPT_M, pp=None):
+        names = [k["name"] for k in keyframes]
+        if len(set(names)) != len(names):
+            raise ValueError("keyframe names must be unique: the score needs two DIFFERENT keyframes")
+        cams = [tuple(float(v) for v in k["cam"]) for k in keyframes]
+        if any(len(cam) != 3 or not np.isfinite(cam).all() or cam[2] <= 0 for cam in cams):
+            raise ValueError("every keyframe needs a finite pan, tilt and a positive focal length")
+        if len(set(cams)) != len(cams):  # the same fit twice (one still under two names) would agree with itself and accept every frame
+            raise ValueError("two keyframes carry the identical camera: the same fit under two names is one source, not two")
+        self.C = np.asarray(C, float); self.keyframes = list(keyframes); self.matcher = matcher; self.c = c; self.shape = tuple(shape)
+        self.max_keyframes = int(max_keyframes); self.max_chain = int(max_chain); self.accept_m = float(accept_m)
+        self.pp = (shape[1] / 2.0, shape[0] / 2.0) if pp is None else pp
+        self.prev_cam = None; self.prev_feat = None; self.chain = 0; self.n = 0
+
+    def _order(self) -> list[dict]:
+        if self.prev_cam is None or not self.max_keyframes:
+            return self.keyframes
+        axis = lambda cam: rotation(cam[0], cam[1])[2]
+        a = axis(self.prev_cam)
+        return sorted(self.keyframes, key=lambda k: -float(a @ axis(k["cam"])))
+
+    def step(self, feat, index: int | None = None) -> dict:
+        index = self.n if index is None else index; self.n += 1
+        sources, tried = [], 0
+        for k in self._order():
+            if self.max_keyframes and self.prev_cam is not None and tried >= self.max_keyframes and len(sources) >= 2:
+                break
+            tried += 1
+            s = keyframe_source(*self.matcher.match(feat, k["feat"]), k["cam"], self.shape, pp=self.pp)
+            if s is not None:
+                sources.append({**s, "keyframe": k["name"]})
+        sources.sort(key=lambda s: -s["inliers"])
+        row = {"frame": int(index), "status": "lost", "pan": None, "tilt": None, "f": None, "inliers": 0, "rms_px": None, "n_sources": len(sources),
+               "keyframes": [{"keyframe": s["keyframe"], "inliers": s["inliers"], "rms_px": round(float(s["rms_px"]), 3), "pan": float(s["pan"]),
+                              "tilt": float(s["tilt"]), "f": float(s["f"])} for s in sources],
+               "score_m": None, "score_max_m": None, "accepted": False, "chain": 0, "keyframes_tried": tried}
+        if sources:
+            R_, P_ = np.vstack([s["rays"] for s in sources]), np.vstack([s["px"] for s in sources])
+            best = (sources[0]["pan"], sources[0]["tilt"], sources[0]["f"])
+            fit = fit_points(np.zeros(3), R_, P_, x0=self.prev_cam or best, loss="soft_l1", f_scale=2.0, pp=self.pp)
+            if self.prev_cam is not None and not fit[3] <= MAX_MATCH_RMS_PX:
+                alt = fit_points(np.zeros(3), R_, P_, x0=best, loss="soft_l1", f_scale=2.0, pp=self.pp)
+                fit = alt if alt[3] < fit[3] or not np.isfinite(fit[3]) else fit
+            cam = fit[:3]; self.chain = 0
+            row.update(status="keyframes", inliers=int(len(P_)), rms_px=round(float(fit[3]), 3))
+            if len(sources) >= 2:
+                px = floor_pixels(self.C, cam, self.c, self.shape, pp=self.pp)
+                cams = [(s["pan"], s["tilt"], s["f"]) for s in sources]
+                d = [[disagreement_m(self.C, cams[i], cams[j], px, self.pp) for j in range(i + 1, len(cams))] for i in range(len(cams) - 1)]
+                score, worst = d[0][0], max(v for r in d for v in r) if not any(np.isnan(v) for r in d for v in r) else float("nan")
+                row.update(score_m=None if np.isnan(score) else score, score_max_m=None if np.isnan(worst) else worst,
+                           accepted=bool(np.isfinite(score) and score <= self.accept_m))
+        elif self.prev_cam is not None and self.chain < self.max_chain:
+            s = keyframe_source(*self.matcher.match(feat, self.prev_feat), self.prev_cam, self.shape, drop_static=False, pp=self.pp)
+            if s is None:
+                self.prev_cam = self.prev_feat = None
+                return row
+            cam = (s["pan"], s["tilt"], s["f"]); self.chain += 1
+            row.update(status="chained", inliers=s["inliers"], rms_px=round(float(s["rms_px"]), 3), chain=self.chain)
+        else:
+            self.prev_cam = self.prev_feat = None
+            return row
+        row.update(pan=float(cam[0]), tilt=float(cam[1]), f=float(cam[2]))
+        self.prev_cam, self.prev_feat = tuple(float(v) for v in cam), feat
+        return row

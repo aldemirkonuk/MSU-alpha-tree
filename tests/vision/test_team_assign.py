@@ -396,3 +396,100 @@ def test_a_track_whose_detections_have_no_colour_is_too_short_and_not_a_team(tmp
     assert "60" not in new and agg["tracks_assigned"] == 13 and agg["tracks_too_short"] == 3 and all(np.isfinite(r["margin"]) and r["margin"] > 0.8 for r in new.values())
     assert agg["detection_match"]["found_their_detection"] == 13 * 12 + 1 + 12 and agg["detection_match"]["share_of_track_boxes_with_a_usable_colour"] == round((13 * 12 + 1) / (13 * 12 + 13 + 12), 4)
 
+
+
+# ---------- confirmation on a second clip
+
+def _block(box=0.83, tracks=0.80, median=0.61, d=3.0, over=(317, 3550), light=True, rest=2.43, clip=None):
+    """One aggregate block of the cache route with only the fields the confirmation reads."""
+    return {"tracks_assigned": 225, "cluster_margin_median": median, "margins": {"share_of_tracks_confident": tracks, "margin_quartiles": [0.3, median, 0.7]},
+            "tracks_by_group": {"team_a": 98, "team_b": 74, "other": 53}, "share_of_those_frames_with_at_most_5_per_team": 0.7, **({"clip": clip} if clip else {}),
+            "frames_with_8_to_13_tracked": 3020 if rest is not None else 0, **({"mean_per_frame_in_those": {"team_a": 4.6, "other": rest}} if rest is not None else {}),
+            "confident_teams_by_box_and_frame": {"track_boxes": 1000, "share_of_track_boxes_with_a_confident_group": box, "share_of_frames_with_more_than_5_confident_of_one_team": {
+                "all_frames_with_a_box": {"frames": over[1], "either_team": round(over[0] / over[1], 4), "either_team_interval_95_frames_as_independent": ta.wilson(*over), "most_confident_of_one_team_in_a_frame": 7}}},
+            "lightness_between_lighter_kit_and_rest_group": {"computable": True, "lightness_L": {"d_prime": d}, "colour_a": {"d_prime": 0.1}, "colour_b": {"d_prime": 2.0},
+                                                             "clustered_again_without_lightness": {"share_of_the_boxes_of_both_that_change_group": 0.25}} if light else {"computable": False}}
+
+
+def test_team_confirmation_reads_every_block_by_the_fixed_tolerances():
+    ref = {"p1": _block(), "v2": _block(box=0.87), "written": "a key that is not a block"}
+    c = ta.team_confirmation(ref, {"p1": _block(box=0.88, median=0.56), "v2": _block(box=0.875), "only_here": _block()}, "G30", "G31")
+    assert sorted(c["headlines"]) == ["p1", "v2"]  # blocks are matched by their key; anything that is not a block of both files is left out
+    m = c["headlines"]["p1"]["team_margins_look_the_same"]
+    assert m["verdict"] == "confirms" and m["numbers"]["share_of_track_boxes_with_a_confident_group"] == {"G30": 0.83, "G31": 0.88, "difference": 0.05, "tolerance": 0.05, "within": True}
+    assert m["numbers"]["cluster_margin_median"]["difference"] == -0.05 and m["rule_set"] == ta.RULE_FIRST and c["disagreements"] == []
+    assert {h["verdict"] for H in c["headlines"].values() for h in H.values()} == {"confirms"}
+    c = ta.team_confirmation(ref, {"p1": _block(box=0.89), "v2": _block(box=0.5, tracks=0.5, median=0.3)}, "G30", "G31")
+    assert c["headlines"]["p1"]["team_margins_look_the_same"]["verdict"] == "confirms in part" and c["headlines"]["v2"]["team_margins_look_the_same"]["verdict"] == "does not confirm"
+    assert c["disagreements"][0] == "p1: team_margins_look_the_same: share_of_track_boxes_with_a_confident_group" and len(c["disagreements"]) == 4
+    # lightness: the fixed 2 pooled spreads; a clip without a rest group cannot say
+    L = "lightness_separates_the_lighter_kit_from_the_rest_group"; one = lambda **kw: ta.team_confirmation({"p1": _block()}, {"p1": _block(**kw)}, "G30", "G31")["headlines"]["p1"]
+    assert one(d=2.0)[L]["verdict"] == "confirms" and one(d=1.9)[L]["verdict"] == "does not confirm" and one(light=False)[L]["verdict"] == "cannot be read on this clip"
+    assert ta.team_confirmation({"p1": _block(d=1.0)}, {"p1": _block()})["headlines"]["p1"][L]["verdict"].startswith("cannot be read: the rule does not give")
+    # the five-per-team check was added after the second clip was seen and says so; alike margins do not hide it
+    F = "five_per_team_check_looks_the_same"; h = one(over=(1770, 3570))
+    assert h[F]["verdict"] == "does not confirm" and h["team_margins_look_the_same"]["verdict"] == "confirms" and "not blind" in h[F]["rule_set"]
+    assert h[F]["G31"]["share_of_frames_with_more_than_5_confident_of_one_team"] == 0.4958 and one(over=(330, 3570))[F]["verdict"] == "confirms"  # 9.2% against 8.9%: the intervals overlap
+    c = ta.team_confirmation({"p1": _block()}, {"p1": _block(over=(1770, 3570))}, "G30", "G31")
+    assert c["disagreements"] == ["p1: five_per_team_check_looks_the_same"] and "alike margins do not make the team labels alike" in c["reading"]
+
+
+def test_a_rest_group_of_another_kind_is_not_the_same_lightness_finding():
+    """The case of the real confirmation clip: lightness d-prime passes the rule set first, but the 'rest group' is 0.41
+    tracks per full frame against 2.43 on the fitting clip. That must not read as a plain 'confirms'."""
+    L, G = "lightness_separates_the_lighter_kit_from_the_rest_group", "rest_group_looks_the_same"
+    one = lambda **kw: ta.team_confirmation({"p1": _block()}, {"p1": _block(**kw)}, "G30", "G31")
+    c = one(rest=0.41, d=3.76); h = c["headlines"]["p1"]
+    assert h[G]["verdict"] == "does not confirm" and "not blind" in h[G]["rule_set"] and h[G]["G31"]["rest_group_mean_per_frame_with_8_to_13_tracked"] == 0.41 and h[G]["G30"]["rest_group_tracks"] == 53
+    assert h[L]["verdict"].startswith("confirms by the rule set first only") and h[L]["by_the_rule_set_first_alone"] == "confirms" and "p1: rest_group_looks_the_same" in c["disagreements"]
+    assert one(rest=1.3)["headlines"]["p1"][G]["verdict"] == "confirms" and one(rest=1.3)["headlines"]["p1"][L]["verdict"] == "confirms"  # 2.43 against 1.3: under a factor of 2
+    assert one(rest=1.2)["headlines"]["p1"][G]["verdict"] == "does not confirm" and one(rest=4.86)["headlines"]["p1"][G]["verdict"] == "does not confirm"  # a factor of 2 or more, either way
+    assert one(rest=0.41, d=1.0)["headlines"]["p1"][L]["verdict"] == "does not confirm"  # a failed lightness reading is not softened by the rest-group check
+    assert one(rest=None)["headlines"]["p1"][G]["verdict"] == "cannot be read on this clip" and one(rest=None)["headlines"]["p1"][L]["verdict"] == "confirms"
+    assert ta.team_confirmation({"p1": _block(rest=0.0)}, {"p1": _block(rest=0.0)})["headlines"]["p1"][G]["verdict"] == "confirms"  # no rest group on either clip is alike
+    assert "does not protect a rule that needs teams of five" in c["reading"]
+
+
+def test_team_confirmation_refuses_a_wrong_reference():
+    ref, new = {"p1": _block(clip="training clip G30, pass 1")}, {"p1": _block(clip="training clip G31, pass 1")}
+    assert sorted(ta.team_confirmation(ref, new, "G30", "G31")["headlines"]) == ["p1"]
+    for a, b, names, word in ((ref, {"p1": _block(clip="training clip G30 again")}, ("G30", "G31"), "cannot confirm its own"), ({**new, "confirmation": {"reference_clip": "G30"}}, {"p1": _block(clip="G32")}, ("G31", "G32"), "itself a confirmation"),
+                              (ref, new, ("G31", "G30"), "is called G31 but its block says"), (ref, new, ("G30", "G33"), "is called G33 but its block says")):
+        with pytest.raises(ValueError, match=word):
+            ta.team_confirmation(a, b, *names)
+
+
+def test_main_adds_the_confirmation_to_the_aggregates_of_a_second_clip(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("scipy")
+    dets, tracks = cache_world(tmp_path); run = lambda *extra: (monkeypatch.setattr(sys, "argv", ["team_assign.py", "--dets", str(dets), str(tracks), "--out", str(tmp_path / "out"), *extra]), ta.main())
+    run("--agg", str(tmp_path / "first.json"), "--agg-key", "pass_1"); first = (tmp_path / "first.json").read_text()
+    for key in ("pass_1", "again"):  # two tracks files of the second clip, written one after the other into one file
+        run("--agg", str(tmp_path / "second.json"), "--agg-key", key, "--confirm-of", str(tmp_path / "first.json"), "--confirm-names", "first,second")
+    b = json.load(open(tmp_path / "second.json")); c = b["confirmation"]
+    assert sorted(b) == ["again", "confirmation", "pass_1"] and b["pass_1"] == json.loads(first)["pass_1"] and (tmp_path / "first.json").read_text() == first
+    R = c["headlines"]["pass_1"].pop("rest_group_looks_the_same")  # this small world has no frame with 8 to 13 tracked, so the rest groups cannot be compared
+    assert R["verdict"] == "cannot be read on this clip" and R["second"]["frames_with_8_to_13_tracked"] == 0
+    assert sorted(c["headlines"]) == ["pass_1"] and {h["verdict"] for h in c["headlines"]["pass_1"].values()} == {"confirms"} and c["disagreements"] == []
+    c["headlines"]["pass_1"]["rest_group_looks_the_same"] = R
+    assert c == ta.team_confirmation(json.loads(first), {k: v for k, v in b.items() if k != "confirmation"}, "first", "second") and len(json.dumps(c)) < 6000
+    with pytest.raises(SystemExit):  # the blocks are matched by key, so a key is needed
+        run("--agg", str(tmp_path / "x.json"), "--confirm-of", str(tmp_path / "first.json"))
+    with pytest.raises(SystemExit):  # one name, or the same name twice, cannot tell the two clips apart
+        run("--agg", str(tmp_path / "x.json"), "--agg-key", "pass_1", "--confirm-of", str(tmp_path / "first.json"), "--confirm-names", "same,same")
+    with pytest.raises(ValueError, match="itself a confirmation"):  # the second clip's file may not serve as the reference of a third
+        run("--agg", str(tmp_path / "x.json"), "--agg-key", "pass_1", "--confirm-of", str(tmp_path / "second.json"), "--confirm-names", "second,third")
+    (tmp_path / "G27").mkdir(); (tmp_path / "G27" / "agg.json").write_text(first)
+    with pytest.raises(PermissionError):  # a reference file of a game outside training is refused like any other input
+        run("--agg", str(tmp_path / "y.json"), "--agg-key", "pass_1", "--confirm-of", str(tmp_path / "G27" / "agg.json"))
+    assert not (tmp_path / "x.json").exists() and not (tmp_path / "y.json").exists()
+
+
+def test_committed_team_confirmation_is_what_the_code_gives_on_the_two_files():
+    a, b = (TOOLS.parents[1] / "results" / "vision" / f"team_assign_{c}.json" for c in ("G30", "G31"))
+    if not (a.exists() and b.exists()):
+        pytest.skip("results not written yet")
+    text = b.read_text(); r30, r31 = json.loads(a.read_text()), json.loads(text)
+    assert "/Users" not in text and "MSU-Alpha-3-private" not in text and set(r31) == set(r30) | {"confirmation"}
+    assert all("G31" in r31[k]["clip"] and set(r31[k]) == set(r30[k]) and r31[k]["margins"]["confident_margin"] == r30[k]["margins"]["confident_margin"] == ta.CONFIDENT_MARGIN
+               and r31[k]["detection_match"]["min_iou"] == r30[k]["detection_match"]["min_iou"] for k in r30)
+    assert r31["confirmation"] == ta.team_confirmation(r30, {k: v for k, v in r31.items() if k != "confirmation"}, "G30", "G31")

@@ -13,6 +13,7 @@ Court frame: metres, origin under the near rim, x across the court, y along it (
 from __future__ import annotations
 
 import functools
+import warnings
 
 import numpy as np
 
@@ -183,9 +184,60 @@ def _fold(deg):
     return (deg + 90.0) % 180.0 - 90.0
 
 
-def _smooth(x, k=9):
+class Registered(set):
+    """The registered frames of one clip (a set of frame numbers) that also knows `breaks`: the frames at which the court
+    registration was found anew instead of being carried on from the frame before. Anything that takes reg_ok takes this;
+    court_signals reads the breaks from it, so code that only passes reg_ok on (the error replay) keeps them too."""
+
+    def __init__(self, frames=(), breaks=()):
+        super().__init__(frames); self.breaks = frozenset(breaks)
+
+
+def _keeping_breaks(name):
+    def op(self, *others):
+        return Registered(getattr(set, name)(self, *others), self.breaks.union(*(getattr(o, "breaks", ()) for o in others)))
+    return op
+
+
+# A plain set method returns a plain set, which would drop the breaks without a word (reg_ok & frames, reg_ok.copy()):
+# every operation that makes a new set from a Registered gives a Registered with the same breaks.
+for _n in ("copy", "union", "intersection", "difference", "symmetric_difference", "__or__", "__and__", "__sub__", "__xor__", "__ror__", "__rand__", "__rxor__"):
+    setattr(Registered, _n, _keeping_breaks(_n.replace("__r", "__") if _n.startswith("__r") else _n))
+
+
+def _run_ids(frames, breaks=None) -> np.ndarray:
+    """(T,) run number of every sample of one track (frames sorted, one sample per frame). A new run starts where the
+    frame numbers are not consecutive (the tracker lost the id and revived it later) and at every frame in `breaks`
+    (frames at which the court registration was found anew, see registration_steps). Two samples are neighbours in
+    time and on the same floor map only when they are in the same run."""
+    frames = np.asarray(frames)
+    if len(frames) < 2:
+        return np.zeros(len(frames), int)
+    cut = np.diff(frames) != 1
+    if breaks:
+        cut = cut | np.isin(frames[1:], np.fromiter(breaks, int, len(breaks)))
+    return np.r_[0, np.cumsum(cut)]
+
+
+def _runs(frames, breaks=None) -> list[slice]:
+    """Slices of the maximal runs of one track (see _run_ids); nothing may be averaged or differenced across two runs."""
+    cut = np.flatnonzero(np.diff(_run_ids(frames, breaks))) + 1
+    return [slice(int(a), int(b)) for a, b in zip(np.r_[0, cut], np.r_[cut, len(frames)]) if b > a]
+
+
+def _smooth(x, k=9, frames=None, breaks=None):
     """Centred moving average that ignores nan; nan stays nan, and so do the first and last k // 2 samples.
-    A series shorter than the window has no full window and comes back all nan."""
+    A series shorter than the window has no full window and comes back all nan.
+    frames = the frame number of every sample: the average is then taken separately on every run (_runs: consecutive
+    frame numbers, cut at `breaks`), so no window reaches across a hole in the track or a new registration, and the
+    k // 2 samples either side of one are nan, like the ends of the track. Without frames the samples are taken to be
+    consecutive in time."""
+    x = np.asarray(x, float)
+    if frames is not None:
+        out = np.full(len(x), np.nan)
+        for r in _runs(frames, breaks):
+            out[r] = _smooth(x[r], k)
+        return out
     if len(x) < k:
         return np.full(len(x), np.nan)
     ok = np.isfinite(x)
@@ -198,13 +250,28 @@ def _smooth(x, k=9):
     return out
 
 
-def _rate(x, frames, fps=FPS, lag=3):
-    """Centred finite difference over +-lag frames where the frames are consecutive; nan elsewhere."""
+def _rate(x, frames, fps=FPS, lag=3, breaks=None):
+    """Centred finite difference over +-lag frames where the sample lag before and the sample lag after lie in the same
+    run (_run_ids: consecutive frame numbers, no frame of `breaks` in between); nan elsewhere, so no difference is taken
+    across a hole in the track or a new registration."""
     out = np.full(len(x), np.nan)
     if len(x) > 2 * lag:
-        good = (frames[2 * lag:] - frames[:-2 * lag]) == 2 * lag
+        run = _run_ids(frames, breaks)
         d = (x[2 * lag:] - x[:-2 * lag]) / (2 * lag / fps)
-        out[lag:-lag] = np.where(good, d, np.nan)
+        out[lag:-lag] = np.where(run[2 * lag:] == run[:-2 * lag], d, np.nan)
+    return out
+
+
+def _turn_rate(vx, vy, frames, fps=FPS, lag=5, breaks=None):
+    """Rate of change of the direction of travel (rad/s) over +-lag frames: the sum of the 2 * lag frame-to-frame changes of
+    the heading, each taken the short way round. nan where any of the 2 * lag + 1 samples has no velocity or lies in
+    another run (_run_ids). A sample without velocity has no heading: giving it one (0 was used before) made a player
+    running straight read hundreds of degrees per second on the first and last `lag` speed samples of every run."""
+    out = np.full(len(vx), np.nan)
+    if len(vx) > 2 * lag:
+        step = np.diff(np.arctan2(vy, vx)); step = (step + np.pi) % (2 * np.pi) - np.pi
+        step[np.diff(_run_ids(frames, breaks)) != 0] = np.nan
+        out[lag:-lag] = np.convolve(step, np.ones(2 * lag), "valid") / (2 * lag / fps)
     return out
 
 
@@ -251,14 +318,184 @@ def court_positions(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, kp: np.nd
     return xy, src
 
 
+SHARED_POSE_MAX = 0.05  # median joint distance of two tracks' poses, in heights of the smaller box, under which they are one skeleton
+
+
+def shared_poses(tracks: dict, poses: dict, max_dist: float = SHARED_POSE_MAX, min_joints: int = 6) -> dict:
+    """{track id: (T,) bool}: frames in which this track's pose is also the pose of another track of the same frame.
+    tracks = {id: (frames (T,), boxes (T, 4))}; poses = {id: (kp (T, 17, 2), conf (T, 17))} in the order of the track's frames.
+    A top-down pose model is run once per box; where two boxes overlap (one player in front of another) it can return
+    the SAME body for both. Two poses count as one skeleton when the median distance between their body joints (the 12
+    of BODY; at least min_joints finite in both) is under max_dist heights of the smaller box. On training clip G30 the
+    pair-frames with overlapping boxes pile up under 0.03 (577) and thin out to a floor of about 14 per 0.01 between 0.05
+    and 0.15 before the bulk of separate bodies (over 0.15): 0.05 sits where that floor begins. It is not a clean gap:
+    76 pair-frames lie between 0.03 and 0.05 (counted as shared) and 70 between 0.05 and 0.1 (kept); the run reports the
+    count at 0.03 and at 0.1 beside the one used. Whose body it is cannot be told from the keypoints, so the frame is
+    marked for both tracks (see without_shared_poses)."""
+    at: dict = {}
+    for t, (frames, boxes) in tracks.items():
+        if t in poses:
+            for i, f in enumerate(np.asarray(frames).tolist()):
+                at.setdefault(f, []).append((t, i))
+    out = {t: np.zeros(len(tracks[t][0]), bool) for t in poses}
+    for L in at.values():
+        if len(L) < 2:
+            continue
+        K = np.array([poses[t][0][i, BODY] for t, i in L], float); h = np.array([tracks[t][1][i][3] - tracks[t][1][i][1] for t, i in L], float)
+        d = np.linalg.norm(K[:, None] - K[None], axis=3); n = np.isfinite(d).sum(2)
+        with np.errstate(all="ignore"), warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            med = np.nanmedian(d, axis=2) / np.maximum(np.minimum(h[:, None], h[None]), 1e-6)
+        same = (n >= min_joints) & (med < max_dist); np.fill_diagonal(same, False)
+        for j in np.flatnonzero(same.any(1)):
+            t, i = L[j]; out[t][i] = True
+    return out
+
+
+def without_shared_poses(poses: dict, shared: dict) -> dict:
+    """The poses with every shared frame (shared_poses) emptied: keypoints nan, confidences 0. Such a frame then has no
+    pose value, and its ground point falls back from the ankles to the box moved by the track's own ankle offset
+    (ground_point), so two tracks no longer stand on one pair of ankles."""
+    out = {}
+    for t, (kp, conf) in poses.items():
+        m = shared.get(t)
+        if m is None or not m.any():
+            out[t] = (kp, conf); continue
+        kp, conf = np.array(kp, float), np.array(conf, float); kp[m] = np.nan; conf[m] = 0.0; out[t] = (kp, conf)
+    return out
+
+
+def registration_steps(Hs, reg_ok, cam, points) -> list[tuple[int, int, float]]:
+    """How far the court registration moves the floor between one registered frame and the next, beyond what the camera did.
+    Hs[f] = court->image homography; reg_ok = registered frames; cam[f] = the six numbers of the 2x3 affine that carries
+    image points of frame f - 1 to frame f (camera motion, measured on the image alone; nan where unknown);
+    points (n, 2) = image points on the floor. For every registered frame f with an earlier registered frame g, the
+    points are carried from g to f by the chained camera motion and read as court positions in both frames.
+    Returns (f, g, step) with step = median court distance (m) between the two readings; pairs with an unknown camera
+    motion in between are left out. A registration that is continuous in time gives a step near 0; a registration that
+    was found anew on a different part of the floor gives the size of its jump. No truth is involved: a step says that
+    the two frames disagree, not which of them is right."""
+    reg = sorted(int(f) for f in reg_ok); pts = np.hstack([np.asarray(points, float), np.ones((len(points), 1))]); out = []
+    court_of = lambda f, p: (lambda q: q[:, :2] / q[:, 2:3])(p @ np.linalg.inv(Hs[f]).T)
+    for g, f in zip(reg[:-1], reg[1:]):
+        p = pts
+        for k in range(g + 1, f + 1):
+            a = np.asarray(cam[k], float)
+            if not np.isfinite(a).all():
+                p = None; break
+            p = np.hstack([p @ a.reshape(2, 3).T, np.ones((len(p), 1))])
+        if p is not None:
+            out.append((f, g, float(np.median(np.hypot(*(court_of(f, p) - court_of(g, pts)).T)))))
+    return out
+
+
+def box_iou(a, b) -> np.ndarray:
+    """Intersection over union of boxes a (n, 4) and b (n, 4), xyxy, row by row; 0 where the union is empty."""
+    a, b = np.asarray(a, float).reshape(-1, 4), np.asarray(b, float).reshape(-1, 4)
+    inter = np.clip(np.minimum(a[:, 2], b[:, 2]) - np.maximum(a[:, 0], b[:, 0]), 0, None) * np.clip(np.minimum(a[:, 3], b[:, 3]) - np.maximum(a[:, 1], b[:, 1]), 0, None)
+    union = (a[:, 2] - a[:, 0]) * (a[:, 3] - a[:, 1]) + (b[:, 2] - b[:, 0]) * (b[:, 3] - b[:, 1]) - inter
+    with np.errstate(all="ignore"):
+        return np.where(union > 0, inter / union, 0.0)
+
+
+def nearest_other(frames, xs, ys, others: dict) -> tuple[np.ndarray, np.ndarray]:
+    """For every frame of one track at position (xs, ys): the id of the closest other tracked player (-1 where there is
+    none) and the distance to it (nan there), both (T,). The same neighbour and distance as nearest_player_m of
+    court_signals. others as in court_signals ('_own' = own id)."""
+    own = others.get("_own"); ids_out = np.full(len(frames), -1, int); dist = np.full(len(frames), np.nan)
+    for i, f in enumerate(np.asarray(frames).tolist()):
+        if not np.isfinite(xs[i]) or f not in others:
+            continue
+        ids, pos = others[f][:2]; m = (ids != own) & np.isfinite(pos[:, 0])
+        if m.any():
+            d = np.hypot(pos[m, 0] - xs[i], pos[m, 1] - ys[i]); k = int(np.argmin(d)); ids_out[i] = int(ids[m][k]); dist[i] = float(d[k])
+    return ids_out, dist
+
+
+def overlap_pairs(tracks: dict, min_iou: float = 0.5, lasting: float = 0.5) -> dict:
+    """Are two tracks whose boxes overlap strongly one person boxed twice, or two people passing in front of each other?
+    tracks = {id: (frames, boxes)}. For every pair of tracks with at least one common frame at box overlap min_iou or more
+    (intersection over union): the share of the SHORTER track's frames spent at that overlap. A second box on one
+    person stays on that person, so the share is high (`lasting` or more: counted as a possible duplicate); two people
+    crossing overlap for a few frames of much longer tracks. Returns the counts of pairs and of pair-frames, split so,
+    and the longest stretch of consecutive frames any pair spends at that overlap (a second box that stays on a person
+    for a while and then leaves is not caught by the share of the shorter track, but it is by this).
+    A box overlap alone does not say which case a frame is; this only says how the pairs divide."""
+    at: dict = {}
+    for t, (frames, boxes) in tracks.items():
+        for f, b in zip(np.asarray(frames).tolist(), np.asarray(boxes, float)):
+            at.setdefault(f, []).append((t, b))
+    n: dict = {}; seen: dict = {}
+    for f, L in at.items():
+        for i in range(len(L) - 1):
+            io = box_iou(np.tile(L[i][1], (len(L) - i - 1, 1)), np.array([b for _, b in L[i + 1:]]))
+            for k in np.flatnonzero(io >= min_iou):
+                key = (L[i][0], L[i + 1 + k][0]); n[key] = n.get(key, 0) + 1; seen.setdefault(key, []).append(f)
+    dup = {k: v for k, v in n.items() if v / min(len(tracks[k[0]][0]), len(tracks[k[1]][0])) >= lasting}
+    longest = max((int(np.diff(np.flatnonzero(np.r_[True, np.diff(np.sort(fs)) != 1, True])).max()) for fs in seen.values()), default=None)
+    return {"min_iou": min_iou, "lasting_share_of_the_shorter_track": lasting, "pairs": len(n), "pair_frames": int(sum(n.values())),
+            "longest_unbroken_overlap_of_any_pair_frames": longest,
+            "possible_duplicate_pairs": len(dup), "possible_duplicate_pair_frames": int(sum(dup.values())),
+            "longest_shorter_track_of_a_possible_duplicate_frames": max((min(len(tracks[a][0]), len(tracks[b][0])) for a, b in dup), default=None),
+            "passing_pairs": len(n) - len(dup), "passing_pair_frames": int(sum(n.values()) - sum(dup.values()))}
+
+
+def standing_transfer(blocks: list, segments: list[dict], Hs, reg_ok, draws: int = 50, seed: int = 0, boot: int = 200) -> dict:
+    """Decision 04, test 2: does jitter measured on ONE clip predict what standing people read on ANOTHER?
+    blocks = residual series of the fitting clip, in box heights (param_error.still_segments(...)['res'] of that clip);
+    segments, Hs, reg_ok = the standing segments (param_error.still_segments) and registration of the test clip.
+    The fitting clip's jitter is replayed, `draws` times, on the trend path of every standing segment of the test clip,
+    and the speed court_signals then reports is compared with the speed it reports on the segment as observed.
+    Returns the two 95th percentiles (m/s), their ratio, a 95% interval from redrawing whole test segments (the fitting
+    blocks are held fixed, so the interval leaves out how well the fitting clip is known; with a handful of segments a
+    redraw interval is too narrow), the smallest and largest ratio when one test segment is left out, and `met`: ratio
+    within 0.67 to 1.5 (None without a ratio). No truth is involved: both sides are readings of people chosen as standing."""
+    from . import param_error as pe  # at call time: param_error imports this module
+    rng = np.random.default_rng(seed); obs, sim = [], []
+
+    def sp(frames, boxes):
+        v = court_signals(frames, boxes, Hs, reg_ok)["speed_mps"]
+        return v[np.isfinite(v)]
+
+    for s in segments:
+        base = pe._boxes_at(s["trend"], s["frames"], s["boxes"], Hs)
+        obs.append(sp(s["frames"], pe._shift(base, s["res"])))
+        sim.append(np.concatenate([sp(s["frames"], pe._shift(base, pe.noise(blocks, len(s["frames"]), rng))) for _ in range(draws)]))
+    out = {"fit_blocks": len(blocks), "fit_frames": int(sum(len(b) for b in blocks)), "segments": len(segments), "frames": int(sum(len(s["frames"]) for s in segments)),
+           "draws": draws, "bounds": [0.67, 1.5]}
+    if not obs or not len(np.concatenate(obs)) or not len(np.concatenate(sim)):
+        return out | {"observed_p95_mps": None, "predicted_p95_mps": None, "ratio": None, "met": None}
+    o, p = float(np.percentile(np.concatenate(obs), 95)), float(np.percentile(np.concatenate(sim), 95)); bt = []
+    for _ in range(boot):
+        i = rng.integers(0, len(obs), len(obs)); bo = np.concatenate([obs[k] for k in i]); bs = np.concatenate([sim[k] for k in i])
+        if len(bo) and len(bs) and np.percentile(bo, 95) > 0:
+            bt.append([np.percentile(bo, 95), np.percentile(bs, 95), np.percentile(bs, 95) / np.percentile(bo, 95)])
+    lo, hi = np.percentile(np.array(bt), [2.5, 97.5], axis=0) if bt else np.full((2, 3), np.nan); iv = lambda j: [round(float(lo[j]), 3), round(float(hi[j]), 3)]
+    ratio = p / o if o > 0 else None
+    cat = lambda L, skip: np.concatenate([v for k, v in enumerate(L) if k != skip])
+    loo = [float(np.percentile(cat(sim, i), 95) / np.percentile(cat(obs, i), 95)) for i in range(len(obs))
+           if len(obs) > 1 and len(cat(obs, i)) and len(cat(sim, i)) and np.percentile(cat(obs, i), 95) > 0]
+    return out | {"observed_p95_mps": round(o, 3), "predicted_p95_mps": round(p, 3), "ratio": None if ratio is None else round(ratio, 3),
+                  "met": None if ratio is None else bool(0.67 <= ratio <= 1.5),
+                  "ratio_leaving_one_test_segment_out": [round(min(loo), 3), round(max(loo), 3)] if loo else None,
+                  "interval_95": {"observed_p95_mps": iv(0), "predicted_p95_mps": iv(1), "ratio": iv(2), "how": f"{boot} redraws of whole standing segments of the test clip; the fitting clip's jitter held fixed"},
+                  "interval_inside_bounds": bool(0.67 <= lo[2] and hi[2] <= 1.5) if bt else None}
+
+
 def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dict | None = None, fps: float = FPS, teams: dict | None = None,
-                  kp: np.ndarray | None = None, conf: np.ndarray | None = None) -> dict:
+                  kp: np.ndarray | None = None, conf: np.ndarray | None = None, breaks=None) -> dict:
     """Signals of groups box, court, relation and team for one track.
     frames (T,), boxes (T, 4) xyxy; Hs[f] = court->image homography of frame f; reg_ok = set of registered frames;
     others[f] = (ids (n,), court positions (n, 2)) of all tracked players in frame f, own id included; own_id via others['_own'].
     teams = {track id: "team_a" | "team_b" | anything else}; team signals stay nan for a track that is in neither team.
-    kp (T, 17, 2), conf (T, 17): the track's poses, if any; they move the ground point from the box bottom to the ankles (ground_point)."""
+    kp (T, 17, 2), conf (T, 17): the track's poses, if any; they move the ground point from the box bottom to the ankles (ground_point).
+    breaks = frames at which the court registration was found anew (registration_steps), if known; when not given they
+    are read from reg_ok where that is a Registered.
+    Every smoothing and every difference stays inside one run of the track (_run_ids): consecutive frame numbers with no
+    frame of `breaks` in between. The 7 samples either side of a hole or a break therefore have no court value (15 for
+    the acceleration), like the ends of the track."""
     T = len(frames); nan = np.full(T, np.nan); S = {}
+    breaks = getattr(reg_ok, "breaks", None) if breaks is None else breaks
     w, h = boxes[:, 2] - boxes[:, 0], boxes[:, 3] - boxes[:, 1]
     S["box_height_px"], S["box_aspect"], S["box_foot_y_px"] = h, w / np.maximum(h, 1e-6), boxes[:, 3].astype(float)
     xy, _ = court_positions(frames, boxes, Hs, reg_ok, kp, conf)
@@ -267,21 +504,20 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
     # Smoothing chosen on training clip G30 from players who stand still (results/vision/params_noise_floor_G30.json):
     # positions and speed use 0.5 s (a standing player still reads up to about 1 m/s at the 95th percentile);
     # acceleration needs about 1 s plus a wider difference and is still only a coarse signal (floor about 1.2 m/s^2).
-    xs, ys = _smooth(xy[:, 0], 15), _smooth(xy[:, 1], 15)
-    vx, vy = _rate(xs, frames, fps, 5), _rate(ys, frames, fps, 5)
+    xs, ys = _smooth(xy[:, 0], 15, frames, breaks), _smooth(xy[:, 1], 15, frames, breaks)
+    vx, vy = _rate(xs, frames, fps, 5, breaks), _rate(ys, frames, fps, 5, breaks)
     speed = np.hypot(vx, vy)
-    xa, ya = _smooth(xy[:, 0], 31), _smooth(xy[:, 1], 31)
-    vxa, vya = _rate(xa, frames, fps, 8), _rate(ya, frames, fps, 8)
-    ax, ay = _rate(vxa, frames, fps, 8), _rate(vya, frames, fps, 8)
-    head = np.unwrap(np.where(np.isfinite(vx), np.arctan2(vy, vx), 0.0))
-    turn = np.degrees(_rate(head, frames, fps, 5)); turn[~(speed > 1.5)] = np.nan
+    xa, ya = _smooth(xy[:, 0], 31, frames, breaks), _smooth(xy[:, 1], 31, frames, breaks)
+    vxa, vya = _rate(xa, frames, fps, 8, breaks), _rate(ya, frames, fps, 8, breaks)
+    ax, ay = _rate(vxa, frames, fps, 8, breaks), _rate(vya, frames, fps, 8, breaks)
+    turn = np.degrees(_turn_rate(vx, vy, frames, fps, 5, breaks)); turn[~(speed > 1.5)] = np.nan
     dn, df = np.hypot(xs, ys), np.hypot(xs, ys - far_rim)
     dc = np.fmin(dn, df); dside = sx - np.abs(xs); dbase = np.fmin(ys - e0, e1 - ys)
     fin = np.isfinite(xs)
     def flag(cond):
         out = np.where(cond, 1.0, 0.0); out[~fin] = np.nan; return out
     paint = (np.abs(xs) <= lw) & (((ys >= e0) & (ys <= ft)) | ((ys <= e1) & (ys >= far_rim - ft)))
-    S.update(x_m=xs, y_m=ys, speed_mps=speed, accel_mps2=_rate(np.hypot(vxa, vya), frames, fps, 8), accel_abs_mps2=np.hypot(ax, ay), turn_rate_dps=turn,
+    S.update(x_m=xs, y_m=ys, speed_mps=speed, accel_mps2=_rate(np.hypot(vxa, vya), frames, fps, 8, breaks), accel_abs_mps2=np.hypot(ax, ay), turn_rate_dps=turn,
              dist_near_rim_m=dn, dist_far_rim_m=df, dist_closest_rim_m=dc, dist_sideline_m=dside, dist_baseline_m=dbase,
              in_paint=flag(paint), beyond_arc=flag(dc > arc), in_corner=flag((dbase < 4.5) & (dside < 2.0)))
     S["moving_fast"] = np.where(np.isfinite(speed), (speed > 5.0).astype(float), np.nan)
@@ -293,7 +529,7 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
         for i, f in enumerate(frames):
             if not np.isfinite(xs[i]) or f not in others:
                 continue
-            ids, pos = others[f]
+            ids, pos = others[f][:2]
             m = (ids != own) & np.isfinite(pos[:, 0])
             if m.sum() < 1:
                 continue
@@ -302,7 +538,7 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
             S["players_within_2m"][i] = float((d < 2).sum()); S["players_within_4m"][i] = float((d < 4).sum())
             S["mean_dist_others_m"][i] = d.mean()
             cen = np.vstack([pos[m], [[xs[i], ys[i]]]]).mean(0); S["dist_group_centre_m"][i] = float(np.hypot(xs[i] - cen[0], ys[i] - cen[1]))
-    S["closing_speed_nearest_mps"] = -_rate(_smooth(S["nearest_player_m"]), frames, fps)
+    S["closing_speed_nearest_mps"] = -_rate(_smooth(S["nearest_player_m"], frames=frames, breaks=breaks), frames, fps, breaks=breaks)
     TK = ("nearest_opponent_m", "nearest_teammate_m", "opponents_within_2m", "opponents_within_4m", "teammates_within_4m", "dist_own_team_centre_m", "own_team_spread_m", "opp_team_spread_m")
     for k in TK:
         S[k] = nan.copy()
@@ -312,7 +548,7 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
         for i, f in enumerate(frames):
             if not np.isfinite(xs[i]) or f not in others:
                 continue
-            ids, pos = others[f]
+            ids, pos = others[f][:2]
             grp = np.array([teams.get(int(t)) for t in ids]); fin_o = np.isfinite(pos[:, 0]); me = np.array([xs[i], ys[i]])
             opp = pos[fin_o & (grp != mine) & np.isin(grp, ("team_a", "team_b"))]; mates = pos[fin_o & (grp == mine) & (ids != own)]
             if len(opp):
@@ -325,7 +561,7 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
                 if len(mates) >= 2:
                     team = np.vstack([mates, me]); cen = team.mean(0)
                     S["dist_own_team_centre_m"][i] = float(np.hypot(*(me - cen))); S["own_team_spread_m"][i] = float(np.hypot(*(team - cen).T).mean())
-    S["closing_speed_nearest_opponent_mps"] = -_rate(_smooth(S["nearest_opponent_m"]), frames, fps)
+    S["closing_speed_nearest_opponent_mps"] = -_rate(_smooth(S["nearest_opponent_m"], frames=frames, breaks=breaks), frames, fps, breaks=breaks)
     return S
 
 
@@ -366,7 +602,7 @@ def pose_signals(frames: np.ndarray, kp: np.ndarray, conf: np.ndarray | None = N
     for src, dst in (("knee_l_deg", "knee_l_rate_dps"), ("knee_r_deg", "knee_r_rate_dps"), ("hip_l_deg", "hip_l_rate_dps"), ("hip_r_deg", "hip_r_rate_dps"),
                      ("elbow_l_deg", "elbow_l_rate_dps"), ("elbow_r_deg", "elbow_r_rate_dps"), ("arm_raise_l_deg", "arm_raise_l_rate_dps"),
                      ("arm_raise_r_deg", "arm_raise_r_rate_dps"), ("torso_lean_deg", "torso_lean_rate_dps"), ("crouch_ratio", "crouch_rate_ps")):
-        S[dst] = _rate(_smooth(S[src], 5), frames, fps)
+        S[dst] = _rate(_smooth(S[src], 5, frames), frames, fps)
     return S
 
 
@@ -393,10 +629,13 @@ NOT_YET = ("Offense and defense roles per possession: need the possession's team
            "`head_offset_ratio` was removed: it read the nose, a face point.")
 
 
-def markdown(run: dict | None = None, error: dict | None = None) -> str:
+def markdown(run: dict | None = None, error: dict | None = None, confirm: dict | None = None) -> str:
     """The readable catalogue (results/vision/params_catalogue.md), generated so that its counts cannot drift from the code.
     run = the aggregate of one clip run written by tools/vision/params_run.py; error = the error-card file of the same run
-    (a dict with "cards", "standing_speed_check" and "residual_pool"). Both are optional; without them only definitions are printed."""
+    (a dict with "cards", "standing_speed_check" and "residual_pool"); confirm = the aggregate of the run on the test clip,
+    whose "standing_speed_confirmation" block is the result of standing_transfer. All are optional; without them only
+    definitions are printed."""
+    test_run = confirm or {}; confirm = test_run.get("standing_speed_confirmation")
     cat = catalogue(); cards = (error or {}).get("cards", {}); n = counts(cards); clip = (run or {}).get("clip", "")
     share = (run or {}).get("mean_share_of_tracks_with_a_value_by_group", {})
     kept = {k: sum(1 for s, *_ in SIGNALS if len(stats_for(s)) == k) for k in sorted({len(stats_for(s)) for s, *_ in SIGNALS})}
@@ -424,6 +663,51 @@ def markdown(run: dict | None = None, error: dict | None = None) -> str:
               + (f"On the {d['frames']} frames that have both, the ankle point and the box bottom land {d['median']} m apart on the floor (median; 90th percentile {d['p90']} m), "
                  "so a distance between a track with poses and one without can be off by up to about that much. " if d else "")
               + "Which of the two is nearer the true foot position is not measured yet (decision 01, tests 2 to 4).", ""]
+    if run and run.get("guards"):
+        gd, im = run["guards"], run.get("impossible_values", {}); rb, shp = gd["registration_breaks"], gd["shared_poses"]; stp = rb.get("registration_step")
+        sp, nr, ov = im.get("speed_over_10_mps", {}), im.get("nearest_player_under_0.3_m", {}), im.get("boxes_overlapping_iou_0.5_or_more", {}); tu = im.get("turn_rate_over_360_dps")
+        fr = lambda d: f"{d['frames']} of {d['of_frames']} frames ({d['tracks']} tracks)" if isinstance(d, dict) else "the same"
+        L += ["## Guards against measurement artefacts", "",
+              "Three rules keep values out that the measurement itself fakes. Each was shown on training clip G30; none involves truth, and a value that passes them is still only `computable`.", "",
+              f"1. **Runs of consecutive frames.** A track whose id was lost and revived has a hole in its frame numbers ({gd['runs_of_consecutive_frames']['tracks_with_a_hole']} of "
+              f"{gd['runs_of_consecutive_frames']['tracks']} tracks here). Every smoothing and every difference stays inside one run of consecutive frames; the 7 samples either side of a hole "
+              "have no court value (15 for the acceleration), like the ends of a track. Before this rule positions were averaged over array indexes, across holes."
+              + (f" Speed above 10 m/s: {fr(sp['as_before'])} before, {fr(sp['per_run'])} with the rule." if sp else "")
+              + (f" The direction of travel follows the same rule: a sample without velocity has no heading (it was given heading 0 before, which put {tu['heading_invented']['frames']} "
+                 f"turn-rate frames above 360 deg/s; {tu['catalogue']['frames']} of {tu['catalogue']['of_frames']} are left)." if tu else ""),
+              f"2. **New registrations.** A frame at which the court registration was found anew starts a new run ({rb['new_registrations']} such frames here)."
+              + (f" Measured against the camera motion, the floor steps by {stp['at_a_new_registration'].get('median_m')} m at such a frame (median; smallest {stp['at_a_new_registration'].get('min_m')} m, "
+                 f"largest {stp['at_a_new_registration'].get('max_m')} m; n = {stp['at_a_new_registration']['n']}) against {stp['between_all_other_registered_frames'].get('median_m')} m between all other registered frames "
+                 f"(largest {stp['between_all_other_registered_frames'].get('max_m')} m; n = {stp['between_all_other_registered_frames']['n']})." if isinstance(stp, dict) else "")
+              + (f" With this rule too: {fr(sp['catalogue'])} above 10 m/s." if sp else "")
+              + " The rule removes the faked speed only: where the registration steps by metres, the positions on at least one side of the step are wrong by about that much, and which side is not known.",
+              f"3. **Shared poses.** Where two boxes overlap, the pose model can return one skeleton for both; the ankles of one track are then the other player's. A pose shared by two tracks of a frame "
+              f"(median joint distance under {SHARED_POSE_MAX} heights of the smaller box) is dropped for both: {shp.get('track_frames_with_a_shared_pose')} of {shp.get('track_frames_with_a_pose')} track-frames here. "
+              "Such a frame has no pose value, and its ground point is the box moved by the track's own ankle offset."
+              + (f" The limit is not a clean gap in the distances: {shp['track_frames_at_other_limits']['0.03']} track-frames would be dropped at 0.03 and {shp['track_frames_at_other_limits']['0.1']} at 0.1."
+                 if shp.get("track_frames_at_other_limits") else "")
+              + (f" Closest other player nearer than 0.3 m: {fr(nr['with_shared_poses_kept'])} with the shared poses kept, {fr(nr['catalogue'])} with the rule." if nr else ""), ""]
+        if nr and ov:
+            c = nr["catalogue"]; o = c["by_box_overlap_with_that_neighbour"]
+            L += [f"Not guarded: the {c['frames']} frames left with another player nearer than 0.3 m. In {o['iou_0.5_or_more'] + o['iou_0.3_to_0.5']} of them the two boxes overlap by 0.3 or more "
+                  "(one player in front of another, the feet of the one behind hidden); whether the two are then that close on the floor is not measured. "
+                  f"The suspicion that these are one person boxed twice does not hold: of the {ov['pairs']} pairs of tracks whose boxes ever overlap by 0.5 or more ({ov['pair_frames']} pair-frames), "
+                  f"{ov['possible_duplicate_pairs']} pairs ({ov['possible_duplicate_pair_frames']} pair-frames) overlap for half of the shorter track or more; the others are two tracks passing"
+                  + (f", and no pair stays at that overlap for more than {ov['longest_unbroken_overlap_of_any_pair_frames']} frames in a row" if ov.get("longest_unbroken_overlap_of_any_pair_frames") else "")
+                  + ". This is a count of boxes, not a check of identities against labels.", ""]
+        if test_run.get("guards") and test_run.get("impossible_values"):
+            tg, ti = test_run["guards"], test_run["impossible_values"]; ts, tn, to = ti["speed_over_10_mps"], ti["nearest_player_under_0.3_m"], ti["boxes_overlapping_iou_0.5_or_more"]
+            tst = tg["registration_breaks"].get("registration_step"); game = (confirm or {}).get("game", "the test clip")
+            L += [f"The same rules on {game}, unchanged (confirmation only; nothing was chosen there). Speed above 10 m/s: {fr(ts['as_before'])} before, {fr(ts['per_run'])} with rule 1, "
+                  f"{fr(ts['catalogue'])} with rules 1 and 2. Closest other player nearer than 0.3 m: {fr(tn['with_shared_poses_kept'])} with the shared poses kept, {fr(tn['catalogue'])} with rule 3. "
+                  f"Boxes overlapping by 0.5 or more: {to['pairs']} pairs, {to['possible_duplicate_pairs']} of them possible duplicates."
+                  + ((f" The floor steps by {tst['at_a_new_registration'].get('median_m')} m at a new registration there (median; smallest {tst['at_a_new_registration'].get('min_m')} m, largest "
+                      f"{tst['at_a_new_registration'].get('max_m')} m; n = {tst['at_a_new_registration']['n']}) and by up to {tst['between_all_other_registered_frames'].get('max_m')} m between other registered frames "
+                      f"(95th percentile {tst['between_all_other_registered_frames'].get('p95_m')} m; n = {tst['between_all_other_registered_frames']['n']}).")
+                     + (" So the clean split seen on G30 is NOT confirmed: on that clip a new registration often does not step, and the registration also steps at frames rule 2 does not mark. "
+                        "Rule 2 is kept as frozen; a rule that follows the measured step itself has to be fitted on a third training clip."
+                        if (tst['between_all_other_registered_frames'].get('max_m') or 0) > (tst['at_a_new_registration'].get('min_m') or 0) else " The split seen on G30 holds there too.")
+                     if isinstance(tst, dict) and tst["at_a_new_registration"]["n"] and tst["between_all_other_registered_frames"]["n"] else ""), ""]
     for g, title in GROUP_TITLES.items():
         sig = [s for s in SIGNALS if s[1] == g]; npar = sum(1 for c in cat if c["group"] == g)
         L += [f"## {title}", "", f"{len(sig)} signals, {npar} parameters." + (f" In this run a parameter of this group has a value on {share[g]:.0%} of tracks on average." if g in share else ""), "",
@@ -443,7 +727,14 @@ def markdown(run: dict | None = None, error: dict | None = None) -> str:
               "smoothed path, and each parameter is recomputed. The error is the root mean square distance between the replayed and the clean value, pooled over all tracks: "
               "it is small for a running player and much larger for a standing one, whose whole reading is jitter.", "",
               f"Check on the same clip: the replay predicts that a standing person reads {chk.get('predicted_p95_mps')} m/s at the 95th percentile; the observed value is "
-              f"{chk.get('observed_p95_mps')} m/s (ratio {chk.get('ratio')}, each stretch predicted from the others). The test game for this check is G31; it has not been run.", "",
+              f"{chk.get('observed_p95_mps')} m/s (ratio {chk.get('ratio')}, each stretch predicted from the others). "
+              + (f"Test on a second clip (decision 04, test 2; every setting fixed before it was read): the jitter of {confirm.get('fit_game')} replayed on the {confirm.get('segments')} standing stretches "
+                 f"({confirm.get('frames')} frames) of {confirm.get('game')} predicts {confirm.get('predicted_p95_mps')} m/s against {confirm.get('observed_p95_mps')} m/s observed: ratio {confirm.get('ratio')} "
+                 f"(95% interval {(confirm.get('interval_95') or {}).get('ratio')}, whole stretches redrawn), {'inside' if confirm.get('met') else 'outside'} the 0.67 to 1.5 the test asks for. "
+                 + (f"With {confirm.get('segments')} stretches that interval is too narrow to lean on; with any one stretch left out the ratio stays between "
+                    f"{confirm['ratio_leaving_one_test_segment_out'][0]} and {confirm['ratio_leaving_one_test_segment_out'][1]}. " if confirm.get("ratio_leaving_one_test_segment_out") else "")
+                 + "No truth is involved: this says the replay reproduces the standing noise of a second clip, not that any speed is right."
+                 if confirm else "The test on a second clip (decision 04, test 2) has not been run."), "",
               "What the cards do not show: bias. A wrong court registration, a swapped identity or a wrong team label moves the clean and the replayed value together. "
               "Standing people are the easy frames, and jitter slower than 1.5 s is not replayed, so the real error of a running player is larger. A card never raises a tier.", ""]
     L += ["## Not in the catalogue yet", ""] + [f"- {t}" for t in NOT_YET]
