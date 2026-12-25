@@ -26,6 +26,7 @@ for i, im in video.frames(a.segment, 0, a.frames):
     with torch.no_grad():
         out = model(**inp, dataset_index=torch.tensor([0], device=a.device))
     if a.device == "mps": torch.mps.synchronize()
+    elif a.device == "cuda": torch.cuda.synchronize()
     t_inf += time.perf_counter() - t0
     res = proc.post_process_pose_estimation(out, boxes=boxes)[0]
     for (tid, _), r in zip(items, res):
