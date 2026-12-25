@@ -30,17 +30,17 @@ for part in parts:
         continue
     arg = tempfile.NamedTemporaryFile("w", suffix=".txt", delete=False); arg.write("\n".join(part)); arg.close()
     out = tempfile.NamedTemporaryFile("w+", suffix=".log", delete=False)
-    runs.append((subprocess.Popen([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--durations=0", "-vv", "@" + arg.name], env=env, stdout=out, stderr=subprocess.STDOUT), out, arg.name, len(part)))
+    runs.append((subprocess.Popen([sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider", "--durations=0", "-vv", "@" + arg.name], env=env, stdout=out, stderr=subprocess.STDOUT), out, arg.name, part))
 bad, seen = 0, 0
-for p, out, arg, n in runs:
+for p, out, arg, part in runs:
     p.wait(); out.seek(0); text = out.read(); out.close()
     last = [l for l in text.splitlines() if re.search(r"\d+ (passed|failed|error|skipped)", l)][-1:] or ["no summary line"]
     seen += sum(int(m) for m in re.findall(r"(\d+) (?:passed|failed|skipped|xfailed|xpassed|errors?)", last[0]))
-    print(f"part of {n}: {last[0].strip('= ')}")
+    print(f"part of {len(part)}: {last[0].strip('= ')}")
     now = {}
     for sec, name in re.findall(r"^(\d+\.\d+)s (?:call|setup|teardown)\s+(\S.*)$", text, re.M):
         now[name] = now.get(name, 0.0) + float(sec)
-    took.update({i: round(now.get(i, 0.0), 2) for i in ids if i in now})
+    took.update({i: round(now.get(i, 0.0), 2) for i in part})
     if p.returncode:
         bad = 1; print(text[-6000:])
     os.unlink(arg); os.unlink(out.name)
