@@ -1,0 +1,831 @@
+{
+ "what": "health check without truth of clips registered frame by frame (fixed camera centre, mode every_frame, each clip's own clicked still left out of the keyframes)",
+ "steadiness_is_not_accuracy": "a wrong but steady camera passes every check here except the report's truth block; that block is one clicked frame per clip, a few clicks inside the key, and only 6 of the 12 clicked frames with an error were themselves accepted",
+ "covers": {
+  "clips": 13,
+  "by_game": {
+   "G32": [
+    "Minnesota_12",
+    "Minnesota_15",
+    "Minnesota_18",
+    "Minnesota_21",
+    "Minnesota_24",
+    "Minnesota_3",
+    "Minnesota_6",
+    "Minnesota_9"
+   ],
+   "G35": [
+    "Nebraska_12",
+    "Nebraska_15",
+    "Nebraska_18",
+    "Nebraska_21",
+    "Nebraska_24"
+   ]
+  },
+  "clicked_clips_without_a_record": {
+   "G32": [],
+   "G35": [
+    "Nebraska_3",
+    "Nebraska_6",
+    "Nebraska_9"
+   ]
+  }
+ },
+ "definitions": {
+  "steadiness": "metres between a floor point and the midpoint of the same picture point's floor points one frame before and after (half the second difference); largest over the points on the court (1 m margin) that show the floor in all three frames; three consecutive accepted frames. Real acceleration of the pan is in it. All triples of a clip are pooled and neighbours are not independent, so n overstates the evidence",
+  "picture_points_share_of_width_and_height": [
+   [
+    0.25,
+    0.5
+   ],
+   [
+    0.5,
+    0.5
+   ],
+   [
+    0.75,
+    0.5
+   ],
+   [
+    0.25,
+    0.65
+   ],
+   [
+    0.5,
+    0.65
+   ],
+   [
+    0.75,
+    0.65
+   ],
+   [
+    0.25,
+    0.8
+   ],
+   [
+    0.5,
+    0.8
+   ],
+   [
+    0.75,
+    0.8
+   ]
+  ],
+  "cut": "pan or tilt changes by more than 60 degrees per second, or the focal length by more than a factor e^3 per second, between an accepted frame and the accepted frame before it (at 30 fps: 2 degrees or about 10% from one frame to the next; the allowance grows with the frames between). Reason: from 26 m, the nearer of the two cameras seen so far, 60 degrees per second sweeps the floor at about 27 m/s, some three times a sprinter. The limits were chosen after looking at these clips, so the count is a description and not a test of the rule. A cut into or out of a stretch without accepted frames is counted only when the two sides are further apart than the allowance, so the count is a lower bound on the broadcast's cuts",
+  "jumps_touching_an_unaccepted_frame": "the same limits between neighbouring frames with a camera, at least one of them not accepted: bad fits or cuts, not told apart",
+  "view_centre": "floor point at the middle of the picture, accepted frames; the halves meet at y = 12.73 m; an end is found when its half has at least 5% of the accepted frames",
+  "not_accepted": "one reason per frame, the first that holds in the order listed; pair_disagreement: some pair of keyframes differs by more than the accept limit",
+  "absurd_fit": "focal length of the frame or of any of its sources outside 1000 to 10000 px: a 1280 px picture from the 26 and 37 m of the two cameras seen so far (nearest view centre) shows 33 and 47 m of width at 1000 px (the court is 28.65 m long) and 3 and 5 m at 10000 px; a choice, wider than any main-camera shot needs",
+  "segments": "runs of consecutive accepted frames, split at cuts; frames divided by the clip's frame rate"
+ },
+ "pooled": {
+  "clips": 13,
+  "frames": 8835,
+  "accepted": 5868,
+  "accepted_share": 0.664,
+  "steadiness_m": {
+   "triples_of_accepted_frames": 5192,
+   "no_point_on_court": 0,
+   "all": {
+    "n": 5192,
+    "median": 0.0071,
+    "p90": 0.0204,
+    "p99": 0.0484,
+    "max": 2.5159
+   },
+   "within_a_shot": {
+    "n": 5188,
+    "median": 0.007,
+    "p90": 0.0204,
+    "p99": 0.0479,
+    "max": 0.127
+   },
+   "within_a_shot_keyframe_set_changes": {
+    "n": 1349,
+    "median": 0.0087,
+    "p90": 0.0239,
+    "p99": 0.0649,
+    "max": 0.127
+   },
+   "within_a_shot_same_keyframe_set": {
+    "n": 3839,
+    "median": 0.0065,
+    "p90": 0.019,
+    "p99": 0.0412,
+    "max": 0.0817
+   },
+   "above_0.3_m": 4,
+   "above_0.3_m_spanning_a_cut": 4
+  },
+  "cuts": {
+   "count": 2,
+   "between_consecutive_frames": 2,
+   "count_with_both_limits_times": {
+    "0.5": 3,
+    "0.75": 2,
+    "1.5": 2,
+    "2": 2
+   },
+   "fastest_without_a_cut": {
+    "pan_or_tilt_deg_per_s": {
+     "n": 5441,
+     "median": 0.7527,
+     "p90": 5.1169,
+     "p99": 12.9769,
+     "max": 30.2707
+    },
+    "ln_focal_per_s": {
+     "n": 5441,
+     "median": 0.032,
+     "p90": 0.1162,
+     "p99": 0.2508,
+     "max": 0.8327
+    }
+   },
+   "jumps_touching_an_unaccepted_frame": 31
+  },
+  "view_centre": {
+   "low_y_half": 1981,
+   "low_y_half_share": 0.338,
+   "high_y_half": 3887,
+   "high_y_half_share": 0.662,
+   "off_the_court_by_over_1_m": 0,
+   "both_ends_found": true,
+   "clips_with_both_ends": 9
+  },
+  "accepted_focal_px": {
+   "min": 1734,
+   "median": 2373,
+   "max": 4219,
+   "outside_stated_range": 0
+  },
+  "not_accepted": {
+   "frames": 2967,
+   "by_reason": {
+    "lost": 935,
+    "chained": 133,
+    "absurd_fit": 19,
+    "one_source": 797,
+    "pair_disagreement": 1083
+   },
+   "pair_disagreement": {
+    "top_two_sources_agree": 841,
+    "le_0.5_m": 736,
+    "le_0.7_m": 1036,
+    "le_1_m": 1057,
+    "gt_1_m": 26
+   }
+  },
+  "segments": {
+   "count": 427,
+   "seconds": {
+    "n": 427,
+    "median": 0.0667,
+    "p90": 0.9073,
+    "p99": 6.3773,
+    "max": 14.6
+   },
+   "accepted_seconds": 195.7,
+   "at_least_1_s": 41,
+   "share_of_accepted_time_in_segments_of_1_s_or_more": 0.763,
+   "longest_s": [
+    14.6,
+    13.67,
+    10.1,
+    7.25,
+    6.53
+   ]
+  }
+ },
+ "games": {
+  "G32": {
+   "clips": 8,
+   "frames": 5895,
+   "accepted": 4356,
+   "accepted_share": 0.739,
+   "steadiness_m": {
+    "triples_of_accepted_frames": 3836,
+    "no_point_on_court": 0,
+    "all": {
+     "n": 3836,
+     "median": 0.0071,
+     "p90": 0.0202,
+     "p99": 0.0476,
+     "max": 2.5159
+    },
+    "within_a_shot": {
+     "n": 3834,
+     "median": 0.0071,
+     "p90": 0.0201,
+     "p99": 0.0467,
+     "max": 0.127
+    },
+    "within_a_shot_keyframe_set_changes": {
+     "n": 1253,
+     "median": 0.0085,
+     "p90": 0.023,
+     "p99": 0.059,
+     "max": 0.127
+    },
+    "within_a_shot_same_keyframe_set": {
+     "n": 2581,
+     "median": 0.0065,
+     "p90": 0.0182,
+     "p99": 0.0388,
+     "max": 0.0817
+    },
+    "above_0.3_m": 2,
+    "above_0.3_m_spanning_a_cut": 2
+   },
+   "cuts": {
+    "count": 1,
+    "between_consecutive_frames": 1,
+    "count_with_both_limits_times": {
+     "0.5": 2,
+     "0.75": 1,
+     "1.5": 1,
+     "2": 1
+    },
+    "fastest_without_a_cut": {
+     "pan_or_tilt_deg_per_s": {
+      "n": 4027,
+      "median": 0.7117,
+      "p90": 5.2491,
+      "p99": 13.4029,
+      "max": 30.2707
+     },
+     "ln_focal_per_s": {
+      "n": 4027,
+      "median": 0.0302,
+      "p90": 0.1075,
+      "p99": 0.2401,
+      "max": 0.8327
+     }
+    },
+    "jumps_touching_an_unaccepted_frame": 31
+   },
+   "view_centre": {
+    "low_y_half": 1532,
+    "low_y_half_share": 0.352,
+    "high_y_half": 2824,
+    "high_y_half_share": 0.648,
+    "off_the_court_by_over_1_m": 0,
+    "both_ends_found": true,
+    "clips_with_both_ends": 5
+   },
+   "accepted_focal_px": {
+    "min": 1734,
+    "median": 2291,
+    "max": 3221,
+    "outside_stated_range": 0
+   },
+   "not_accepted": {
+    "frames": 1539,
+    "by_reason": {
+     "lost": 203,
+     "chained": 20,
+     "absurd_fit": 19,
+     "one_source": 365,
+     "pair_disagreement": 932
+    },
+    "pair_disagreement": {
+     "top_two_sources_agree": 792,
+     "le_0.5_m": 649,
+     "le_0.7_m": 914,
+     "le_1_m": 916,
+     "gt_1_m": 16
+    }
+   },
+   "segments": {
+    "count": 329,
+    "seconds": {
+     "n": 329,
+     "median": 0.0667,
+     "p90": 0.7,
+     "p99": 6.3653,
+     "max": 14.6
+    },
+    "accepted_seconds": 145.2,
+    "at_least_1_s": 27,
+    "share_of_accepted_time_in_segments_of_1_s_or_more": 0.748,
+    "longest_s": [
+     14.6,
+     13.67,
+     10.1,
+     6.53,
+     5.93
+    ]
+   }
+  },
+  "G35": {
+   "clips": 5,
+   "frames": 2940,
+   "accepted": 1512,
+   "accepted_share": 0.514,
+   "steadiness_m": {
+    "triples_of_accepted_frames": 1356,
+    "no_point_on_court": 0,
+    "all": {
+     "n": 1356,
+     "median": 0.0068,
+     "p90": 0.0213,
+     "p99": 0.0509,
+     "max": 2.257
+    },
+    "within_a_shot": {
+     "n": 1354,
+     "median": 0.0068,
+     "p90": 0.0212,
+     "p99": 0.0489,
+     "max": 0.073
+    },
+    "within_a_shot_keyframe_set_changes": {
+     "n": 96,
+     "median": 0.0101,
+     "p90": 0.0367,
+     "p99": 0.0702,
+     "max": 0.073
+    },
+    "within_a_shot_same_keyframe_set": {
+     "n": 1258,
+     "median": 0.0065,
+     "p90": 0.0204,
+     "p99": 0.0455,
+     "max": 0.0674
+    },
+    "above_0.3_m": 2,
+    "above_0.3_m_spanning_a_cut": 2
+   },
+   "cuts": {
+    "count": 1,
+    "between_consecutive_frames": 1,
+    "count_with_both_limits_times": {
+     "0.5": 1,
+     "0.75": 1,
+     "1.5": 1,
+     "2": 1
+    },
+    "fastest_without_a_cut": {
+     "pan_or_tilt_deg_per_s": {
+      "n": 1414,
+      "median": 0.954,
+      "p90": 4.714,
+      "p99": 12.2265,
+      "max": 16.0221
+     },
+     "ln_focal_per_s": {
+      "n": 1414,
+      "median": 0.0386,
+      "p90": 0.1424,
+      "p99": 0.2762,
+      "max": 0.3397
+     }
+    },
+    "jumps_touching_an_unaccepted_frame": 0
+   },
+   "view_centre": {
+    "low_y_half": 449,
+    "low_y_half_share": 0.297,
+    "high_y_half": 1063,
+    "high_y_half_share": 0.703,
+    "off_the_court_by_over_1_m": 0,
+    "both_ends_found": true,
+    "clips_with_both_ends": 4
+   },
+   "accepted_focal_px": {
+    "min": 2217,
+    "median": 3191,
+    "max": 4219,
+    "outside_stated_range": 0
+   },
+   "not_accepted": {
+    "frames": 1428,
+    "by_reason": {
+     "lost": 732,
+     "chained": 113,
+     "absurd_fit": 0,
+     "one_source": 432,
+     "pair_disagreement": 151
+    },
+    "pair_disagreement": {
+     "top_two_sources_agree": 49,
+     "le_0.5_m": 87,
+     "le_0.7_m": 122,
+     "le_1_m": 141,
+     "gt_1_m": 10
+    }
+   },
+   "segments": {
+    "count": 98,
+    "seconds": {
+     "n": 98,
+     "median": 0.0668,
+     "p90": 1.5533,
+     "p99": 5.693,
+     "max": 7.2482
+    },
+    "accepted_seconds": 50.5,
+    "at_least_1_s": 14,
+    "share_of_accepted_time_in_segments_of_1_s_or_more": 0.806,
+    "longest_s": [
+     7.25,
+     5.64,
+     5.34,
+     4.63,
+     2.97
+    ]
+   }
+  }
+ },
+ "cut_events": [
+  {
+   "game": "G32",
+   "still": "Minnesota_18",
+   "frame": 255,
+   "previous_accepted_frame": 254,
+   "pan_change_deg": -7.07,
+   "tilt_change_deg": 1.22,
+   "focal_ratio": 0.736,
+   "returns_within_5_frames": false
+  },
+  {
+   "game": "G35",
+   "still": "Nebraska_21",
+   "frame": 555,
+   "previous_accepted_frame": 554,
+   "pan_change_deg": 2.55,
+   "tilt_change_deg": -1.12,
+   "focal_ratio": 1.287,
+   "returns_within_5_frames": false
+  }
+ ],
+ "loo_report": {
+  "what": "fixed-centre registration of every frame of clips whose own clicked still is left out of the keyframes; the error is against that one clicked frame per clip (tight views, points inside the key). Not the acceptance test of record 02.",
+  "tier": "measured-dev at best: one clicked frame per clip, on the games the settings were looked at on",
+  "accept_m": 0.3,
+  "games": {
+   "G32": {
+    "clips": 8,
+    "keyframes_per_clip": {
+     "n": 8,
+     "median": 7.0,
+     "p90": 7.0,
+     "max": 7.0
+    },
+    "any_own_still_among_keyframes": false,
+    "frame_step": [
+     1
+    ],
+    "frames": 5895,
+    "accepted": 4356,
+    "accepted_share": 0.739,
+    "accepted_share_per_clip": {
+     "n": 8,
+     "median": 0.743,
+     "p90": 0.931,
+     "max": 0.953
+    },
+    "accepted_by_top_two_score": 5148,
+    "accepted_by_top_two_score_share": 0.873,
+    "top_two_would_accept_but_a_pair_disagrees": 792,
+    "one_source_only_unaccepted": 365,
+    "one_source_share": 0.062,
+    "registered_from_keyframes": 5672,
+    "chained_from_previous_frame": 20,
+    "lost": 203,
+    "two_or_more_sources": 5307,
+    "runtime_score_all_pairs_m": {
+     "n": 5307,
+     "median": 0.132,
+     "p90": 0.411,
+     "max": 27.141,
+     "not_finite": 0,
+     "median_interval_95": [
+      0.13,
+      0.134
+     ],
+     "share_by_bin_m": {
+      "n": 5307,
+      "le_0.05": 0.019,
+      "le_0.1": 0.083,
+      "le_0.2": 0.613,
+      "le_0.3": 0.106,
+      "le_0.5": 0.122,
+      "le_1": 0.05,
+      "gt_1": 0.007
+     }
+    },
+    "runtime_score_top_two_m": {
+     "n": 5307,
+     "median": 0.1,
+     "p90": 0.184,
+     "max": 27.141,
+     "not_finite": 0,
+     "median_interval_95": [
+      0.098,
+      0.101
+     ],
+     "share_by_bin_m": {
+      "n": 5307,
+      "le_0.05": 0.38,
+      "le_0.1": 0.122,
+      "le_0.2": 0.406,
+      "le_0.3": 0.062,
+      "le_0.5": 0.019,
+      "le_1": 0.006,
+      "gt_1": 0.005
+     }
+    },
+    "keyframes_matched_per_frame": {
+     "n": 5895,
+     "median": 3.0,
+     "p90": 5.0,
+     "max": 6.0
+    },
+    "inliers_registered_frames": {
+     "n": 5692,
+     "median": 496.0,
+     "p90": 899.0,
+     "max": 1385.0
+    },
+    "seconds_per_frame": {
+     "n": 5895,
+     "median": 3.322,
+     "p90": 5.393,
+     "max": 6.795,
+     "what": "features of the frame, matching to the keyframes and the fits; decoding is not in it"
+    },
+    "seconds_total_per_clip": {
+     "n": 8,
+     "median": 2704.7,
+     "p90": 3689.66,
+     "max": 4306.5
+    },
+    "truth": {
+     "clips": 8,
+     "truth_frames_with_an_error": 8,
+     "no_truth": {
+      "not_main_camera": 0,
+      "still_not_found": 0,
+      "not_registered": 0
+     },
+     "clicked_points": 38,
+     "error_m_at_clicked_frame": {
+      "n": 8,
+      "median": 0.088,
+      "p90": 0.153,
+      "max": 0.177,
+      "not_finite": 0,
+      "median_interval_95": [
+       0.073,
+       0.142
+      ]
+     },
+     "error_m_worst_click_per_frame": {
+      "n": 8,
+      "median": 0.187,
+      "p90": 0.293,
+      "max": 0.318
+     },
+     "truth_frames_accepted": 4,
+     "error_m_accepted": {
+      "n": 4,
+      "median": 0.084,
+      "p90": 0.095,
+      "max": 0.095
+     },
+     "error_m_not_accepted": {
+      "n": 4,
+      "median": 0.112,
+      "p90": 0.166,
+      "max": 0.177
+     },
+     "truth_frames_one_source": 2,
+     "rank_correlation_all_pairs_score_vs_error": {
+      "n": 6,
+      "spearman": -0.31,
+      "interval_95": [
+       -1.0,
+       1.0
+      ]
+     },
+     "rank_correlation_top_two_score_vs_error": {
+      "n": 6,
+      "spearman": -0.77,
+      "interval_95": [
+       -1.0,
+       0.0
+      ]
+     }
+    }
+   },
+   "G35": {
+    "clips": 5,
+    "keyframes_per_clip": {
+     "n": 5,
+     "median": 6.0,
+     "p90": 6.6,
+     "max": 7.0
+    },
+    "any_own_still_among_keyframes": false,
+    "frame_step": [
+     1
+    ],
+    "frames": 2940,
+    "accepted": 1512,
+    "accepted_share": 0.514,
+    "accepted_share_per_clip": {
+     "n": 5,
+     "median": 0.636,
+     "p90": 0.753,
+     "max": 0.762
+    },
+    "accepted_by_top_two_score": 1561,
+    "accepted_by_top_two_score_share": 0.531,
+    "top_two_would_accept_but_a_pair_disagrees": 49,
+    "one_source_only_unaccepted": 432,
+    "one_source_share": 0.147,
+    "registered_from_keyframes": 2095,
+    "chained_from_previous_frame": 113,
+    "lost": 732,
+    "two_or_more_sources": 1663,
+    "runtime_score_all_pairs_m": {
+     "n": 1663,
+     "median": 0.154,
+     "p90": 0.266,
+     "max": 17.398,
+     "not_finite": 0,
+     "median_interval_95": [
+      0.15,
+      0.158
+     ],
+     "share_by_bin_m": {
+      "n": 1663,
+      "le_0.05": 0.01,
+      "le_0.1": 0.177,
+      "le_0.2": 0.643,
+      "le_0.3": 0.079,
+      "le_0.5": 0.052,
+      "le_1": 0.032,
+      "gt_1": 0.006
+     }
+    },
+    "runtime_score_top_two_m": {
+     "n": 1663,
+     "median": 0.1,
+     "p90": 0.211,
+     "max": 0.859,
+     "not_finite": 0,
+     "median_interval_95": [
+      0.097,
+      0.101
+     ],
+     "share_by_bin_m": {
+      "n": 1663,
+      "le_0.05": 0.058,
+      "le_0.1": 0.447,
+      "le_0.2": 0.39,
+      "le_0.3": 0.044,
+      "le_0.5": 0.054,
+      "le_1": 0.008,
+      "gt_1": 0.0
+     }
+    },
+    "keyframes_matched_per_frame": {
+     "n": 2940,
+     "median": 2.0,
+     "p90": 4.0,
+     "max": 6.0
+    },
+    "inliers_registered_frames": {
+     "n": 2208,
+     "median": 246.0,
+     "p90": 512.0,
+     "max": 2225.0
+    },
+    "seconds_per_frame": {
+     "n": 2940,
+     "median": 3.742,
+     "p90": 5.815,
+     "max": 7.68,
+     "what": "features of the frame, matching to the keyframes and the fits; decoding is not in it"
+    },
+    "seconds_total_per_clip": {
+     "n": 5,
+     "median": 2239.4,
+     "p90": 3354.18,
+     "max": 4097.1
+    },
+    "truth": {
+     "clips": 5,
+     "truth_frames_with_an_error": 4,
+     "no_truth": {
+      "not_main_camera": 1,
+      "still_not_found": 0,
+      "not_registered": 0
+     },
+     "clicked_points": 20,
+     "error_m_at_clicked_frame": {
+      "n": 4,
+      "median": 0.12,
+      "p90": 0.189,
+      "max": 0.215,
+      "not_finite": 0,
+      "median_interval_95": null
+     },
+     "error_m_worst_click_per_frame": {
+      "n": 4,
+      "median": 0.206,
+      "p90": 0.296,
+      "max": 0.332
+     },
+     "truth_frames_accepted": 2,
+     "error_m_accepted": {
+      "n": 2,
+      "median": 0.113,
+      "p90": 0.126,
+      "max": 0.129
+     },
+     "error_m_not_accepted": {
+      "n": 2,
+      "median": 0.163,
+      "p90": 0.205,
+      "max": 0.215
+     },
+     "truth_frames_one_source": 2,
+     "rank_correlation_all_pairs_score_vs_error": {
+      "n": 2,
+      "spearman": null,
+      "interval_95": null
+     },
+     "rank_correlation_top_two_score_vs_error": {
+      "n": 2,
+      "spearman": null,
+      "interval_95": null
+     }
+    }
+   }
+  },
+  "pooled_over_games": {
+   "games": [
+    "G32",
+    "G35"
+   ],
+   "clips": 13,
+   "truth_frames_with_an_error": 12,
+   "no_truth": {
+    "not_main_camera": 1,
+    "still_not_found": 0,
+    "not_registered": 0
+   },
+   "clicked_points": 58,
+   "error_m_at_clicked_frame": {
+    "n": 12,
+    "median": 0.096,
+    "p90": 0.173,
+    "max": 0.215,
+    "not_finite": 0,
+    "median_interval_95": [
+     0.079,
+     0.135
+    ]
+   },
+   "error_m_worst_click_per_frame": {
+    "n": 12,
+    "median": 0.2,
+    "p90": 0.315,
+    "max": 0.332
+   },
+   "truth_frames_accepted": 6,
+   "error_m_accepted": {
+    "n": 6,
+    "median": 0.094,
+    "p90": 0.113,
+    "max": 0.129
+   },
+   "error_m_not_accepted": {
+    "n": 6,
+    "median": 0.126,
+    "p90": 0.196,
+    "max": 0.215
+   },
+   "truth_frames_one_source": 4,
+   "rank_correlation_all_pairs_score_vs_error": {
+    "n": 8,
+    "spearman": -0.12,
+    "interval_95": [
+     -0.8,
+     0.75
+    ]
+   },
+   "rank_correlation_top_two_score_vs_error": {
+    "n": 8,
+    "spearman": 0.07,
+    "interval_95": [
+     -0.92,
+     0.72
+    ]
+   }
+  }
+ }
+}

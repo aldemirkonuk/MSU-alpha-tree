@@ -31,11 +31,14 @@ chosen on --game, no error card is written for it (--error is refused) and both 
 beyond the stated limits, coverage). On the fitting clip the file is written with the comparison and the default that the
 written rule gives (param_error.choose_smoother); the default in code is params.DEFAULT_SMOOTHER and the file says whether
 the two agree. With --fit-* the comparison of this clip is added to the same file as a confirmation: nothing is chosen
-from it. The catalogue itself is always computed with params.DEFAULT_SMOOTHER."""
-import argparse, collections, json, os, pickle
+from it. The catalogue itself is always computed with params.DEFAULT_SMOOTHER.
+--md FILE: writes the per-track part of the catalogue page. A page that already holds the context sections of
+tools/vision/params_by_possession.py (everything from the marker context.BEGIN on) keeps them as they are, and the total line
+under the title is written anew by that tool; a page without the marker gets the per-track part alone, as before."""
+import argparse, collections, json, os, pickle, subprocess, sys, tempfile
 from pathlib import Path
 import numpy as np
-from msu_alpha.vision import param_error, params
+from msu_alpha.vision import context, param_error, params
 
 ap = argparse.ArgumentParser(); ap.add_argument("--tracks", required=True); ap.add_argument("--H", required=True); ap.add_argument("--H-rows", required=True)
 ap.add_argument("--kp", default=""); ap.add_argument("--out", required=True); ap.add_argument("--agg", default=""); ap.add_argument("--min-frames", type=int, default=60)
@@ -362,5 +365,21 @@ if error:
     print(json.dumps({k: v for k, v in error.items() if k != "cards"}, indent=1))
 if a.agg:
     json.dump(agg, open(a.agg, "w"), indent=1)
+
+
+def with_context(page, md):
+    """The new per-track page md followed by the context sections of the page as it stands, and with the total line: the first
+    line params_by_possession.py --md writes into a file that does not exist yet, so its numbers are those of today's code."""
+    if context.BEGIN not in page:
+        return md
+    with tempfile.TemporaryDirectory() as d:
+        fresh = os.path.join(d, "definitions.md"); src = str(Path(params.__file__).resolve().parents[2])
+        subprocess.run([sys.executable, str(Path(__file__).resolve().with_name("params_by_possession.py")), "--md", fresh], check=True, env=dict(os.environ, PYTHONPATH=src))
+        total = Path(fresh).read_text().split("\n", 1)[0]
+    title, rest = md.split("\n\n", 1)
+    return f"{title}\n\n{total}\n\n" + rest.rstrip("\n") + "\n\n" + page[page.index(context.BEGIN):]
+
+
 if a.md:
-    open(a.md, "w").write(params.markdown(agg, error, test_run, kin or (json.load(open(a.kinematics)) if a.kinematics and os.path.exists(a.kinematics) else None)))
+    new = with_context(Path(a.md).read_text() if os.path.exists(a.md) else "", params.markdown(agg, error, test_run, kin or (json.load(open(a.kinematics)) if a.kinematics and os.path.exists(a.kinematics) else None)))
+    Path(a.md).write_text(new)  # made in full before the file is opened for writing

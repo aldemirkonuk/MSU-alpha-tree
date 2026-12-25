@@ -1,0 +1,1307 @@
+{
+ "what": "joint adjustment of clicked keyframes against the current method, G32 and G35, 15 clicked main-camera stills",
+ "result": "VOID: the current method stays. In the fold G32 with the far end's clicks removed only 1 of 6 held-out stills was reached (the rule asks for at least 2), so D decides nothing; the adoption rule is not met.",
+ "after_review": {
+  "what": "All numbers outside this block and outside read_after_the_decision and synthetic_selftest are those of the one frozen decision run. A review then corrected the code and ran the same matches and settings again. This is no second decision: the four folds, D and the void are the same.",
+  "corrected": [
+   "A pair in no loop of three (7 on G32, 18 on G35) entered unchecked whenever the ends were linked already. It is now checked on loops of four; with all clicks and pictures in, all 25 pass.",
+   "Pictures cut off when changing boards are dropped kept an old camera and were reported as 0 unplaced. They now have none."
+  ],
+  "folds_and_D_identical": true,
+  "leave_one_out_paired": {
+   "J": {
+    "stills": 15,
+    "stills_lost": 0,
+    "before_median_m": 0.1053,
+    "after_median_m": 0.1011,
+    "rise_of_the_median_m": -0.0042,
+    "rise_of_the_median_bootstrap_95": [
+     -0.012,
+     0.01
+    ],
+    "median_paired_change_m": 0.0,
+    "median_paired_change_bootstrap_95": [
+     -0.008,
+     0.0
+    ],
+    "stills_better": 5,
+    "stills_worse": 3
+   },
+   "JL": {
+    "stills": 15,
+    "stills_lost": 0,
+    "before_median_m": 0.1053,
+    "after_median_m": 0.1011,
+    "rise_of_the_median_m": -0.0042,
+    "rise_of_the_median_bootstrap_95": [
+     -0.015,
+     0.017
+    ],
+    "median_paired_change_m": 0.0,
+    "median_paired_change_bootstrap_95": [
+     -0.016,
+     0.011
+    ],
+    "stills_better": 4,
+    "stills_worse": 5
+   }
+  },
+  "leave_one_out_folds_that_fell_back": {
+   "G32": {
+    "J": 5,
+    "JL": 5,
+    "K1": 1
+   },
+   "G35": {
+    "J": 2,
+    "JL": 1,
+    "K1": 1
+   }
+  },
+  "G35_all_clicks_in": {
+   "J": {
+    "pictures_unplaced": 6,
+    "pairs_used": 44,
+    "largest_disagreement_m_median": 0.362,
+    "share_within_accept_m": 0.3667,
+    "largest_disagreement_between_the_ends_m_median": 0.4075
+   },
+   "JL": {
+    "pictures_unplaced": 11,
+    "pairs_used": 33,
+    "largest_disagreement_m_median": 0.3113,
+    "share_within_accept_m": 0.4333,
+    "largest_disagreement_between_the_ends_m_median": 0.3291
+   }
+  },
+  "read_with_care": "After the board rule 65 of 144 pairs (G32) and 31 of 51 pairs (G35) used by J, all clicks in, hold 1 to 3 matches, and the cell weights are taken again, so a lone survivor weighs as much as a full cell did. Not changed: the settings were frozen."
+ },
+ "frozen_sha256": "2ca96cae0d66e388f83395faa26cafd2c76e9e8dd59ed82a052ab17aa4eb6745",
+ "adopted_arm": null,
+ "deciding_number": {
+  "J": {
+   "D": 0.7499,
+   "void": [
+    "a_fold_with_too_few_stills"
+   ],
+   "lines": {
+    "D_at_most_0.80": true,
+    "no_fold_above_1.10": true,
+    "loo_at_most_0.02_m_worse": true
+   },
+   "adopt": false
+  },
+  "JL": {
+   "D": 0.6036,
+   "void": [
+    "a_fold_with_too_few_stills"
+   ],
+   "lines": {
+    "D_at_most_0.80": true,
+    "no_fold_above_1.10": true,
+    "loo_at_most_0.02_m_worse": true
+   },
+   "adopt": false
+  }
+ },
+ "rule": "adopt when D <= 0.80, no fold ratio above 1.10, and the median leave-one-out error at most 0.02 m above the current method; void when fewer than 10 stills are bridged or a fold has fewer than 2. Two arms had a chance (J, JL); J is taken when both pass.",
+ "diagnostic_lens_term_can_not_be_adopted": {
+  "K1": {
+   "D": 1.1479,
+   "void": [
+    "a_fold_with_too_few_stills"
+   ],
+   "lines": {
+    "D_at_most_0.80": false,
+    "no_fold_above_1.10": false,
+    "loo_at_most_0.02_m_worse": true
+   },
+   "adopt": false,
+   "leave_one_out": {
+    "stills": 15,
+    "before_median_m": 0.1053,
+    "after_median_m": 0.0995,
+    "rise_of_the_median_m": -0.0058,
+    "rise_of_the_median_bootstrap_95": [
+     -0.033,
+     0.014
+    ],
+    "median_paired_change_m": 0.0,
+    "median_paired_change_bootstrap_95": [
+     -0.023,
+     0.014
+    ],
+    "stills_better": 6,
+    "stills_worse": 7
+   }
+  }
+ },
+ "leave_one_out_paired": {
+  "J": {
+   "stills": 15,
+   "before_median_m": 0.1053,
+   "after_median_m": 0.1011,
+   "rise_of_the_median_m": -0.0042,
+   "rise_of_the_median_bootstrap_95": [
+    -0.012,
+    0.01
+   ],
+   "median_paired_change_m": 0.0,
+   "median_paired_change_bootstrap_95": [
+    0.0,
+    0.0
+   ],
+   "stills_better": 4,
+   "stills_worse": 3
+  },
+  "JL": {
+   "stills": 15,
+   "before_median_m": 0.1053,
+   "after_median_m": 0.1011,
+   "rise_of_the_median_m": -0.0042,
+   "rise_of_the_median_bootstrap_95": [
+    -0.015,
+    0.015
+   ],
+   "median_paired_change_m": 0.0,
+   "median_paired_change_bootstrap_95": [
+    -0.016,
+    0.011
+   ],
+   "stills_better": 5,
+   "stills_worse": 4
+  }
+ },
+ "games": {
+  "G32": {
+   "folds_clicks_out_picture_in": [
+    {
+     "end_removed": "near",
+     "stills_held_out": 2,
+     "guard": {
+      "pairs": 167,
+      "loops": 201,
+      "loops_failing": 0,
+      "dropped_by_loops": 0,
+      "in_no_loop": 7,
+      "refused_because_unchecked_and_joining_the_ends": 0,
+      "kept": 167,
+      "ends_linked": true,
+      "loop_angle_deg_median": 0.162
+     },
+     "arms": {
+      "J": {
+       "bridged": 2,
+       "chains": 186,
+       "chains_refused": {
+        "current": 22,
+        "J": 7
+       },
+       "current_m": 0.933,
+       "joint_m": 0.5096,
+       "ratio": 0.5462,
+       "signed_mean_xy_m": {
+        "current": [
+         0.9857,
+         0.1016
+        ],
+        "J": [
+         0.4281,
+         0.0873
+        ]
+       },
+       "per_still_current_and_joint_m": [
+        [
+         0.9295,
+         0.5581
+        ],
+        [
+         0.9364,
+         0.461
+        ]
+       ]
+      },
+      "JL": {
+       "bridged": 2,
+       "chains": 186,
+       "chains_refused": {
+        "current": 22,
+        "JL": 5
+       },
+       "current_m": 0.933,
+       "joint_m": 0.3346,
+       "ratio": 0.3587,
+       "signed_mean_xy_m": {
+        "current": [
+         0.9857,
+         0.1016
+        ],
+        "JL": [
+         0.1654,
+         -0.1885
+        ]
+       },
+       "per_still_current_and_joint_m": [
+        [
+         0.9295,
+         0.3264
+        ],
+        [
+         0.9364,
+         0.3429
+        ]
+       ]
+      },
+      "K1": {
+       "bridged": 2,
+       "chains": 186,
+       "chains_refused": {
+        "current": 22,
+        "K1": 22
+       },
+       "current_m": 0.933,
+       "joint_m": 0.933,
+       "ratio": 1.0,
+       "signed_mean_xy_m": {
+        "current": [
+         0.9857,
+         0.1016
+        ],
+        "K1": [
+         0.9857,
+         0.1016
+        ]
+       },
+       "per_still_current_and_joint_m": [
+        [
+         0.9295,
+         0.9295
+        ],
+        [
+         0.9364,
+         0.9364
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "end_removed": "far",
+     "stills_held_out": 6,
+     "guard": {
+      "pairs": 167,
+      "loops": 201,
+      "loops_failing": 0,
+      "dropped_by_loops": 0,
+      "in_no_loop": 7,
+      "refused_because_unchecked_and_joining_the_ends": 0,
+      "kept": 167,
+      "ends_linked": true,
+      "loop_angle_deg_median": 0.162
+     },
+     "arms": {
+      "J": {
+       "bridged": 1,
+       "chains": 186,
+       "chains_refused": {
+        "current": 184,
+        "J": 1
+       },
+       "current_m": 1.4086,
+       "joint_m": 0.8156,
+       "ratio": 0.579,
+       "signed_mean_xy_m": {
+        "current": [
+         1.4342,
+         -0.0495
+        ],
+        "J": [
+         0.6985,
+         0.0659
+        ]
+       },
+       "per_still_current_and_joint_m": [
+        [
+         1.4086,
+         0.8156
+        ]
+       ]
+      },
+      "JL": {
+       "bridged": 1,
+       "chains": 186,
+       "chains_refused": {
+        "current": 184,
+        "JL": 1
+       },
+       "current_m": 1.4086,
+       "joint_m": 0.5214,
+       "ratio": 0.3702,
+       "signed_mean_xy_m": {
+        "current": [
+         1.4342,
+         -0.0495
+        ],
+        "JL": [
+         0.357,
+         0.3508
+        ]
+       },
+       "per_still_current_and_joint_m": [
+        [
+         1.4086,
+         0.5214
+        ]
+       ]
+      },
+      "K1": {
+       "bridged": 1,
+       "chains": 186,
+       "chains_refused": {
+        "current": 184,
+        "K1": 184
+       },
+       "current_m": 1.4086,
+       "joint_m": 1.4086,
+       "ratio": 1.0,
+       "signed_mean_xy_m": {
+        "current": [
+         1.4342,
+         -0.0495
+        ],
+        "K1": [
+         1.4342,
+         -0.0495
+        ]
+       },
+       "per_still_current_and_joint_m": [
+        [
+         1.4086,
+         1.4086
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "centre_from_one_end": {
+    "clicks_of_far_only": {
+     "current": {
+      "C": [
+       20.6731,
+       14.2572,
+       -7.2356
+      ],
+      "fallback": null,
+      "rejected_C": null
+     },
+     "J": {
+      "C": [
+       22.128,
+       13.7118,
+       -7.3332
+      ],
+      "fallback": null,
+      "rejected_C": null
+     },
+     "JL": {
+      "C": [
+       22.0964,
+       13.8238,
+       -7.5563
+      ],
+      "fallback": null,
+      "rejected_C": null
+     },
+     "K1": {
+      "C": [
+       20.6731,
+       14.2572,
+       -7.2356
+      ],
+      "fallback": "centre_moved",
+      "rejected_C": [
+       26.1874,
+       12.3818,
+       -9.9343
+      ]
+     }
+    },
+    "clicks_of_near_only": {
+     "current": {
+      "C": [
+       20.5078,
+       11.1918,
+       -7.4804
+      ],
+      "fallback": null,
+      "rejected_C": null
+     },
+     "J": {
+      "C": [
+       22.4622,
+       12.1399,
+       -7.4486
+      ],
+      "fallback": null,
+      "rejected_C": null
+     },
+     "JL": {
+      "C": [
+       22.3415,
+       11.837,
+       -7.6624
+      ],
+      "fallback": null,
+      "rejected_C": null
+     },
+     "K1": {
+      "C": [
+       20.5078,
+       11.1918,
+       -7.4804
+      ],
+      "fallback": "centre_moved",
+      "rejected_C": [
+       28.1324,
+       14.0267,
+       -11.4319
+      ]
+     }
+    }
+   },
+   "leave_one_out_clicks_out_picture_out": {
+    "per_still_m": [
+     [
+      0.0665,
+      0.0803,
+      0.0799,
+      0.0431
+     ],
+     [
+      0.0757,
+      0.0714,
+      0.1,
+      0.0901
+     ],
+     [
+      0.0757,
+      0.0757,
+      0.0757,
+      0.1077
+     ],
+     [
+      0.0819,
+      0.0819,
+      0.0819,
+      0.0891
+     ],
+     [
+      0.1011,
+      0.1011,
+      0.1011,
+      0.0903
+     ],
+     [
+      0.113,
+      0.1013,
+      0.0971,
+      0.071
+     ],
+     [
+      0.1407,
+      0.1407,
+      0.1407,
+      0.0995
+     ],
+     [
+      0.187,
+      0.187,
+      0.187,
+      0.187
+     ]
+    ],
+    "columns": [
+     "current",
+     "J",
+     "JL",
+     "K1"
+    ],
+    "folds_that_fell_back": {
+     "J": 5,
+     "JL": 5,
+     "K1": 1
+    }
+   },
+   "internal_consistency_not_accuracy": {
+    "guard": {
+     "pairs": 167,
+     "loops": 201,
+     "loops_failing": 0,
+     "dropped_by_loops": 0,
+     "in_no_loop": 7,
+     "refused_because_unchecked_and_joining_the_ends": 0,
+     "kept": 167,
+     "ends_linked": true,
+     "loop_angle_deg_median": 0.162
+    },
+    "arms": {
+     "current": {
+      "pictures_with_two_sources": 32,
+      "largest_disagreement_m_median": 0.5366,
+      "share_within_accept_m": 0.1562,
+      "pictures_with_sources_from_both_ends": 25,
+      "largest_disagreement_between_the_ends_m_median": 0.4907,
+      "centre_m": [
+       24.3161,
+       12.8748,
+       -8.5238
+      ],
+      "click_rms_px_median": 2.488
+     },
+     "J": {
+      "pictures_with_two_sources": 32,
+      "largest_disagreement_m_median": 0.19,
+      "share_within_accept_m": 1.0,
+      "pictures_with_sources_from_both_ends": 25,
+      "largest_disagreement_between_the_ends_m_median": 0.1655,
+      "centre_m": [
+       23.5731,
+       13.047,
+       -8.2714
+      ],
+      "click_rms_px_median": 3.1528,
+      "match_residual_px_median": 1.1012,
+      "centre_move_m": 0.8034,
+      "centre_move_limit_m": 1.0,
+      "fallback": null,
+      "keyframes_flagged": 2,
+      "lean_deg": [
+       0.0,
+       0.0
+      ],
+      "k1": 0.0,
+      "pictures_unplaced": 0,
+      "matches_dropped_as_changing_boards": 8707,
+      "pairs_used": 144,
+      "jack_m_over_stills": {
+       "stills": 8,
+       "median": 0.1015,
+       "max": "inf",
+       "not_finite": 2,
+       "within_limit": 6
+      }
+     },
+     "JL": {
+      "pictures_with_two_sources": 32,
+      "largest_disagreement_m_median": 0.212,
+      "share_within_accept_m": 0.875,
+      "pictures_with_sources_from_both_ends": 26,
+      "largest_disagreement_between_the_ends_m_median": 0.1731,
+      "centre_m": [
+       23.417,
+       13.0872,
+       -8.2578
+      ],
+      "click_rms_px_median": 2.9924,
+      "match_residual_px_median": 1.1889,
+      "centre_move_m": 0.9614,
+      "centre_move_limit_m": 1.0,
+      "fallback": null,
+      "keyframes_flagged": 3,
+      "lean_deg": [
+       0.0225,
+       -0.2981
+      ],
+      "k1": 0.0,
+      "pictures_unplaced": 0,
+      "matches_dropped_as_changing_boards": 8359,
+      "pairs_used": 110,
+      "jack_m_over_stills": {
+       "stills": 8,
+       "median": 0.1375,
+       "max": "inf",
+       "not_finite": 3,
+       "within_limit": 5
+      }
+     },
+     "K1": {
+      "pictures_with_two_sources": 32,
+      "largest_disagreement_m_median": 0.1874,
+      "share_within_accept_m": 1.0,
+      "pictures_with_sources_from_both_ends": 26,
+      "largest_disagreement_between_the_ends_m_median": 0.2018,
+      "centre_m": [
+       24.556,
+       12.9825,
+       -8.916
+      ],
+      "click_rms_px_median": 2.7019,
+      "match_residual_px_median": 1.2458,
+      "centre_move_m": 0.4722,
+      "centre_move_limit_m": 1.0,
+      "fallback": null,
+      "keyframes_flagged": 5,
+      "lean_deg": [
+       0.0,
+       0.0
+      ],
+      "k1": -0.0225,
+      "pictures_unplaced": 0,
+      "matches_dropped_as_changing_boards": 2848,
+      "pairs_used": 167
+     }
+    }
+   }
+  },
+  "G35": {
+   "folds_clicks_out_picture_in": [
+    {
+     "end_removed": "near",
+     "stills_held_out": 3,
+     "guard": {
+      "pairs": 136,
+      "loops": 108,
+      "loops_failing": 0,
+      "dropped_by_loops": 0,
+      "in_no_loop": 18,
+      "refused_because_unchecked_and_joining_the_ends": 0,
+      "kept": 136,
+      "ends_linked": true,
+      "loop_angle_deg_median": 0.18
+     },
+     "arms": {
+      "J": {
+       "bridged": 3,
+       "chains": 150,
+       "chains_refused": {
+        "current": 42,
+        "J": 42
+       },
+       "current_m": 0.2678,
+       "joint_m": 0.2678,
+       "ratio": 1.0,
+       "signed_mean_xy_m": {
+        "current": [
+         0.127,
+         0.0596
+        ],
+        "J": [
+         0.127,
+         0.0596
+        ]
+       },
+       "per_still_current_and_joint_m": [
+        [
+         0.2583,
+         0.2583
+        ],
+        [
+         0.2678,
+         0.2678
+        ],
+        [
+         0.3579,
+         0.3579
+        ]
+       ]
+      },
+      "JL": {
+       "bridged": 3,
+       "chains": 150,
+       "chains_refused": {
+        "current": 42,
+        "JL": 42
+       },
+       "current_m": 0.2678,
+       "joint_m": 0.2678,
+       "ratio": 1.0,
+       "signed_mean_xy_m": {
+        "current": [
+         0.127,
+         0.0596
+        ],
+        "JL": [
+         0.127,
+         0.0596
+        ]
+       },
+       "per_still_current_and_joint_m": [
+        [
+         0.2583,
+         0.2583
+        ],
+        [
+         0.2678,
+         0.2678
+        ],
+        [
+         0.3579,
+         0.3579
+        ]
+       ]
+      },
+      "K1": {
+       "bridged": 3,
+       "chains": 150,
+       "chains_refused": {
+        "current": 42,
+        "K1": 7
+       },
+       "current_m": 0.2603,
+       "joint_m": 0.2403,
+       "ratio": 0.9232,
+       "signed_mean_xy_m": {
+        "current": [
+         0.1287,
+         0.0589
+        ],
+        "K1": [
+         -0.2632,
+         -0.1118
+        ]
+       },
+       "per_still_current_and_joint_m": [
+        [
+         0.2583,
+         0.3894
+        ],
+        [
+         0.2603,
+         0.2403
+        ],
+        [
+         0.3579,
+         0.1681
+        ]
+       ]
+      }
+     }
+    },
+    {
+     "end_removed": "far",
+     "stills_held_out": 4,
+     "guard": {
+      "pairs": 136,
+      "loops": 108,
+      "loops_failing": 0,
+      "dropped_by_loops": 0,
+      "in_no_loop": 18,
+      "refused_because_unchecked_and_joining_the_ends": 0,
+      "kept": 136,
+      "ends_linked": true,
+      "loop_angle_deg_median": 0.18
+     },
+     "arms": {
+      "J": {
+       "bridged": 4,
+       "chains": 150,
+       "chains_refused": {
+        "current": 106,
+        "J": 106
+       },
+       "current_m": 0.307,
+       "joint_m": 0.307,
+       "ratio": 1.0,
+       "signed_mean_xy_m": {
+        "current": [
+         0.0044,
+         0.0981
+        ],
+        "J": [
+         0.0044,
+         0.0981
+        ]
+       },
+       "per_still_current_and_joint_m": [
+        [
+         0.2801,
+         0.2801
+        ],
+        [
+         0.2957,
+         0.2957
+        ],
+        [
+         0.3184,
+         0.3184
+        ],
+        [
+         0.3918,
+         0.3918
+        ]
+       ]
+      },
+      "JL": {
+       "bridged": 4,
+       "chains": 150,
+       "chains_refused": {
+        "current": 106,
+        "JL": 106
+       },
+       "current_m": 0.307,
+       "joint_m": 0.307,
+       "ratio": 1.0,
+       "signed_mean_xy_m": {
+        "current": [
+         0.0044,
+         0.0981
+        ],
+        "JL": [
+         0.0044,
+         0.0981
+        ]
+       },
+       "per_still_current_and_joint_m": [
+        [
+         0.2801,
+         0.2801
+        ],
+        [
+         0.2957,
+         0.2957
+        ],
+        [
+         0.3184,
+         0.3184
+        ],
+        [
+         0.3918,
+         0.3918
+        ]
+       ]
+      },
+      "K1": {
+       "bridged": 4,
+       "chains": 150,
+       "chains_refused": {
+        "current": 106,
+        "K1": 5
+       },
+       "current_m": 0.307,
+       "joint_m": 0.5774,
+       "ratio": 1.8806,
+       "signed_mean_xy_m": {
+        "current": [
+         0.0046,
+         0.1166
+        ],
+        "K1": [
+         0.4818,
+         0.3122
+        ]
+       },
+       "per_still_current_and_joint_m": [
+        [
+         0.2801,
+         0.5799
+        ],
+        [
+         0.2957,
+         0.5749
+        ],
+        [
+         0.3184,
+         0.4867
+        ],
+        [
+         0.3918,
+         0.6888
+        ]
+       ]
+      }
+     }
+    }
+   ],
+   "centre_from_one_end": {
+    "clicks_of_far_only": {
+     "current": {
+      "C": [
+       31.1788,
+       14.303,
+       -8.8453
+      ],
+      "fallback": null,
+      "rejected_C": null
+     },
+     "J": {
+      "C": [
+       31.1788,
+       14.303,
+       -8.8453
+      ],
+      "fallback": "centre_moved",
+      "rejected_C": [
+       24.4104,
+       15.9888,
+       -5.7391
+      ]
+     },
+     "JL": {
+      "C": [
+       31.1788,
+       14.303,
+       -8.8453
+      ],
+      "fallback": "centre_moved",
+      "rejected_C": [
+       22.8907,
+       16.7234,
+       -5.8556
+      ]
+     },
+     "K1": {
+      "C": [
+       33.8331,
+       13.6178,
+       -9.8368
+      ],
+      "fallback": null,
+      "rejected_C": null
+     }
+    },
+    "clicks_of_near_only": {
+     "current": {
+      "C": [
+       40.9489,
+       14.3791,
+       -12.1117
+      ],
+      "fallback": null,
+      "rejected_C": null
+     },
+     "J": {
+      "C": [
+       40.9489,
+       14.3791,
+       -12.1117
+      ],
+      "fallback": "centre_moved",
+      "rejected_C": [
+       23.5858,
+       9.7813,
+       -5.0652
+      ]
+     },
+     "JL": {
+      "C": [
+       40.9489,
+       14.3791,
+       -12.1117
+      ],
+      "fallback": "centre_moved",
+      "rejected_C": [
+       23.0628,
+       9.2023,
+       -5.5139
+      ]
+     },
+     "K1": {
+      "C": [
+       37.0327,
+       13.3061,
+       -11.3262
+      ],
+      "fallback": null,
+      "rejected_C": null
+     }
+    }
+   },
+   "leave_one_out_clicks_out_picture_out": {
+    "per_still_m": [
+     [
+      0.0853,
+      0.0705,
+      0.0561,
+      0.0879
+     ],
+     [
+      0.0952,
+      0.0952,
+      0.052,
+      0.1087
+     ],
+     [
+      0.1053,
+      0.0935,
+      0.12,
+      0.1207
+     ],
+     [
+      0.108,
+      0.108,
+      0.108,
+      0.108
+     ],
+     [
+      0.1305,
+      0.1459,
+      0.1169,
+      0.0826
+     ],
+     [
+      0.1508,
+      0.1508,
+      0.1619,
+      0.1714
+     ],
+     [
+      0.2196,
+      0.3041,
+      0.1631,
+      0.211
+     ]
+    ],
+    "columns": [
+     "current",
+     "J",
+     "JL",
+     "K1"
+    ],
+    "folds_that_fell_back": {
+     "J": 3,
+     "JL": 1,
+     "K1": 1
+    }
+   },
+   "internal_consistency_not_accuracy": {
+    "guard": {
+     "pairs": 136,
+     "loops": 108,
+     "loops_failing": 0,
+     "dropped_by_loops": 0,
+     "in_no_loop": 18,
+     "refused_because_unchecked_and_joining_the_ends": 0,
+     "kept": 136,
+     "ends_linked": true,
+     "loop_angle_deg_median": 0.18
+    },
+    "arms": {
+     "current": {
+      "pictures_with_two_sources": 30,
+      "largest_disagreement_m_median": 0.5489,
+      "share_within_accept_m": 0.2,
+      "pictures_with_sources_from_both_ends": 19,
+      "largest_disagreement_between_the_ends_m_median": 0.6883,
+      "centre_m": [
+       35.5367,
+       13.117,
+       -10.1508
+      ],
+      "click_rms_px_median": 2.0516
+     },
+     "J": {
+      "pictures_with_two_sources": 30,
+      "largest_disagreement_m_median": 0.3577,
+      "share_within_accept_m": 0.4333,
+      "pictures_with_sources_from_both_ends": 21,
+      "largest_disagreement_between_the_ends_m_median": 0.4009,
+      "centre_m": [
+       34.4095,
+       13.572,
+       -9.8694
+      ],
+      "click_rms_px_median": 2.2956,
+      "match_residual_px_median": 1.4116,
+      "centre_move_m": 1.2478,
+      "centre_move_limit_m": 1.6005,
+      "fallback": null,
+      "keyframes_flagged": 3,
+      "lean_deg": [
+       0.0,
+       0.0
+      ],
+      "k1": 0.0,
+      "pictures_unplaced": 0,
+      "matches_dropped_as_changing_boards": 7379,
+      "pairs_used": 51,
+      "jack_m_over_stills": {
+       "stills": 7,
+       "median": 0.161,
+       "max": "inf",
+       "not_finite": 2,
+       "within_limit": 5
+      }
+     },
+     "JL": {
+      "pictures_with_two_sources": 30,
+      "largest_disagreement_m_median": 0.3113,
+      "share_within_accept_m": 0.4333,
+      "pictures_with_sources_from_both_ends": 21,
+      "largest_disagreement_between_the_ends_m_median": 0.3291,
+      "centre_m": [
+       34.5922,
+       12.9372,
+       -9.9241
+      ],
+      "click_rms_px_median": 2.199,
+      "match_residual_px_median": 1.3569,
+      "centre_move_m": 0.9879,
+      "centre_move_limit_m": 1.5682,
+      "fallback": null,
+      "keyframes_flagged": 1,
+      "lean_deg": [
+       0.4175,
+       0.1289
+      ],
+      "k1": 0.0,
+      "pictures_unplaced": 0,
+      "matches_dropped_as_changing_boards": 7496,
+      "pairs_used": 34,
+      "jack_m_over_stills": {
+       "stills": 7,
+       "median": 0.1079,
+       "max": 0.2626,
+       "not_finite": 0,
+       "within_limit": 7
+      }
+     },
+     "K1": {
+      "pictures_with_two_sources": 31,
+      "largest_disagreement_m_median": 0.2459,
+      "share_within_accept_m": 0.8065,
+      "pictures_with_sources_from_both_ends": 26,
+      "largest_disagreement_between_the_ends_m_median": 0.2672,
+      "centre_m": [
+       34.2412,
+       13.7825,
+       -10.0363
+      ],
+      "click_rms_px_median": 2.55,
+      "match_residual_px_median": 0.9996,
+      "centre_move_m": 1.461,
+      "centre_move_limit_m": 1.5238,
+      "fallback": null,
+      "keyframes_flagged": 3,
+      "lean_deg": [
+       0.0,
+       0.0
+      ],
+      "k1": -0.0304,
+      "pictures_unplaced": 0,
+      "matches_dropped_as_changing_boards": 3788,
+      "pairs_used": 136
+     }
+    }
+   }
+  }
+ },
+ "settings": {
+  "click_px": 2.5,
+  "match_px": 1.5,
+  "pair_grid": [
+   8,
+   5
+  ],
+  "pair_weight_cap": 8.0,
+  "lean_prior_deg": 0.3,
+  "board_bin_deg": 2.0,
+  "board_px": 3.0,
+  "board_pairs": 2,
+  "loop_deg": 1.0,
+  "focal_low": 0.6,
+  "focal_high": 1.6,
+  "central_ray_m": 5.0,
+  "click_rms_px": 6.0,
+  "click_rms_rise_px": 1.0,
+  "centre_move_m": 1.0,
+  "centre_move_sigma": 3.0,
+  "min_inliers": 15,
+  "max_rms_px": 3.0,
+  "min_spread": 0.025,
+  "static_px": 1.5,
+  "accept_m": 0.3,
+  "jack_m": 0.3,
+  "adopt_d": 0.8,
+  "adopt_worst_fold": 1.1,
+  "adopt_loo_rise_m": 0.02,
+  "void_bridged": 10,
+  "void_fold": 2
+ },
+ "bridge_rule": {
+  "probe_px": [
+   640,
+   400
+  ],
+  "sources_within_m": 2.0,
+  "per_pair": 4,
+  "frames_apart": 15,
+  "per_game": 40
+ },
+ "notes": [
+  "Folds: four solves, two arenas; no interval is given for D. The bootstrap of the leave-one-out error treats stills of one game as independent, which they are not.",
+  "internal_consistency_not_accuracy: agreement of keyframes, share within the limit and match residual improve by construction when keyframes are solved together.",
+  "jack_m can not see an error common to all clicks.",
+  "Bridge frames were selected with stored cameras; the end of the court of each still is a label frozen with them; people are not masked in the pictures.",
+  "Every click lies inside a key. Nothing here is measured at the sidelines or at midcourt: the acceptance test of record 02 still stands.",
+  "These games also shaped the method, and an approximate value of the current method's error was seen before the bar was set."
+ ],
+ "synthetic_selftest": {
+  "what": "4 made-up games, 4 px click noise, 0.7 px match noise, 20% people outliers, all clicks in; lens_term adds k1 = -0.02, which J and JL lack",
+  "pinhole": {
+   "games": 4,
+   "true_floor_error_m_mean_over_games": {
+    "current": 0.0637,
+    "J": 0.0303,
+    "JL": 0.0462,
+    "K1": 0.0317
+   },
+   "centre_error_m_mean": {
+    "current": 0.187,
+    "J": 0.0807,
+    "JL": 0.1627,
+    "K1": 0.1246
+   },
+   "solves_that_fell_back": 0
+  },
+  "lens_term": {
+   "games": 4,
+   "true_floor_error_m_mean_over_games": {
+    "current": 0.0749,
+    "J": 0.127,
+    "JL": 0.0845,
+    "K1": 0.0323
+   },
+   "centre_error_m_mean": {
+    "current": 0.296,
+    "J": 1.1111,
+    "JL": 0.5073,
+    "K1": 0.1212
+   },
+   "solves_that_fell_back": 3
+  }
+ },
+ "read_after_the_decision": {
+  "what": "why chains were refused and how many matches there were; no error was computed for this and nothing was run again with other settings",
+  "matches_in": {
+   "G32": 11936,
+   "G35": 8028
+  },
+  "share_of_matches_dropped_as_changing_boards_all_clicks_in": {
+   "G32": {
+    "J": 0.729,
+    "JL": 0.7,
+    "K1": 0.239
+   },
+   "G35": {
+    "J": 0.919,
+    "JL": 0.934,
+    "K1": 0.472
+   }
+  },
+  "G32_far_end_removed_current_method": {
+   "keyframe_to_bridge": {
+    "focal_gate": 29,
+    "rms_over_3_px": 1,
+    "passed": 16
+   },
+   "bridge_to_still": {
+    "rms_over_3_px": 48,
+    "passed": 2
+   },
+   "focal_gate_lower_limit_px": 1301,
+   "median_focal_of_the_bridge_frames_px": 1273
+  },
+  "note": "The focal gate is one of the frozen gates. The 3 px rms rule is the matched rule of ptz.keyframe_source, applied to each step of a chain by the builder's reading of the design; the design's gate list names focal length and central ray only."
+ }
+}

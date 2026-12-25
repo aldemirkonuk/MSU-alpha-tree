@@ -101,3 +101,42 @@ Built: the per-game solve in `ptz.py`; `tools/vision/ptz_sequence.py` (every fra
 - Not done: the acceptance test; whole-clip registration of the 16 clicked clips (Colab run pending); any click outside the key.
 
 Amended: the runtime score of the acceptance test is read over all keyframe pairs. "Claude clicks blind, the owner confirms; 30-45 minutes" no longer holds: the owner clicks the truth himself, and the time is unmeasured. "All stills are tight" in the first version of this outcome is withdrawn; "all points inside the key" stands.
+
+## Amendment: joint keyframe adjustment (2026-12-26)
+
+Nothing is adopted; the method below may be built and tested once.
+
+**Measured** (G32, G35; stored cameras and clicked stills):
+- Keyframes disagree mainly between the two ends of the court.
+- No opposite-end pair of clicked stills matches directly (0 of 24). Joining the ends needs unclicked midcourt bridge frames.
+- In 44 of 6,970 frames with two or more sources, two sources lie over 5 m apart, consistent with one end's key matched to the other's.
+- On G32 each end alone puts the centre about 4 m nearer than both together: a lens or axis error is possible.
+
+**Method.** One least-squares solve per game: free centre; pan, tilt and focal length per keyframe and bridge frame; clicks at 2.5 px, SIFT matches at 1.5 px with capped pair weight. Two arms: plain, and with a leaning pan axis.
+
+**Deciding number.** Remove all clicks of one end, solve, and measure metres at the removed clicks through bridge frames. D is the geometric mean, over two games and two ends, of new error over current error. Adopt at D <= 0.80, with no fold above 1.10 and ordinary leave-one-out error at most 0.02 m worse.
+
+**Not evidence:** keyframe agreement and accepted share; both improve by construction.
+
+**Stop rule.** One frozen run. On a miss, the current method stays.
+
+**Limits.** Four folds, two arenas, all clicks inside the key. Sideline and midcourt accuracy stay unmeasured; the acceptance test stands.
+
+### Outcome of the joint adjustment (2026-12-25)
+
+Built: `src/msu_alpha/vision/ptz_joint.py`, `tools/vision/ptz_joint.py`. Result: `results/vision/ptz_joint_g32_g35.json`.
+
+- **Void, so not adopted; the current method stays.** With the far-end clicks of G32 removed, 1 of 6 stills was reached; the rule needs 2. No second run was made.
+- The void run's D is 0.75 (plain) and 0.60 (leaning axis). All of the gain is on G32, one of its folds rests on a single still, and both G35 folds fell back to the current method. Not evidence.
+- Ordinary leave-one-out, 15 stills: 0.105 m before, 0.101 m after; median paired change 0.000 m.
+- Lead for a new proposal, not a result: a lens term is probably missing. A diagnostic fit gives similar distortion on both games (-0.022, -0.030), but it did not improve the transfer between ends (D 1.15, same void).
+- Correction to earlier texts: court y is measured from under the near basket, so it runs from -1.60 to 27.05 m and midcourt is 12.73 m.
+
+### First real clips (2026-12-25)
+
+`results/vision/ptz_clips_g32_g35.json`, 13 of 16 clips, 8,835 frames, each clip's own clicks left out.
+
+- Accepted: 74% of frames on G32, 51% on G35. Error at the one clicked frame per clip: 0.07 to 0.22 m (12 clips; only 6 of those frames were themselves accepted).
+- Steady within a shot: 0.007 m median, 0.048 m p99. Steady is not accurate.
+- Both ends of the floor are found in both games. Two cuts between main-camera shots were found; anything smoothed must be split there.
+- Acceptance is fragmented: 427 runs, median 2 frames, though runs of 1 s or more hold 76% of accepted time.
