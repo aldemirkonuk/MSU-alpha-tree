@@ -65,3 +65,18 @@ One working day, G30 only.
 - Registration can pass its gate while badly wrong on tight views.
 - Closeouts without a shot (7 of 53 suggested) are out of scope.
 - T4 speed is unmeasured; one scoring game is a development check only.
+
+## Outcome of the first step (2026-12-25)
+
+Built: `src/msu_alpha/vision/events.py` (three-way call or abstention with a reason; the label loader refuses non-training games and unconfirmed files), `tools/vision/closeout_eval.py`, `tests/vision/test_events.py`. Review fixed one bug: a short hole in the defender's track read as a closed gap.
+
+Dry run on the tracked G30 clip (120 s). The aggregate is private; no results file yet.
+- 7 shot anchors from 6 possessions fall inside the clip. 77% of its frames are registered.
+- 4 of 7 windows are registered throughout.
+- No shooter click exists. So the evaluable share is at most 4 of 7 (0.57; 95% interval 0.25 to 0.84).
+- Averaged over candidate shooters it is 0.25 at a 2 s window.
+- Fixed constants the record does not name: 2.0 m contest distance; "tracked" means 80% of frames, no hole over 0.5 s.
+
+Acceptance test: not yet run. Nothing is fitted or scored: no owner-confirmed labels, the 120 windows are not cut.
+
+No text of the record is contradicted. Open: with n = 7 the first step's 50% rule is undecided.

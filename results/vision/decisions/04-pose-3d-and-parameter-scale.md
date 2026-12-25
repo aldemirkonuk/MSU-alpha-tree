@@ -63,3 +63,16 @@ Then Colab T4: full-clip poses for G30 and G31, both models.
 - Few parameters may pass.
 - The 3D trial (40 labelled windows, bone-length spread) follows test 3.
 - RTMPose data and SAM 3D Body licences: read before product use.
+
+## Outcome of the first step (2026-12-25)
+
+Built: `src/msu_alpha/vision/param_error.py`; in `params.py` the summary whitelist, ankle ground point with box fallback, tiers; `head_offset_ratio` removed. Results: `params_catalogue.md`, `params_catalogue_G30.json`, `param_error_G30.json`.
+
+- Catalogue: 70 signals, 483 parameters defined, 199 measured, 0 resolved. All tier computable. Run: G30, 131 tracks.
+- "Measured" is a simulated precision: 50 replays of standing jitter from 16 segments (2,463 frames). No truth is involved. 284 box and pose parameters are "unmeasurable".
+- Ground point on 29,206 registered track-frames: ankles 16%, box with ankle offset 18%, box alone 66%. Poses cover the first 600 frames only.
+- Ankle point and box bottom of one frame lie 0.78 m apart (median; 4,534 frames). Which is right is unmeasured.
+- Standing speed p95: predicted 0.96, observed 1.05 m/s, ratio 0.92. Same clip: a consistency check only.
+- Acceptance: line 1 met in form. Line 2 needs G31: not yet run. Lines 3 to 6: not yet run.
+
+Amended: the catalogue is 483 parameters (70 signals with 1, 7 or 8 summaries), not 639 (71 x 9).

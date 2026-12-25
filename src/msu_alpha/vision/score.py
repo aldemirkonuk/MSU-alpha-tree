@@ -7,7 +7,11 @@ clicked points in metres. A report line that claims more than its games allow is
 
 The court frame is the one of court.py (metres, origin under the near rim). Clicked names follow the anchor page:
 FT_end_A/B, FT_circle_top, Arc_axis, Base_corner_A/B. Which lane side the clicker called A is unknown for the two free-throw
-ends and, separately, for the two baseline corners; resolve_names() settles the two pairs independently.
+ends and, separately, for the two baseline corners. This module does not settle that itself: ptz.resolve_names() is the one
+reviewed reading of the names (record 02), and naming_decided() only says whether its answer is clear enough to score.
+
+Single sources: the tier names and the analytics border live in params.py (TIERS, feeds_analytics), the clicked names and
+their court metres in ptz.py (landmarks, resolve_names). This module imports them; it defines neither.
 """
 from __future__ import annotations
 
@@ -19,12 +23,14 @@ from pathlib import Path
 import numpy as np
 import yaml
 
-from . import court
+from . import court, params, ptz
+from .params import TIERS, feeds_analytics  # the one definition of the tiers and of the analytics border (record 06)
 
 # ------------------------------------------------------------------------------------------------------------- tiers
-TIERS = ("computable", "checked", "measured-dev", "validated", "gold-confirmed")  # lowest first; the order is the rank
-ANALYTICS_FROM = "validated"       # only this tier and the ones above it feed analytics
-DEFAULT_TIER = "computable"        # a catalogue entry without a tier has shown nothing yet
+# TIERS (lowest first; the order is the rank) and feeds_analytics come from params.py and stay reachable as score.TIERS and
+# score.feeds_analytics. The two names below are read off params, not set here.
+DEFAULT_TIER = params.TIER                                       # a catalogue entry without a tier has shown nothing yet
+ANALYTICS_FROM = next(t for t in TIERS if feeds_analytics(t))    # the lowest tier that feeds analytics
 
 
 def tier_rank(tier: str) -> int:
@@ -34,16 +40,10 @@ def tier_rank(tier: str) -> int:
     return TIERS.index(tier)
 
 
-def feeds_analytics(tier: str) -> bool:
-    """True from ANALYTICS_FROM upward: only validated and gold-confirmed numbers feed analytics (record 06)."""
-    return tier_rank(tier) >= tier_rank(ANALYTICS_FROM)
-
-
 def catalogue_tiers(catalogue: list[dict] | None = None) -> dict:
     """Count the parameters of the catalogue per tier, plus the highest tier present. An entry without a `tier` counts as
     computable, so this works before and after the field is added to params.catalogue()."""
     if catalogue is None:
-        from . import params
         catalogue = params.catalogue()
     counts = {t: 0 for t in TIERS}
     for entry in catalogue:
@@ -153,10 +153,8 @@ def report_line(name: str, value: float | None, unit: str, tier: str, n: int, ga
 
 
 # -------------------------------------------------------------------------------------------- court error in metres
-PAIRS = (("FT_end_A", "FT_end_B"), ("Base_corner_A", "Base_corner_B"))
-MIN_POINTS_LOO = 6      # leave-one-out on 5 points is an exact 4-point fit: no residual left to check it (record 06)
-MIN_POINTS_FIT = 5      # a 4-point homography passes through its points; its in-sample error is 0 by construction
-RESOLVE_RATIO = 3.0     # the wrong naming must fit at least this many times worse (reprojection RMS) to count as resolved
+MIN_POINTS_LOO = 6      # leave-one-out of a free homography on 5 points is an exact 4-point fit: no residual left (record 06)
+RESOLVE_RATIO = 3.0     # the best OTHER reading of the names must fit at least this many times worse (rms px) to count as decided
 
 
 def tight_below_m() -> float:
@@ -166,44 +164,19 @@ def tight_below_m() -> float:
 
 
 def court_points(ft_sign: int = 1, base_sign: int = 1) -> dict[str, tuple[float, float]]:
-    """Court metres of the six clickable names at the near basket. ft_sign and base_sign say on which lane side the
-    clicker's "A" lies for the free-throw ends and for the baseline corners; the two are independent."""
-    c = court.court_block()
-    lw, e0, ft = c["lane_half_width_m"], c["end_line_y_m"], c["free_throw_line_far_edge_y_m"]
-    return {"FT_end_A": (-ft_sign * lw, ft), "FT_end_B": (ft_sign * lw, ft), "FT_circle_top": (0.0, ft + lw), "Arc_axis": (0.0, c["three_point_arc_m"]),
-            "Base_corner_A": (-base_sign * lw, e0), "Base_corner_B": (base_sign * lw, e0)}
+    """Court metres of the six clickable names at the near basket: ptz.landmarks() under this module's older name. ft_sign and
+    base_sign say on which lane side the clicker's "A" lies for the free-throw ends and for the baseline corners."""
+    return ptz.landmarks(court.court_block(), "near", ft_sign, base_sign)
 
 
-def reprojection_rms_px(court_pts: np.ndarray, img_pts: np.ndarray) -> float:
-    """RMS pixel distance between the clicks and the court points projected through the homography fitted to all of them."""
-    H = court.fit_h(court_pts, img_pts)
-    return float(np.sqrt((np.linalg.norm(court.apply_h(H, court_pts) - img_pts, axis=1) ** 2).mean()))
-
-
-def resolve_names(clicks: dict[str, tuple[float, float]]) -> dict:
-    """Court points for one frame's named clicks, with the A/B naming of the two pairs resolved independently.
-
-    Mirroring the whole lane (both pairs swapped together) and choosing the near or the far basket are isometries of the
-    court: they change neither the fit residual nor any distance in metres, so only the RELATIVE naming of the free-throw
-    pair against the corner pair matters. Both relative namings are fitted; the one with the lower reprojection RMS wins,
-    and the frame counts as resolved only when the other is at least RESOLVE_RATIO times worse (5 or more points), or when
-    the frame holds points of one pair only (the naming is then a mirror and cannot matter). Returns names, court (N x 2 m),
-    img (N x 2 px), relative (+1 same side, -1 opposite, 0 not needed), rms_px (chosen, other) and resolved."""
-    table = court_points()
-    names = [k for k in clicks if k in table]
-    img = np.array([clicks[k] for k in names], float).reshape(-1, 2)
-    both = all(any(k in names for k in pair) for pair in PAIRS)
-    out = {"names": names, "img": img, "relative": 0, "rms_px": (None, None), "resolved": not both}
-    if not both or len(names) < 4:
-        out["court"] = np.array([table[k] for k in names], float).reshape(-1, 2)
-        out["resolved"] = out["resolved"] and len(names) >= 4
-        return out
-    cand = {rel: np.array([court_points(1, rel)[k] for k in names], float) for rel in (1, -1)}
-    rms = {rel: reprojection_rms_px(c, img) for rel, c in cand.items()}
-    best = min(rms, key=rms.get)
-    out.update(court=cand[best], relative=best, rms_px=(rms[best], rms[-best]),
-               resolved=len(names) >= MIN_POINTS_FIT and rms[-best] >= RESOLVE_RATIO * max(rms[best], 1e-9))
-    return out
+def naming_decided(fit: dict | None, ratio: float = RESOLVE_RATIO) -> bool:
+    """Whether a result of ptz.resolve_names() may be scored: there is a fit, and the best other reading of the names fits at
+    least `ratio` times worse. A frame with one possible reading (no runner-up) is decided. An undecided frame is left out
+    of a report and counted; it is never guessed."""
+    if fit is None or not np.isfinite(fit["rms_px"]):
+        return False
+    other = fit.get("runner_up_px", float("nan"))
+    return bool(not np.isfinite(other) or other >= ratio * max(fit["rms_px"], 1e-9))
 
 
 def court_error_m(H: np.ndarray, img_pts: np.ndarray, court_pts: np.ndarray) -> np.ndarray:

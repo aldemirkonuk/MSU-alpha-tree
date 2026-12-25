@@ -56,3 +56,16 @@ One day, Mac, CPU only, no video: new `tools/vision/kinematics_sim.py` compares 
 - Ankles vanish in crowds, where closeouts and cuts happen.
 - ID breaks (about 200 IDs for 13 people) cut segments and lose first steps.
 - Keypoints on private Drive: assumed allowed.
+
+## Outcome of the first step (2026-12-25)
+
+Built: `tools/vision/kinematics_sim.py`, the smoother in `src/msu_alpha/vision/kinematics.py`, tests. Results: `results/vision/kinematics_sim.json`. Simulation only.
+
+- Truth: 3 games from the private research tracking set, two folds, 2,600 evaluation windows each. Noise: 21 standing segments (3,223 frames) of G30, box-bottom point, read two ways.
+- Line 1 at 1x noise, 4 conditions: not met by any method. Worst line over its threshold (1.0 passes): moving average 3.05 to 3.15; Savitzky-Golay, CV-RTS, CA-RTS 1.31 to 1.79.
+- The miss is deceleration detection: precision 0.46 to 0.73, recall 0.50 to 0.73, never both at 0.7. Speed RMSE: 0.20 to 0.54 m/s.
+- Without noise the candidates reach precision 0.99, recall 0.89 to 0.97 (n = 1,768 and 1,912). The limit is the noise.
+- CV against CA: two conditions each way. Not decided.
+- Lines 2 to 4 and day two (Colab poses): not yet run.
+
+Amended: treat stops, cuts and first step as "not measurable" with a box-bottom ground point. No motion model is chosen, no setting frozen. Only the ankle point can reopen this.

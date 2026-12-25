@@ -55,3 +55,18 @@ All on training games; Claude pre-labels, the owner confirms.
 - With four 6-point frames, the first court number is a harness test, not a result.
 - Team, motion and event marks are panel proposals, not project requirements.
 - Every report line prints value, unit, tier, interval, n, games, view class, coverage and read count.
+
+## Outcome of the first step (2026-12-25)
+
+Built: `src/msu_alpha/vision/score.py`, `tools/vision/score_run.py`, `tests/vision/test_score.py`, tiers in `params.py`. Results: `results/vision/validation.json` (G32, G35; 16 clicked frames).
+
+Acceptance lines:
+- 0.5 m shift: the median rises 0.459 m in-sample (met) and 0.338 m on leave-one-out (not met; 4 frames, 24 points). The rise falls short by up to twice the error already there (0.204 m).
+- Identity swap lowers AssA: shown on synthetic tracks in `tests/vision/test_id_score.py`; not in `validation.json`.
+- Old check: 1.31 and 10.29 px on 12 frames (met within 0.1 px); 0.044 and 0.168 m.
+- Tiers: all 483 parameters are computable, none higher (met).
+- Guard: holdout without a flag refused, gold always refused (met).
+
+Leave-one-out court error, free homography: 0.20 m median, 0.61 m p90 (24 points). A harness test, not a result. Layer pass marks: not yet run; no holdout read was made.
+
+Amended: read "all 639 parameters" as "all 483". The shift line holds on clean or in-sample clicks only; the owner decides where it applies.

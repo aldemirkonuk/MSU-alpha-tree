@@ -1,0 +1,461 @@
+{
+ "task": "blind-clicks: can an AI agent pre-fill the court truth clicks of decision record 02 for the owner to confirm?",
+ "date": "2026-12-25",
+ "data": {
+  "stills": 16,
+  "games": "8 stills each from two training-game broadcasts (the Minnesota and the Nebraska away games), 1280x720",
+  "point_names": [
+   "FT_end_A",
+   "FT_end_B",
+   "FT_circle_top",
+   "Arc_axis",
+   "Base_corner_A",
+   "Base_corner_B"
+  ],
+  "owner_points": 77,
+  "owner_clicked_each_still_once": true
+ },
+ "method": {
+  "blind": "the agent wrote all its clicks to a private file (write-protected, SHA-256 recorded) before the comparison script opened the owner's two click files; the agent never opened them itself and changed no click afterwards",
+  "pass1": "one estimate per point from the whole 1280x720 still, read by eye",
+  "pass2": "refined on enlarged crops (4x to 6x, pixel ruler on the border, about three crops per still). Free-throw ends and lane corners are read at the paint corner, or at the crossing of the two visible line directions when a player hides the corner. Circle top and arc point are taken where the lane axis crosses the drawn curve; the axis comes from a homography of the agent's own four lane corners, or from the lane-line slopes when the corners are off frame",
+  "scoring": "pixel distance to the owner's click of the same name; the two free-throw ends and the two lane corners are each scored in the better of the two assignments. Metres: one fixed camera centre per game solved from the OWNER's clicks (ptz.resolve_names, ptz.solve_centre), pan, tilt and focal length per still from his clicks (resolve_names with the centre), then his pixel and the agent's pixel are both cast to the floor with that camera",
+  "self_checks_in_the_comparison_script": [
+   "pair scoring on a synthetic case with a swapped pair returns the known distances 3, 5, 5, 5",
+   "project then back-project of known floor points returns them within 1e-6 m",
+   "median of a known list"
+  ],
+  "other_camera": "one Nebraska still is a floor-level replay camera (single-frame camera fit of the owner's four clicks: 1.4 m above the floor against 8 to 10 m for the main camera). The agent, blind, found no named point on it and left all six null. It is kept out of the centre solve and has no metre rows"
+ },
+ "pass1_whole_frame": {
+  "overall": {
+   "pixels": {
+    "n": 73,
+    "median": 7.62,
+    "p90": 30.46,
+    "max": 67.12,
+    "mean": 13.03
+   },
+   "metres": {
+    "n": 73,
+    "median": 0.16,
+    "p90": 0.64,
+    "max": 1.32,
+    "mean": 0.26
+   }
+  },
+  "per_point_name": {
+   "FT_end": {
+    "pixels": {
+     "n": 29,
+     "median": 4.0,
+     "p90": 19.03,
+     "max": 65.03,
+     "mean": 8.12
+    },
+    "metres": {
+     "n": 29,
+     "median": 0.08,
+     "p90": 0.29,
+     "max": 0.62,
+     "mean": 0.12
+    }
+   },
+   "FT_circle_top": {
+    "pixels": {
+     "n": 11,
+     "median": 7.62,
+     "p90": 19.31,
+     "max": 39.12,
+     "mean": 11.77
+    },
+    "metres": {
+     "n": 11,
+     "median": 0.21,
+     "p90": 0.55,
+     "max": 0.64,
+     "mean": 0.3
+    }
+   },
+   "Arc_axis": {
+    "pixels": {
+     "n": 14,
+     "median": 18.23,
+     "p90": 45.57,
+     "max": 52.04,
+     "mean": 20.81
+    },
+    "metres": {
+     "n": 14,
+     "median": 0.63,
+     "p90": 0.99,
+     "max": 1.32,
+     "mean": 0.57
+    }
+   },
+   "Base_corner": {
+    "pixels": {
+     "n": 19,
+     "median": 9.06,
+     "p90": 33.47,
+     "max": 67.12,
+     "mean": 15.54
+    },
+    "metres": {
+     "n": 19,
+     "median": 0.19,
+     "p90": 0.41,
+     "max": 0.79,
+     "mean": 0.23
+    }
+   }
+  },
+  "per_game": {
+   "Minnesota": {
+    "pixels": {
+     "n": 38,
+     "median": 6.18,
+     "p90": 33.82,
+     "max": 67.12,
+     "mean": 12.9
+    },
+    "metres": {
+     "n": 38,
+     "median": 0.13,
+     "p90": 0.63,
+     "max": 1.32,
+     "mean": 0.25
+    }
+   },
+   "Nebraska": {
+    "pixels": {
+     "n": 35,
+     "median": 10.05,
+     "p90": 27.62,
+     "max": 52.04,
+     "mean": 13.17
+    },
+    "metres": {
+     "n": 35,
+     "median": 0.21,
+     "p90": 0.65,
+     "max": 0.94,
+     "mean": 0.28
+    }
+   }
+  },
+  "counts": {
+   "his_points": 77,
+   "his_left_null_by_me": 4,
+   "mine_he_did_not_click": 6,
+   "both": 73,
+   "my_points": 79
+  },
+  "share_within_3px": 0.178,
+  "share_within_8px": 0.534
+ },
+ "pass2_after_crops": {
+  "overall": {
+   "pixels": {
+    "n": 73,
+    "median": 4.0,
+    "p90": 11.11,
+    "max": 28.64,
+    "mean": 5.8
+   },
+   "metres": {
+    "n": 73,
+    "median": 0.11,
+    "p90": 0.31,
+    "max": 0.73,
+    "mean": 0.15
+   }
+  },
+  "per_point_name": {
+   "FT_end": {
+    "pixels": {
+     "n": 29,
+     "median": 2.83,
+     "p90": 6.13,
+     "max": 10.82,
+     "mean": 3.23
+    },
+    "metres": {
+     "n": 29,
+     "median": 0.06,
+     "p90": 0.12,
+     "max": 0.34,
+     "mean": 0.08
+    }
+   },
+   "FT_circle_top": {
+    "pixels": {
+     "n": 11,
+     "median": 5.1,
+     "p90": 8.06,
+     "max": 8.25,
+     "mean": 5.03
+    },
+    "metres": {
+     "n": 11,
+     "median": 0.15,
+     "p90": 0.27,
+     "max": 0.29,
+     "mean": 0.14
+    }
+   },
+   "Arc_axis": {
+    "pixels": {
+     "n": 14,
+     "median": 6.81,
+     "p90": 14.06,
+     "max": 20.12,
+     "mean": 7.85
+    },
+    "metres": {
+     "n": 14,
+     "median": 0.19,
+     "p90": 0.51,
+     "max": 0.73,
+     "mean": 0.23
+    }
+   },
+   "Base_corner": {
+    "pixels": {
+     "n": 19,
+     "median": 5.39,
+     "p90": 20.86,
+     "max": 28.64,
+     "mean": 8.66
+    },
+    "metres": {
+     "n": 19,
+     "median": 0.17,
+     "p90": 0.34,
+     "max": 0.48,
+     "mean": 0.2
+    }
+   }
+  },
+  "per_game": {
+   "Minnesota": {
+    "pixels": {
+     "n": 38,
+     "median": 5.05,
+     "p90": 12.66,
+     "max": 28.64,
+     "mean": 6.47
+    },
+    "metres": {
+     "n": 38,
+     "median": 0.11,
+     "p90": 0.3,
+     "max": 0.48,
+     "mean": 0.14
+    }
+   },
+   "Nebraska": {
+    "pixels": {
+     "n": 35,
+     "median": 4.0,
+     "p90": 9.51,
+     "max": 20.12,
+     "mean": 5.07
+    },
+    "metres": {
+     "n": 35,
+     "median": 0.11,
+     "p90": 0.31,
+     "max": 0.73,
+     "mean": 0.16
+    }
+   }
+  },
+  "counts": {
+   "his_points": 77,
+   "his_left_null_by_me": 4,
+   "mine_he_did_not_click": 7,
+   "both": 73,
+   "my_points": 80
+  },
+  "share_within_3px": 0.397,
+  "share_within_8px": 0.767,
+  "by_my_confidence": {
+   "at_least_0.7": {
+    "pixels": {
+     "n": 60,
+     "median": 3.16,
+     "p90": 8.97,
+     "max": 19.7,
+     "mean": 4.53
+    },
+    "metres": {
+     "n": 60,
+     "median": 0.09,
+     "p90": 0.24,
+     "max": 0.34,
+     "mean": 0.11
+    }
+   },
+   "below_0.7": {
+    "pixels": {
+     "n": 13,
+     "median": 8.25,
+     "p90": 24.42,
+     "max": 28.64,
+     "mean": 11.65
+    },
+    "metres": {
+     "n": 13,
+     "median": 0.22,
+     "p90": 0.57,
+     "max": 0.73,
+     "mean": 0.31
+    }
+   },
+   "at_least_0.9": {
+    "pixels": {
+     "n": 24,
+     "median": 2.24,
+     "p90": 5.61,
+     "max": 6.32
+    },
+    "metres": {
+     "n": 24,
+     "median": 0.06,
+     "p90": 0.1,
+     "max": 0.17
+    }
+   },
+   "at_least_0.8": {
+    "pixels": {
+     "n": 38,
+     "median": 2.83,
+     "p90": 6.44,
+     "max": 12.37
+    },
+    "metres": {
+     "n": 38,
+     "median": 0.08,
+     "p90": 0.17,
+     "max": 0.34
+    }
+   }
+  },
+  "share_within_3px_conf_at_least_0.7": 0.483
+ },
+ "points_only_one_side_clicked_pass2": {
+  "agent_clicked_owner_did_not_by_name": {
+   "Base_corner": 2,
+   "FT_circle_top": 4,
+   "Arc_axis": 1
+  },
+  "owner_clicked_agent_left_null_by_name": {
+   "FT_circle_top": 1,
+   "Arc_axis": 1,
+   "FT_end": 1,
+   "Base_corner": 1
+  },
+  "stills_with_owner_points_left_null": 1,
+  "note": "all owner points the agent left null are on the floor-level replay still"
+ },
+ "owner_click_camera_fit": {
+  "stills_with_fit": 15,
+  "rms_px": {
+   "n": 15,
+   "median": 2.25,
+   "p90": 2.95,
+   "max": 3.15,
+   "mean": 2.23
+  },
+  "per_game_centre": {
+   "Minnesota": {
+    "frames": 7,
+    "joint_rms_px": 2.38,
+    "camera_height_m": 8.5
+   },
+   "Nebraska": {
+    "frames": 6,
+    "joint_rms_px": 1.98,
+    "camera_height_m": 10.2
+   }
+  },
+  "per_game_rms_px": {
+   "Minnesota": {
+    "n": 8,
+    "median": 2.49,
+    "p90": 2.81,
+    "max": 3.15,
+    "mean": 2.3
+   },
+   "Nebraska": {
+    "n": 7,
+    "median": 2.05,
+    "p90": 2.87,
+    "max": 3.12,
+    "mean": 2.14
+   }
+  },
+  "stills_of_owner": 16,
+  "stills_tested": 16
+ },
+ "camera_fitted_to_agent_pass2_clicks_vs_owner_clicks": {
+  "stills": 15,
+  "landmark_shift_px": {
+   "n": 73,
+   "median": 3.19,
+   "p90": 7.66,
+   "max": 25.75,
+   "mean": 4.62
+  },
+  "floor_shift_of_his_clicked_pixels_m": {
+   "n": 73,
+   "median": 0.09,
+   "p90": 0.26,
+   "max": 0.32,
+   "mean": 0.12
+  },
+  "worst_still_median_m": 0.3,
+  "my_click_fit_rms_px": {
+   "n": 15,
+   "median": 3.07,
+   "p90": 5.33,
+   "max": 5.43,
+   "mean": 3.06
+  },
+  "focal_ratio_mine_over_his": {
+   "n": 15,
+   "median": 1.01,
+   "p90": 1.04,
+   "max": 1.05,
+   "mean": 1.01
+  }
+ },
+ "rule_of_thumb": {
+  "median_px_under": 3,
+  "p90_px_under": 8,
+  "pass1_all_points": "fails (median 7.62, p90 30.46, max 67.12 px, n 73)",
+  "pass2_all_points": "fails (median 4.0, p90 11.11, max 28.64 px, n 73)",
+  "pass2_free_throw_ends_only": "passes (median 2.83, p90 6.13, max 10.82 px, n 29)",
+  "pass2_points_the_agent_rated_0.9": "passes (median 2.24, p90 5.61, max 6.32 px, n 24; these are 24 of the 29 free-throw ends)",
+  "pass2_circle_top": "fails on the median (5.1, p90 8.06 px, n 11)",
+  "pass2_arc_axis": "fails (6.81, p90 14.06 px, n 14)",
+  "pass2_lane_corners": "fails (5.39, p90 20.86, max 28.64 px, n 19)"
+ },
+ "reading": [
+  "As a general pre-fill of all six names the agent is NOT good enough: after crops the median distance to the owner is 4.0 px and the 90th percentile 11.1 px (0.11 m and 0.31 m on the floor), against the rule of thumb of 3 and 8 px. A whole-frame guess without crops is far worse (7.6 and 30.5 px) and must never be used.",
+  "It is good enough for the free-throw line ends only (2.8 px median, 6.1 px p90, 0.06 m median). A pre-fill limited to those two points would probably save him time; the other four he should click himself.",
+  "Where it would mislead: lane corners hidden by a player or near the frame edge (up to 28.6 px, 0.48 m), the arc point (up to 20.1 px, 0.73 m) and every point the agent had to extrapolate. The agent's own confidence separates these fairly well (rated at least 0.7: 3.16 px median, 8.97 p90; below 0.7: 8.25 and 24.42), but not well enough to trust the middle band.",
+  "The agent clicked 7 points the owner did not; a pre-fill would have put those in front of him as if they were visible. A pre-filled point he only confirms is also no longer an independent click: he may accept a point 5 px off that he would have placed better himself.",
+  "Downstream effect is smaller than the per-point error suggests, because three camera numbers average the clicks: a camera fitted to the agent's pass-2 clicks moves the owner's clicked points on the floor by 0.09 m median, 0.26 m at the 90th percentile, 0.32 m at most (15 stills). That is a second-reader check worth having, not a replacement for his clicks.",
+  "Suggested use instead of a pre-fill: let the agent click blind after him and flag any of his points more than about 8 px from the agent's high-confidence point for a second look."
+ ],
+ "limits": [
+  "The owner's own click noise is unknown: he clicked each still once. The only hint is the fixed-centre camera fit of his clicks, which leaves 2.25 px median rms per still (max 3.15); that number mixes his noise with model error (no lens distortion term). The agent's clicks leave 3.07 px median (max 5.43) under the same model. Part of the 4.0 px between the two is therefore his noise, and the split cannot be told from this data.",
+  "Convention is unchecked: which edge of a wide painted line he clicks, and whether his circle top and arc point are the axis points or the visually outermost points of the curves. A constant offset from a different convention would count as agent error here.",
+  "Small sample: 73 scored points on 16 stills of two arenas, one agent run, no repeat of the agent's own clicks (its own repeatability is not measured).",
+  "No timing was measured, neither his clicking time nor the time he would need to check a pre-fill.",
+  "Signed offsets per point name (a systematic bias that could be corrected) were not analysed.",
+  "The comparison script and the per-point rows stay private; only these aggregates are in the repository. No test file was added to the repository (this task may write this one file only); the script's known-answer checks are listed above."
+ ]
+}

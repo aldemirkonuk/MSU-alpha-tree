@@ -73,3 +73,16 @@ Colab T4 later, for the keypoint net.
 - Distortion, a second main camera or a moving centre breaks the model.
 - Propagated labels inherit seed errors; patents unread.
 - Ground-point jitter remains (decision 01).
+
+## Outcome of the first step (2026-12-25)
+
+Built: the naming fix in `anchor_fit_points.py`; `fit_points()`, `solve_centre()` and a SIFT keyframe matcher in `src/msu_alpha/vision/ptz.py`; `tools/vision/ptz_from_clicks.py`. Results: `results/vision/ptz_from_clicks_g32_g35.json`.
+
+- Stills: 16 clicked (G32, G35). One, a floor-level replay camera, is dropped.
+- Held-out points, frames with 6 or more points (4 frames, 24 points): fixed-centre camera 0.10 m median, 0.18 m p90. Free homography: 0.20 and 0.61 m.
+- Frames with 4 or more points (13 frames): 0.10 / 0.17 m on G32 (35 points), 0.10 / 0.20 m on G35 (32 points).
+- Keyframe test (item 4): 15 of 15 stills matched, 0.12 m median; 0 of 104 negative pairs matched. Rule met: plain SIFT suffices.
+- Runtime score: rank correlation 0.85 pooled (12 stills), 0.31 on G32, 0.83 on G35 (6 each). The 0.6 bar is not shown.
+- Acceptance test: not yet run. All stills are tight; all points lie inside the key.
+
+Amended: the record's G35 p90 of 0.29 m is 0.20 m. One clicked G35 still is not the main camera; leave it out of every fit.

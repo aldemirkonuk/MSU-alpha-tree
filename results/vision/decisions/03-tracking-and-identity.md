@@ -54,3 +54,16 @@ Eight minutes, about 100 player-minutes. Per tracklet of 1 s or more: team and n
 - Tight views lose registration, so the speed rule is absent there.
 - Long absences rejoin only by number or the 5-per-team rule.
 - The floor filter may cause flicker; ablate it on the cache.
+
+## Outcome of the first step (2026-12-25)
+
+Built (Mac part): `tools/vision/id_score.py`, the pass-2 linker `tools/vision/link_tracklets.py`, detection-saving flags in `m0_track.py`. Results: `results/vision/id_baseline_G30.json`, without truth.
+
+- G30, 120 s, 37,987 boxes, tracker v2: 202 ids.
+- Pass 2 on those tracks, 15-frame gap limit: 32 links, 170 chains. Not halved.
+- About half (104 chains) needs a 60-frame gap. There the cut test joins 23% of cuts to the wrong track (n = 26). At 15 frames: 1.5% (n = 67).
+- Stand-in for pass 1 (tracks cut at overlaps): 1,982 tracklets, 256 chains after pass 2.
+- Joins inside tracker v2 ids: 10.2% imply over 10 m/s (n = 1,025).
+- Acceptance test: not yet run. No identity labels exist, so IDF1, AssA, purity and wrong links are not reportable. Saved detections and crop sheets: not yet made.
+
+No text of the record is contradicted. Open: hard rules alone do not halve ids at a safe gap. The 15-frame gap, 1.0 m speed slack and reach rule are builder additions.

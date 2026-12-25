@@ -4,26 +4,27 @@ import json
 import numpy as np
 import pytest
 
-from msu_alpha.vision import court, params, score
+from msu_alpha.vision import court, params, ptz, score
+
+COURT = court.court_block()
+DIV = COURT["division_line_centre_y_m"]
+C_TRUE = np.array([28.0, 12.7, -9.0])  # a sideline main camera, 9 m above the floor (z points down, as in ptz.py)
 
 
-def _camera(centre=(-18.0, 12.7, 8.0), target=(0.0, 3.5, 0.0), f=1700.0) -> np.ndarray:
-    """Court metres -> pixels of a 1280 x 720 pinhole camera on the sideline, 8 m up, looking at the near lane."""
-    C, fwd = np.array(centre), np.array(target) - np.array(centre)
-    fwd = fwd / np.linalg.norm(fwd); right = np.cross(fwd, [0.0, 0.0, 1.0]); right /= np.linalg.norm(right)
-    R = np.stack([right, np.cross(fwd, right), fwd])
-    H = np.array([[f, 0, 640.0], [0, f, 360.0], [0, 0, 1.0]]) @ np.stack([R[:, 0], R[:, 1], -R @ C], 1)
-    return H / H[2, 2]
+def _view(end="near", dx=0.0, f=2500.0, C=C_TRUE) -> tuple[float, float, float]:
+    """(pan, tilt, f) of a camera at C that puts a point of one key, dx metres along the floor, on the centre pixel."""
+    d = np.array([dx, 4.0 if end == "near" else 2 * DIV - 4.0, 0.0]) - C
+    return float(np.arctan2(d[1], d[0])), float(np.arcsin(d[2] / np.linalg.norm(d))), f
 
 
-H_TRUE = _camera()
+H_TRUE = ptz.homography(C_TRUE, *_view())  # court metres -> pixels of a 1280 x 720 picture of the near lane
 
 
-def _clicks(ft_sign=1, base_sign=1, noise_px=0.0, seed=0, drop=()):
-    """Clicks of the six names seen through H_TRUE, with the clicker's A/B sides as given."""
-    table = score.court_points(ft_sign, base_sign)
+def _clicks(ft_sign=1, base_sign=1, noise_px=0.0, seed=0, drop=(), H=H_TRUE, end="near"):
+    """Clicks of the six names seen through H, with the clicker's A/B sides as given."""
+    table = ptz.landmarks(COURT, end, ft_sign, base_sign)
     names = [k for k in table if k not in drop]
-    img = court.apply_h(H_TRUE, np.array([table[k] for k in names])) + np.random.default_rng(seed).normal(0, noise_px, (len(names), 2))
+    img = court.apply_h(H, np.array([table[k] for k in names])) + np.random.default_rng(seed).normal(0, noise_px, (len(names), 2))
     return {k: tuple(p) for k, p in zip(names, img)}
 
 
@@ -34,6 +35,17 @@ def test_tier_names_order_and_analytics_border():
     assert [score.feeds_analytics(t) for t in score.TIERS] == [False, False, False, True, True]
     with pytest.raises(ValueError):
         score.tier_rank("validated on training games")
+    with pytest.raises(ValueError):
+        score.feeds_analytics("validated on training games")
+
+
+def test_tiers_and_point_names_have_one_source_each():
+    """The scorer defines neither the tiers nor the reading of the clicked names: it hands on params.py and ptz.py."""
+    assert score.TIERS is params.TIERS and score.feeds_analytics is params.feeds_analytics
+    assert score.DEFAULT_TIER == params.TIER and score.ANALYTICS_FROM == "validated"
+    assert not hasattr(score, "resolve_names") and not hasattr(score, "reprojection_rms_px")
+    for sides in ((1, 1), (1, -1), (-1, 1), (-1, -1)):
+        assert score.court_points(*sides) == ptz.landmarks(COURT, "near", *sides)
 
 
 def test_every_catalogue_parameter_carries_a_tier_and_none_is_above_computable():
@@ -113,21 +125,22 @@ def test_court_points_are_the_lane_marks_and_the_two_pairs_swap_independently():
     assert q["FT_end_A"] == p["FT_end_A"] and q["Base_corner_A"] == p["Base_corner_B"] and q["Base_corner_B"] == p["Base_corner_A"]
 
 
-@pytest.mark.parametrize("ft_sign,base_sign,relative", [(1, 1, 1), (-1, -1, 1), (1, -1, -1), (-1, 1, -1)])
-def test_naming_is_resolved_whichever_sides_the_clicker_meant(ft_sign, base_sign, relative):
-    r = score.resolve_names(_clicks(ft_sign, base_sign, noise_px=1.0))
-    assert r["resolved"] and r["relative"] == relative and r["rms_px"][0] < 3.0 < 10 * 3.0 < r["rms_px"][1]
+@pytest.mark.parametrize("ft_sign,base_sign", [(1, 1), (-1, -1), (1, -1), (-1, 1)])
+def test_naming_read_by_ptz_is_decided_whichever_sides_the_clicker_meant(ft_sign, base_sign):
+    r = ptz.resolve_names(_clicks(ft_sign, base_sign, noise_px=1.0), COURT)
+    assert (r["end"], r["s_ft"], r["s_base"]) == ("near", ft_sign, base_sign) and score.naming_decided(r)
+    assert r["rms_px"] < 3.0 < 10.0 < r["runner_up_px"]
     H = court.fit_h(r["court"], r["img"])
-    assert np.median(score.court_error_m(H, r["img"], r["court"])) < 0.1  # the fit is right up to a mirror of the court
+    assert np.median(score.court_error_m(H, r["img"], r["court"])) < 0.1
 
 
-def test_naming_is_not_resolved_on_four_points_and_not_needed_with_one_pair():
-    four = score.resolve_names(_clicks(1, -1, drop=("FT_circle_top", "Base_corner_B")))
-    assert len(four["names"]) == 4 and not four["resolved"]  # both namings fit four points exactly
-    one_pair = score.resolve_names(_clicks(drop=("Base_corner_A", "Base_corner_B")))
-    assert one_pair["resolved"] and one_pair["relative"] == 0 and len(one_pair["court"]) == 4
-    assert not score.resolve_names(_clicks(drop=("Base_corner_A", "Base_corner_B", "Arc_axis")))["resolved"]  # 3 points: no fit
-    assert score.reprojection_rms_px(np.array(list(score.court_points().values())), court.apply_h(H_TRUE, np.array(list(score.court_points().values())))) < 1e-3
+def test_naming_decided_needs_a_fit_and_a_clear_margin():
+    assert not score.naming_decided(None)
+    assert not score.naming_decided(ptz.resolve_names(_clicks(drop=("Base_corner_A", "Base_corner_B", "Arc_axis")), COURT))  # 3 points, no centre: no reading
+    assert score.naming_decided({"rms_px": 2.0, "runner_up_px": 6.0}) and not score.naming_decided({"rms_px": 2.0, "runner_up_px": 5.9})
+    assert score.naming_decided({"rms_px": 2.0, "runner_up_px": 5.0}, ratio=2.5)
+    assert score.naming_decided({"rms_px": 2.0, "runner_up_px": float("nan")}) and score.naming_decided({"rms_px": 0.0, "runner_up_px": 1e-6})  # one reading only; an exact fit
+    assert not score.naming_decided({"rms_px": float("nan"), "runner_up_px": 50.0})
 
 
 def test_court_error_is_zero_for_the_true_registration_and_reads_a_known_offset_in_metres():
@@ -142,7 +155,7 @@ def test_an_injected_half_metre_shift_raises_the_median_court_error_by_half_a_me
     most twice the median error before it: exactly 0.5 m on clean clicks, within 0.05 m while that error is under 0.025 m."""
     med = lambda e: float(np.median(e))
     for noise_px, exact in ((0.0, True), (0.3, False), (1.0, False)):
-        r = score.resolve_names(_clicks(noise_px=noise_px, seed=3))
+        r = ptz.resolve_names(_clicks(noise_px=noise_px, seed=3), COURT)
         H = court.fit_h(r["court"], r["img"])
         base, loo_base = med(score.court_error_m(H, r["img"], r["court"])), med(score.loo_error_m(r["court"], r["img"]))
         for dx, dy in ((0.5, 0.0), (0.0, 0.5), (0.3, -0.4)):
@@ -156,7 +169,7 @@ def test_an_injected_half_metre_shift_raises_the_median_court_error_by_half_a_me
 
 
 def test_leave_one_out_needs_six_points_and_sees_one_bad_click():
-    r = score.resolve_names(_clicks())
+    r = ptz.resolve_names(_clicks(), COURT)
     assert np.allclose(score.loo_error_m(r["court"], r["img"]), 0.0, atol=1e-4)
     with pytest.raises(ValueError):
         score.loo_error_m(r["court"][:5], r["img"][:5])
@@ -238,25 +251,24 @@ def test_report_line_refuses_a_value_that_is_not_a_number_and_takes_none():
         score.report_line("x", 1.0, "m", "computable", 3, [], "wide", 0.5, 1)  # a number of no game has no tier
 
 
-def test_no_clicks_and_unknown_names_resolve_to_nothing():
+def test_no_clicks_and_unknown_names_are_never_scored():
     for clicks in ({}, {"Rim": (1.0, 2.0), "Logo": (3.0, 4.0)}):
-        r = score.resolve_names(clicks)
-        assert r["names"] == [] and r["img"].shape == (0, 2) and r["court"].shape == (0, 2) and not r["resolved"]
-    extra = score.resolve_names({**_clicks(1, -1), "Rim": (640.0, 360.0)})
-    assert extra["names"] == list(score.court_points()) and extra["resolved"] and extra["relative"] == -1  # an unknown name is ignored
+        assert ptz.resolve_names(clicks, COURT) is None and not score.naming_decided(ptz.resolve_names(clicks, COURT))
+    extra = ptz.resolve_names({**_clicks(1, -1), "Rim": (640.0, 360.0)}, COURT)
+    assert extra["names"] == list(score.court_points()) and score.naming_decided(extra) and (extra["s_ft"], extra["s_base"]) == (1, -1)  # an unknown name is ignored
     assert score.median_interval([]) is None and score.median_interval([np.array([])] * 9) is None
 
 
-def test_five_noisy_points_with_a_weak_cue_stay_unresolved():
-    """Five points leave two residuals: when the wrong naming does not fit RESOLVE_RATIO times worse the frame is left out,
-    it is not guessed. Here the only corner click is noisy enough that both namings fit within the ratio."""
+def test_five_points_with_a_weak_cue_stay_undecided():
+    """When the best other reading of the names does not fit RESOLVE_RATIO times worse the frame is left out, not guessed.
+    Here the only corner click sits halfway between the two readings."""
     clicks = _clicks(drop=("Base_corner_B",))
-    exact = score.resolve_names(clicks)
-    assert exact["resolved"] and exact["relative"] == 1
-    other = court.apply_h(H_TRUE, np.array([score.court_points(1, -1)["Base_corner_A"]]))[0]
-    clicks["Base_corner_A"] = tuple((np.array(clicks["Base_corner_A"]) + other) / 2)  # halfway between the two namings
-    r = score.resolve_names(clicks)
-    assert not r["resolved"] and r["rms_px"][1] < score.RESOLVE_RATIO * r["rms_px"][0]
+    exact = ptz.resolve_names(clicks, COURT)
+    assert score.naming_decided(exact) and (exact["s_ft"], exact["s_base"]) == (1, 1)
+    other = court.apply_h(H_TRUE, np.array([ptz.landmarks(COURT, "near", 1, -1)["Base_corner_A"]]))[0]
+    clicks["Base_corner_A"] = tuple((np.array(clicks["Base_corner_A"]) + other) / 2)
+    r = ptz.resolve_names(clicks, COURT)
+    assert not score.naming_decided(r) and r["runner_up_px"] < score.RESOLVE_RATIO * r["rms_px"]
 
 
 def _tool():
@@ -267,41 +279,153 @@ def _tool():
     return mod
 
 
-def test_score_run_rows_and_lines_on_a_synthetic_anchor_folder(tmp_path):
-    """The tool's frame rows and report lines on clean synthetic clicks with a known answer: own fit and leave-one-out
-    0 m, the shift 0.5 m, an old fit saved 0.5 m off read as 0.5 m, a far-end old naming mirrored, counts and coverage."""
-    tool = _tool()
-    div = court.court_block()["division_line_centre_y_m"]
-    mirror = np.array([[1.0, 0.0, 0.0], [0.0, -1.0, 2 * div], [0.0, 0.0, 1.0]])  # near basket <-> far basket
-    assert np.allclose(tool.old_court_points(["Arc_axis", "FT_end_A"], "far", -1), [(0.0, 2 * div - score.court_points()["Arc_axis"][1]),
-                                                                                   (score.court_points()["FT_end_B"][0], 2 * div - score.court_points()["FT_end_A"][1])])
-    frames = {"points_1.json": {"Minnesota_1": _clicks(1, -1), "Minnesota_2": _clicks(drop=("Base_corner_B",)), "Minnesota_3": _clicks(1, -1, drop=("FT_circle_top", "Base_corner_B"))},
-              "points_2.json": {"Nebraska_1": _clicks(-1, -1)}}
-    old = {"out": {"Minnesota_2": ("near", 1, H_TRUE), "Minnesota_3": {"result": "no plausible fit"}}, "out2": {"Nebraska_1": ("far", -1, H_TRUE @ mirror)}}
-    for (click_file, clicks), (fit_dir, fits) in zip(frames.items(), old.items()):
-        (tmp_path / fit_dir).mkdir()
+def _anchor_folder(tmp_path, small=False):
+    """Click files of two synthetic games. G32: four main-camera frames with six clicks (both baskets, the A/B sides read
+    four ways), one with five, one with three, one still of a camera on the floor. G35: two frames with six clicks.
+    small: only the first three frames of G32 (a quicker solve)."""
+    low = np.array([9.0, 3.0, -1.5])
+    d = np.array([0.0, 2.0, 0.0]) - low
+    H_low = ptz.homography(low, float(np.arctan2(d[1], d[0])), float(np.arcsin(d[2] / np.linalg.norm(d))), 900.0)
+    cam = lambda end, dx, f: ptz.homography(C_TRUE, *_view(end, dx, f))
+    g32 = {"Minnesota_1": _clicks(1, -1, H=cam("near", 0.0, 2500.0)), "Minnesota_2": _clicks(-1, 1, H=cam("near", 2.0, 1800.0)),
+           "Minnesota_3": _clicks(1, 1, H=cam("far", 0.0, 2600.0), end="far"), "Minnesota_4": _clicks(-1, -1, H=cam("far", -3.0, 3200.0), end="far"),
+           "Minnesota_5": _clicks(1, 1, H=cam("near", -2.0, 3000.0), drop=("Base_corner_B",)),
+           "Minnesota_6": _clicks(1, 1, H=cam("near", 1.0, 2200.0), drop=("FT_end_B", "Base_corner_A", "Base_corner_B")),
+           "Minnesota_7": _clicks(1, 1, H=H_low)}
+    g35 = {"Nebraska_1": _clicks(1, 1, H=cam("near", 0.5, 2400.0)), "Nebraska_2": _clicks(-1, 1, H=cam("far", 1.0, 2900.0), end="far")}
+    if small:
+        g32 = {k: g32[k] for k in ("Minnesota_1", "Minnesota_2", "Minnesota_3")}
+    for click_file, clicks in (("points_1.json", g32), ("points_2.json", g35)):
         (tmp_path / click_file).write_text(json.dumps({k: {n: list(p) for n, p in v.items()} for k, v in clicks.items()}))
-        rows = {}
-        for name, fit in fits.items():
-            rows[name] = fit if isinstance(fit, dict) else {"end": fit[0], "side": fit[1]}
-            if not isinstance(fit, dict):
-                np.save(tmp_path / fit_dir / f"{name}_Hhand.npy", fit[2])
-                np.save(tmp_path / fit_dir / f"{name}_Hrefined.npy", score.shift_h(fit[2], 0.3, -0.4 if fit[0] == "near" else 0.4))
-        (tmp_path / fit_dir / "fit_rows.json").write_text(json.dumps(rows))
-    rows = {r["frame"]: r for r in tool.frame_rows(tmp_path)}
-    assert [(r["game"], r["n_points"], r["relative"], r["resolved"]) for r in rows.values()] == [("G32", 6, -1, True), ("G32", 5, 1, True), ("G32", 4, -1, False), ("G35", 6, 1, True)]
-    assert "fit_m" not in rows["Minnesota_3"] and "loo_m" not in rows["Minnesota_2"] and "old_hand_px" not in rows["Minnesota_1"]
-    for name in ("Minnesota_1", "Nebraska_1"):
-        assert np.allclose(rows[name]["fit_m"], 0.0, atol=1e-6) and np.allclose(rows[name]["loo_m"], 0.0, atol=1e-4)
-        assert np.allclose(rows[name]["fit_shift_m"], 0.5, atol=1e-6) and np.allclose(rows[name]["loo_shift_m"], 0.5, atol=1e-4)
-    for name in ("Minnesota_2", "Nebraska_1"):
-        assert rows[name]["old_hand_px"] < 1e-6 and rows[name]["old_hand_m"] < 1e-9 and abs(rows[name]["old_refined_m"] - 0.5) < 1e-9
+    return tmp_path
+
+
+def test_score_run_fits_from_the_clicks_and_reads_no_saved_fit(tmp_path):
+    """The tool on clean synthetic clicks of a known camera: the folder holds the two click files and nothing else, so no
+    saved fit can be read. Known answers: every fit and every held-out point 0 m, the shift 0.5 m, the floor camera
+    dropped, the three-point frame fitted after the centre, counts and coverage of the lines."""
+    tool = _tool()
+    rows = {r["frame"]: r for r in tool.frame_rows(_anchor_folder(tmp_path))}
+    assert sorted(p.name for p in tmp_path.iterdir()) == ["points_1.json", "points_2.json"]
+    assert [(r["game"], r["n_points"], r["status"]) for r in rows.values()] == [
+        ("G32", 6, "centre solve"), ("G32", 6, "centre solve"), ("G32", 6, "centre solve"), ("G32", 6, "centre solve"), ("G32", 5, "centre solve"),
+        ("G32", 3, "fitted after the centre"), ("G32", 6, "not this camera"), ("G35", 6, "centre solve"), ("G35", 6, "centre solve")]
+    assert [rows[f"Minnesota_{n}"]["relative"] for n in range(1, 7)] == [-1, -1, 1, 1, 1, 0] and [rows[f"Minnesota_{n}"]["end"] for n in (1, 3)] == ["near", "far"]
+    assert "fit_m" not in rows["Minnesota_7"] and "decided" not in rows["Minnesota_7"]
+    assert "loo_m" not in rows["Minnesota_5"] and "loo_m" not in rows["Minnesota_6"]
+    for name, r in rows.items():
+        if name != "Minnesota_7":
+            assert r["decided"] and np.allclose(r["fit_m"], 0.0, atol=1e-3) and np.allclose(r["fit_px"], 0.0, atol=0.05) and np.allclose(r["fit_shift_m"], 0.5, atol=1e-3)
+        if r["n_points"] == 6 and name != "Minnesota_7":
+            assert len(r["loo_m"]) == 6 and np.allclose(r["loo_m"], 0.0, atol=2e-3) and np.allclose(r["loo_shift_m"], 0.5, atol=2e-3)
+            assert np.allclose(r["free_loo_m"], 0.0, atol=1e-4)
     lines = {(ln["name"], ln["unit"], tuple(ln["games"])): ln for ln in tool.lines_for(list(rows.values()), {"G32": 2, "G35": 1})}
     both = lines[("court_error_leave_one_out_median", "m", ("G32", "G35"))]
-    assert (both["n"], both["coverage"], both["read_count"], both["tier"], both["interval"]) == (12, 0.5, 2, "measured-dev", None) and abs(both["value"]) < 1e-4
-    g32 = lines[("court_fit_error_in_sample_median", "m", ("G32",))]
-    assert (g32["n"], g32["coverage"], g32["read_count"], g32["tier"]) == (11, round(2 / 3, 4), 2, "computable")
-    refined = lines[("court_old_line_refined_click_error_median", "m", ("G32", "G35"))]
-    assert (refined["value"], refined["n"], refined["coverage"], refined["tier"]) == (0.5, 2, 0.5, "computable") and "0 of these frames carry the naming bug" in refined["note"]
-    assert ("court_error_leave_one_out_median", "m", ("G35",)) in lines and all(ln["tier"] in ("computable", "measured-dev") for ln in lines.values())
+    assert (both["n"], both["coverage"], both["read_count"], both["tier"], both["interval"]) == (36, round(6 / 9, 4), 2, "measured-dev", [0.0, 0.0]) and abs(both["value"]) < 2e-3
+    g32 = lines[("court_ptz_error_in_sample_median", "m", ("G32",))]
+    assert (g32["n"], g32["coverage"], g32["read_count"], g32["tier"]) == (32, round(6 / 7, 4), 2, "computable")
+    free = lines[("court_free_homography_error_leave_one_out_max", "m", ("G35",))]
+    assert (free["n"], free["coverage"], free["read_count"], free["tier"]) == (12, 1.0, 1, "measured-dev") and free["value"] < 1e-4
+    assert len(lines) == 27 and all(ln["tier"] in ("computable", "measured-dev") for ln in lines.values())
     assert not any("Minnesota" in json.dumps(ln) or "Nebraska" in json.dumps(ln) for ln in lines.values())  # no frame name leaves the private rows
+
+
+def test_score_run_leave_one_out_shows_a_bad_click_and_the_agreement_check_compares(tmp_path):
+    """One click moved 0.1 m on the floor (more would put the frame outside the 6 px gate): held out, it reads about 0.1 m;
+    fitted in, part of it is absorbed. The agreement check passes on equal figures, fails on a different one and says so
+    when the reviewed file is missing."""
+    tool = _tool()
+    folder = _anchor_folder(tmp_path, small=True)
+    clicks = json.loads((folder / "points_1.json").read_text())
+    X = np.array([ptz.landmarks(COURT, "near")["Arc_axis"]])
+    clicks["Minnesota_1"]["Arc_axis"] = court.apply_h(ptz.homography(C_TRUE, *_view("near", 0.0, 2500.0)), X + np.array([0.0, 0.1]))[0].tolist()
+    (folder / "points_1.json").write_text(json.dumps(clicks))
+    rows = tool.frame_rows(folder)
+    r = next(r for r in rows if r["frame"] == "Minnesota_1")
+    i = list(clicks["Minnesota_1"]).index("Arc_axis")
+    assert r["status"] == "centre solve" and r["decided"] and 0.07 < r["loo_m"][i] < 0.13 and r["fit_m"][i] < r["loo_m"][i]
+    got = {"ptz_joint": tool.stats3([v for q in rows for v in q.get("loo_m", [])]), "free_homography": tool.stats3([v for q in rows for v in q.get("free_loo_m", [])])}
+    ref = tmp_path / "reviewed.json"
+    ref.write_text(json.dumps({"pooled": {"held_out_point_m": got}}))
+    assert tool.agreement(rows, ref)["passed"] is True
+    ref.write_text(json.dumps({"pooled": {"held_out_point_m": {**got, "ptz_joint": {**got["ptz_joint"], "max": got["ptz_joint"]["max"] + 0.01}}}}))
+    assert tool.agreement(rows, ref)["passed"] is False
+    assert tool.agreement(rows, tmp_path / "none.json") == {"run": False, "passed": None, "note": "the reviewed result file is not there"}
+    assert tool.stats3([]) == {"n": 0}
+
+
+# ------------------------------------------------------------------------------- second reviewer's breaking tests (refactor)
+def _five_point_folder(tmp_path):
+    """Two synthetic games in which no frame has six clicks, so nothing can be held out."""
+    cam = lambda end, dx, f: ptz.homography(C_TRUE, *_view(end, dx, f))
+    g32 = {"Minnesota_1": _clicks(1, -1, H=cam("near", 0.0, 2500.0), drop=("Base_corner_B",)), "Minnesota_2": _clicks(1, 1, H=cam("near", 2.0, 1800.0), drop=("FT_end_A",)),
+           "Minnesota_3": _clicks(1, 1, H=cam("far", 0.0, 2600.0), end="far", drop=("Arc_axis",))}
+    g35 = {"Nebraska_1": _clicks(1, 1, H=cam("near", 0.5, 2400.0), drop=("Base_corner_A",)), "Nebraska_2": _clicks(-1, 1, H=cam("far", 1.0, 2900.0), end="far", drop=("FT_end_B",))}
+    for click_file, clicks in (("points_1.json", g32), ("points_2.json", g35)):
+        (tmp_path / click_file).write_text(json.dumps({k: {n: list(p) for n, p in v.items()} for k, v in clicks.items()}))
+    return tmp_path
+
+
+def test_score_run_opens_only_the_click_files_even_when_saved_fits_lie_beside_them(tmp_path, monkeypatch):
+    """The folder of the anchor page holds saved fits (out/, out2/, a rows file). They are planted here with nonsense in
+    them; the tool must not open one, and its numbers must be those of the known camera, not of the planted files."""
+    import builtins
+    from pathlib import Path
+    folder = _five_point_folder(tmp_path)
+    for sub in ("out", "out2"):
+        (folder / sub).mkdir()
+        for frame in ("Minnesota_1", "Nebraska_1"):
+            np.save(folder / sub / f"{frame}_Hhand.npy", np.diag([9.0, -9.0, 1.0])); np.save(folder / sub / f"{frame}_Hrefined.npy", np.full((3, 3), 7.0))
+    (folder / "click_error_rows.json").write_text(json.dumps([{"frame": "Minnesota_1", "fit_m": [99.0]}]))
+    opened = []
+
+    def spy(owner, name):
+        real = getattr(owner, name)
+
+        def wrapped(*a, **k):
+            opened.append(Path(str(a[0])))
+            return real(*a, **k)
+        monkeypatch.setattr(owner, name, wrapped)
+    for owner, name in ((Path, "read_text"), (Path, "read_bytes"), (Path, "open"), (builtins, "open"), (np, "load")):
+        spy(owner, name)
+    path_before = list(__import__("sys").path)
+    tool = _tool()
+    rows = tool.frame_rows(folder)
+    in_folder = {p.resolve().relative_to(folder.resolve()).as_posix() for p in opened if folder.resolve() in p.resolve().parents}
+    assert in_folder == {"points_1.json", "points_2.json"}
+    assert len(rows) == 5 and all(r["status"] == "centre solve" and r["decided"] and np.allclose(r["fit_m"], 0.0, atol=1e-3) for r in rows)
+    assert __import__("sys").path == path_before  # loading the tool and its sibling leaves sys.path alone
+
+
+def test_score_run_reports_not_measured_instead_of_crashing_when_nothing_can_be_held_out_or_scored(tmp_path, monkeypatch):
+    """No frame with six clicks: the leave-one-out entries are None (not measured), never a crash after the read was logged
+    and never a silent pass. Then every naming undecided: nothing is scored at all, and the frames are counted."""
+    tool = _tool()
+    folder = _five_point_folder(tmp_path)
+    rows = tool.frame_rows(folder)
+    doc = tool.build_doc(rows, {"G32": 3, "G35": 3}, {"G25": True, "G01": True}, reviewed=tmp_path / "none.json")
+    shift = doc["acceptance"]["injected_shift_m"]
+    assert shift["median_rise_m"]["leave_one_out"] is None and shift["passed_leave_one_out"] is None and shift["passed"] is None
+    assert abs(shift["median_rise_m"]["in_sample"] - 0.5) < 1e-3 and shift["passed_in_sample"] is True and shift["median_error_before_m"] == {"in_sample": 0.0, "leave_one_out": None}
+    assert doc["frames"]["leave_one_out_6_or_more_points"] == 0 and doc["frames"]["scored_in_sample"] == 5 and "With 0 frame(s) of 6 or more points" in doc["note"]
+    assert not any("leave_one_out" in ln["name"] for ln in doc["lines"]) and len(doc["lines"]) == 9 and all(ln["read_count"] == 3 for ln in doc["lines"])
+    assert doc["acceptance"]["leave_one_out_agrees_with_reviewed_result"]["passed"] is None and doc["acceptance"]["old_check_reproduced_px"]["passed"] is None
+    assert doc["acceptance"]["catalogue_tiers"]["n"] == len(params.catalogue()) and "Minnesota" not in json.dumps(doc) and json.loads(json.dumps(doc)) == doc
+    monkeypatch.setattr(score, "naming_decided", lambda fit, ratio=3.0: False)
+    none = tool.build_doc(tool.frame_rows(folder), {"G32": 3, "G35": 3}, {"G25": True, "G01": False}, reviewed=tmp_path / "none.json")
+    assert none["lines"] == [] and none["frames"]["naming_not_decided"] == 5 and none["frames"]["scored_in_sample"] == 0 and none["frames"]["naming_opposite_sides"] == 0
+    assert none["acceptance"]["injected_shift_m"]["median_rise_m"] == {"in_sample": None, "leave_one_out": None} and none["acceptance"]["injected_shift_m"]["passed"] is None
+    assert none["acceptance"]["game_guard"] == {"holdout_without_flag_refused": True, "gold_with_flag_refused": False, "passed": False}
+
+
+def test_score_run_refuses_an_unknown_frame_prefix_and_a_frame_that_is_in_both_click_files(tmp_path):
+    tool = _tool()
+    one = {"FT_end_A": [1.0, 2.0]}
+    (tmp_path / "points_1.json").write_text(json.dumps({"Minnesota_3": one})); (tmp_path / "points_2.json").write_text(json.dumps({"Nebraska_3": one}))
+    assert {g: list(v) for g, v in tool.read_clicks(tmp_path).items()} == {"G32": ["Minnesota_3"], "G35": ["Nebraska_3"]}
+    (tmp_path / "points_2.json").write_text(json.dumps({"Minnesota_3": one}))
+    with pytest.raises(ValueError):
+        tool.read_clicks(tmp_path)
+    (tmp_path / "points_2.json").write_text(json.dumps({"Purdue_3": one}))  # a prefix with no game: never guessed, never read as a known game
+    with pytest.raises(ValueError):
+        tool.read_clicks(tmp_path)

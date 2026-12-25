@@ -34,5 +34,6 @@
  },
  "share_of_those_frames_with_at_most_5_per_team": 0.776,
  "share_with_4_or_5_in_both_teams": 0.408,
- "cluster_margin_median": 0.656
+ "cluster_margin_median": 0.656,
+ "note_2026-12-25": "Numbers above are the unchanged earlier run (labels only, k-means not seeded). team_assign.py now also writes a margin per track (teams_v2.json; teams.json keeps the old labels-only form) and a per-track feature cache. It was NOT rerun here: no per-track feature cache exists for this clip and video is not decoded on this machine, so no margin distribution or confident-team share is reported for G30. The rerun belongs in the Colab cache notebook; it will add the keys 'margins' and 'with_confident_teams_only', and group sizes may shift slightly because the clustering is now seeded."
 }

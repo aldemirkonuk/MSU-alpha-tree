@@ -1,148 +1,124 @@
 {
- "note": "Scorer of decision record 06, first step: court error against hand-clicked points on training games G32 and G35. Aggregates only. With four frames of 6 points the leave-one-out number tests the harness; it is not a result. Tiers: computable < checked < measured-dev < validated < gold-confirmed.",
+ "note": "Scorer of decision record 06, first step: court error against hand-clicked points on training games G32 and G35. Aggregates only. Every fit is made by this run from the clicks with the fixed-centre camera of record 02; no saved fit is read. With 4 frame(s) of 6 or more points the leave-one-out number tests the harness; it is not a result. Tiers: computable < checked < measured-dev < validated < gold-confirmed.",
  "frames": {
   "clicked": 16,
   "with_4_or_more_points": 14,
-  "naming_resolved_5_or_more_points": 9,
+  "in_centre_solve": 13,
+  "fitted_after_the_centre_3_points": 2,
+  "dropped_not_this_camera": 1,
+  "not_fitted": 0,
+  "scored_in_sample": 15,
   "leave_one_out_6_or_more_points": 4,
-  "naming_not_resolved": 4,
+  "naming_not_decided": 0,
   "naming_opposite_sides": 4,
-  "rule": "the wrong relative naming must fit 3 times worse in reprojection RMS; chosen after seeing these frames"
+  "rule": "a frame is in when its game's one camera centre fits its clicks within 6 px rms (gate of the reviewed tool) and the best other reading of its point names fits at least 3 times worse; both chosen after seeing these frames"
  },
  "view_class_rule": "tight when the middle row of the picture spans less than one half-court length (14.33 m); a scorer proposal, not an owner definition",
  "lines": [
   {
-   "name": "court_old_hand_fit_click_error_median",
-   "value": 1.3096,
+   "name": "court_ptz_click_error_in_sample_median",
+   "value": 2.7479,
    "unit": "px",
    "tier": "computable",
    "interval": [
-    0.576,
-    2.991
+    2.4171,
+    3.3584
    ],
-   "n": 12,
+   "n": 15,
    "games": [
     "G32",
     "G35"
    ],
    "view_class": "mixed",
-   "coverage": 0.75,
-   "read_count": 4,
-   "note": "in-sample: the fit used these clicks; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 3 of these frames carry the naming bug"
+   "coverage": 0.9375,
+   "read_count": 8,
+   "note": "in-sample: the fit used these clicks; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; n = frames (per-frame median over its points)"
   },
   {
-   "name": "court_old_line_refined_click_error_median",
-   "value": 10.2857,
-   "unit": "px",
-   "tier": "computable",
-   "interval": [
-    3.5466,
-    28.2599
-   ],
-   "n": 12,
-   "games": [
-    "G32",
-    "G35"
-   ],
-   "view_class": "mixed",
-   "coverage": 0.75,
-   "read_count": 4,
-   "note": "the earlier check again, not a measured error: line refinement starts from the hand fit, which used these clicks, and the click names are wrong where the naming bug applies; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 3 of these frames carry the naming bug"
-  },
-  {
-   "name": "court_old_hand_fit_click_error_median",
-   "value": 0.0437,
+   "name": "court_ptz_error_in_sample_median",
+   "value": 0.0693,
    "unit": "m",
    "tier": "computable",
    "interval": [
-    0.0136,
-    0.1382
+    0.0602,
+    0.0793
    ],
-   "n": 12,
+   "n": 73,
    "games": [
     "G32",
     "G35"
    ],
    "view_class": "mixed",
-   "coverage": 0.75,
-   "read_count": 4,
-   "note": "in-sample; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 3 of these frames carry the naming bug"
+   "coverage": 0.9375,
+   "read_count": 8,
+   "note": "in-sample: the fit used these clicks; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; n = clicked points on 15 frames"
   },
   {
-   "name": "court_old_line_refined_click_error_median",
-   "value": 0.1675,
-   "unit": "m",
-   "tier": "computable",
-   "interval": [
-    0.0695,
-    0.5621
-   ],
-   "n": 12,
-   "games": [
-    "G32",
-    "G35"
-   ],
-   "view_class": "mixed",
-   "coverage": 0.75,
-   "read_count": 4,
-   "note": "the earlier check again, not a measured error: line refinement starts from the hand fit, which used these clicks, and the click names are wrong where the naming bug applies; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 3 of these frames carry the naming bug"
-  },
-  {
-   "name": "court_fit_click_error_in_sample_median",
-   "value": 1.4251,
-   "unit": "px",
-   "tier": "computable",
-   "interval": [
-    0.3458,
-    1.9866
-   ],
-   "n": 9,
-   "games": [
-    "G32",
-    "G35"
-   ],
-   "view_class": "mixed",
-   "coverage": 0.5625,
-   "read_count": 4,
-   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = frames (per-frame median over its points)"
-  },
-  {
-   "name": "court_fit_error_in_sample_median",
-   "value": 0.042,
-   "unit": "m",
-   "tier": "computable",
-   "interval": [
-    0.0184,
-    0.0653
-   ],
-   "n": 49,
-   "games": [
-    "G32",
-    "G35"
-   ],
-   "view_class": "mixed",
-   "coverage": 0.5625,
-   "read_count": 4,
-   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = clicked points on 9 frames"
-  },
-  {
-   "name": "court_fit_error_in_sample_p90",
-   "value": 0.1085,
+   "name": "court_ptz_error_in_sample_p90",
+   "value": 0.1591,
    "unit": "m",
    "tier": "computable",
    "interval": null,
-   "n": 49,
+   "n": 73,
    "games": [
     "G32",
     "G35"
    ],
    "view_class": "mixed",
-   "coverage": 0.5625,
-   "read_count": 4,
-   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = clicked points on 9 frames"
+   "coverage": 0.9375,
+   "read_count": 8,
+   "note": "in-sample: the fit used these clicks; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; n = clicked points on 15 frames"
   },
   {
    "name": "court_error_leave_one_out_median",
+   "value": 0.0974,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 24,
+   "games": [
+    "G32",
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.25,
+   "read_count": 8,
+   "note": "each click against a fit that never saw it: the centre and every frame of the game solved again without the point; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 4 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_p90",
+   "value": 0.18,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 24,
+   "games": [
+    "G32",
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.25,
+   "read_count": 8,
+   "note": "each click against a fit that never saw it: the centre and every frame of the game solved again without the point; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 4 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_max",
+   "value": 0.2049,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 24,
+   "games": [
+    "G32",
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.25,
+   "read_count": 8,
+   "note": "each click against a fit that never saw it: the centre and every frame of the game solved again without the point; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 4 frames"
+  },
+  {
+   "name": "court_free_homography_error_leave_one_out_median",
    "value": 0.2043,
    "unit": "m",
    "tier": "measured-dev",
@@ -154,11 +130,11 @@
    ],
    "view_class": "wide",
    "coverage": 0.25,
-   "read_count": 4,
-   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 4 frames"
+   "read_count": 8,
+   "note": "the method the camera model replaces, for comparison: each click against a free homography through the other points of its frame; same frames and point names; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 4 frames"
   },
   {
-   "name": "court_error_leave_one_out_p90",
+   "name": "court_free_homography_error_leave_one_out_p90",
    "value": 0.6087,
    "unit": "m",
    "tier": "measured-dev",
@@ -170,11 +146,11 @@
    ],
    "view_class": "wide",
    "coverage": 0.25,
-   "read_count": 4,
-   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 4 frames"
+   "read_count": 8,
+   "note": "the method the camera model replaces, for comparison: each click against a free homography through the other points of its frame; same frames and point names; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 4 frames"
   },
   {
-   "name": "court_error_leave_one_out_max",
+   "name": "court_free_homography_error_leave_one_out_max",
    "value": 1.2873,
    "unit": "m",
    "tier": "measured-dev",
@@ -186,128 +162,107 @@
    ],
    "view_class": "wide",
    "coverage": 0.25,
-   "read_count": 4,
-   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 4 frames"
+   "read_count": 8,
+   "note": "the method the camera model replaces, for comparison: each click against a free homography through the other points of its frame; same frames and point names; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 4 frames"
   },
   {
-   "name": "court_old_hand_fit_click_error_median",
-   "value": 1.1695,
+   "name": "court_ptz_click_error_in_sample_median",
+   "value": 3.0066,
    "unit": "px",
    "tier": "computable",
    "interval": [
-    0.1729,
-    23.6248
+    2.4171,
+    3.6429
    ],
-   "n": 6,
+   "n": 8,
    "games": [
     "G32"
    ],
    "view_class": "mixed",
-   "coverage": 0.75,
-   "read_count": 4,
-   "note": "in-sample: the fit used these clicks; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 2 of these frames carry the naming bug"
+   "coverage": 1.0,
+   "read_count": 8,
+   "note": "in-sample: the fit used these clicks; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; n = frames (per-frame median over its points)"
   },
   {
-   "name": "court_old_line_refined_click_error_median",
-   "value": 7.572,
-   "unit": "px",
-   "tier": "computable",
-   "interval": [
-    3.5466,
-    70.9561
-   ],
-   "n": 6,
-   "games": [
-    "G32"
-   ],
-   "view_class": "mixed",
-   "coverage": 0.75,
-   "read_count": 4,
-   "note": "the earlier check again, not a measured error: line refinement starts from the hand fit, which used these clicks, and the click names are wrong where the naming bug applies; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 2 of these frames carry the naming bug"
-  },
-  {
-   "name": "court_old_hand_fit_click_error_median",
-   "value": 0.0437,
+   "name": "court_ptz_error_in_sample_median",
+   "value": 0.0687,
    "unit": "m",
    "tier": "computable",
    "interval": [
-    0.0028,
-    2.4995
+    0.0502,
+    0.0823
    ],
-   "n": 6,
+   "n": 38,
    "games": [
     "G32"
    ],
    "view_class": "mixed",
-   "coverage": 0.75,
-   "read_count": 4,
-   "note": "in-sample; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 2 of these frames carry the naming bug"
+   "coverage": 1.0,
+   "read_count": 8,
+   "note": "in-sample: the fit used these clicks; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; n = clicked points on 8 frames"
   },
   {
-   "name": "court_old_line_refined_click_error_median",
-   "value": 0.1388,
-   "unit": "m",
-   "tier": "computable",
-   "interval": [
-    0.0542,
-    5.6828
-   ],
-   "n": 6,
-   "games": [
-    "G32"
-   ],
-   "view_class": "mixed",
-   "coverage": 0.75,
-   "read_count": 4,
-   "note": "the earlier check again, not a measured error: line refinement starts from the hand fit, which used these clicks, and the click names are wrong where the naming bug applies; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 2 of these frames carry the naming bug"
-  },
-  {
-   "name": "court_fit_click_error_in_sample_median",
-   "value": 0.8062,
-   "unit": "px",
-   "tier": "computable",
-   "interval": null,
-   "n": 5,
-   "games": [
-    "G32"
-   ],
-   "view_class": "mixed",
-   "coverage": 0.625,
-   "read_count": 4,
-   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = frames (per-frame median over its points)"
-  },
-  {
-   "name": "court_fit_error_in_sample_median",
-   "value": 0.0215,
+   "name": "court_ptz_error_in_sample_p90",
+   "value": 0.1301,
    "unit": "m",
    "tier": "computable",
    "interval": null,
-   "n": 26,
+   "n": 38,
    "games": [
     "G32"
    ],
    "view_class": "mixed",
-   "coverage": 0.625,
-   "read_count": 4,
-   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = clicked points on 5 frames"
-  },
-  {
-   "name": "court_fit_error_in_sample_p90",
-   "value": 0.0866,
-   "unit": "m",
-   "tier": "computable",
-   "interval": null,
-   "n": 26,
-   "games": [
-    "G32"
-   ],
-   "view_class": "mixed",
-   "coverage": 0.625,
-   "read_count": 4,
-   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = clicked points on 5 frames"
+   "coverage": 1.0,
+   "read_count": 8,
+   "note": "in-sample: the fit used these clicks; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; n = clicked points on 8 frames"
   },
   {
    "name": "court_error_leave_one_out_median",
+   "value": 0.0896,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 6,
+   "games": [
+    "G32"
+   ],
+   "view_class": "wide",
+   "coverage": 0.125,
+   "read_count": 8,
+   "note": "each click against a fit that never saw it: the centre and every frame of the game solved again without the point; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 1 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_p90",
+   "value": 0.1301,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 6,
+   "games": [
+    "G32"
+   ],
+   "view_class": "wide",
+   "coverage": 0.125,
+   "read_count": 8,
+   "note": "each click against a fit that never saw it: the centre and every frame of the game solved again without the point; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 1 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_max",
+   "value": 0.139,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 6,
+   "games": [
+    "G32"
+   ],
+   "view_class": "wide",
+   "coverage": 0.125,
+   "read_count": 8,
+   "note": "each click against a fit that never saw it: the centre and every frame of the game solved again without the point; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 1 frames"
+  },
+  {
+   "name": "court_free_homography_error_leave_one_out_median",
    "value": 0.1706,
    "unit": "m",
    "tier": "measured-dev",
@@ -318,11 +273,11 @@
    ],
    "view_class": "wide",
    "coverage": 0.125,
-   "read_count": 4,
-   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 1 frames"
+   "read_count": 8,
+   "note": "the method the camera model replaces, for comparison: each click against a free homography through the other points of its frame; same frames and point names; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 1 frames"
   },
   {
-   "name": "court_error_leave_one_out_p90",
+   "name": "court_free_homography_error_leave_one_out_p90",
    "value": 0.5181,
    "unit": "m",
    "tier": "measured-dev",
@@ -333,11 +288,11 @@
    ],
    "view_class": "wide",
    "coverage": 0.125,
-   "read_count": 4,
-   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 1 frames"
+   "read_count": 8,
+   "note": "the method the camera model replaces, for comparison: each click against a free homography through the other points of its frame; same frames and point names; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 1 frames"
   },
   {
-   "name": "court_error_leave_one_out_max",
+   "name": "court_free_homography_error_leave_one_out_max",
    "value": 0.6449,
    "unit": "m",
    "tier": "measured-dev",
@@ -348,128 +303,92 @@
    ],
    "view_class": "wide",
    "coverage": 0.125,
-   "read_count": 4,
-   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 1 frames"
+   "read_count": 8,
+   "note": "the method the camera model replaces, for comparison: each click against a free homography through the other points of its frame; same frames and point names; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 1 frames"
   },
   {
-   "name": "court_old_hand_fit_click_error_median",
-   "value": 1.3702,
+   "name": "court_ptz_click_error_in_sample_median",
+   "value": 2.4178,
    "unit": "px",
    "tier": "computable",
    "interval": [
-    0.4961,
-    16.1355
+    2.373,
+    3.3692
    ],
-   "n": 6,
+   "n": 7,
    "games": [
     "G35"
    ],
    "view_class": "wide",
-   "coverage": 0.75,
-   "read_count": 4,
-   "note": "in-sample: the fit used these clicks; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 1 of these frames carry the naming bug"
+   "coverage": 0.875,
+   "read_count": 8,
+   "note": "in-sample: the fit used these clicks; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; n = frames (per-frame median over its points)"
   },
   {
-   "name": "court_old_line_refined_click_error_median",
-   "value": 18.7272,
-   "unit": "px",
-   "tier": "computable",
-   "interval": [
-    1.9944,
-    37.3388
-   ],
-   "n": 6,
-   "games": [
-    "G35"
-   ],
-   "view_class": "wide",
-   "coverage": 0.75,
-   "read_count": 4,
-   "note": "the earlier check again, not a measured error: line refinement starts from the hand fit, which used these clicks, and the click names are wrong where the naming bug applies; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 1 of these frames carry the naming bug"
-  },
-  {
-   "name": "court_old_hand_fit_click_error_median",
-   "value": 0.0535,
+   "name": "court_ptz_error_in_sample_median",
+   "value": 0.0704,
    "unit": "m",
    "tier": "computable",
    "interval": [
-    0.0108,
-    5.2202
+    0.0599,
+    0.1157
    ],
-   "n": 6,
+   "n": 35,
    "games": [
     "G35"
    ],
    "view_class": "wide",
-   "coverage": 0.75,
-   "read_count": 4,
-   "note": "in-sample; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 1 of these frames carry the naming bug"
+   "coverage": 0.875,
+   "read_count": 8,
+   "note": "in-sample: the fit used these clicks; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; n = clicked points on 7 frames"
   },
   {
-   "name": "court_old_line_refined_click_error_median",
-   "value": 0.2457,
-   "unit": "m",
-   "tier": "computable",
-   "interval": [
-    0.0568,
-    5.4692
-   ],
-   "n": 6,
-   "games": [
-    "G35"
-   ],
-   "view_class": "wide",
-   "coverage": 0.75,
-   "read_count": 4,
-   "note": "the earlier check again, not a measured error: line refinement starts from the hand fit, which used these clicks, and the click names are wrong where the naming bug applies; naming of the old fit tool (both A/B pairs swapped together); frames where that tool found a fit; n = frames (per-frame median over its points); 1 of these frames carry the naming bug"
-  },
-  {
-   "name": "court_fit_click_error_in_sample_median",
-   "value": 1.5394,
-   "unit": "px",
-   "tier": "computable",
-   "interval": null,
-   "n": 4,
-   "games": [
-    "G35"
-   ],
-   "view_class": "wide",
-   "coverage": 0.5,
-   "read_count": 4,
-   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = frames (per-frame median over its points)"
-  },
-  {
-   "name": "court_fit_error_in_sample_median",
-   "value": 0.0653,
+   "name": "court_ptz_error_in_sample_p90",
+   "value": 0.1677,
    "unit": "m",
    "tier": "computable",
    "interval": null,
-   "n": 23,
+   "n": 35,
    "games": [
     "G35"
    ],
    "view_class": "wide",
-   "coverage": 0.5,
-   "read_count": 4,
-   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = clicked points on 4 frames"
-  },
-  {
-   "name": "court_fit_error_in_sample_p90",
-   "value": 0.1268,
-   "unit": "m",
-   "tier": "computable",
-   "interval": null,
-   "n": 23,
-   "games": [
-    "G35"
-   ],
-   "view_class": "wide",
-   "coverage": 0.5,
-   "read_count": 4,
-   "note": "in-sample, 5 or more points, naming resolved; homography fitted to the clicks with the two A/B pairs resolved independently; n = clicked points on 4 frames"
+   "coverage": 0.875,
+   "read_count": 8,
+   "note": "in-sample: the fit used these clicks; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; n = clicked points on 7 frames"
   },
   {
    "name": "court_error_leave_one_out_median",
+   "value": 0.0974,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 18,
+   "games": [
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.375,
+   "read_count": 8,
+   "note": "each click against a fit that never saw it: the centre and every frame of the game solved again without the point; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 3 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_p90",
+   "value": 0.184,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 18,
+   "games": [
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.375,
+   "read_count": 8,
+   "note": "each click against a fit that never saw it: the centre and every frame of the game solved again without the point; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 3 frames"
+  },
+  {
+   "name": "court_error_leave_one_out_max",
    "value": 0.2049,
    "unit": "m",
    "tier": "measured-dev",
@@ -480,11 +399,26 @@
    ],
    "view_class": "wide",
    "coverage": 0.375,
-   "read_count": 4,
-   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 3 frames"
+   "read_count": 8,
+   "note": "each click against a fit that never saw it: the centre and every frame of the game solved again without the point; fixed-centre pan-tilt-zoom camera fitted to the clicks (one centre per game, three numbers per frame), point names read by ptz.resolve_names; frames the game's centre fits within the gate; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 3 frames"
   },
   {
-   "name": "court_error_leave_one_out_p90",
+   "name": "court_free_homography_error_leave_one_out_median",
+   "value": 0.2049,
+   "unit": "m",
+   "tier": "measured-dev",
+   "interval": null,
+   "n": 18,
+   "games": [
+    "G35"
+   ],
+   "view_class": "wide",
+   "coverage": 0.375,
+   "read_count": 8,
+   "note": "the method the camera model replaces, for comparison: each click against a free homography through the other points of its frame; same frames and point names; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 3 frames"
+  },
+  {
+   "name": "court_free_homography_error_leave_one_out_p90",
    "value": 0.5826,
    "unit": "m",
    "tier": "measured-dev",
@@ -495,11 +429,11 @@
    ],
    "view_class": "wide",
    "coverage": 0.375,
-   "read_count": 4,
-   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 3 frames"
+   "read_count": 8,
+   "note": "the method the camera model replaces, for comparison: each click against a free homography through the other points of its frame; same frames and point names; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 3 frames"
   },
   {
-   "name": "court_error_leave_one_out_max",
+   "name": "court_free_homography_error_leave_one_out_max",
    "value": 1.2873,
    "unit": "m",
    "tier": "measured-dev",
@@ -510,35 +444,67 @@
    ],
    "view_class": "wide",
    "coverage": 0.375,
-   "read_count": 4,
-   "note": "each click against the fit to the other points of its frame, 6 or more points (the A/B naming was chosen on all points of the frame); homography fitted to the clicks with the two A/B pairs resolved independently; a harness test at this n, not a result; n = clicked points on 3 frames"
+   "read_count": 8,
+   "note": "the method the camera model replaces, for comparison: each click against a free homography through the other points of its frame; same frames and point names; frames with 6 or more points; the point names were read on all points of the frame; a harness test at this n, not a result; n = clicked points on 3 frames"
   }
  ],
  "acceptance": {
   "old_check_reproduced_px": {
-   "hand": 1.31,
-   "line_refined": 10.29,
+   "run": false,
+   "passed": null,
    "expected": [
     1.3,
     10.2
    ],
-   "passed": true,
-   "note": "passes within 0.1 px: the earlier 10.2 is the median of per-frame values that had been rounded to 0.1 px (9.4 and 11.1)"
+   "note": "not run any more: the 1.3 and 10.2 px of record 06 are the clicks against the hand fits and line-refined fits that the old fit tool saved before its naming fix, and this tool no longer reads saved fits. The line-refined fit cannot be made from clicks (it needs the picture). The last run that read them gave 1.31 and 10.29 px (earlier version of this file, in the git history)"
   },
   "injected_shift_m": {
    "injected": 0.5,
    "median_rise_m": {
-    "in_sample": 0.459,
-    "leave_one_out": 0.338
+    "in_sample": 0.441,
+    "leave_one_out": 0.424
    },
-   "passed_in_sample": true,
+   "passed_in_sample": false,
    "passed_leave_one_out": false,
    "passed": false,
    "median_error_before_m": {
-    "in_sample": 0.042,
-    "leave_one_out": 0.204
+    "in_sample": 0.069,
+    "leave_one_out": 0.097
    },
-   "note": "the shift adds to each error as a vector, so the median rises by the shift minus at most twice the median error before it; the line can only hold where that error is under 0.025 m, and is exact on clean synthetic clicks (tests/vision/test_score.py); as record 06 words it the line is not met on the real leave-one-out errors, and the record owner has to decide where it applies"
+   "note": "the shift adds to each error as a vector, so the median rises by the shift minus at most twice the median error before it; the line can only hold where that error is under 0.025 m, and is exact on clean synthetic clicks (tests/vision/test_score.py); where it is not met on the real errors the record owner has to decide where it applies"
+  },
+  "leave_one_out_agrees_with_reviewed_result": {
+   "run": true,
+   "this_run": {
+    "ptz_joint": {
+     "n": 24,
+     "median": 0.097,
+     "p90": 0.18,
+     "max": 0.205
+    },
+    "free_homography": {
+     "n": 24,
+     "median": 0.204,
+     "p90": 0.609,
+     "max": 1.287
+    }
+   },
+   "reviewed_file": {
+    "ptz_joint": {
+     "n": 24,
+     "median": 0.097,
+     "p90": 0.18,
+     "max": 0.205
+    },
+    "free_homography": {
+     "n": 24,
+     "median": 0.204,
+     "p90": 0.609,
+     "max": 1.287
+    }
+   },
+   "passed": true,
+   "note": "results/vision/ptz_from_clicks_g32_g35.json, pooled held_out_point_m; equal n and every figure within 0.0015 m (that file is rounded to 0.001)"
   },
   "catalogue_tiers": {
    "n": 483,
@@ -551,10 +517,8 @@
    },
    "highest": "computable",
    "feeding_analytics": 0,
-   "n_in_record_06": 639,
-   "count_matches_record": false,
    "passed": true,
-   "note": "n is the catalogue as it stood when this ran; the pass is on the tiers, not on the count"
+   "note": "n is counted from params.catalogue() when this ran; the pass is on the tiers (every parameter has one, none above computable), not on a count (record 06 wrote 639; the code is the source of the count)"
   },
   "game_guard": {
    "holdout_without_flag_refused": true,
