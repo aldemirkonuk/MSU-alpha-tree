@@ -48,6 +48,16 @@ SIGNALS: list[tuple[str, str, str, str, str]] = [
     ("mean_dist_others_m", "relation", "m", "registration+others", "Mean distance to all other tracked players in the frame."),
     ("dist_group_centre_m", "relation", "m", "registration+others", "Distance from the centre of all tracked players in the frame."),
     ("closing_speed_nearest_mps", "relation", "m/s", "registration+others", "Rate at which the distance to the closest other player shrinks (positive = closing)."),
+    # --- team-aware relations (need registration and a team label per track; teams come from jersey colour, unvalidated)
+    ("nearest_opponent_m", "team", "m", "registration+teams", "Distance to the closest tracked player of the other team."),
+    ("nearest_teammate_m", "team", "m", "registration+teams", "Distance to the closest tracked player of the same team."),
+    ("opponents_within_2m", "team", "count", "registration+teams", "Players of the other team within 2 m."),
+    ("opponents_within_4m", "team", "count", "registration+teams", "Players of the other team within 4 m."),
+    ("teammates_within_4m", "team", "count", "registration+teams", "Players of the same team within 4 m."),
+    ("closing_speed_nearest_opponent_mps", "team", "m/s", "registration+teams", "Rate at which the distance to the closest opponent shrinks (positive = closing)."),
+    ("dist_own_team_centre_m", "team", "m", "registration+teams", "Distance from the centre of the tracked players of the same team."),
+    ("own_team_spread_m", "team", "m", "registration+teams", "Mean distance of the same team's tracked players from their centre (spacing)."),
+    ("opp_team_spread_m", "team", "m", "registration+teams", "Mean distance of the other team's tracked players from their centre."),
     # --- pose (need keypoints)
     ("knee_l_deg", "pose", "deg", "pose", "Left knee angle (hip-knee-ankle); 180 = straight."),
     ("knee_r_deg", "pose", "deg", "pose", "Right knee angle."),
@@ -146,10 +156,11 @@ def _rate(x, frames, fps=FPS, lag=3):
     return out
 
 
-def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dict | None = None, fps: float = FPS) -> dict:
+def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dict | None = None, fps: float = FPS, teams: dict | None = None) -> dict:
     """Signals of groups box, court and relation for one track.
     frames (T,), boxes (T, 4) xyxy; Hs[f] = court->image homography of frame f; reg_ok = set of registered frames;
-    others[f] = (ids (n,), court positions (n, 2)) of all tracked players in frame f, own id included; own_id via others['_own']."""
+    others[f] = (ids (n,), court positions (n, 2)) of all tracked players in frame f, own id included; own_id via others['_own'].
+    teams = {track id: "team_a" | "team_b" | anything else}; team signals stay nan for a track that is in neither team."""
     T = len(frames); nan = np.full(T, np.nan); S = {}
     w, h = boxes[:, 2] - boxes[:, 0], boxes[:, 3] - boxes[:, 1]
     S["box_height_px"], S["box_aspect"], S["box_foot_y_px"] = h, w / np.maximum(h, 1e-6), boxes[:, 3].astype(float)
@@ -200,6 +211,29 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
             S["mean_dist_others_m"][i] = d.mean()
             cen = np.vstack([pos[m], [[xs[i], ys[i]]]]).mean(0); S["dist_group_centre_m"][i] = float(np.hypot(xs[i] - cen[0], ys[i] - cen[1]))
     S["closing_speed_nearest_mps"] = -_rate(_smooth(S["nearest_player_m"]), frames, fps)
+    TK = ("nearest_opponent_m", "nearest_teammate_m", "opponents_within_2m", "opponents_within_4m", "teammates_within_4m", "dist_own_team_centre_m", "own_team_spread_m", "opp_team_spread_m")
+    for k in TK:
+        S[k] = nan.copy()
+    own = others.get("_own") if others is not None else None
+    mine = teams.get(own) if teams else None
+    if mine in ("team_a", "team_b"):
+        for i, f in enumerate(frames):
+            if not np.isfinite(xs[i]) or f not in others:
+                continue
+            ids, pos = others[f]
+            grp = np.array([teams.get(int(t)) for t in ids]); fin_o = np.isfinite(pos[:, 0]); me = np.array([xs[i], ys[i]])
+            opp = pos[fin_o & (grp != mine) & np.isin(grp, ("team_a", "team_b"))]; mates = pos[fin_o & (grp == mine) & (ids != own)]
+            if len(opp):
+                d = np.hypot(opp[:, 0] - me[0], opp[:, 1] - me[1]); S["nearest_opponent_m"][i] = d.min()
+                S["opponents_within_2m"][i] = float((d < 2).sum()); S["opponents_within_4m"][i] = float((d < 4).sum())
+                if len(opp) >= 3:
+                    S["opp_team_spread_m"][i] = float(np.hypot(*(opp - opp.mean(0)).T).mean())
+            if len(mates):
+                d = np.hypot(mates[:, 0] - me[0], mates[:, 1] - me[1]); S["nearest_teammate_m"][i] = d.min(); S["teammates_within_4m"][i] = float((d < 4).sum())
+                if len(mates) >= 2:
+                    team = np.vstack([mates, me]); cen = team.mean(0)
+                    S["dist_own_team_centre_m"][i] = float(np.hypot(*(me - cen))); S["own_team_spread_m"][i] = float(np.hypot(*(team - cen).T).mean())
+    S["closing_speed_nearest_opponent_mps"] = -_rate(_smooth(S["nearest_opponent_m"]), frames, fps)
     return S
 
 

@@ -50,3 +50,14 @@ def test_pose_signals_and_summary():
     assert abs(np.nanmedian(S["crouch_ratio"]) - 100 / 160) < 1e-6 and np.nanmax(np.abs(S["knee_l_rate_dps"][np.isfinite(S["knee_l_rate_dps"])])) < 1e-6
     out = params.summarise(S)
     assert out["knee_l_deg__median"] == 180 and out["x_m__mean"] is None
+
+
+def test_team_signals():
+    frames, boxes, Hs, ok = _walker(2.0)
+    pos = lambda f: np.array([[1.0, 2.0 + 2.0 * f / params.FPS], [4.0, 2.0 + 2.0 * f / params.FPS], [1.0, 3.5 + 2.0 * f / params.FPS], [9.0, 0.0]])
+    others = {int(f): (np.array([1, 2, 3, 4]), pos(f)) for f in frames}; others["_own"] = 1
+    S = params.court_signals(frames, boxes, Hs, ok, others, teams={1: "team_a", 2: "team_a", 3: "team_b", 4: "other"})
+    assert abs(np.nanmedian(S["nearest_opponent_m"]) - 1.5) < 0.05 and abs(np.nanmedian(S["nearest_teammate_m"]) - 3.0) < 0.05
+    assert np.nanmax(S["opponents_within_2m"]) == 1 and np.nanmax(np.abs(S["closing_speed_nearest_opponent_mps"][np.isfinite(S["closing_speed_nearest_opponent_mps"])])) < 0.05
+    S = params.court_signals(frames, boxes, Hs, ok, others, teams={1: "other", 2: "team_a", 3: "team_b"})
+    assert np.isnan(S["nearest_opponent_m"]).all()

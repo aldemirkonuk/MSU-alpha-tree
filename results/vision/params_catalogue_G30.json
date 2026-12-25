@@ -3,13 +3,14 @@
  "clip": "training clip G30, 120 s; poses on the first 600 frames only",
  "tracks_with_min_frames": 131,
  "min_frames": 60,
- "signals": 62,
+ "signals": 71,
  "stats_per_signal": 9,
- "parameters_defined": 558,
+ "parameters_defined": 639,
  "parameters_by_group": {
   "box": 27,
   "court": 144,
   "relation": 63,
+  "team": 81,
   "pose": 234,
   "pose_rate": 90
  },
@@ -17,10 +18,11 @@
   "box": 1.0,
   "court": 0.795,
   "relation": 0.829,
+  "team": 0.629,
   "pose": 0.22,
   "pose_rate": 0.208
  },
- "parameters_with_a_value_on_half_the_tracks_or_more": 234,
+ "parameters_with_a_value_on_half_the_tracks_or_more": 315,
  "plausibility": {
   "speed_mps": {
    "p50": 0.99,
@@ -41,6 +43,24 @@
    "p95": 4.83,
    "frames": 25962
   },
+  "nearest_opponent_m": {
+   "p5": 0.66,
+   "p50": 2.44,
+   "p95": 6.35,
+   "frames": 20205
+  },
+  "nearest_teammate_m": {
+   "p5": 0.83,
+   "p50": 3.28,
+   "p95": 8.26,
+   "frames": 20150
+  },
+  "own_team_spread_m": {
+   "p5": 2.14,
+   "p50": 3.52,
+   "p95": 5.83,
+   "frames": 19541
+  },
   "knee_l_deg": {
    "p5": 96.08,
    "p50": 161.51,
@@ -59,5 +79,5 @@
    "frames": 4940
   }
  },
- "reading": "558 parameters are defined (62 signals x 9 summaries). After the smoothing chosen from standing players (params_noise_floor_G30.json): speed median 1.0, p99 5.8 m/s, but the maximum is still 14.2 m/s (registration jumps leak through); acceleration size median 1.0, p95 3.8 m/s^2, now in a human range but with a noise floor of about 1.2 m/s^2, so it is a coarse signal only. Pose groups cover few tracks here because poses exist for the first 600 of 3,601 frames. No parameter is validated against truth."
+ "reading": "639 parameters are defined (71 signals x 9 summaries), now with team-aware ones (teams from jersey colour, unvalidated). After the smoothing chosen from standing players: speed median 1.0, p99 5.8 m/s, maximum still 14.2 m/s (registration jumps leak through); acceleration is a coarse signal with a noise floor of about 1.2 m/s^2. Nearest opponent median 2.4 m, nearest teammate 3.3 m, own-team spread 3.5 m: plausible half-court values, not checked against truth. Pose groups cover few tracks here because poses exist for the first 600 of 3,601 frames."
 }

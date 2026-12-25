@@ -1,6 +1,6 @@
 # Vision parameter catalogue
 
-Generated from `src/msu_alpha/vision/params.py`. 62 per-frame signals, each summarised 9 ways over a window, give **558 parameters per tracked player**.
+Generated from `src/msu_alpha/vision/params.py`. 71 per-frame signals, each summarised 9 ways over a window, give **639 parameters per tracked player**.
 
 **Status: defined and computable, not validated.** No value has been checked against labelled truth yet. Measured so far on training clip G30: a standing player still reads up to about 1.0 m/s, and acceleration has a noise floor of about 1.2 m/s² (`params_noise_floor_G30.json`). Body geometry only: no face, skin, hair or appearance signal.
 
@@ -52,6 +52,22 @@ Summaries per signal: `mean` (mean over the window), `std` (standard deviation o
 | `mean_dist_others_m` | m | Mean distance to all other tracked players in the frame. |
 | `dist_group_centre_m` | m | Distance from the centre of all tracked players in the frame. |
 | `closing_speed_nearest_mps` | m/s | Rate at which the distance to the closest other player shrinks (positive = closing). |
+
+## Team-aware relations (needs court registration and team labels)
+
+9 signals, 81 parameters. Teams come from jersey colour (`tools/vision/team_assign.py`), unvalidated. On G30 a value exists for 63% of tracks.
+
+| Signal | Unit | Definition |
+|---|---|---|
+| `nearest_opponent_m` | m | Distance to the closest tracked player of the other team. |
+| `nearest_teammate_m` | m | Distance to the closest tracked player of the same team. |
+| `opponents_within_2m` | count | Players of the other team within 2 m. |
+| `opponents_within_4m` | count | Players of the other team within 4 m. |
+| `teammates_within_4m` | count | Players of the same team within 4 m. |
+| `closing_speed_nearest_opponent_mps` | m/s | Rate at which the distance to the closest opponent shrinks (positive = closing). |
+| `dist_own_team_centre_m` | m | Distance from the centre of the tracked players of the same team. |
+| `own_team_spread_m` | m | Mean distance of the same team's tracked players from their centre (spacing). |
+| `opp_team_spread_m` | m | Mean distance of the other team's tracked players from their centre. |
 
 ## Body pose (needs keypoints)
 
@@ -105,7 +121,7 @@ Summaries per signal: `mean` (mean over the window), `std` (standard deviation o
 
 ## Not in the catalogue yet
 
-- Team-aware parameters (nearest opponent, nearest teammate, spacing by team): need team assignment of tracks.
+- Offense and defense roles per possession: need the possession's team from play-by-play joined to the team labels.
 - Ball-related parameters: need a reliable ball track.
 - Identity-level parameters (per named player): need jersey-number identity (stream C).
 - Three-dimensional pose and joint loads: need a 3D lift and camera model.
