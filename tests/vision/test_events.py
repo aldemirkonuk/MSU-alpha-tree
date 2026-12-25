@@ -1,5 +1,6 @@
 import importlib.util
 import json
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -372,3 +373,368 @@ def test_tool_refuses_before_reading_and_checks_the_anchor_file(tmp_path):
         assert r.returncode != 0 and "not a training game" in r.stderr and "does_not_exist" not in r.stderr
     lab = _label_file(tmp_path, "lab.json"); (tmp_path / "c.json").write_text(json.dumps({"calls": {"022-1": "open"}}))   # calls of no stated game
     assert _run("score", "--calls", tmp_path / "c.json", "--labels", lab).returncode != 0
+
+
+# --- the label "not_closeout" (a plain "no" of the owner): loader setting, score, the bridge's files, the tool's report ---
+
+def test_not_closeout_is_refused_by_default_and_read_only_on_request(tmp_path):
+    rows = [{"attempt": "1", "label": "closeout"}, {"attempt": "2", "label": "not_closeout"}, {"attempt": "3", "label": "open"}, {"attempt": "4", "label": "not_seen"}]
+    p = _label_file(tmp_path, attempts=rows)
+    assert events.NOT_CLOSEOUT == "not_closeout" and events.NOT_CLOSEOUT not in events.LABELS and events.NOT_CLOSEOUT_SETTINGS == ("refuse", "negative")
+    for call in (lambda: events.load_labels(p), lambda: events.load_labels(p, "refuse"), lambda: events.read_label_file(p), lambda: events.read_label_file(p, "refuse")):
+        with pytest.raises(events.LabelRefused, match="malformed row.*not_closeout='negative'"):     # the default is the behaviour of 25 Dec 2026
+            call()
+    want = {"1": "closeout", "2": "not_closeout", "3": "open", "4": "not_seen"}
+    assert events.load_labels(p, "negative") == ("G30", want) and events.load_labels(p, not_closeout="negative") == ("G30", want)
+    f = events.read_label_file(p, "negative")
+    assert (f.game, f.labels, f.kind, f.not_closeout) == ("G30", want, "closeout_attempts", "negative")
+    assert f.counts == {"n_rows_in_file": 4, "n_attempts": 4, "n_attempts_by_label": {"closeout": 1, "already_there": 0, "open": 1, "not_seen": 1, "not_closeout": 1},
+                        "n_rows_left_out_no_shot": 0, "n_rows_left_out_shot_question_not_answered": 0, "n_plain_no_written_as_stand_in": 0, "plain_no_stand_in": None}
+    three = _label_file(tmp_path, "three.json")                                  # a file without the label reads the same under both settings
+    assert events.load_labels(three) == events.load_labels(three, "negative") and events.read_label_file(three).labels == events.load_labels(three)[1]
+    for setting in ("accept", "", None, True, "open", "already_there"):          # the setting is a name, not a stand-in label
+        with pytest.raises(ValueError):
+            events.load_labels(three, setting)
+    # the guard is as strict with the setting on: one bad thing refuses the whole file
+    bad = [dict(game="G25"), dict(game="G05"), dict(game="G37"), dict(game="g30"), dict(game=None), dict(confirmed_by_owner=False), dict(confirmed_by_owner="yes"), dict(attempts=[]),
+           dict(attempts=rows + [{"attempt": "5", "label": "unsure"}]), dict(attempts=rows + [{"attempt": "5", "label": "no"}]), dict(attempts=rows + [{"attempt": "5", "label": None}]),
+           dict(attempts=rows + [{"attempt": "5", "label": ["not_closeout"]}]), dict(attempts=rows + [{"attempt": "2", "label": "not_closeout"}]),
+           dict(attempts=rows + [{"attempt": "5", "label": "not_closeout", "game": "G25"}]), dict(attempts=rows + [{"attempt": 5, "label": "not_closeout"}]),
+           dict(attempts=rows + ["not_closeout"])]
+    for over in bad:
+        for read in (events.load_labels, events.read_label_file):
+            with pytest.raises(events.LabelRefused):
+                read(_label_file(tmp_path, "bad.json", **{"attempts": rows, **over}), "negative")
+
+
+def test_score_takes_not_closeout_as_a_negative_and_keeps_it_out_of_the_three_way_table():
+    calls, labels = _scored()                                                   # 8 + 2 closeout labels, 10 others
+    base = events.score(calls, labels, n_boot=300)
+    assert base["n_labelled_not_closeout"] == 0 and base["n_attempts_in_three_way_table"] == 20 and base["not_closeout_labels_by_call"] == {"closeout": 0, "already_there": 0, "open": 0, "abstain": 0}
+    plain = dict(labels); turned = [k for k, v in labels.items() if v != "closeout"][::2]     # every second non-closeout label becomes a plain no
+    for k in turned:
+        plain[k] = "not_closeout"
+    assert len(turned) == 5
+    s = events.score(calls, plain, n_boot=300)
+    for k in ("n_attempts_scored", "n_evaluable", "n_abstained", "n_closeout_labels_evaluable", "n_closeout_labels_abstained", "n_closeout_calls", "values", "intervals_95", "lines_met", "passed"):
+        assert s[k] == base[k], k                                               # every binary number is the same: which "no" it was does not matter there
+    assert s["n_labelled_not_closeout"] == 5 and s["n_attempts_in_three_way_table"] == 15
+    by = s["not_closeout_labels_by_call"]; table = s["calls_by_label"]
+    assert sum(by.values()) == 5 and sum(sum(r.values()) for r in table.values()) == 15 and all(set(r) == set(events.CALLS) for r in table.values())
+    for c in events.CALLS + ("abstain",):                                       # nothing disappears: table + plain no's = the table without the class
+        assert sum(table[c].values()) + by[c] == sum(base["calls_by_label"][c].values()), c
+        assert table[c]["closeout"] == base["calls_by_label"][c]["closeout"]
+    # a hand-counted case: 3 closeouts (2 found, 1 called open), 1 already_there called so, 1 open called already_there, 3 plain no's (called closeout, open, abstained)
+    lab = {"a": "closeout", "b": "closeout", "c": "closeout", "d": "already_there", "e": "open", "f": "not_closeout", "g": "not_closeout", "h": "not_closeout", "i": "not_seen"}
+    cal = {"a": "closeout", "b": "closeout", "c": "open", "d": "already_there", "e": "already_there", "f": "closeout", "g": "open", "h": "abstain", "i": "closeout"}
+    s = events.score(cal, lab, n_boot=50); v = s["values"]
+    assert (s["n_attempts_scored"], s["n_evaluable"], s["n_abstained"], s["n_labelled_not_seen"], s["n_labelled_not_closeout"], s["n_attempts_in_three_way_table"]) == (8, 7, 1, 1, 3, 5)
+    assert v["precision"] == round(2 / 3, 3) and v["recall"] == round(2 / 3, 3) and v["f1"] == round(2 / 3, 3) and v["evaluable_share"] == 0.875
+    assert v["closeout_rate_evaluable"] == round(3 / 7, 3) and v["always_closeout_f1"] == 0.6 and v["closeout_rate_abstained"] == 0.0 and v["rate_diff"] == round(-3 / 7, 3)
+    assert s["not_closeout_labels_by_call"] == {"closeout": 1, "already_there": 0, "open": 1, "abstain": 1}
+    assert s["calls_by_label"] == {"closeout": {"closeout": 2, "already_there": 0, "open": 0}, "already_there": {"closeout": 0, "already_there": 1, "open": 1},
+                                   "open": {"closeout": 1, "already_there": 0, "open": 0}, "abstain": {"closeout": 0, "already_there": 0, "open": 0}}
+    assert s["already_there_vs_open"] == {"n_labelled_and_called_one_of_the_two": 2, "n_same": 1, "share_same": 0.5, "interval_95": [round(x, 3) for x in events.wilson(1, 2)]}
+    only = events.score({"x": "closeout", "y": "open"}, {"x": "not_closeout", "y": "not_closeout"}, n_boot=20)     # plain no's alone: scored, no positive, fail
+    assert only["n_attempts_scored"] == 2 and only["values"]["precision"] == 0.0 and only["values"]["recall"] is None and not only["passed"]
+    assert only["already_there_vs_open"] == {"n_labelled_and_called_one_of_the_two": 0, "n_same": 0, "share_same": None, "interval_95": None}
+    missing = events.score({}, {"x": "not_closeout"}, n_boot=20)                 # a plain no without a call is an abstention like any other
+    assert missing["n_abstained"] == 1 and missing["not_closeout_labels_by_call"]["abstain"] == 1 and missing["n_labelled_without_a_call_counted_as_abstained"] == 1
+    for unknown in ("unsure", "no", "contest", "", None, 1):                    # no label is dropped without a word
+        with pytest.raises(ValueError, match="unknown labels"):
+            events.score(cal, {**lab, "z": unknown})
+    with pytest.raises(ValueError):
+        events.score({"a": "not_closeout"}, lab)                                # a label, never a call
+    assert events.NOT_CLOSEOUT not in events.CALLS
+
+
+# The bridge (labels.py) is imported and run; nothing of it is copied. The register, recording name and export below are invented.
+_REC = "rec_invented_a"
+
+
+def _bridge(tmp_path, monkeypatch, rows, **kw):
+    """(Converted, folder) after the bridge converted an invented review export of G30 and wrote its files with its own writer."""
+    from msu_alpha.vision import labels as bridge
+    monkeypatch.setattr(bridge, "PRIVATE_ROOT", tmp_path)                       # the bridge writes under the private folder only; here the test's own
+    (tmp_path / "games.json").write_text(json.dumps({"codes": {_REC: "G30", "rec_invented_h": "G25"}, "roles": {"development": [_REC, "rec_invented_h"]},
+                                                     "development_training": [_REC], "development_holdout": ["rec_invented_h"]}))
+    reg = bridge.load_register(tmp_path / "games.json")
+    poss = lambda key: {f"{key}#{n:03d}": {"segs": [[50.0 * n, 30.0]], "clock": []} for n in (1, 2)}
+    c = bridge.from_closeout_review({"schema": bridge.REVIEW, "exported": "2099-03-01T00:00:00.000Z", "rows": rows}, reg, poss, **kw)
+    out = tmp_path / ("out_" + "_".join(map(str, kw.values())) if kw else "out"); bridge.write_private(c.files, out)
+    return c, out
+
+
+def _review_row(n, suffix, a, kind=None, shot=True, t=4.0, rec=_REC):
+    """One answered row as the review page of 25 Dec 2026 exports it (the owner's "kind" laid over the suggestion's)."""
+    r = {"id": f"{rec}#{n:03d}|{suffix}", "n": n, "kind": kind, "clip_t": t, "suggested_shot": True, "suggested_defender": "33", "suggested_player": "4", "a": a, "upd": 2}
+    return r if shot is None else {**r, "shot": shot}
+
+
+def _review_rows():
+    return [_review_row(1, "c0", "yes", t=4.0), _review_row(1, "c1", "no", "already_there", t=6.0), _review_row(1, "c2", "no", "open", t=8.0),
+            _review_row(2, "s14:50", "no", t=12.0),                              # a plain no on a shot: not_closeout
+            _review_row(2, "c0", "yes", shot=False, t=3.0),                      # a closeout without a shot: not an attempt
+            _review_row(2, "c1", "no", shot=False, t=5.0),                       # a plain no without a shot: not an attempt either
+            _review_row(1, "s19:55", "unsure", t=9.0),                           # never a label
+            _review_row(1, "c0", "no", "open", rec="rec_invented_h")]            # a holdout game: refused by the bridge
+
+
+def test_files_the_bridge_writes_are_read_field_by_field(tmp_path, monkeypatch):
+    from msu_alpha.vision import labels as bridge
+    assert bridge.NOT_CLOSEOUT == events.NOT_CLOSEOUT and set(bridge.NO_KINDS) | {"closeout"} == set(events.CALLS)   # the two modules name the same classes
+    want = {"001-c0": "closeout", "001-c1": "already_there", "001-c2": "open", "002-s14:50": "not_closeout"}
+    # 1. without a stand-in: the plain no stays not_closeout in the review file
+    c, out = _bridge(tmp_path, monkeypatch, _review_rows())
+    rev = out / "closeout_review_G30.json"; d = json.loads(rev.read_text())
+    assert (d["kind"], d["game"], d["confirmed_by_owner"]) == (events.REVIEW_KIND, "G30", True) and len(d["rows"]) == 6
+    for x in d["rows"]:                                                         # exactly the fields the loader reads, with the types it checks
+        assert isinstance(x["attempt"], str) and x["answer"]["label"] in events.CALLS + (events.NOT_CLOSEOUT,) and (x["is_field_goal_attempt"] is None or isinstance(x["is_field_goal_attempt"], bool))
+        assert "game" not in x
+    f = events.read_label_file(rev, "negative")
+    assert (f.game, f.kind, f.labels) == ("G30", "closeout_review", want)
+    assert f.counts == {"n_rows_in_file": 6, "n_attempts": 4, "n_attempts_by_label": {"closeout": 1, "already_there": 1, "open": 1, "not_seen": 0, "not_closeout": 1},
+                        "n_rows_left_out_no_shot": 2, "n_rows_left_out_shot_question_not_answered": 0, "n_plain_no_written_as_stand_in": 0, "plain_no_stand_in": None}
+    assert f.labels == {x["attempt"]: x["answer"]["label"] for x in d["rows"] if x["is_field_goal_attempt"]}
+    with pytest.raises(events.LabelRefused, match="not_closeout='negative'"):
+        events.read_label_file(rev)                                             # default setting: the plain no refuses the whole file
+    for setting in ("refuse", "negative"):
+        with pytest.raises(events.LabelRefused, match="no attempts"):
+            events.load_labels(rev, setting)                                    # load_labels reads the attempts format only, as before
+    att = out / "closeout_attempts_G30.json"
+    if att.exists():                                                            # a bridge that writes the plain no into the attempts file must agree with its review file
+        assert events.load_labels(att, "negative") == ("G30", want)
+    else:
+        assert c.report["n_rows_left_out_in_training_games"]["attempts_file_not_written_plain_no_without_stand_in"] == 1
+    # 2. with a stand-in: the attempts file, as load_labels has always read it
+    for stand in ("already_there", "open"):
+        c2, out2 = _bridge(tmp_path, monkeypatch, _review_rows(), not_closeout_as=stand)
+        att = out2 / "closeout_attempts_G30.json"; a = json.loads(att.read_text())
+        assert (a["kind"], a["game"], a["confirmed_by_owner"]) == (events.ATTEMPTS_KIND, "G30", True)
+        assert all(set(x) == {"attempt", "label"} and isinstance(x["attempt"], str) and x["label"] in events.LABELS for x in a["attempts"])
+        assert (a["n_plain_no_written_as_stand_in"], a["plain_no_stand_in"]) == (1, stand)
+        game, lab = events.load_labels(att)
+        assert game == "G30" and lab == {**want, "002-s14:50": stand} and events.load_labels(att, "negative") == (game, lab)
+        g = events.read_label_file(att)
+        assert (g.kind, g.labels) == ("closeout_attempts", lab) and g.counts["n_plain_no_written_as_stand_in"] == 1 and g.counts["plain_no_stand_in"] == stand
+        assert g.counts["n_attempts_by_label"]["not_closeout"] == 0 and g.counts["n_attempts_by_label"][stand] == 2
+        assert sorted(lab) == sorted(f.labels)                                  # the same attempts by both routes; only the plain no differs
+        assert events.read_label_file(out2 / "closeout_review_G30.json", "negative").labels == want   # the review file never takes the stand-in
+    # 3. three-way answers only: both files, both settings, one reading
+    c3, out3 = _bridge(tmp_path, monkeypatch, [r for r in _review_rows() if r["a"] != "no" or r["kind"]], not_closeout_as="open")   # no plain no left, with or without a shot
+    three = {k: v for k, v in want.items() if v != "not_closeout"}
+    for name in ("closeout_attempts_G30.json", "closeout_review_G30.json"):
+        for setting in ("refuse", "negative"):
+            g = events.read_label_file(out3 / name, setting)
+            assert g.labels == three and g.counts["n_plain_no_written_as_stand_in"] == 0 and g.counts["n_attempts_by_label"]["not_closeout"] == 0
+    assert events.load_labels(out3 / "closeout_attempts_G30.json") == ("G30", three)
+    assert not list(tmp_path.glob("out*/*G25*"))                                # the holdout row reached no file
+
+
+def test_review_file_guard_is_as_strict_as_the_attempts_guard(tmp_path, monkeypatch):
+    c, out = _bridge(tmp_path, monkeypatch, _review_rows())
+    good = json.loads((out / "closeout_review_G30.json").read_text())
+    def refused(change, setting="negative"):
+        d = json.loads(json.dumps(good)); change(d); p = tmp_path / "changed.json"; p.write_text(json.dumps(d))
+        with pytest.raises(events.LabelRefused):
+            events.read_label_file(p, setting)
+    def row(i, **kw):
+        return lambda d: d["rows"][i].update(kw)
+    for g in ("G25", "G05", "G37", "g30", None):
+        refused(lambda d, g=g: d.update(game=g))
+    refused(lambda d: d.update(confirmed_by_owner=False)); refused(lambda d: d.pop("confirmed_by_owner")); refused(lambda d: d.update(rows=[])); refused(lambda d: d.pop("rows"))
+    refused(row(0, game="G25")); refused(row(0, attempt=7)); refused(row(0, answer=None)); refused(row(0, answer={"label": "unsure"})); refused(row(0, answer={"label": "not_seen"}))
+    refused(row(0, answer={"closeout": True})); refused(row(0, is_field_goal_attempt=1)); refused(row(0, is_field_goal_attempt="yes")); refused(row(1, attempt=good["rows"][0]["attempt"]))
+    refused(lambda d: d["rows"].append("001-c9"))
+    refused(lambda d: [x.update(is_field_goal_attempt=False) for x in d["rows"]])                    # no field-goal attempt at all
+    refused(lambda d: [x.update(is_field_goal_attempt=None) for x in d["rows"]])
+    not_a_shot = next(i for i, x in enumerate(good["rows"]) if x["answer"]["label"] == "not_closeout" and not x["is_field_goal_attempt"])
+    three = json.loads(json.dumps(good)); three["rows"] = [x for i, x in enumerate(good["rows"]) if x["answer"]["label"] != "not_closeout" or i == not_a_shot]
+    (tmp_path / "t.json").write_text(json.dumps(three))
+    with pytest.raises(events.LabelRefused):                                    # "refuse" refuses the label wherever it stands, also on a row that is not an attempt
+        events.read_label_file(tmp_path / "t.json")
+    assert events.read_label_file(tmp_path / "t.json", "negative").counts["n_attempts_by_label"]["not_closeout"] == 0
+    unknown_shot = json.loads(json.dumps(good)); unknown_shot["rows"][0]["is_field_goal_attempt"] = None
+    (tmp_path / "u.json").write_text(json.dumps(unknown_shot))
+    u = events.read_label_file(tmp_path / "u.json", "negative")
+    assert u.counts["n_rows_left_out_shot_question_not_answered"] == 1 and u.counts["n_attempts"] == 3 and unknown_shot["rows"][0]["attempt"] not in u.labels
+    # the stand-in header of an attempts file must agree with its rows; load_labels never read it and still does not
+    base = dict(attempts=[{"attempt": "1", "label": "closeout"}, {"attempt": "2", "label": "open"}])
+    for n, stand in ((1, None), (0, "open"), (2, "open"), (1, "already_there"), (-1, "open"), (True, "open"), ("1", "open"), (1, "closeout"), (1, "not_closeout")):
+        p = _label_file(tmp_path, "stand.json", **base, n_plain_no_written_as_stand_in=n, plain_no_stand_in=stand)
+        with pytest.raises(events.LabelRefused, match="stand-in"):
+            events.read_label_file(p)
+        assert events.load_labels(p)[1] == {"1": "closeout", "2": "open"}
+    ok = events.read_label_file(_label_file(tmp_path, "stand.json", **base, n_plain_no_written_as_stand_in=1, plain_no_stand_in="open"))
+    assert ok.counts["n_plain_no_written_as_stand_in"] == 1 and ok.counts["plain_no_stand_in"] == "open"
+
+
+def test_tool_reports_the_not_closeout_case(tmp_path, monkeypatch):
+    lab = {"a": "closeout", "b": "closeout", "c": "closeout", "d": "already_there", "e": "open", "f": "not_closeout", "g": "not_closeout", "h": "not_closeout", "i": "not_seen"}
+    cal = {"a": "closeout", "b": "closeout", "c": "open", "d": "already_there", "e": "already_there", "f": "closeout", "g": "open", "h": "abstain", "i": "closeout"}
+    p = _label_file(tmp_path, "plain.json", game="G31", attempts=[{"attempt": k, "label": v} for k, v in lab.items()])
+    (tmp_path / "calls.json").write_text(json.dumps({"game": "G31", "rule": {"gap_closed_m": 2.0, "window_s": 2.0}, "calls": cal}))
+    out = tmp_path / "agg.json"
+    r = _run("score", "--calls", tmp_path / "calls.json", "--labels", p, "--out", out, "--boot", 50)
+    assert r.returncode == 0, r.stderr
+    agg = json.loads(out.read_text()); nc = agg["not_closeout"]
+    assert agg["label_file"] == {"kind": "closeout_attempts", "not_closeout_setting": "negative", "n_rows_in_file": 9, "n_attempts": 9,
+                                 "n_attempts_by_label": {"closeout": 3, "already_there": 1, "open": 1, "not_seen": 1, "not_closeout": 3},
+                                 "n_rows_left_out_no_shot": 0, "n_rows_left_out_shot_question_not_answered": 0, "n_plain_no_written_as_stand_in": 0, "plain_no_stand_in": None}
+    assert (nc["n_labelled"], nc["by_call"], nc["n_in_three_way_table"], nc["n_attempts_scored"]) == (3, {"closeout": 1, "already_there": 0, "open": 1, "abstain": 1}, 5, 8)
+    assert "3 attempts are labelled not_closeout" in nc["note"] and "stand" not in nc["note"]
+    assert agg["values"]["precision"] == round(2 / 3, 3) and agg["n_attempts_scored"] == 8 and sum(sum(v.values()) for v in agg["calls_by_label"].values()) == 5
+    assert not re.search(r'"[a-i]"', out.read_text())                           # aggregates only: no attempt id
+    r = _run("score", "--calls", tmp_path / "calls.json", "--labels", p, "--not-closeout", "refuse")
+    assert r.returncode != 0 and "not_closeout='negative'" in r.stderr and not r.stdout          # the old behaviour, by name
+    assert _run("score", "--calls", tmp_path / "calls.json", "--labels", p, "--not-closeout", "open").returncode != 0
+    # the bridge's own files through the tool: the review file, then the attempts file with a stand-in
+    c, bdir = _bridge(tmp_path, monkeypatch, _review_rows(), not_closeout_as="already_there")
+    calls = {"001-c0": "closeout", "001-c1": "already_there", "001-c2": "open", "002-s14:50": "open"}
+    (tmp_path / "c30.json").write_text(json.dumps({"game": "G30", "calls": calls}))
+    r = _run("score", "--calls", tmp_path / "c30.json", "--labels", bdir / "closeout_review_G30.json", "--boot", 50)
+    assert r.returncode == 0, r.stderr
+    agg = json.loads(r.stdout)
+    assert agg["label_file"]["kind"] == "closeout_review" and agg["label_file"]["n_rows_left_out_no_shot"] == 2 and agg["label_file"]["n_attempts"] == 4
+    assert agg["not_closeout"]["by_call"] == {"closeout": 0, "already_there": 0, "open": 1, "abstain": 0} and agg["not_closeout"]["n_in_three_way_table"] == 3
+    assert agg["already_there_vs_open"]["n_labelled_and_called_one_of_the_two"] == 2 and agg["already_there_vs_open"]["n_same"] == 2
+    assert _run("score", "--calls", tmp_path / "c30.json", "--labels", bdir / "closeout_review_G30.json", "--not-closeout", "refuse").returncode != 0
+    for setting in ("negative", "refuse"):                                      # the stand-in file reads under both settings, and the report says what it holds
+        r = _run("score", "--calls", tmp_path / "c30.json", "--labels", bdir / "closeout_attempts_G30.json", "--boot", 50, "--not-closeout", setting)
+        assert r.returncode == 0, r.stderr
+        agg = json.loads(r.stdout)
+        assert agg["label_file"]["n_plain_no_written_as_stand_in"] == 1 and agg["label_file"]["plain_no_stand_in"] == "already_there" and agg["label_file"]["not_closeout_setting"] == setting
+        assert agg["not_closeout"]["n_labelled"] == 0 and agg["not_closeout"]["n_in_three_way_table"] == 4 and "written by the bridge as 'already_there'" in agg["not_closeout"]["note"]
+        assert agg["already_there_vs_open"] == {"n_labelled_and_called_one_of_the_two": 3, "n_same": 2, "share_same": 0.667, "interval_95": [round(x, 3) for x in events.wilson(2, 3)]}
+    assert "001-c0" not in r.stdout and "rec_invented" not in r.stdout
+
+
+def test_label_report_known_answers():
+    t = _tool()
+    def rep(labels, calls, **counts):
+        f = events.LabelFile("G30", labels, "closeout_attempts", "negative", {"n_plain_no_written_as_stand_in": 0, "plain_no_stand_in": None, **counts})
+        return t.label_report(f, events.score(calls, labels, n_boot=10))
+    r = rep({"a": "closeout", "b": "open"}, {"a": "closeout", "b": "open"})
+    assert r["not_closeout"]["n_labelled"] == 0 and r["not_closeout"]["n_in_three_way_table"] == 2 and r["not_closeout"]["note"].startswith("No plain 'no'")
+    assert r["label_file"] == {"kind": "closeout_attempts", "not_closeout_setting": "negative", "n_plain_no_written_as_stand_in": 0, "plain_no_stand_in": None}
+    r = rep({"a": "closeout", "b": "not_closeout", "c": "open"}, {"a": "closeout", "b": "closeout"}, n_plain_no_written_as_stand_in=1, plain_no_stand_in="open")
+    assert r["not_closeout"]["by_call"] == {"closeout": 1, "already_there": 0, "open": 0, "abstain": 0} and r["not_closeout"]["n_attempts_scored"] == 3
+    assert "1 attempts are labelled not_closeout" in r["not_closeout"]["note"] and "written by the bridge as 'open'" in r["not_closeout"]["note"]
+
+
+# --- review of 26 Dec 2026: attempts to break the not_closeout class ---
+
+def test_which_no_it_was_never_moves_a_binary_number_and_old_numbers_are_recomputed_by_hand():
+    import random
+    rnd = random.Random(20261226); binary = ("n_attempts_scored", "n_labelled_not_seen", "n_labelled_without_a_call_counted_as_abstained", "n_calls_without_a_label_ignored", "n_evaluable",
+                                            "n_abstained", "n_closeout_labels_evaluable", "n_closeout_labels_abstained", "n_closeout_calls", "values", "intervals_95", "interval_method", "lines", "lines_met", "passed")
+    n_with_plain = 0
+    for trial in range(60):
+        n = rnd.randint(1, 40)
+        labels = {f"a{i:02d}": rnd.choice(events.LABELS + (events.NOT_CLOSEOUT,) * 2) for i in range(n)}
+        calls = {f"a{i:02d}": rnd.choice(events.CALLS + (events.ABSTAIN,)) for i in range(n + 2) if rnd.random() < 0.9}
+        s = events.score(calls, labels, n_boot=40, seed=trial)
+        for stand in ("open", "already_there"):                                  # a plain no scores exactly as either "no" would: also every interval, draw for draw
+            t = events.score(calls, {k: stand if v == events.NOT_CLOSEOUT else v for k, v in labels.items()}, n_boot=40, seed=trial)
+            for k in binary:
+                assert s[k] == t[k], (trial, stand, k)
+            assert t["n_labelled_not_closeout"] == 0 and t["n_attempts_in_three_way_table"] == t["n_attempts_scored"]
+            for c in events.CALLS + (events.ABSTAIN,):                           # the stand-in's column holds exactly the plain no's more
+                assert t["calls_by_label"][c][stand] == s["calls_by_label"][c][stand] + s["not_closeout_labels_by_call"][c]
+                assert t["calls_by_label"][c]["closeout"] == s["calls_by_label"][c]["closeout"]
+        # the same numbers counted without the module
+        scored = [k for k, v in labels.items() if v != "not_seen"]; call = {k: calls.get(k, "abstain") for k in scored}
+        ev = [k for k in scored if call[k] != "abstain"]; ab = [k for k in scored if call[k] == "abstain"]
+        tp = sum(call[k] == "closeout" and labels[k] == "closeout" for k in ev); n_call = sum(call[k] == "closeout" for k in ev); n_true = sum(labels[k] == "closeout" for k in ev)
+        v = s["values"]; r3 = lambda a, b: round(a / b, 3) if b else None
+        assert (s["n_attempts_scored"], s["n_evaluable"], s["n_abstained"], s["n_closeout_calls"], s["n_closeout_labels_evaluable"]) == (len(scored), len(ev), len(ab), n_call, n_true)
+        assert v["precision"] == r3(tp, n_call) and v["recall"] == r3(tp, n_true) and v["evaluable_share"] == r3(len(ev), len(scored))
+        assert v["closeout_rate_evaluable"] == r3(n_true, len(ev)) and v["closeout_rate_abstained"] == r3(sum(labels[k] == "closeout" for k in ab), len(ab))
+        n_plain = sum(labels[k] == events.NOT_CLOSEOUT for k in scored); n_with_plain += n_plain > 0
+        assert s["n_labelled_not_closeout"] == n_plain == sum(s["not_closeout_labels_by_call"].values())
+        assert sum(sum(r.values()) for r in s["calls_by_label"].values()) == len(scored) - n_plain == s["n_attempts_in_three_way_table"]
+        two = [k for k in scored if labels[k] in ("already_there", "open") and call[k] in ("already_there", "open")]
+        assert s["already_there_vs_open"]["n_labelled_and_called_one_of_the_two"] == len(two) and s["already_there_vs_open"]["n_same"] == sum(labels[k] == call[k] for k in two)
+        assert not any(call[k] in ("already_there", "open") and labels[k] == events.NOT_CLOSEOUT for k in two)   # a plain no is never counted as agreeing or disagreeing
+    assert n_with_plain >= 50
+
+
+def test_loader_settings_differ_on_the_one_label_and_on_nothing_else(tmp_path):
+    import random
+    rnd = random.Random(5); p = tmp_path / "f.json"; n_ok = n_refused = n_plain_files = 0
+    def read(setting):
+        try:
+            return "ok", events.load_labels(p, setting)
+        except events.LabelRefused as e:
+            return "refused", str(e)
+    for _ in range(400):
+        rows = [{"attempt": rnd.choice([str(i), str(i), str(i), "0", i]), "label": rnd.choices(list(events.LABELS) + ["unsure", None, "no"], [5, 5, 5, 2, .2, .2, .2])[0],
+                 **({"game": rnd.choice(["G30", "G25"])} if rnd.random() < 0.1 else {})} for i in range(rnd.randint(0, 5))]
+        d = {"game": rnd.choice(["G30"] * 9 + ["G25", "G37", None]), "confirmed_by_owner": rnd.choice([True] * 9 + [False, "yes"]), "attempts": rows}
+        p.write_text(json.dumps(d)); a, b = read("refuse"), read("negative")
+        assert a == b and read("refuse") == ("ok", events.load_labels(p)) if a[0] == "ok" else a == b      # no not_closeout in the file: one reading, one refusal text
+        n_ok += a[0] == "ok"; n_refused += a[0] != "ok"
+        if a[0] == "ok" and rows:                                               # turn one row into a plain no: "refuse" refuses, "negative" reads that row and changes no other
+            i = rnd.randrange(len(rows)); d["attempts"][i]["label"] = "not_closeout"; p.write_text(json.dumps(d)); n_plain_files += 1
+            assert read("refuse")[0] == "refused" and "malformed row" in read("refuse")[1]
+            assert read("negative") == ("ok", ("G30", {**a[1][1], rows[i]["attempt"]: "not_closeout"}))
+            assert events.read_label_file(p, "negative").labels == read("negative")[1][1]
+    assert n_ok >= 20 and n_refused >= 100 and n_plain_files >= 20
+
+
+def test_review_file_contradictions_and_mixed_files_are_caught(tmp_path, monkeypatch):
+    c, out = _bridge(tmp_path, monkeypatch, _review_rows())
+    good = json.loads((out / "closeout_review_G30.json").read_text()); p = tmp_path / "r.json"
+    assert all(x["answer"]["closeout"] is (x["answer"]["label"] == "closeout") for x in good["rows"])     # the bridge writes the two fields in agreement
+    for i, x in enumerate(good["rows"]):                                        # flipped on any row, attempt or not: the whole file is refused under both settings
+        d = json.loads(json.dumps(good)); d["rows"][i]["answer"]["closeout"] = not x["answer"]["closeout"]; p.write_text(json.dumps(d))
+        for setting in ("refuse", "negative"):
+            with pytest.raises(events.LabelRefused, match="malformed row"):
+                events.read_label_file(p, setting)
+    for wrong in (1, 0, "true", None):                                          # not a yes/no at all
+        d = json.loads(json.dumps(good)); d["rows"][0]["answer"]["closeout"] = wrong; p.write_text(json.dumps(d))
+        with pytest.raises(events.LabelRefused):
+            events.read_label_file(p, "negative")
+    d = json.loads(json.dumps(good)); d["rows"][0]["label"] = "open"; d["rows"][0]["answer"]["label"] = "closeout"; p.write_text(json.dumps(d))
+    assert events.read_label_file(p, "negative").labels[d["rows"][0]["attempt"]] == "closeout"            # only answer.label is the label of a review row
+    d = json.loads(json.dumps(good)); d["kind"] = "closeout_attempts"; p.write_text(json.dumps(d))        # a review file that says it is an attempts file has no attempts
+    with pytest.raises(events.LabelRefused, match="no attempts"):
+        events.read_label_file(p, "negative")
+    d = json.loads(json.dumps(good)); d["attempts"] = [{"attempt": "x", "label": "closeout"}]; p.write_text(json.dumps(d))
+    assert "x" not in events.read_label_file(p, "negative").labels                                        # the kind decides which list is read; the other is not mixed in
+    # an attempts file that holds plain no's AND stand-ins: both are counted, neither hides the other
+    q = _label_file(tmp_path, "mixed.json", game="G31", n_plain_no_written_as_stand_in=1, plain_no_stand_in="open",
+                    attempts=[{"attempt": "1", "label": "closeout"}, {"attempt": "2", "label": "open"}, {"attempt": "3", "label": "not_closeout"}, {"attempt": "4", "label": "already_there"}])
+    with pytest.raises(events.LabelRefused):
+        events.read_label_file(q)
+    f = events.read_label_file(q, "negative")
+    assert f.counts["n_attempts_by_label"] == {"closeout": 1, "already_there": 1, "open": 1, "not_seen": 0, "not_closeout": 1} and f.counts["n_plain_no_written_as_stand_in"] == 1
+    (tmp_path / "cm.json").write_text(json.dumps({"game": "G31", "calls": {"1": "closeout", "2": "open", "3": "closeout", "4": "open"}}))
+    r = _run("score", "--calls", tmp_path / "cm.json", "--labels", q, "--boot", 20)
+    assert r.returncode == 0, r.stderr
+    agg = json.loads(r.stdout)
+    assert agg["values"]["precision"] == 0.5 and agg["values"]["recall"] == 1.0 and agg["not_closeout"]["by_call"]["closeout"] == 1 and agg["not_closeout"]["n_in_three_way_table"] == 3
+    assert "1 attempts are labelled not_closeout" in agg["not_closeout"]["note"] and "written by the bridge as 'open'" in agg["not_closeout"]["note"]
+    assert agg["label_coverage"]["in_label_file"] is False                       # a hand-written file says nothing about which attempts were answered
+    (tmp_path / "bad_call.json").write_text(json.dumps({"game": "G31", "calls": {"1": "not_closeout"}}))  # a label, never a call
+    r = _run("score", "--calls", tmp_path / "bad_call.json", "--labels", q)
+    assert r.returncode != 0 and "unknown calls" in r.stderr and not r.stdout
+
+
+def test_tool_carries_the_label_files_coverage_counts(tmp_path, monkeypatch):
+    t = _tool()
+    assert t.coverage_report({}) == {"in_label_file": False, "caution": t.COVERAGE_CAUTION} == t.coverage_report({"coverage": "all"}) == t.coverage_report([])
+    r = t.coverage_report({"coverage": {"n_answers_by_suggestion_kind": {"suggested": 3, "contest": 1}, "n_unsure_left_out": 2, "note": "words", "n_attempts_by_suggestion_kind": {"suggested": "3"},
+                                        "rows": ["001-c0"]}})
+    assert r == {"in_label_file": True, "n_answers_by_suggestion_kind": {"suggested": 3, "contest": 1}, "n_unsure_left_out": 2, "caution": t.COVERAGE_CAUTION}   # counts only; the rest is dropped
+    assert t.coverage_report({"coverage": {"n_unsure_left_out": True, "n_answers_by_suggestion_kind": {"suggested": -1}}})["in_label_file"] is False
+    c, bdir = _bridge(tmp_path, monkeypatch, _review_rows(), not_closeout_as="open")
+    (tmp_path / "c30.json").write_text(json.dumps({"game": "G30", "calls": {"001-c0": "closeout"}}))
+    for name in ("closeout_review_G30.json", "closeout_attempts_G30.json"):
+        own = json.loads((bdir / name).read_text())["coverage"]
+        r = _run("score", "--calls", tmp_path / "c30.json", "--labels", bdir / name, "--boot", 20)
+        assert r.returncode == 0, r.stderr
+        cov = json.loads(r.stdout)["label_coverage"]
+        assert cov["in_label_file"] is True and cov["n_answers_by_suggestion_kind"] == own["n_answers_by_suggestion_kind"] and sum(cov["n_answers_by_suggestion_kind"].values()) == 6
+        assert cov["n_unsure_left_out"] == own["n_unsure_left_out"] == 1 and cov.get("n_attempts_by_suggestion_kind") == own.get("n_attempts_by_suggestion_kind")
+        assert "selected" in cov["caution"] and "note" not in cov

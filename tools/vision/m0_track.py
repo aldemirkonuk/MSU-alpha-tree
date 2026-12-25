@@ -3,9 +3,12 @@
 Court registration is M0b. Aggregates (no frames, no per-player rows) may be copied to results/vision/.
 
   PYTHONPATH=src python tools/vision/m0_track.py SEGMENT.mp4 --out PRIVATE_DIR [--repo PekingU/rtdetr_r18vd] [--wh 640,640]
-      [--save-dets PRIVATE_DIR/dets.npz] [--no-overlay] [--revive]
+      [--save-dets PRIVATE_DIR/dets.npz] [--no-overlay] [--revive] [--fps 59.94]
 --save-dets writes every raw detection (before the floor filter) with its floor flag and torso Lab colour, so that
 tracking and linking can be redone offline without the video (decision record 03). Online revival is off unless --revive.
+Frame rate: --fps, or the rate in the video's header, or 30 when the header has none. Minutes are counted with that
+rate; the tracker gets its nominal value (29.97 -> 30, 59.94 -> 60), so its time-based settings mean the same time at
+any rate and a 29.97 clip is tracked exactly as before. --fps 30 gives the per-minute numbers of the earlier code.
 """
 import argparse, json, os, resource, subprocess, time
 import cv2
@@ -13,7 +16,7 @@ import numpy as np
 import torch
 from msu_alpha.vision import court, video
 from msu_alpha.vision.detect import HFDetector
-from msu_alpha.vision.track import Tracker, camera_motion, save_dets, torso_feat, torso_lab
+from msu_alpha.vision.track import Tracker, camera_motion, nominal_fps, resolve_fps, save_dets, torso_feat, torso_lab
 
 
 FLOOR_THR = 18.0
@@ -41,6 +44,7 @@ def main():
     ap.add_argument("--floor-thr", type=float, default=18.0); ap.add_argument("--foot-thr", type=float, default=0.30); ap.add_argument("--device", default="mps"); ap.add_argument("--max-frames", type=int, default=0); ap.add_argument("--revive", action="store_true"); ap.add_argument("--H", default=""); ap.add_argument("--H-rows", default=""); ap.add_argument("--revive-app", type=float, default=0.5)
     ap.add_argument("--save-dets", default="", help="write every raw detection per frame to this compressed npz (private)")
     ap.add_argument("--no-overlay", action="store_true", help="skip the overlay video encode")
+    ap.add_argument("--fps", type=float, default=0.0, help="frames per second of the segment (default: the video header's rate, or 30 if it has none)")
     a = ap.parse_args()
     global FLOOR_THR
     FLOOR_THR = a.floor_thr
@@ -50,9 +54,10 @@ def main():
     det = HFDetector(a.repo, a.device, wh, score_thr=0.2)
     Hs = np.load(a.H) if a.H else None
     okf = {r[0] for r in json.load(open(a.H_rows))['rows'] if r[1] in ('flow', 'search')} if a.H_rows else set()
-    tr = Tracker(revive=a.revive, revive_app=a.revive_app)
+    fps, fps_source = resolve_fps(a.fps, info.get("fps"))  # true rate: minutes and the overlay's playback speed
+    tr = Tracker(revive=a.revive, revive_app=a.revive_app, fps=nominal_fps(fps))
     ff = None if a.no_overlay else subprocess.Popen(
-        ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", "30", "-i", "-",
+        ["ffmpeg", "-v", "error", "-y", "-f", "rawvideo", "-pix_fmt", "bgr24", "-s", f"{W}x{H}", "-r", f"{fps:g}", "-i", "-",
          "-c:v", "libx264", "-crf", "26", "-preset", "veryfast", "-pix_fmt", "yuv420p", os.path.join(a.out, "overlay.mp4")], stdin=subprocess.PIPE)
     t_det = t_cmc = t_trk = t_floor = 0.0
     prev = None; n = 0; cuts = []; per_frame = []; spawn = []; seen_ids = {}; rows = []; ball_rows = []; cams = []; det_rows = []
@@ -105,13 +110,17 @@ def main():
         save_dets(a.save_dets, det_rows, cams)  # private: raw boxes of a specific game
     wall = time.time() - t_all
     pf = np.array(per_frame)
-    res = {"model": a.repo, "input": a.wh, "device": a.device, "frames": n, "wall_s": round(wall, 1), "fps_end_to_end": round(n / wall, 1),
+    minutes = n / fps / 60
+    res = {"model": a.repo, "input": a.wh, "device": a.device, "frames": n, "fps": fps, "fps_source": fps_source, "clip_seconds": round(n / fps, 2), "wall_s": round(wall, 1), "fps_end_to_end": round(n / wall, 1),
            "ms_per_frame": {"detect": round(1000 * t_det / n, 1), "floor_mask": round(1000 * t_floor / n, 1), "camera_motion": round(1000 * t_cmc / n, 1), "track": round(1000 * t_trk / n, 1)},
            "peak_rss_mb": round(resource.getrusage(resource.RUSAGE_SELF).ru_maxrss / 1e6), "mps_alloc_mb": round(torch.mps.driver_allocated_memory() / 1e6) if a.device == "mps" else 0,
            "tracked_persons_per_frame": {"mean": round(float(pf.mean()), 2), "median": float(np.median(pf)), "share_8_to_13": round(float(((pf >= 8) & (pf <= 13)).mean()), 3), "share_lt_5": round(float((pf < 5).mean()), 3)},
            "revivals": tr.revivals, "cut_or_unusable_frames": len(cuts), "track_ids_created": len(seen_ids),
-           "spawns_near_a_lost_track_per_min": round(sum(1 for *_, near in tr.spawns if near) / (n / 30 / 60), 1),
-           "ids_created_not_at_frame_edge_per_min": round(sum(1 for _, _, e in spawn if not e) / (n / 30 / 60), 1)}
+           "spawns_near_a_lost_track_per_min": round(sum(1 for *_, near in tr.spawns if near) / minutes, 1),
+           "ids_created_not_at_frame_edge_per_min": round(sum(1 for _, _, e in spawn if not e) / minutes, 1),
+           "track_ids_created_per_min": round(len(seen_ids) / minutes, 1),
+           "per_min_note": "per minute of real time at fps (the code before --fps divided by 30 frames a second whatever the clip's rate)",
+           "tracker_time_settings": tr.settings()}
     json.dump(res, open(os.path.join(a.out, "m0_track.json"), "w"), indent=1)
     json.dump({"revival_log": tr.revival_log, "cuts": cuts, "spawn": spawn, "per_frame": per_frame}, open(os.path.join(a.out, "m0_track_detail.json"), "w"))
     json.dump({"tracks": rows, "balls": ball_rows, "cams": cams}, open(os.path.join(a.out, "tracks_rows.json"), "w"))  # private: per-frame boxes

@@ -620,6 +620,8 @@ def test_the_notebook_keeps_the_safety_design():
     assert ns["SEGMENTS"] == {"G30": "seg_G30_580_120.mp4", "G31": "seg_G31_300_120.mp4"} and list(ns["SEGMENTS"]) == ["G30", "G31"]   # fitting clip first
     assert set(ns["TRAINING_GAMES"]) == set(jersey.TRAINING_GAMES) and ns["GPU_REQUIRED"] == "T4"
     assert ns["PRIV_DIR"].endswith("/work/vision_colab_private") and ns["OUT_DIR"] != ns["PRIV_DIR"] and "private" not in ns["OUT_DIR"]
+    assert ns["OUT_DIR"].endswith("/work/vision_colab_out_jersey2") and ns["PRIV_PREFIX"] == "jersey2_" and ns["CROPS"] == "bands"   # the second run: new folder, new file prefix, the named setting
+    assert '"--crops", CROPS' in code[8] and '"crops": CROPS' in code[8] and "(PRIV_DIR, (PRIV_PREFIX,))" in code[7] and '"jersey_reads_' not in text   # nothing of the first run is written or swept
     assert len(ns["PARSEQ_REF"]) == 40 and int(ns["PARSEQ_REF"], 16) >= 0
     assert not re.search(r"G2[5-9]|G0\d|G1\d", text) and "HF_TOKEN" in text and "STOP:" in text
     assert "pip install" not in text.replace('"-m", "pip", "install"', "") and "!" not in [s.lstrip()[:1] for src in code for s in src.splitlines()]
@@ -907,6 +909,12 @@ def test_the_notebook_runs_end_to_end_on_drawn_clips_with_the_real_command_lines
     stops(3, "for G31", "'south'", "not a team of the roster")           # the kit file names a team the G31 roster does not have
     (root / "rosters" / "roster_G31.json").write_text(json.dumps(ROSTER_DRAWN_2))   # the second game has other teams, as the real games do
     assert not (root / "out").exists() and not ns["SEGMENTS_OK"] and world.tools_run() == []
+    first_run = [root / "cache" / "jersey_reads_G30_first_run.json", root / "vision_colab_out_jersey" / "jerseyagg_G30_first_run.json"]   # what the first run left on Drive
+    first_run[1].parent.mkdir()
+    for f in first_run:
+        f.write_text('{"first": "run"}')
+    for bad_key, bad in (("CROPS", "tiles"), ("PRIV_PREFIX", "jersey_"), ("OUT_DIR", str(root / "vision_colab_out_jersey"))):   # the first run's folder or prefix, or an unknown setting, stops the run
+        keep = ns[bad_key]; ns[bad_key] = bad; stops(3, "refuses"); ns[bad_key] = keep
     exec(code[3], ns); assert ns["KITS"] == {"G30": "home", "G31": "south"} and ns["KIT_SEEN"] == {"G30": False, "G31": True}
     for cell in (4, 5, 6, 7):
         exec(code[cell], ns)
@@ -923,8 +931,12 @@ def test_the_notebook_runs_end_to_end_on_drawn_clips_with_the_real_command_lines
         assert a["kit_swap_check"]["reading"].startswith("fewer off the roster as given" if light_home else "fewer off the roster if swapped")
         assert a["role_of_this_clip"] == ("fitting" if light_home else "confirmation") and a["repo_commit"] == "c" * 40 and a["crops_and_frames"]["frames_read"] == 20
         assert not any(k in a for k in ("tracklets", "votes", "reads"))
-        for name in ("jersey_reads_", "jersey_votes_", "jersey_teams_", "jersey_teamfeat_"):
+        assert a["crops"] == "bands" and a["args"]["crops"] == "bands" and a["settings_sha256"] == jr.sha_obj(jr.settings(3, crops="bands")) != jr.sha_obj(jr.settings(3))
+        assert a["crops_and_frames"]["crops"] == 160 and a["crops_and_frames"]["band_crops"] == 480 and a["crops_detail"]["looks"]["crop_reads"] == 640 and a["crops_detail"]["looks"]["looks"] == 160
+        for name in ("jersey2_reads_", "jersey2_votes_", "jersey2_teams_", "jersey2_teamfeat_"):
             assert (root / "cache" / f"{name}{tag}.json").stat().st_size > 0
+        assert json.loads((root / "cache" / f"jersey2_reads_{tag}.json").read_text())["crops"] == "bands"
+    assert all(f.read_text() == '{"first": "run"}' for f in first_run) and len(list((root / "vision_colab_out_jersey").iterdir())) == 1   # the first run's files stay as they are
     assert sorted(f.name for f in out.iterdir()) == sorted([f"jerseyagg_{t}.json" for t in tags] + [f"done_jersey_{t}.json" for t in tags])
     assert len({json.loads((out / f"jerseyagg_{t}.json").read_text())["settings_sha256"] for t in tags}) == 1      # the confirmation clip was read with the fitting clip's settings
     assert not (tmp_path / "tmp").exists() or not any((tmp_path / "tmp").iterdir())
@@ -938,6 +950,8 @@ def test_the_notebook_runs_end_to_end_on_drawn_clips_with_the_real_command_lines
     exec(code[9].replace('for f in ["summary.json"]', "for f in []"), ns)
     s = json.loads((out / "summary.json").read_text())
     assert s["rosters_supplied"] == ["G30", "G31"] and s["kit_light_seen_on_video_now"] == {"G30": True, "G31": True} and set(s["jersey"]) == set(tags) and s["errors"] == []
+    assert s["crops"] == "bands" and s["jersey"][tags[0]]["crops"] == "bands" and set(s["jersey"][tags[0]]["crops_detail"]["by_crop"]) == {"torso", "band0", "band1", "band2"}
+    assert all(f.read_text() == '{"first": "run"}' for f in first_run)                                                  # also after the resume, the sweep and the summary
     assert s["jersey"][tags[0]]["kit_light_seen_on_video_when_run"] is False and s["jersey"][tags[0]]["roster_check"] == "on" and s["jersey"][tags[0]]["kit_swap_check"]["confident_reads"] == 100
     exec(code[10], ns); assert flushed == [1] and not (tmp_path / "recogniser").exists()
 
@@ -1033,3 +1047,582 @@ def test_a_revote_of_real_size_stays_an_aggregate_and_its_settings_hash_ignores_
     with pytest.raises(ValueError, match="more than once"):
         jr.main()
     capsys.readouterr(); agg_after = json.loads(agg.read_text()); assert agg_after == got["second"]                         # a refused run wrote nothing over the last aggregate
+
+
+# ---------------------------------------------------------------- the named crop setting: "torso" as before, "bands" new (record 03, second step)
+
+FIRST_RUN_SETTINGS_SHA = {3: "9c7ec25c929fe64627af6a14a2995fc4ff21f067a4aed18b40bcb44186aa0f1a", 6: "f97d7cc80c489e3af0d51e68c83ccd33a316c00eec403548335aafada43d1614"}
+RES_NB = ROOT / "tools" / "vision" / "colab" / "vision_resolution_colab.ipynb"
+
+
+def rc(text, frame, crop="torso", conf=0.97, h=40, w=30, side_on=False, edge=False, occluded=0.0):
+    return Read(frame, text, conf, h, w, side_on, edge, occluded, "pose", crop)
+
+
+def test_torso_is_the_first_runs_setting_hash_and_all():
+    """The settings hash of the reader before the crop setting existed (taken from that code, every third and every sixth
+    frame) is still the hash of "torso": a first-run aggregate and a torso aggregate of today are comparable by hash.
+    "bands" has another hash, which follows the band geometry; the torso hash does not."""
+    assert jersey.CROP_SETTINGS == ("torso", "bands")
+    for every, sha in FIRST_RUN_SETTINGS_SHA.items():
+        assert jr.sha_obj(jr.settings(every)) == sha == jr.sha_obj(jr.settings(every, crops="torso"))
+    t, b = jr.settings(3), jr.settings(3, crops="bands")
+    assert set(t) == {"crop", "vote", "every", "team_margin", "pose_iou", "aspect"} and set(b) == set(t) | {"crops", "bands", "looks", "one_digit_centre_max"}
+    assert b["one_digit_centre_max"] == jersey.CENTRE_MAX == 0.10
+    assert b["crops"] == "bands" and b["bands"] == {"BAND_HEIGHT": 0.5, "BAND_TOPS": [0.0, 0.15, 0.3], "BAND_MAX_ASPECT": 4.0} and {k: b[k] for k in t} == t
+    assert jr.sha_obj(b) != jr.sha_obj(t)
+
+
+def test_the_band_geometry_is_in_the_bands_hash_only(monkeypatch):
+    before = {c: jr.sha_obj(jr.settings(3, crops=c)) for c in jersey.CROP_SETTINGS}
+    monkeypatch.setattr(jersey, "BAND_HEIGHT", 0.45)
+    assert jr.sha_obj(jr.settings(3)) == before["torso"] and jr.sha_obj(jr.settings(3, crops="bands")) != before["bands"]
+    for bad in ("tiles", "", None, "Bands"):
+        with pytest.raises(ValueError, match="the settings are torso, bands"):
+            jr.settings(3, crops=bad)
+        with pytest.raises(ValueError):
+            jersey.vote_tracklet([], None, VoteParams(), bad)
+
+
+def test_band_crops_known_answers():
+    # a torso crop 40 wide and 34 tall (the first run's median height): bands of 17 rows starting 0, 5 and 10 rows below its top
+    assert jersey.band_crops((100, 200, 140, 234)) == [{"name": "band0", "rect": (100, 200, 140, 217)}, {"name": "band1", "rect": (100, 205, 140, 222)},
+                                                       {"name": "band2", "rect": (100, 210, 140, 227)}]
+    # at 1080p sizes: 51 rows -> 26-row bands (round half to even: 25.5 -> 26) at 0, 8 and 15
+    assert [b["rect"] for b in jersey.band_crops((0, 0, 60, 51))] == [(0, 0, 60, 26), (0, 8, 60, 34), (0, 15, 60, 41)]
+    # a crop much wider than tall: the band keeps the middle 4 x its height, so its HEIGHT still fills a 32 x 128 input
+    assert [b["rect"] for b in jersey.band_crops((0, 0, 200, 40))] == [(60, 0, 140, 20), (60, 6, 140, 26), (60, 12, 140, 32)]
+    assert [b["rect"] for b in jersey.band_crops((112, 140, 168, 215))] == [(112, 140, 168, 178), (112, 151, 168, 189), (112, 162, 168, 200)]
+
+
+def test_input_scale_known_answers():
+    assert jersey.input_scale(32, 128) == 1.0 and jersey.input_scale(64, 64) == 0.5 and jersey.input_scale(16, 20) == 2.0
+    assert jersey.input_scale(34, 31) == pytest.approx(32 / 34) and jersey.input_scale(17, 31) == pytest.approx(32 / 17)      # the torso crop against its band at 720p
+    assert jersey.input_scale(51, 47) == pytest.approx(32 / 51) and jersey.input_scale(26, 47) == pytest.approx(32 / 26)      # at 1080p: the torso crop is shrunk, the band enlarged
+    assert jersey.input_scale(10, 100) == pytest.approx(1.28)                                                                 # wider than 4:1: the width decides
+    for rect in ((0, 0, 31, 34), (0, 0, 47, 51), (0, 0, 300, 30), (0, 0, 16, 24)):                                             # a band's height always decides, and it is twice the torso's scale
+        for b in jersey.band_crops(rect):
+            x0, y0, x1, y1 = b["rect"]; assert jersey.input_scale(y1 - y0, x1 - x0) == pytest.approx(32 / (y1 - y0))
+    # what prepare() really does to a crop: a 10 px tall block comes out 32 / crop height times taller
+    for crop_h, want in ((34, 9), (17, 19)):
+        crop = np.full((crop_h, 31, 3), 45, np.uint8); crop[4:14, 10:20] = 240
+        rows = np.flatnonzero((jr.prepare(crop, (32, 128)).mean(2) > 142).sum(1) >= 2); assert abs((rows[-1] - rows[0] + 1) - want) <= 1 and rows[-1] - rows[0] + 1 == pytest.approx(10 * 32 / crop_h, abs=1)
+
+
+def test_no_band_row_is_above_the_torso_crop_so_the_head_stays_out():
+    """Random boxes with and without poses, heads upright, tilted and hanging into the torso rows: every band lies inside
+    its torso crop, so the 18 percent line and the head keypoint line hold for the bands as they do for the crop."""
+    rng = np.random.default_rng(3); n_ok = n_pose = 0
+    for _ in range(600):
+        x1, y1 = rng.uniform(0, 900), rng.uniform(0, 400); w, h = rng.uniform(40, 220), rng.uniform(90, 320); box = (x1, y1, x1 + w, y1 + h)
+        kp = conf = None
+        if rng.random() < 0.7:
+            kp = np.zeros((17, 2)); conf = np.full(17, 0.9); cx = x1 + w / 2; sh, hip = y1 + rng.uniform(0.1, 0.35) * h, y1 + rng.uniform(0.4, 0.7) * h
+            kp[list(jersey.HEAD_KPS)] = [cx + rng.uniform(-0.2, 0.2) * w, y1 + rng.uniform(0.0, 0.4) * h]
+            kp[[jersey.L_SH, jersey.R_SH]] = [[cx + 0.3 * w, sh + rng.uniform(-5, 5)], [cx - 0.3 * w, sh]]; kp[[jersey.L_HIP, jersey.R_HIP]] = [[cx + 0.2 * w, hip], [cx - 0.2 * w, hip]]
+            conf[list(jersey.HEAD_KPS)] = rng.choice([0.9, 0.2], 5)
+        crop = jersey.torso_crop(box, (1280, 720), kp, conf)
+        if not crop["ok"]:
+            continue
+        n_ok += 1; n_pose += crop["source"] == "pose"; x0, y0, xe, ye = crop["rect"]; H = ye - y0; bands = jersey.band_crops(crop["rect"])
+        assert [b["name"] for b in bands] == ["band0", "band1", "band2"] and bands[0]["rect"][1] == y0
+        floor = y1 + jersey.HEAD_FRAC * h
+        if kp is not None:
+            heads = [kp[i, 1] for i in jersey.HEAD_KPS if conf[i] >= jersey.KP_CONF]; floor = max([floor] + [max(heads) + jersey.HEAD_PAD * h] if heads else [floor])
+        for b in bands:
+            bx0, by0, bx1, by1 = b["rect"]
+            assert y0 <= by0 < by1 <= ye and x0 <= bx0 < bx1 <= xe and by0 >= floor                          # inside the torso crop, under both head lines
+            assert by1 - by0 == round(jersey.BAND_HEIGHT * H) and (bx1 - bx0 == xe - x0 or bx1 - bx0 == int(4 * (by1 - by0)))
+            assert by1 - by0 >= jersey.MIN_CROP_H * jersey.BAND_HEIGHT and bx1 - bx0 >= jersey.MIN_CROP_W     # a band of a readable torso crop is itself readable
+    assert n_ok > 300 and n_pose > 150
+
+
+def test_a_band_read_needs_half_the_torso_height_and_is_gated_like_any_read():
+    assert jersey.is_confident(rc("23", 0, "band1", h=12, w=16)) == (True, "") and jersey.is_confident(rc("23", 0, "band1", h=11, w=30)) == (False, "small_crop")
+    assert jersey.is_confident(rc("23", 0, "torso", h=12, w=30)) == (False, "small_crop") and jersey.is_confident(rc("23", 0, "torso", h=24, w=16)) == (True, "")   # the torso line is where it was
+    assert jersey.is_confident(rc("23", 0, "band0", h=17, w=15)) == (False, "small_crop")
+    for kw, why in (({"conf": 0.8}, "low_conf"), ({"occluded": 0.3}, "occluded"), ({"text": "x"}, "not_a_number")):
+        assert jersey.is_confident(rc(**{"text": "23", "frame": 0, "crop": "band2", "h": 17, **kw})) == (False, why)
+    for kw, why in (({"edge": True}, "edge"), ({"edge": None}, "no_marks"), ({"side_on": True}, "not_square_on"), ({"side_on": None}, "not_square_on")):
+        assert jersey.is_confident(rc("7", 0, "band0", h=17, **kw)) == (False, why)                      # a one-digit band read passes the same three extra tests
+    r = rc("23", 5, "band1"); assert jersey.read_from_json(jersey.read_to_json(r)) == r and jersey.read_to_json(r)["crop"] == "band1"
+    old = jersey.read_to_json(rd("23")); del old["crop"]; assert jersey.read_from_json(old).crop == "torso"   # reads saved before the setting existed are torso reads
+
+
+def test_frame_looks_known_answers():
+    # one crop per frame: the looks are the reads
+    plain = [rc("23", 0), rc("23", 12), rc("x", 24, conf=0.4)]
+    looks, st = jersey.frame_looks(plain); assert looks == plain and st == {"frames": 3, "crop_reads": 3, "looks": 3, "frames_with_a_confident_look": 2, "frames_whose_crops_disagree": 0, "looks_from": {"torso": 3}}
+    # four crops of one frame: one look, the best confident read
+    f0 = [rc("", 0, "torso", conf=0.3), rc("23", 0, "band0", conf=0.93), rc("23", 0, "band1", conf=0.99), rc("23", 0, "band2", conf=0.6)]
+    looks, st = jersey.frame_looks(f0); assert looks == [f0[2]] and st["looks"] == 1 and st["crop_reads"] == 4 and st["looks_from"] == {"band1": 1}
+    # a higher confidence that the gate refuses (one digit, marks at the edge) does not beat a confident read
+    f1 = [rc("2", 3, "torso", conf=0.99, edge=True), rc("23", 3, "band0", conf=0.91)]
+    assert jersey.frame_looks(f1)[0] == [f1[1]]
+    # no confident read in the frame: its best read, which says why the frame gave nothing
+    f2 = [rc("23", 6, "torso", conf=0.5), rc("23", 6, "band0", conf=0.8), rc("", 6, "band1", conf=0.85)]
+    looks, st = jersey.frame_looks(f2); assert looks == [f2[2]] and st["frames_with_a_confident_look"] == 0
+    # the crops of a frame read two numbers confidently: one look per number, the best of each, and the frame is counted as a disagreement
+    f3 = [rc("23", 9, "band0", conf=0.95), rc("28", 9, "band2", conf=0.97), rc("23", 9, "band1", conf=0.99), rc("28", 9, "torso", conf=0.91)]
+    looks, st = jersey.frame_looks(f3); assert looks == [f3[2], f3[1]] and st["frames_whose_crops_disagree"] == 1 and st["looks"] == 2
+    # all together, in any order: the same looks; equal confidence goes to the crop name
+    every = f0 + f1 + f2 + f3; want = [f0[2], f1[1], f2[2], f3[2], f3[1]]; rng = np.random.default_rng(1)
+    for _ in range(20):
+        looks, st = jersey.frame_looks([every[i] for i in rng.permutation(len(every))]); assert looks == want and st["frames"] == 4 and st["crop_reads"] == 13
+    tie = [rc("23", 0, "torso"), rc("23", 0, "band2"), rc("23", 0, "band0")]; assert jersey.frame_looks(tie)[0] == [tie[2]] and jersey.frame_looks(tie[::-1])[0] == [tie[2]]
+    assert jersey.frame_looks([]) == ([], {"frames": 0, "crop_reads": 0, "looks": 0, "frames_with_a_confident_look": 0, "frames_whose_crops_disagree": 0, "looks_from": {}})
+
+
+def test_several_crops_of_one_frame_never_count_as_two_agreeing_looks():
+    roster = frozenset({"23", "7"}); zero_gap = VoteParams(min_gap_frames=0)
+    one_frame = [rc("23", 0, c, conf=0.99) for c in ("torso", "band0", "band1", "band2")]
+    assert vote(one_frame, roster, zero_gap)["status"] == "accepted"                      # what counting crops as reads would do once the frame gap is 0
+    v = jersey.vote_looks(one_frame, roster, zero_gap); assert v["status"] == "single_read" and v["number"] is None and v["n_confident"] == 1 and v["looks"]["crop_reads"] == 4
+    assert jersey.vote_looks(one_frame, roster)["status"] == "single_read"
+    # 4 crops on each of 40 frames inside the gap: still too close; two frames far enough apart: accepted, two looks
+    near = [rc("23", f, c, conf=0.99) for f in (0, 3, 6, 9) for c in ("torso", "band0", "band1", "band2")]
+    assert jersey.vote_looks(near, roster)["status"] == "reads_too_close" and jersey.vote_looks(near, roster)["n_confident"] == 4
+    far = [rc("23", f, c, conf=0.99) for f in (0, 12) for c in ("band0", "band1")]; v = jersey.vote_looks(far, roster)
+    assert v["status"] == "accepted" and v["number"] == "23" and v["n_confident"] == 2 and v["n_reads"] == 2 and v["confident_counts"] == {"23": 2}
+    # a second frame whose only confident read is another number: disagreement, as before
+    assert jersey.vote_looks(far + [rc("28", 24, "band1", conf=0.95)], roster)["status"] == "disagreement"
+    # one frame whose crops disagree confidently blocks the tracklet, and neither number gets two looks from it
+    clash = far + [rc("23", 24, "band0", conf=0.95), rc("28", 24, "band2", conf=0.96)]; v = jersey.vote_looks(clash, roster)
+    assert v["status"] == "disagreement" and v["confident_counts"] == {"23": 3, "28": 1} and v["looks"]["frames_whose_crops_disagree"] == 1
+    only = jersey.vote_looks([rc("23", 0, "band0"), rc("28", 0, "band2")], roster, zero_gap); assert only["status"] == "disagreement" and only["confident_counts"] == {"23": 1, "28": 1}
+    # the setting picks the rule
+    assert jersey.vote_tracklet(one_frame, roster, zero_gap, "torso") == vote(one_frame, roster, zero_gap)
+    assert jersey.vote_tracklet(one_frame, roster, zero_gap, "bands") == jersey.vote_looks(one_frame, roster, zero_gap)
+
+
+def test_a_weaker_two_digit_read_of_any_crop_vetoes_the_digit_in_the_pooled_vote_too():
+    roster = frozenset({"2", "23"})
+    ones = [rc("2", f, "band0", conf=0.99) for f in (0, 12, 24)]
+    assert jersey.vote_looks(ones, roster)["status"] == "accepted" and jersey.vote_looks(ones, roster)["number"] == "2"     # a real one-digit number, square-on, away from the edges
+    # the torso crop of one of those frames saw two digits at 0.6: it is not that frame's look (the band read is better), and it still vetoes
+    seen = ones + [rc("23", 12, "torso", conf=0.6)]
+    looks, _ = jersey.frame_looks(seen); assert all(r.text == "2" for r in looks) and len(looks) == 3
+    assert jersey.vote_looks(seen, roster)["status"] == "may_be_partial" and jersey.vote_looks(seen, roster)["number"] is None
+    assert vote(looks, roster)["status"] == "accepted" and vote(looks, roster, also=seen)["status"] == "may_be_partial"     # the veto needs every read, not only the looks
+    assert jersey.vote_looks(ones + [rc("23", 12, "torso", conf=0.4)], roster)["status"] == "accepted"                      # under the weak line: no veto, as before
+    assert jersey.vote_looks(ones + [rc("35", 12, "torso", conf=0.6)], roster)["status"] == "accepted"                      # two digits that do not contain it
+    # one-digit band reads that the gate refuses never make a name
+    for kw in ({"edge": True}, {"edge": None}, {"side_on": True}, {"side_on": None}, {"occluded": 0.4}):
+        assert jersey.vote_looks([rc("2", f, "band1", conf=0.99, **kw) for f in (0, 12, 24)], roster)["status"] == "no_confident_read"
+
+
+def test_the_pooled_vote_equals_the_plain_vote_when_every_frame_has_one_read():
+    """Random tracklets with one read per frame: frame_looks changes nothing, so "bands" and "torso" give the same vote
+    (apart from the look statistics). The first run's rule is the one-crop case of the new one."""
+    rng = np.random.default_rng(5); roster = frozenset({"0", "00", "2", "7", "15", "23", "35"}); pool = ["2", "7", "23", "15", "35", "99", "x", "", "07"]; seen = set()
+    for _ in range(400):
+        reads = [rc(pool[int(rng.integers(len(pool)))], 3 * i, conf=float(rng.choice([0.97, 0.91, 0.6, 0.3])), side_on=[False, True, None][int(rng.integers(3))],
+                    edge=[False, True, None][int(rng.integers(3))], occluded=float(rng.choice([0.0, 0.3]))) for i in rng.permutation(12)[:int(rng.integers(0, 9))]]
+        for p in (VoteParams(), VoteParams(min_gap_frames=0), VoteParams(off_roster_vetoes=False)):
+            pooled = jersey.vote_looks(reads, roster, p); looks = pooled.pop("looks"); assert pooled == vote(reads, roster, p) and looks["looks"] == looks["crop_reads"] == len(reads)
+            seen.add(pooled["status"])
+    assert len(seen) >= 6
+
+
+def test_reading_a_clip_with_bands_keeps_the_torso_reads_and_adds_three_per_box(tmp_path):
+    tracks, npz, frame = scene(tmp_path); by_f = jr.load_tracks(tracks); poses = jr.load_poses(npz)
+    plan_t, geo_t = jr.plan_crops(by_f, poses, (1280, 720), 3); plan_b, geo_b = jr.plan_crops(by_f, poses, (1280, 720), 3, "bands")
+    assert geo_b == {**geo_t, "band_crops": 210} and "band_crops" not in geo_t                                             # 70 torso crops, three bands each
+    assert [(t, {k: v for k, v in c.items() if k != "bands"}, o) for t, c, o in plan_b[30]] == plan_t[30] and "bands" not in plan_t[30][0][1]
+    assert [b["rect"] for b in plan_b[0][0][1]["bands"]] == [(112, 140, 168, 178), (112, 151, 168, 189), (112, 162, 168, 200)]   # track 1: the pose crop (112, 140, 168, 215)
+    assert [b["rect"] for b in plan_b[0][1][1]["bands"]] == [(412, 136, 468, 173), (412, 147, 468, 184), (412, 158, 468, 195)]   # track 2: the box crop (412, 136, 468, 210)
+    assert all(b["occluded"] == pytest.approx(0.5) for _, c, _ in plan_b[30][2:] for b in c["bands"]) and all(b["occluded"] == 0.0 for b in plan_b[0][2][1]["bands"])
+    script_t, script_b = [], []
+    for f in range(0, 60, 3):
+        per_box = [("23", 0.97), ("7", 0.99), ("15", 0.95)] + ([("15", 0.95)] if f >= 30 else [])
+        script_t += per_box; script_b += [x for a in per_box for x in (a, ("", 0.2), a, (a[0], 0.5))]                         # torso, band0 (nothing), band1 (as the torso), band2 (weaker)
+    reads_t, counts_t = jr.read_clip(((f, frame) for f in range(60)), by_f, poses, jr._Scripted(script_t), every=3)
+    rec = jr._Scripted(script_b); reads_b, counts_b = jr.read_clip(((f, frame) for f in range(60)), by_f, poses, rec, every=3, batch=16, crops="bands")
+    assert not rec.script and len(rec.seen) == 280 and all(im.shape == (32, 128, 3) for im in rec.seen)
+    plain = lambda r: jersey.Read(**{**jersey.read_to_json(r), "off_centre": None})
+    assert {t: [plain(r) for r in L if r.crop == "torso"] for t, L in reads_b.items()} == reads_t                           # the torso reads are the torso setting's reads, flag for flag (plus the centring measure)
+    assert all(r.off_centre is None for L in reads_t.values() for r in L)                                                   # the torso setting measures no centring: its gate is the first run's
+    assert all((r.off_centre is None) == (r.edge is None) for L in reads_b.values() for r in L)                             # bands: measured wherever marks were found
+    assert {k: counts_b[k] for k in counts_t} == counts_t and counts_b["band_crops"] == 210 and all(r.crop == "torso" for L in reads_t.values() for r in L)
+    assert [r.crop for r in reads_b[1][:8]] == ["torso", "band0", "band1", "band2"] * 2 and [r.frame for r in reads_b[1][:8]] == [0] * 4 + [3] * 4
+    r = reads_b[1][2]; assert (r.text, r.conf, r.crop_h, r.crop_w, r.side_on, r.edge, r.occluded, r.source, r.crop) == ("23", 0.97, 38, 56, False, False, 0.0, "pose", "band1")
+    assert reads_b[2][1].edge is None and reads_b[2][1].side_on is None and reads_b[2][1].crop_h == 37 and reads_b[4][-1].occluded == 0.5 and reads_b[4][1].occluded == 0.0
+    # the drawn number of track 1 sits in rows 150 to 210: every band holds marks; the other tracks have none
+    assert counts_b["band_crops_with_marks"] == 60 and counts_b["band_crops_marks_touch_an_edge"] == 0
+    tl = jr.tracklet_table(by_f); roster = {"light": frozenset({"23", "15"}), "dark": frozenset({"7"})}; teams = {1: "light", 2: "dark", 4: "light"}
+    vt, vb = jr.decide(reads_t, tl, teams, roster), jr.decide(reads_b, tl, teams, roster, crops="bands")
+    assert {t: (v["status"], v["number"], v["n_confident"]) for t, v in vb.items()} == {t: (v["status"], v["number"], v["n_confident"]) for t, v in vt.items()}   # 4 crops per frame, the same looks
+    assert vb[1]["looks"] == {"frames": 20, "crop_reads": 80, "looks": 20, "frames_with_a_confident_look": 20, "frames_whose_crops_disagree": 0, "looks_from": {"band1": 20}}
+    assert jr.kit_swap_check(reads_b, teams, roster, crops="bands")["confident_reads"] == jr.kit_swap_check(reads_t, teams, roster)["confident_reads"] == 30   # looks, not crops
+    assert jr.kit_swap_check(reads_b, teams, roster)["confident_reads"] == 60                                                # what counting crops would give
+    with pytest.raises(ValueError):
+        jr.read_clip([(0, frame)], by_f, poses, jr._Scripted([]), crops="tiles")
+
+
+def test_a_band_is_never_trusted_more_than_the_torso_crop_of_its_box():
+    """The marks of a band touch an edge when the band's or the torso crop's do, and its cover is the larger of the two."""
+    box = [100.0, 100.0, 180.0, 300.0]; kp = np.zeros((17, 2)); kp[[jersey.L_SH, jersey.R_SH, jersey.L_HIP, jersey.R_HIP]] = [[165, 140], [115, 140], [160, 215], [120, 215]]
+    poses = {0: (np.array([box]), kp[None], np.ones((1, 17)))}
+    frame = np.full((720, 1280, 3), 90, np.uint8); frame[150:165, 132:148] = 240          # a mark in the middle of the upper rows
+    frame[200:212, 160:168] = 240                                                          # and one at the right edge of the torso crop, below every band but the last
+    other = [150.0, 196.0, 400.0, 400.0]                                                   # another box over the lower right corner of the torso crop only
+    reads, _ = jr.read_clip([(0, frame)], {0: [(1, box), (2, other)]}, poses, jr._Scripted([("23", 0.97)] * 8), every=1, crops="bands")   # two boxes, four crops each
+    by = {r.crop: r for r in reads[1]}; x0, y0, x1, y1 = 112, 140, 168, 215
+    assert jersey.ink_span(frame[140:178, 112:168])["touch_right"] is False and jersey.ink_span(frame[y0:y1, x0:x1])["touch_right"] is True
+    assert by["torso"].edge is True and by["band0"].edge is True and by["band1"].edge is True                              # band0 and band1 hold only the middle mark
+    torso_cover = (168 - 150) * (215 - 196) / (56 * 75); assert by["torso"].occluded == pytest.approx(torso_cover, abs=1e-4)
+    assert jersey.occluded_share((112, 140, 168, 178), [other]) == 0.0 and by["band0"].occluded == by["torso"].occluded     # band0 is not covered at all: it takes the torso crop's cover
+    assert by["band2"].occluded == round(max((168 - 150) * (200 - 196) / (56 * 38), torso_cover), 4)
+
+
+def test_the_tool_runs_votes_again_and_refuses_with_the_bands_setting(tmp_path, monkeypatch, capsys):
+    tracks, npz, frame = scene(tmp_path); by_f = jr.load_tracks(tracks); poses = jr.load_poses(npz); tl = jr.tracklet_table(by_f); script = []
+    for f in range(0, 60, 3):
+        script += [x for a in [("23", 0.97), ("7", 0.99), ("15", 0.95)] + ([("15", 0.95)] if f >= 30 else []) for x in (a,) * 4]
+    reads, counts = jr.read_clip(((f, frame) for f in range(60)), by_f, poses, jr._Scripted(script), every=3, crops="bands")
+    priv = tmp_path / "private"; rec = {"name": "scripted", "input_hw": [32, 128]}
+    first = jr.write_out(str(priv), "", "G30", "b", 3, tl, reads, counts, {}, {"roster_check": "off"}, None, rec, "fitting", "bands")
+    torso = jr.write_out(str(priv), "", "G30", "t", 3, tl, {t: [r for r in L if r.crop == "torso"] for t, L in reads.items()}, counts, {}, {"roster_check": "off"}, None, rec, "fitting")
+    assert first["crops"] == "bands" and torso["crops"] == "torso" and set(first) - set(torso) == {"crops_detail"} and "crops" not in torso["settings"]
+    assert first["settings_sha256"] == jr.sha_obj(jr.settings(3, crops="bands")) and torso["settings_sha256"] == FIRST_RUN_SETTINGS_SHA[3]
+    assert first["all_tracklets"]["status_counts"] == torso["all_tracklets"]["status_counts"] and first["all_tracklets"]["status_counts"]["agreed_unchecked"] == 2
+    assert first["all_tracklets"]["reads"] == torso["all_tracklets"]["reads"]                                              # counts of looks, not of crops
+    assert first["crop_height_px_p10_p50_p90"] == torso["crop_height_px_p10_p50_p90"] == [74.0, 74.0, 75.0]                # torso crops only, comparable with the first run
+    d = first["crops_detail"]; assert set(d["by_crop"]) == {"torso", "band0", "band1", "band2"} and all(v["reads"] == 70 for v in d["by_crop"].values())
+    assert d["by_crop"]["band0"]["crop_height_px_p10_p50_p90"] == [37.0, 37.0, 38.0] and d["by_crop"]["torso"]["input_px_per_source_px_p10_p50_p90"] == [0.427, 0.432, 0.432]
+    assert d["by_crop"]["band1"]["input_px_per_source_px_p10_p50_p90"] == [0.842, 0.865, 0.865] and d["looks"]["crop_reads"] == 280 and d["looks"]["looks"] == 70
+    assert d["by_crop"]["band0"]["confident"] == 30 and d["by_crop"]["band0"]["unconfident_by_first_reason"] == {"no_marks": 20, "occluded": 20}
+    assert len(first["caveats"]) == len(torso["caveats"]) + 5 and first["caveats"][:len(torso["caveats"])] == torso["caveats"]
+    saved = json.loads((priv / "reads_b.json").read_text()); assert saved["crops"] == "bands" and saved["settings"]["crops"] == "bands" and len(saved["tracklets"]["1"]["reads"]) == 80
+    assert json.loads((priv / "reads_t.json").read_text())["crops"] == "torso"
+    # the second form: the saved setting is used; contradicting it is an error; other band geometry is refused; reads without the key are torso reads
+    agg = tmp_path / "agg.json"; base = ["jersey_read.py", "--game", "G30", "--out", str(priv), "--agg", str(agg), "--reads"]
+    for extra in ([], ["--crops", "bands"]):
+        monkeypatch.setattr(sys, "argv", base + [str(priv / "reads_b.json")] + extra); jr.main(); capsys.readouterr()
+        again = json.loads(agg.read_text()); assert again == json.loads(json.dumps({**first, "teams_and_roster": again["teams_and_roster"]}))
+    monkeypatch.setattr(sys, "argv", base + [str(priv / "reads_b.json"), "--crops", "torso"])
+    with pytest.raises(RuntimeError, match="made with --crops bands, not torso"):
+        jr.main()
+    monkeypatch.setattr(sys, "argv", base + [str(priv / "reads_t.json"), "--crops", "bands"])
+    with pytest.raises(RuntimeError, match="made with --crops torso, not bands"):
+        jr.main()
+    other = dict(saved); other["settings"] = {**saved["settings"], "bands": {**saved["settings"]["bands"], "BAND_HEIGHT": 0.6}}; (priv / "reads_other.json").write_text(json.dumps(other))
+    monkeypatch.setattr(sys, "argv", base + [str(priv / "reads_other.json")])
+    with pytest.raises(RuntimeError, match="other crop settings"):
+        jr.main()
+    old = json.loads((priv / "reads_t.json").read_text()); del old["crops"]
+    for t in old["tracklets"].values():
+        for r in t["reads"]:
+            del r["crop"]                                                                                                  # a reads file as the first run wrote it
+    (priv / "reads_old.json").write_text(json.dumps(old)); monkeypatch.setattr(sys, "argv", base + [str(priv / "reads_old.json")]); jr.main(); capsys.readouterr()
+    assert json.loads(agg.read_text()) == json.loads(json.dumps({**torso, "teams_and_roster": again["teams_and_roster"]}))
+    with pytest.raises(SystemExit):
+        jr.parse_args(["--reads", "reads_G30.json", "--game", "G30", "--out", "o", "--crops", "tiles"])
+    assert jr.parse_args(["--reads", "reads_G30.json", "--game", "G30", "--out", "o"]).crops == "" and jr.parse_args(["s.mp4", "t.json", "--game", "G30", "--out", "o", "--parseq-dir", "p", "--crops", "bands"]).crops == "bands"
+    # the bands aggregate passes the notebooks' own filter with nothing dropped
+    nb = json.loads(NB.read_text()); code = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]; ns = {}
+    exec(code[0], ns); ns.update(SEGMENTS_OK=True, TOOLS_OK=True); exec(code[7], ns); capsys.readouterr()
+    clean, dropped = ns["aggregate_only"](json.loads(json.dumps(first))); assert dropped == [] and clean == json.loads(json.dumps(first))
+
+
+def test_the_command_line_reads_a_drawn_clip_with_bands_through_the_recogniser_class(tmp_path, monkeypatch, capsys):
+    """The video form with --crops bands through jersey_read.Parseq and the stand-in hub entry (frames decoded, four crops per
+    box cut, padded, enlarged, read), next to the same clip with the default: the same looks, four times the reads."""
+    pytest.importorskip("torch")
+    monkeypatch.setenv("TORCH_HOME", str(tmp_path / "torch_home"))
+    c = drawn_clip(tmp_path, "G30", "seg_G30_580_120.mp4"); stub = stub_recogniser(tmp_path / "recogniser"); priv = tmp_path / "private"; agg = tmp_path / "agg.json"
+    base = ["jersey_read.py", c["segment"], c["tracks"]["t"], "--game", "G30", "--parseq-dir", stub, "--out", str(priv), "--kp", c["kp"], "--agg", str(agg), "--every", "3", "--device", "cpu"]
+    got = {}
+    for name, extra in (("default", []), ("torso", ["--crops", "torso"]), ("bands", ["--crops", "bands"])):
+        monkeypatch.setattr(sys, "argv", base + ["--tag", name] + extra); jr.main(); capsys.readouterr(); got[name] = json.loads(agg.read_text())
+    assert {k: v for k, v in got["default"].items() if k != "tracks"} == {k: v for k, v in got["torso"].items() if k != "tracks"}      # no flag = torso
+    t, b = got["torso"], got["bands"]
+    assert t["crops"] == "torso" and t["settings_sha256"] == FIRST_RUN_SETTINGS_SHA[3] and b["crops"] == "bands" and b["settings_sha256"] != t["settings_sha256"]
+    assert b["crops_and_frames"]["crops"] == t["crops_and_frames"]["crops"] == 160 and b["crops_and_frames"]["band_crops"] == 480 and "band_crops" not in t["crops_and_frames"]
+    assert b["all_tracklets"]["status_counts"] == t["all_tracklets"]["status_counts"] and b["all_tracklets"]["status_counts"]["agreed_unchecked"] == 6
+    assert b["all_tracklets"]["reads"] == t["all_tracklets"]["reads"] and b["crops_detail"]["looks"] == {"frames": 160, "crop_reads": 640, "looks": 160, "frames_with_a_confident_look": 120,
+                                                                                                     "frames_whose_crops_disagree": 0, "looks_from": {"band0": 160}}
+    reads = json.loads((priv / "reads_bands.json").read_text())["tracklets"]["1"]["reads"]
+    assert [r["crop"] for r in reads[:4]] == ["torso", "band0", "band1", "band2"] and {r["text"] for r in reads} == {"15"} and len(reads) == 80
+    assert not [f for f in tmp_path.rglob("*") if f.suffix.lower() in (".png", ".jpg", ".jpeg") ]                           # no crop image is written under either setting
+
+
+# ---------------------------------------------------------------- drawn torsos at realistic size and a stand-in recogniser that needs tall digits
+
+def test_the_drawn_number_and_figure_have_the_sizes_asked_for():
+    for d in (8, 10, 14, 15):
+        m = jr.draw_number("23", d); assert m.shape[0] == d * 8 and set(np.unique(m)) == {0, 255} and m[0].any() and m[-1].any()
+        assert jr.draw_number("7", d).shape[1] < m.shape[1] < 2.2 * d * 8
+    for wh, torso_h, digit_h in list(jr.SYN_SIZES.values()) + [((1280, 720), 30, 8), ((1280, 720), 50, 14)]:
+        sc = jr.draw_player(wh, torso_h, digit_h, "23"); f = sc["frame"]; assert f.shape == (wh[1], wh[0], 3) and f.dtype == np.uint8
+        crop = jersey.torso_crop(sc["box"], wh, sc["kp"], sc["conf"])
+        assert crop["ok"] and crop["source"] == "pose" and crop["side_on"] is False and crop["rect"][1] == sc["shoulder_y"] and crop["rect"][3] == sc["hip_y"] == sc["shoulder_y"] + torso_h
+        x0, y0, x1, y1 = crop["rect"]; g = f[y0:y1, x0:x1].mean(2); rows = np.flatnonzero((g > 140).sum(1) >= 2)
+        assert abs((rows[-1] - rows[0] + 1) - digit_h) <= 1 and abs(y0 + rows[0] - sc["digit_rows"][0]) <= 1                       # the digits are as tall as asked, where asked
+        ink = jersey.ink_span(f[y0:y1, x0:x1]); assert ink["ink"] and not ink["touch_left"] and not ink["touch_right"]
+        assert np.abs(g[:, :2] - jr.SYN_KIT).max() < 25 and f[:sc["shoulder_y"] - 2].mean() > jr.SYN_KIT + 40                  # kit to the crop's sides; nothing of the torso above the shoulder line
+    a, b = jr.draw_player((1280, 720), 34, 10, "23", seed=0)["frame"], jr.draw_player((1280, 720), 34, 10, "23", seed=1)["frame"]
+    assert (a != b).any() and (jr.draw_player((1280, 720), 34, 10, "23", seed=0)["frame"] == a).all()                           # noise per seed, the same picture per seed
+    clean = jr.draw_player((1280, 720), 34, 10, "23", blur=0, noise=0, jpeg=0)["frame"].astype(int)
+    assert np.abs(a.astype(int) - clean)[290:350, 380:420].mean() > 1.0                                                         # blur, noise and compression did change the pixels
+
+
+def test_marks_in_input_and_the_stand_in_known_answers():
+    blank = np.full((32, 128, 3), jr.SYN_KIT, np.uint8); assert jr.marks_in_input(blank) == (0, [])
+    one = blank.copy(); one[8:22, 40:50] = jr.SYN_INK; assert jr.marks_in_input(one) == (14, [(40, 50)])
+    two = one.copy(); two[8:22, 56:66] = jr.SYN_INK; assert jr.marks_in_input(two) == (14, [(40, 50), (56, 66)])
+    speck = two.copy(); speck[3, 100] = jr.SYN_INK; assert jr.marks_in_input(speck) == (14, [(40, 50), (56, 66)])              # a single pixel is no mark
+    rec = jr._SizeStandIn("23")
+    assert rec.answer(blank) == ("", 0.3) and rec.answer(two) == ("23", round(0.5 + 0.49 * 2 / 4, 4)) and rec.answer(one) == ("2", 0.745)   # one mark left of the middle: the first digit alone
+    right = blank.copy(); right[8:22, 90:100] = jr.SYN_INK; assert rec.answer(right) == ("3", 0.745)
+    small = blank.copy(); small[10:21, 40:50] = jr.SYN_INK; small[10:21, 56:66] = jr.SYN_INK; assert rec.answer(small) == ("", 0.3)        # 11 pixels: under the reading line
+    tall = blank.copy(); tall[6:24, 40:50] = jr.SYN_INK; tall[6:24, 56:66] = jr.SYN_INK; assert rec.answer(tall) == ("23", 0.99) and jr._SizeStandIn("7").answer(tall) == ("7", 0.99)
+    probs = jr._SizeStandIn("23")([two, blank]); assert probs.shape == (2, 4, 11)
+    assert jersey.decode_probs(probs[0], rec.itos, rec.eos) == ("23", [0.745, 0.745, 0.745]) and jersey.decode_probs(probs[1], rec.itos, rec.eos)[0] == ""
+    assert "STAND-IN" in jr._SizeStandIn.__doc__ and "STAND-IN" in jr.synthetic_report.__doc__ + jr.synthetic_report()["what"]
+
+
+@pytest.fixture(scope="module")
+def report():
+    return jr.synthetic_report()
+
+
+def test_bands_deliver_a_taller_digit_to_the_input_than_the_torso_crop_at_720p_and_at_1080p(report):
+    """The numbers of the second step. A digit of 10 px in a 34 px torso crop (720p) and of 15 px in a 51 px crop (1080p),
+    drawn with blur, noise and JPEG: its height in the recogniser's input, measured on the input picture itself, under
+    each crop setting. The stand-in recogniser (told the number; reads from 12 input pixels) then reads nothing from the
+    torso crop and the number from the bands. Stand-in: this shows the geometry and the vote, not what PARSeq reads."""
+    assert report["settings_sha256"]["torso"] == FIRST_RUN_SETTINGS_SHA[3] and report["bands"] == {"BAND_HEIGHT": 0.5, "BAND_TOPS": (0.0, 0.15, 0.3), "BAND_MAX_ASPECT": 4.0}
+    want = {"720p": (34, 10, 9.4, 18.8, 10), "1080p": (51, 15, 9.4, 18.5, 15)}
+    for size, (torso_h, digit_h, exp_torso, exp_band, source_px) in want.items():
+        r = report["sizes"][size]; t, b = r["torso"], r["bands"]
+        assert (r["torso_crop_height_px"], r["digit_height_px"]) == (torso_h, digit_h)
+        assert t["digit_height_in_input_px_expected"] == {"torso": exp_torso} and abs(t["digit_height_in_input_px_measured"]["torso"] - exp_torso) <= 1.0
+        assert b["digit_height_in_input_px_expected"] == {"torso": exp_torso, "band0": exp_band, "band1": exp_band, "band2": None}
+        assert b["number_whole_in_crop"] == {"torso": True, "band0": True, "band1": True, "band2": False}                   # the lowest band cuts this number: it is still read, and weaker
+        for k in ("band0", "band1"):
+            assert abs(b["digit_height_in_input_px_measured"][k] - exp_band) <= 1.0
+        assert b["digit_height_in_input_px_measured"]["torso"] == t["digit_height_in_input_px_measured"]["torso"]           # the torso crop of a bands run is the torso run's crop
+        assert b["tallest_whole_digit_in_input_px"] >= 1.8 * t["tallest_whole_digit_in_input_px"]
+        assert t["source_px_per_digit_that_reach_the_input"] == 9.4 and b["source_px_per_digit_that_reach_the_input"] == source_px   # at 1080p the torso crop throws a third of the pixels away
+        assert t["stand_in_reads"] == {"torso": ["", 0.3]} and (t["vote_two_frames_12_apart"], t["number"]) == ("no_confident_read", None)   # as the first run
+        assert b["stand_in_reads"]["band0"] == ["23", 0.99] and b["stand_in_reads"]["band1"] == ["23", 0.99] and b["stand_in_reads"]["band2"][1] < 0.9
+        assert (b["vote_two_frames_12_apart"], b["number"]) == ("accepted", "23") and (t["crop_reads"], t["looks"], b["crop_reads"], b["looks"]) == (2, 2, 8, 2)
+    # the torso crop delivers the same digit height at both sizes: more pixels never reach the digit; the bands deliver the recording's pixels
+    assert report["sizes"]["720p"]["torso"]["tallest_whole_digit_in_input_px"] == report["sizes"]["1080p"]["torso"]["tallest_whole_digit_in_input_px"]
+    assert report["sizes"]["1080p"]["bands"]["source_px_per_digit_that_reach_the_input"] == 1.5 * report["sizes"]["720p"]["bands"]["source_px_per_digit_that_reach_the_input"]
+
+
+@pytest.mark.parametrize("torso_h, digit_h, number, top", [(30, 8, "23", 0.2), (40, 11, "15", 0.1), (50, 14, "23", 0.2), (34, 10, "7", 0.3), (44, 12, "40", 0.25)])
+def test_bands_double_the_digit_across_the_realistic_sizes(torso_h, digit_h, number, top):
+    """Digits of 8 to 14 px in torsos of 30 to 50 px, numbers at several heights on the torso: at least one band holds the
+    whole number, and the digit is about twice as tall in the input as from the torso crop."""
+    c = jr.synthetic_case((1280, 720), torso_h, digit_h, number, "bands", roster=frozenset({number})); pc = c["per_crop"]
+    whole = [k for k, v in pc.items() if k != "torso" and v["number_rows_whole_in_crop"]]; assert whole and pc["torso"]["number_rows_whole_in_crop"]
+    best = max(pc[k]["mark_height_measured_in_input_px"] for k in whole); torso = pc["torso"]["mark_height_measured_in_input_px"]
+    assert abs(torso - digit_h * 32 / torso_h) <= 1.0 and abs(best - digit_h * 32 / round(0.5 * torso_h)) <= 1.5 and best >= 1.7 * torso
+    assert all(v["rows_above_the_shoulder_line"] == 0 for v in pc.values())                                                # no crop reaches above the shoulder line: the head block is in none
+    assert c["vote"]["status"] == "accepted" and c["vote"]["number"] == number and c["vote"]["looks"]["looks"] == 2
+    t = jr.synthetic_case((1280, 720), torso_h, digit_h, number, "torso", roster=frozenset({number}))
+    assert t["vote"]["status"] == "no_confident_read" and t["per_crop"]["torso"]["mark_height_measured_in_input_px"] == torso
+
+
+def test_one_drawn_frame_is_one_look_whatever_the_number_of_crops(report):
+    r = report["one_frame_is_one_look"]
+    assert r["one_frame"] == {"crop_reads": 4, "confident_crop_reads": 2, "looks": 1, "status": "single_read"}             # two confident band reads of ONE frame: not "read twice", even with the frame gap at 0
+    assert r["two_frames"] == {"crop_reads": 8, "looks": 2, "status": "accepted", "number": "23"}
+    c = jr.synthetic_case((1280, 720), 34, 10, "23", "bands", frames=(0,), roster=frozenset({"23"}), p=VoteParams(min_gap_frames=0))
+    assert vote(c["reads"], frozenset({"23"}), VoteParams(min_gap_frames=0))["status"] == "accepted"                      # the mistake the look rule prevents: crops counted as reads
+
+
+def test_a_partly_hidden_drawn_two_digit_number_is_not_read_as_one_digit(report):
+    """A "23" whose 3 is hidden, with a stand-in that then reads a sure "2" from the bands and a roster that has the number
+    2: under another tracked box, under an untracked body of another lightness, and cut by the crop's side, no one-digit
+    read passes the gate and no number is accepted."""
+    h = report["a_partly_hidden_two_digit_number"]
+    for case, reason in (("right_digit_under_another_tracked_box", "occluded"), ("right_digit_under_something_untracked_of_another_lightness", "edge"),
+                         ("right_digit_under_something_untracked_a_little_lighter_than_the_kit", "edge"), ("number_cut_by_the_side_of_the_crop", "edge")):
+        r = h[case]; assert r["one_digit_reads"] == 6 and r["of_those_at_or_above_the_confidence_line"] == 4, case           # the stand-in did read one sure digit from the bands
+        assert r["of_those_confident_after_the_gate"] == 0 and r["gate_reasons"] == {reason: 4, "low_conf": 2} and (r["status"], r["number"]) == ("no_confident_read", None), case
+    assert report["a_real_one_digit_number_square_on"] == {"status": "accepted", "number": "7"}                             # the gate does not simply refuse every one-digit number
+
+
+def test_a_digit_hidden_by_an_untracked_body_as_dark_as_the_kit_is_stopped_under_bands_and_stays_a_gap_under_torso(report):
+    """What hides a digit is no tracked box and about as dark as the kit: the mark test sees kit and nothing touches an
+    edge. Under "bands" the digit that is left sits to one side of the crop and the centring test refuses the one-digit
+    read (off_centre), whichever digit is hidden. "torso" is the first run's rule and has no such test: there the gap is
+    open as soon as a recogniser reads the small digits (a stand-in with a lower reading line), and the text says so."""
+    h = report["a_partly_hidden_two_digit_number"]
+    for case in ("right_digit_under_something_untracked_as_dark_as_the_kit", "left_digit_under_something_untracked_as_dark_as_the_kit",
+                 "right_digit_under_something_untracked_of_the_kits_own_grey"):
+        r = h[case]; assert r["of_those_at_or_above_the_confidence_line"] == 4 and r["of_those_confident_after_the_gate"] == 0, case
+        assert r["gate_reasons"] == {"off_centre": 4, "low_conf": 2} and (r["status"], r["number"]) == ("no_confident_read", None), case
+    assert (h["under_torso_the_gap_stays"]["status"], h["under_torso_the_gap_stays"]["number"]) == ("accepted", "2")
+    caveats = jr.public("G30", "x", 3, {}, {}, {}, {}, {}, {}, None, {}, "fitting", "bands")["caveats"]
+    assert any("as light or dark as the kit" in c and "is not known" in c for c in caveats) and "about as light or dark as the kit" in jersey.__doc__
+    assert not any("off the middle" in c for c in jr.public("G30", "x", 3, {}, {}, {}, {}, {}, {}, None, {}, "fitting")["caveats"])
+
+
+def test_mark_offset_and_the_centring_gate_known_answers():
+    assert jersey.mark_offset({"ink": False, "left": None, "right": None}) is None
+    assert jersey.mark_offset({"ink": True, "left": 0.4, "right": 0.6}) == 0.0 and jersey.mark_offset({"ink": True, "left": 0.2, "right": 0.5}) == 0.15
+    assert jersey.mark_offset({"ink": True, "left": 0.6, "right": 1.0}) == 0.3
+    crop = np.full((20, 40), 50, np.uint8); crop[5:15, 26:34] = 240                        # a mark over columns 26 to 33 of 40: its middle is 30, 10 columns right of the crop's
+    assert jersey.mark_offset(jersey.ink_span(crop)) == 0.25
+    one = lambda off, text="7", crop="band0": Read(0, text, 0.97, 30, 30, False, False, 0.0, "pose", crop, off)
+    assert jersey.is_confident(one(0.10)) == (True, "") and jersey.is_confident(one(0.1001)) == (False, "off_centre") and jersey.is_confident(one(0.0)) == (True, "")
+    assert jersey.is_confident(one(None)) == (True, "") and jersey.is_confident(one(None, crop="torso")) == (True, "")     # not measured (the torso setting, older reads): judged as before
+    assert jersey.is_confident(one(0.4, text="23")) == (True, "")                                                          # a two-digit read needs no centring
+    assert jersey.is_confident(Read(0, "7", 0.97, 20, 30, False, True, 0.0, "pose", "band0", 0.4)) == (False, "edge")      # the older reasons keep their order
+    assert jersey.is_confident(Read(0, "7", 0.97, 20, 30, True, False, 0.0, "pose", "band0", 0.4)) == (False, "not_square_on")
+    r = one(0.0333); assert jersey.read_from_json(jersey.read_to_json(r)) == r
+    old = jersey.read_to_json(r); del old["off_centre"]; assert jersey.read_from_json(old).off_centre is None
+
+
+@pytest.mark.parametrize("torso_h, digit_h", [(34, 10), (51, 15), (30, 8), (50, 14), (44, 12)])
+def test_centring_separates_a_true_one_digit_number_from_the_digit_left_of_a_hidden_one(torso_h, digit_h):
+    """Drawn sizes of 720p and 1080p. A true one-digit number, also with the number 2 px off the crop's middle, stays
+    within CENTRE_MAX on every crop and is accepted under bands; the digit left of a two-digit number whose other digit
+    is under a cover of the kit's lightness is beyond it on every crop that has marks, whichever digit is hidden."""
+    wh = (1920, 1080) if torso_h > 50 else (1280, 720)
+    def offsets(number, **kw):
+        sc = jr.draw_player(wh, torso_h, digit_h, number, **kw); crop = jersey.torso_crop(sc["box"], wh, sc["kp"], sc["conf"]); out = []
+        for x0, y0, x1, y1 in [crop["rect"]] + [b["rect"] for b in jersey.band_crops(crop["rect"])]:
+            ink = jersey.ink_span(sc["frame"][y0:y1, x0:x1]); assert ink["ink"] and not (ink["touch_left"] or ink["touch_right"])
+            out.append(jersey.mark_offset(ink))
+        return out
+    for number in ("1", "7", "4", "8", "0"):
+        for shift in (0, 1, 2, -2):
+            assert max(offsets(number, shift=shift)) <= jersey.CENTRE_MAX, (number, shift)
+    for number in ("23", "11", "10", "41"):
+        for cover in ((401, 400 + torso_h), (400 - torso_h, 400)):
+            assert min(offsets(number, cover=cover, cover_grey=jr.SYN_KIT + 15)) > jersey.CENTRE_MAX, (number, cover)
+    c = jr.synthetic_case(wh, torso_h, digit_h, "7", "bands", roster=frozenset({"7"}), shift=2)
+    assert (c["vote"]["status"], c["vote"]["number"]) == ("accepted", "7")
+    for cover in ((401, 400 + torso_h), (400 - torso_h, 400)):
+        c = jr.synthetic_case(wh, torso_h, digit_h, "23", "bands", roster=frozenset({"23", "2", "3"}), cover=cover, cover_grey=jr.SYN_KIT + 15)
+        assert c["vote"]["number"] is None and c["vote"]["status"] == "no_confident_read" and not any(jersey.is_confident(r)[0] for r in c["reads"] if len(r.text) == 1)
+
+
+def test_no_pixel_above_the_torso_crops_top_reaches_the_recogniser_under_bands():
+    """Review test. Every pixel above the top row of each box's torso crop is painted white, everything else is one flat
+    grey: under "bands" no recogniser input (torso crop or band, padded and enlarged) may hold anything but that grey.
+    Boxes with a pose, without one, and with the head hanging into the torso rows."""
+    rng = np.random.default_rng(7); W, H = 1280, 720; n_inputs = 0
+    for trial in range(40):
+        x = float(rng.uniform(50, 1100)); y = float(rng.uniform(20, 380)); w = float(rng.uniform(30, 110)); h = float(rng.uniform(110, 320)); box = [x, y, x + w, y + h]
+        kp = np.zeros((17, 2)); conf = np.full(17, 0.9); kp[list(jersey.HEAD_KPS)] = [x + w / 2, y + rng.uniform(0.02, 0.45) * h]    # sometimes far down in the torso rows
+        kp[[jersey.L_SH, jersey.R_SH]] = [[x + 0.8 * w, y + 0.2 * h + rng.normal(0, 4)], [x + 0.2 * w, y + 0.2 * h]]
+        kp[[jersey.L_HIP, jersey.R_HIP]] = [[x + 0.7 * w, y + 0.55 * h], [x + 0.3 * w, y + 0.55 * h]]
+        poses = {0: (np.array([box]), kp[None], conf[None])} if trial % 3 else {}
+        plan, _ = jr.plan_crops({0: [(1, box)]}, poses, (W, H), 1, "bands")
+        if not plan:
+            continue
+        crop = plan[0][0][1]; x0, y0, x1, y1 = crop["rect"]; floor = y + jersey.HEAD_FRAC * h
+        if poses:
+            floor = max(floor, kp[0, 1] + jersey.HEAD_PAD * h)
+        assert y0 >= floor                                                                                              # the torso crop starts under both head lines
+        frame = np.full((H, W, 3), 60, np.uint8); frame[:y0] = 255                                                      # everything above the crop's top: white
+        rec = jr._Scripted([("23", 0.97)] * 4); reads, _ = jr.read_clip([(0, frame)], {0: [(1, box)]}, poses, rec, every=1, crops="bands")
+        assert len(rec.seen) == 4 and [r.crop for r in reads[1]] == ["torso", "band0", "band1", "band2"]
+        for im in rec.seen:
+            assert int(im.min()) == 60 and int(im.max()) == 60; n_inputs += 1
+        for b in crop["bands"]:
+            assert b["rect"][1] >= y0 and b["rect"][3] <= y1 and x0 <= b["rect"][0] < b["rect"][2] <= x1
+    assert n_inputs >= 100
+
+
+def test_random_reads_an_accepted_number_under_bands_always_has_two_frames_far_enough_apart():
+    """Review test. Random tracklets with up to four crop reads per frame: whatever the crops say, a number is accepted
+    or agreed only when confident reads of it exist on two frames at least min_gap_frames apart and no confident read of
+    any crop names another number; the order of the reads changes nothing; and the plainer rule (per_number=False)
+    never gives a frame more than one look."""
+    rng = np.random.default_rng(11); texts = ["23", "23", "23", "2", "3", "28", "", "x"]; crops = ["torso", "band0", "band1", "band2"]; seen = collections_counter()
+    for trial in range(1500):
+        frames = sorted(rng.choice(40, size=int(rng.integers(1, 6)), replace=False).tolist()); reads = []
+        for f in frames:
+            for c in crops[:int(rng.integers(1, 5))]:
+                reads.append(Read(int(f), texts[int(rng.integers(len(texts)))], float(rng.choice([0.4, 0.6, 0.93, 0.99])), 20, 30, False, bool(rng.random() < 0.2), 0.0, "pose", c,
+                                  float(rng.choice([0.0, 0.05, 0.2]))))
+        p = VoteParams(min_gap_frames=int(rng.choice([0, 10]))); roster = frozenset({"23", "2", "3", "28"})
+        v = jersey.vote_tracklet(reads, roster, p, "bands"); seen[v["status"]] += 1
+        shuffled = [reads[i] for i in rng.permutation(len(reads))]; assert jersey.vote_tracklet(shuffled, roster, p, "bands") == v
+        confident = [(r.frame, jersey.parse_number(r.text)) for r in reads if jersey.is_confident(r, p)[0]]
+        looks, st = jersey.frame_looks(reads, p); per_frame = collections_counter((r.frame, jersey.parse_number(r.text)) for r in looks if jersey.is_confident(r, p)[0])
+        assert max(per_frame.values(), default=1) == 1                                                                  # no number gets two looks from one frame
+        one, st1 = jersey.frame_looks(reads, p, per_number=False); assert len(one) == len(frames) == st1["looks"] and len({r.frame for r in one}) == len(frames)
+        if v["status"] in ("accepted", "agreed_unchecked", "off_roster", "may_be_partial"):
+            fs = sorted(f for f, n in confident if n == v["agreed"])
+            assert len(set(fs)) >= 2 and fs[-1] - fs[0] >= p.min_gap_frames and {n for _, n in confident} == {v["agreed"]}
+        if v["status"] == "accepted" and len(v["number"]) == 1:
+            assert not any(len(jersey.parse_number(r.text) or "") == 2 and v["number"] in r.text and r.conf >= p.weak_conf for r in reads)   # no crop saw two digits containing it
+            assert all(r.off_centre <= jersey.CENTRE_MAX and r.edge is False for r in reads if jersey.is_confident(r, p)[0])
+    assert seen["accepted"] > 20 and seen["disagreement"] > 20 and seen["single_read"] > 20 and seen["may_be_partial"] > 0
+
+
+def collections_counter(*a):
+    import collections
+    return collections.Counter(*a)
+
+
+def test_the_plain_look_rule_is_counted_beside_the_strict_one_in_a_bands_aggregate():
+    """A frame whose crops read two different numbers with confidence blocks the tracklet under the setting's rule; the
+    aggregate also says what the plainer rule (the frame's best read only) would have decided, so one run shows the cost."""
+    two = lambda f: [rc("23", f, "torso", conf=0.96), rc("28", f, "band2", conf=0.93), rc("23", f, "band0", conf=0.99)]
+    reads = {1: two(0) + two(12), 2: [rc("15", 0, "band0"), rc("15", 12, "band1")]}; tl = {t: {"n_frames": 13, "first": 0, "last": 12} for t in reads}
+    roster = {"light": frozenset({"23", "15", "28"}), "dark": frozenset()}; teams = {1: "light", 2: "light"}
+    votes = jr.decide(reads, tl, teams, roster, crops="bands"); assert votes[1]["status"] == "disagreement" and votes[2]["status"] == "accepted"
+    assert jersey.vote_looks(reads[1], roster["light"], per_number=False)["status"] == "accepted" and jersey.vote_looks(reads[1], roster["light"], per_number=False)["number"] == "23"
+    agg = jr.public("G30", "x", 3, tl, votes, teams, {}, {}, reads, roster, {}, "fitting", "bands"); alt = agg["crops_detail"]["if_a_frame_whose_crops_disagree_gave_only_its_best_read"]
+    assert agg["all_tracklets"]["tracklets_with_an_accepted_number"]["k"] == 1 and alt["status_counts"]["accepted"] == 2 and alt["tracklets_whose_status_differs"] == 1
+    assert agg["crops_detail"]["looks"]["frames_whose_crops_disagree"] == 2 and "not comparable with a torso run" in agg["crops_detail"]["top_level_numbers"]
+    assert "crops_detail" not in jr.public("G30", "x", 3, tl, jr.decide(reads, tl, teams, roster), teams, {}, {}, reads, roster, {}, "fitting")
+
+
+# ---------------------------------------------------------------- the resolution notebook runs the bands setting
+
+def _res_nb():
+    nb = json.loads(RES_NB.read_text()); code = ["".join(c["source"]) for c in nb["cells"] if c["cell_type"] == "code"]; ns = {}; exec(code[0], ns)
+    return nb, code, ns
+
+
+def test_the_resolution_notebook_reads_with_bands_into_its_own_folders():
+    nb, code, ns = _res_nb(); text = "\n".join(code)
+    assert ns["CROPS"] == "bands" and ns["OUT_DIR"].endswith("/work/vision_colab_out_res") and (ns["REPO_REF"] == ns["REPO_REF_PLACEHOLDER"] or ns["pin_problem"](ns["REPO_REF"]) == "")
+    assert '"--crops", CROPS]' in code[8] and '"crops": CROPS' in code[8] and 'agg.get("crops") != CROPS' in code[8] and '"--crops"' in code[6]
+    assert "jersey.vote_tracklet(" in code[8] and "saved.get('crops', 'torso')" in code[8] and "jersey.vote([jersey.read_from_json" not in code[8]   # the second count pools crops as the reader does
+    assert "CROPS not in READER_FACTS[\"crop_settings\"]" in code[6] and "no_roster_pooled" in code[6]
+    start = code[6].index("facts = ("); exec(code[6][start:code[6].index("\nr = subprocess", start)], ns)                     # the reader facts the notebook asks the cloned code for, run as it runs them
+    out = subprocess.run([sys.executable, "-c", ns["facts"]], capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(ROOT / "src")}); assert out.returncode == 0, out.stderr
+    facts = json.loads(out.stdout.strip().splitlines()[-1])
+    assert facts["crop_settings"] == ["torso", "bands"] and (facts["band_height"], facts["band_tops"]) == (0.5, [0.0, 0.15, 0.3]) and facts["gap"] == ns["BASELINE_GAP_FRAMES"]
+    assert (facts["no_roster"], facts["no_roster_number"], facts["no_roster_pooled"], facts["no_roster_pooled_number"]) == ("agreed_unchecked", None, "agreed_unchecked", None)
+    row = ns["side_by_side"]
+    first = json.loads((ROOT / "results" / "vision" / "jersey_run1.json").read_text())["runs"]["G30_rtdetr_r18_640_v2_frozen"]
+    assert row(first, True, 32)["crops"] == "torso" and row(first, True, 32)["by_crop_height_and_input_px_per_source_px_p10_p50_p90"] is None   # the first run's file has no key: torso
+    here = {"crops": "bands", "all_tracklets": {"tracklets": 10, "status_counts": {"agreed_unchecked": 3, "no_confident_read": 7}}, "crop_height_px_p10_p50_p90": [40.0, 51.0, 65.0],
+            "crops_and_frames": {"boxes_on_sampled_frames": 100, "crops": 90, "band_crops": 270, "not_read_too_small": 10},
+            "crops_detail": {"by_crop": {"torso": {"crop_height_px_p10_p50_p90": [40.0, 51.0, 65.0], "input_px_per_source_px_p10_p50_p90": [0.49, 0.63, 0.8]},
+                                         "band0": {"crop_height_px_p10_p50_p90": [20.0, 26.0, 32.0], "input_px_per_source_px_p10_p50_p90": [1.0, 1.23, 1.6]}}, "looks": {"looks": 90}}}
+    r = row(here, False, 32); assert r["crops"] == "bands" and r["band_crops_read"] == 270 and r["looks"] == {"looks": 90}
+    assert r["by_crop_height_and_input_px_per_source_px_p10_p50_p90"]["band0"] == [[20.0, 26.0, 32.0], [1.0, 1.23, 1.6]] and r["crop_height_p50_over_recogniser_input_height"] == 1.59
+    everything = "\n".join("".join(c["source"]) for c in nb["cells"])
+    assert "`bands`" in "".join(nb["cells"][0]["source"]) and "crop setting torso" in code[9] and "/Users/" not in everything and "@" not in everything
+
+
+def test_the_resolution_notebooks_second_count_pools_the_crops_of_a_frame(tmp_path):
+    """The notebook's own re-vote script, run as it runs it, on a saved bands reads file where four crops of one frame agree:
+    it must not count them as two looks at any gap, and must agree with the reader on a torso reads file."""
+    _, code, _ = _res_nb(); start = code[8].index("REVOTE = ("); ns = {}; exec(code[8][start:code[8].index("\n\n", start)], ns)
+    one_frame = [rc("23", 0, c, conf=0.99) for c in ("torso", "band0", "band1", "band2")]; two = one_frame + [rc("23", 24, "band0", conf=0.99)]
+    for name, crops, tracklets in (("bands", "bands", {"1": one_frame, "2": two, "3": []}), ("torso", "torso", {"1": [rd("23", 0), rd("23", 12)], "2": [rd("23", 0), rd("23", 24)]})):
+        f = tmp_path / f"reads_{name}.json"; f.write_text(json.dumps({"crops": crops, "tracklets": {t: {"reads": [jersey.read_to_json(r) for r in L]} for t, L in tracklets.items()}}))
+        for gap, want in ((0, None), (10, None), (20, None)):
+            out = subprocess.run([sys.executable, "-c", ns["REVOTE"], str(f), str(gap)], capture_output=True, text=True, env={**os.environ, "PYTHONPATH": str(ROOT / "src")})
+            assert out.returncode == 0, out.stderr
+            got = json.loads(out.stdout.strip().splitlines()[-1]); p = VoteParams(min_gap_frames=gap)
+            assert got == {s: [jersey.vote_tracklet(L, None, p, crops)["status"] for L in tracklets.values()].count(s) for s in jersey.STATUSES}
+            if name == "bands":
+                assert got["single_read"] == 1 and got["agreed_unchecked"] == 1 and got["no_confident_read"] == 1          # one frame: one look; two frames 24 apart: agreed at every gap here
+            else:
+                assert got["agreed_unchecked"] == (2 if gap <= 10 else 1) and got["reads_too_close"] == (0 if gap <= 10 else 1)

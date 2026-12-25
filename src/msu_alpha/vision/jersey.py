@@ -9,6 +9,12 @@ of that rule that needs no recogniser and no video, so that it can be tested wit
                   (nose, eyes, ears) plus a margin. The second line needs a pose: a box without one (about 1 percent
                   of the crops on training G30) has only the first, which a raised arm or a bent body can defeat.
                   Front or back is unknown and does not matter: the same crop is read either way.
+  band_crops      "bands" setting: sub-rectangles of the torso crop where a number sits (upper back and chest), BAND_HEIGHT of
+                  its height at the offsets BAND_TOPS, its full width (cut to BAND_MAX_ASPECT times the band height, the
+                  recogniser's shape, so that the band's HEIGHT always fills the input). No band row lies above the torso
+                  crop's top, so the head stays out by the same two lines. A band is half as tall as the torso crop, so a
+                  digit reaches the recogniser twice as tall; the whole-torso crop is still read beside the bands.
+  input_scale     input pixels per source pixel of a crop once it is padded and resized to the recogniser's input.
   occluded_share  how much of that crop another tracked box covers (depth is unknown, so any cover counts).
   ink_span        where the marks that differ from the kit colour sit across the crop, and whether they touch a side edge.
   letterbox       the crop padded to the recogniser's aspect ratio with its own border colour (no stretching of digits).
@@ -18,11 +24,28 @@ of that rule that needs no recogniser and no video, so that it can be tested wit
                   (shoulders wide against the torso height), the marks touch no side edge of the crop and nothing
                   covers the crop: a two-digit number that is partly hidden must not become a one-digit read. NOT
                   caught: a digit hidden by something that is no tracked box and reaches no side of the crop (the
-                  player's own arm, the ball), seen that way twice with no weaker two-digit read in the tracklet.
+                  player's own arm, the ball), seen that way twice with no weaker two-digit read in the tracklet; nor
+                  one hidden by an untracked body about as light or dark as the kit, which the mark test cannot tell
+                  from the kit even where it reaches the crop's side. Both gaps are open under "torso" (the first
+                  run's rule, kept as it was). Under "bands" the centring test below closes them as far as the crop
+                  sits on the middle of the body.
+  mark_offset     "bands" setting: how far the middle of the marks lies from the middle of the crop, as a share of its
+                  width. A one-digit number sits in the middle of the kit; the digit that is left of a two-digit number
+                  sits about half a digit and half a gap to one side. A ONE-digit read whose marks are more than
+                  CENTRE_MAX off the middle is not confident (off_centre). NOT caught: a crop that is itself off the
+                  body's middle by about that much (the pose decides where the crop is), or a number that is not in
+                  the middle of the kit. What this costs true one-digit numbers on real footage is not known.
   vote            a number is accepted for a tracklet only when at least two confident reads agree, a stated number of
                   frames apart, and no confident read disagrees; a one-digit number is also refused when any weaker
                   read of the same tracklet saw two digits containing it; a number that is not on the roster of the
                   tracklet's team is rejected.
+  frame_looks     "bands" setting: all crops of one frame are ONE look, the best-confidence confident read of that frame
+                  (else its best read), so several crops of a frame never count as two agreeing looks. A frame whose
+                  crops read two DIFFERENT numbers confidently gives one look per number: they disagree and block the
+                  tracklet, as two disagreeing frames would. vote_looks votes on the looks; the one-digit veto still sees
+                  every crop's read. vote_tracklet picks the rule by the named setting ("torso": vote, as before).
+                  per_number=False is the plainer rule (exactly one look per frame, the best confident read, whatever the
+                  other crops say); it is not the setting's rule and is only counted beside it in the aggregate.
   aggregate       shares with intervals, the disagreement rate inside a tracklet, numbers off the roster, and one
                   truth-free sign of a wrong name: two tracklets of one team with the same accepted number at once.
 
@@ -51,6 +74,12 @@ INK_CONTRAST = 25.0              # grey levels between kit and marks under which
 INK_SHARE = (0.02, 0.50)         # the marks are the minority class and at least this share of the crop
 INK_COL = 0.15                   # a column carries marks when this share of its rows does
 EDGE_FRAC = 0.08                 # marks within this share of the crop width of a side edge touch that edge
+CROP_SETTINGS = ("torso", "bands")   # "torso": the whole-torso crop only (the first run). "bands": that crop plus the number bands below
+BAND_HEIGHT = 0.50               # a number band is this share of the torso crop's height: a digit is 1 / BAND_HEIGHT times taller in the input
+BAND_TOPS = (0.0, 0.15, 0.30)    # band tops as shares of the torso crop's height below ITS top (never above it): upper, middle, lower
+BAND_MAX_ASPECT = 4.0            # a band is at most this many times wider than tall (the recogniser's 32 x 128), centred; else the torso crop's width
+CENTRE_MAX = 0.10                # "bands" only: a ONE-digit read is not confident when the middle of its marks is further than this share of the crop width from the crop's middle
+assert min(BAND_TOPS) >= 0.0 and max(BAND_TOPS) + BAND_HEIGHT <= 1.0 and 0.0 < BAND_HEIGHT <= 1.0   # every band lies inside the torso crop
 
 
 class GameRefused(PermissionError):
@@ -117,6 +146,31 @@ def torso_crop(box, frame_wh, kp=None, conf=None) -> dict:
     return {"ok": True, "rect": (x0, y0, xe, ye), "source": source, "side_on": side_on, "why": ""}
 
 
+def band_crops(rect) -> list:
+    """The number bands of one torso crop. rect = (x0, y0, x1, y1), the "rect" of an ok torso_crop. Returns
+    [{"name": "band0" | "band1" | ..., "rect": (x0, y0, x1, y1)}], one per BAND_TOPS entry, top to bottom.
+    Rows: round(BAND_HEIGHT * H) rows starting round(top * H) rows below the torso crop's top, H its height; never a row
+    above the torso crop's top or below its bottom. Columns: all of the torso crop's, so a band cuts no number sideways
+    that the torso crop does not cut; only when that is wider than BAND_MAX_ASPECT times the band height, the middle
+    columns of that width (the mark test then sees a number that reaches the band's side). With the offsets as set a
+    number of up to BAND_HEIGHT - 0.15 = 35 percent of the torso crop's height whose lower end is above 80 percent of it
+    lies whole in at least one band; a taller or lower number is whole only in the torso crop, which is read as well."""
+    x0, y0, x1, y1 = (int(v) for v in rect); H, W = y1 - y0, x1 - x0
+    hb = max(1, int(round(BAND_HEIGHT * H))); wb = min(W, max(1, int(BAND_MAX_ASPECT * hb))); bx = x0 + (W - wb) // 2; out = []
+    for i, t in enumerate(BAND_TOPS):
+        top = max(y0, y0 + int(round(t * H))); bot = min(y1, top + hb)
+        out.append({"name": f"band{i}", "rect": (bx, top, bx + wb, bot)})
+    return out
+
+
+def input_scale(crop_h: int, crop_w: int, input_hw=(32, 128)) -> float:
+    """Input pixels per source pixel when a crop is padded to the input's shape and resized to it (letterbox, then the
+    reader's resize): the smaller of the two side ratios. Under 1 the crop is shrunk, over 1 enlarged. A digit d source
+    pixels tall is d * input_scale input pixels tall; enlarging adds no detail, so the source pixels that reach the
+    recogniser per digit are min(d, d * input_scale)."""
+    return float(min(input_hw[0] / crop_h, input_hw[1] / crop_w))
+
+
 def occluded_share(rect, other_boxes) -> float:
     """Largest share of the crop rectangle that one other tracked box of the same frame covers (0 with no other box).
     Which of the two bodies is in front is unknown, so cover by any box counts."""
@@ -160,6 +214,14 @@ def ink_span(crop) -> dict:
     Wc = g.shape[1]; m = max(1, int(round(EDGE_FRAC * Wc)))
     return {"ink": True, "left": round(float(cols[0] / Wc), 4), "right": round(float((cols[-1] + 1) / Wc), 4),
             "touch_left": bool(cols[0] < m), "touch_right": bool(cols[-1] >= Wc - m), "share": round(share, 4)}
+
+
+def mark_offset(ink: dict) -> float | None:
+    """Distance of the middle of the marks from the middle of the crop, as a share of the crop width (0 = centred,
+    0.5 = at a side); ink = the result of ink_span. None when no marks were found."""
+    if not ink.get("ink"):
+        return None
+    return round(abs((float(ink["left"]) + float(ink["right"])) / 2 - 0.5), 4)
 
 
 def letterbox(crop: np.ndarray, aspect: float = 4.0) -> np.ndarray:
@@ -207,6 +269,10 @@ class Read:
     edge: bool | None            # marks touch a side edge of the crop; None = no marks found
     occluded: float              # largest share of the crop under another tracked box
     source: str = "pose"         # "pose" | "box"
+    crop: str = "torso"          # "torso" | "band0" | "band1" | ...: which crop of the box was read; crop_h and crop_w are of THAT crop,
+                                 # edge and occluded of a band are the worse of the band's and its torso crop's
+    off_centre: float | None = None   # mark_offset of the crop (a band: the larger of its own and its torso crop's); None = not measured
+                                 # (every read of the "torso" setting, and reads saved before the test existed) or no marks found
 
 
 @dataclass(frozen=True)
@@ -223,13 +289,17 @@ def is_confident(r: Read, p: VoteParams = VoteParams()) -> tuple[bool, str]:
     """(confident, why not). Order of the reasons: not_a_number, low_conf, small_crop, occluded, and for a ONE-digit
     read also edge (marks touch a side edge), no_marks (the mark test found nothing to judge) and not_square_on (the
     pose says turned, or there is no pose). Two-digit reads need none of the last three: a digit cannot be added by
-    hiding one."""
+    hiding one. A band read has BAND_HEIGHT of the least height; its edge and cover flags already hold the worse of the
+    band's and its torso crop's (the reader sets them so), so a band is never trusted more than the torso crop of its box.
+    Last, and only for a ONE-digit read that carries the measure (the "bands" setting): off_centre, when the middle of
+    the marks is more than CENTRE_MAX of the crop width from the crop's middle (the digit left of a half-hidden two-digit
+    number). A read of the "torso" setting carries no measure and is judged exactly as before."""
     n = parse_number(r.text)
     if n is None:
         return False, "not_a_number"
     if not r.conf >= p.conf_min:
         return False, "low_conf"
-    if r.crop_h < MIN_CROP_H or r.crop_w < MIN_CROP_W:
+    if r.crop_h < (MIN_CROP_H if r.crop == "torso" else MIN_CROP_H * BAND_HEIGHT) or r.crop_w < MIN_CROP_W:
         return False, "small_crop"
     if r.occluded > p.occluded_max:
         return False, "occluded"
@@ -240,15 +310,18 @@ def is_confident(r: Read, p: VoteParams = VoteParams()) -> tuple[bool, str]:
             return False, "edge"
         if r.side_on is not False:
             return False, "not_square_on"
+        if r.off_centre is not None and r.off_centre > CENTRE_MAX:
+            return False, "off_centre"
     return True, ""
 
 
 STATUSES = ("accepted", "agreed_unchecked", "off_roster", "may_be_partial", "disagreement", "reads_too_close", "single_read", "no_confident_read")
 
 
-def vote(reads, roster=None, p: VoteParams = VoteParams()) -> dict:
+def vote(reads, roster=None, p: VoteParams = VoteParams(), also=None) -> dict:
     """The decision for one tracklet. reads: Read objects; roster: the set of numbers (strings) of the tracklet's team,
-    or None when the team or the roster is unknown.
+    or None when the team or the roster is unknown. also: every read of the tracklet when `reads` are only its looks
+    (vote_looks); the may_be_partial test then searches those, so a weaker two-digit read of ANY crop still vetoes.
     status, in this order of tests on the confident reads:
       no_confident_read   none
       disagreement        they name more than one number (with off_roster_vetoes False, numbers off the roster are
@@ -263,6 +336,7 @@ def vote(reads, roster=None, p: VoteParams = VoteParams()) -> dict:
     "number" is set only for accepted; "agreed" is the single confident number whenever there is exactly one."""
     reads = list(reads); gate = [is_confident(r, p) for r in reads]
     nums = [parse_number(r.text) for r in reads]
+    every = reads if also is None else list(also)
     conf = [(r.frame, n) for r, n, (ok, _) in zip(reads, nums, gate) if ok]
     why = collections.Counter(w for ok, w in gate if not ok)
     counts = collections.Counter(n for _, n in conf)
@@ -282,7 +356,7 @@ def vote(reads, roster=None, p: VoteParams = VoteParams()) -> dict:
         out["status"] = "single_read"
     elif frames[-1] - frames[0] < p.min_gap_frames:
         out["status"] = "reads_too_close"
-    elif len(n) == 1 and any(m is not None and len(m) == 2 and n in m and r.conf >= p.weak_conf for r, m in zip(reads, nums)):
+    elif len(n) == 1 and any(m is not None and len(m) == 2 and n in m and r.conf >= p.weak_conf for r, m in ((r, parse_number(r.text)) for r in every)):
         out["status"] = "may_be_partial"
     elif roster is None:
         out["status"] = "agreed_unchecked"
@@ -291,6 +365,48 @@ def vote(reads, roster=None, p: VoteParams = VoteParams()) -> dict:
     else:
         out["status"] = "accepted"; out["number"] = n
     return out
+
+
+def frame_looks(reads, p: VoteParams = VoteParams(), per_number: bool = True) -> tuple[list, dict]:
+    """All crops of one frame as ONE look. reads: the Read objects of one tracklet, any number per frame.
+    Returns (looks, stats). Per frame: the confident read (is_confident) with the highest confidence; without a
+    confident read, the read with the highest confidence (it only says why the frame gave nothing). When the confident
+    reads of a frame name more than one number, the best of EACH number is a look: they disagree with one another, so
+    the tracklet is blocked as by two disagreeing frames, and no number gets two looks from one frame. Ties go to the
+    crop name, then the text, so the order of the reads does not matter.
+    per_number=False: exactly one look per frame, its best confident read, whatever number the other crops read (the
+    plainer rule; a band that misreads a number it cuts can then outvote the whole crop, which is why it is not the default).
+    stats = {"frames", "crop_reads", "looks", "frames_with_a_confident_look", "frames_whose_crops_disagree", "looks_from": {crop: n}}."""
+    by = collections.defaultdict(list)
+    for r in reads:
+        by[r.frame].append(r)
+    key = lambda r: (-r.conf, r.crop, r.text)
+    looks, disagree, with_conf, n_reads = [], 0, 0, 0
+    for f in sorted(by):
+        L = by[f]; n_reads += len(L); best = {}
+        for r in sorted((r for r in L if is_confident(r, p)[0]), key=key):
+            best.setdefault(parse_number(r.text), r)
+        if best:
+            with_conf += 1; disagree += len(best) > 1; looks += sorted(best.values(), key=key)[:None if per_number else 1]
+        else:
+            looks.append(min(L, key=key))
+    return looks, {"frames": len(by), "crop_reads": n_reads, "looks": len(looks), "frames_with_a_confident_look": with_conf,
+                   "frames_whose_crops_disagree": disagree, "looks_from": dict(sorted(collections.Counter(r.crop for r in looks).items()))}
+
+
+def vote_looks(reads, roster=None, p: VoteParams = VoteParams(), per_number: bool = True) -> dict:
+    """vote() on the looks of frame_looks: "read twice" means on two FRAMES, however many crops each frame has. The
+    result's read counts are counts of looks; "looks" holds the stats of frame_looks."""
+    reads = list(reads); looks, stats = frame_looks(reads, p, per_number)
+    return {**vote(looks, roster, p, also=reads), "looks": stats}
+
+
+def vote_tracklet(reads, roster=None, p: VoteParams = VoteParams(), crops: str = "torso") -> dict:
+    """The vote under a named crop setting: "torso" = vote() on the reads as they are (one per frame; the first run's
+    rule, unchanged), "bands" = vote_looks(). Anything else is an error."""
+    if crops not in CROP_SETTINGS:
+        raise ValueError(f"crops is {crops!r}; the settings are {', '.join(CROP_SETTINGS)}")
+    return vote(reads, roster, p) if crops == "torso" else vote_looks(reads, roster, p)
 
 
 # ---------------------------------------------------------------- roster and teams
@@ -441,4 +557,5 @@ def read_to_json(r: Read) -> dict:
 
 
 def read_from_json(d: dict) -> Read:
-    return Read(int(d["frame"]), str(d["text"]), float(d["conf"]), int(d["crop_h"]), int(d["crop_w"]), d["side_on"], d["edge"], float(d["occluded"]), d.get("source", "pose"))
+    return Read(int(d["frame"]), str(d["text"]), float(d["conf"]), int(d["crop_h"]), int(d["crop_w"]), d["side_on"], d["edge"], float(d["occluded"]), d.get("source", "pose"),
+                d.get("crop", "torso"), None if d.get("off_centre") is None else float(d["off_centre"]))
