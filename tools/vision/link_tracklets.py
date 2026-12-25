@@ -26,10 +26,17 @@ Links that pass are taken cheapest first (body-scaled metres between the box cen
 each tracklet gets at most one successor and one predecessor. The 5-per-team rule also forces links over any gap:
 when 4 other chains of a team are each seen together with A, with B and with each other, A and B are the fifth player.
 Outputs (private): links.json and linked_rows.json (rows [frame, chain, box, score, tracklet], the input of id_score.py).
+On the cache (second step of the record): --tracks PASS1.json --no-split --teams teams_v2.json links the pure pass-1
+tracklets with the team used only where its margin is confident (--team-margin; a teams_v2.json of team_assign.py);
+--three-way OUT.json --online-tracks V2.json [--online-teams ..] [--online-detail trackdetail.json] --colour-dets CACHE.npz
+compares, on equal terms and without truth, the online tracker with revival, pass 1 alone and pass 1 plus pass 2:
+ids and how long they are, every join that is not a plain frame-to-frame association audited the same way (implied
+court speed, kit colour before and after, 5 others of the team seen in the gap) next to a no-join control, more than
+5 of a team at once, where the two methods made the same join, and the cut test.
 --agg writes the truth-free baseline, aggregates only, and is refused for inputs of a game outside training; it includes the cut test (long tracklets are cut on purpose
 and the linker has to find the other half). Nothing here is validated against identity labels; none exist yet.
 """
-import argparse, collections, dataclasses, functools, json, os, re
+import argparse, collections, dataclasses, functools, importlib.util, json, os, re, sys
 import numpy as np
 from msu_alpha.vision.court import apply_h
 from msu_alpha.vision.track import Tracker, iou_matrix, load_dets
@@ -125,6 +132,22 @@ def team_groups(lab: dict, min_samples: int = 30, min_margin: float = 0.3) -> di
     name = {int(order[0]): "team_a", int(order[1]): "team_b", int(order[2]): "other"}
     d = np.sort(np.linalg.norm(Z[:, None] - cen[None], axis=2), axis=1)
     return {t: name[int(l)] for t, l, m in zip(ids, k, (d[:, 1] - d[:, 0]) / (d[:, 1] + 1e-9)) if m >= min_margin}
+
+
+def team_assign():
+    """The sibling tool team_assign.py as a module (colour matching against the cache, the team model, load_teams)."""
+    if "team_assign" not in sys.modules:
+        spec = importlib.util.spec_from_file_location("team_assign", os.path.join(os.path.dirname(os.path.abspath(__file__)), "team_assign.py"))
+        mod = importlib.util.module_from_spec(spec); sys.modules["team_assign"] = mod; spec.loader.exec_module(mod)
+    return sys.modules["team_assign"]
+
+
+def read_teams(path, min_margin: float = 0.3) -> dict:
+    """{track id: group} for the team rule. A teams_v2.json (team and margin per track) gives only the tracks at or
+    above min_margin: the record lets a team veto only when it is confident. An old labels-only teams.json has no
+    margin and is taken as it is, as before."""
+    labels, margins = team_assign().load_teams(path)
+    return labels if margins is None else {t: g for t, g in labels.items() if margins.get(t, 0.0) >= min_margin}
 
 
 def load_reg(reg_dir) -> dict:
@@ -325,18 +348,24 @@ def forced_links(tl: list, ch: Chains, C: dict, cap: tuple, R: Rules) -> list:
     return links
 
 
-def cut_test(tl: list, C: dict, R: Rules, gap: int, share: float = 0.25, seeds: int = 5, min_side: int = 30) -> dict:
+def cut_test(tl: list, C: dict, R: Rules, gap: int, share: float = 0.25, seeds: int = 5, min_side: int = 30, counts: bool = False, runs: bool = False) -> dict:
     """Truth-free check of the linker on cuts whose answer is known: a random share of the long tracklets is cut in
     the middle so that the second half starts `gap` frames after the first ends (gap - 1 frames removed), the linker runs, and each cut is counted as relinked to its own other half,
     linked to something else, or left open. Optimistic: real breaks happen at occlusions, these do not, and the
-    tracklets themselves are assumed pure."""
-    out = collections.Counter(); long = [x for x in tl if len(x.frames) >= 2 * min_side + gap and np.all(np.diff(x.frames) == 1)]
+    tracklets themselves are assumed pure. With runs, a tracklet that misses frames somewhere is cut too, inside its
+    longest stretch without a missing frame (pass-1 tracklets coast over missed detections, so few have none)."""
+    out = collections.Counter(); need = 2 * min_side + gap - 1; span = {}
+    for x in tl:  # (first index, length) of the stretch of consecutive frames the cut is made in
+        b = np.r_[0, np.where(np.diff(x.frames) > 1)[0] + 1, len(x.frames)]; k = int(np.argmax(np.diff(b)))
+        if (runs or len(b) == 2) and b[k + 1] - b[k] >= need + 1:
+            span[x.tid] = (int(b[k]), int(b[k + 1] - b[k]))
+    long = [x for x in tl if x.tid in span]
     for seed in range(seeds):
         rng = np.random.default_rng(seed); pick = {x.tid for x in long if rng.random() < share}; new, halves = [], []; nid = max((x.tid for x in tl), default=0) + 1
         for x in tl:
             if x.tid not in pick:
                 new.append(x); continue
-            m = int(rng.integers(min_side, len(x.frames) - min_side - gap + 2)); ab = []
+            m = span[x.tid][0] + int(rng.integers(min_side, span[x.tid][1] - min_side - gap + 2)); ab = []
             for sl in (slice(0, m), slice(m + gap - 1, None)):
                 ab.append(dataclasses.replace(x, tid=nid, frames=x.frames[sl], boxes=x.boxes[sl], scores=x.scores[sl], court=None if x.court is None else x.court[sl])); nid += 1
             new += ab; halves.append((ab[0].tid, ab[1].tid))
@@ -344,7 +373,268 @@ def cut_test(tl: list, C: dict, R: Rules, gap: int, share: float = 0.25, seeds: 
         for a, b in halves:
             out["relinked_to_own_half" if nxt.get(a) == b else "linked_to_something_else" if a in nxt or b in prv else "left_open"] += 1
     n = sum(out.values())
-    return {"cuts": n, **{k: round(out[k] / n, 4) if n else None for k in ("relinked_to_own_half", "linked_to_something_else", "left_open")}}
+    res = {"cuts": n, **{k: round(out[k] / n, 4) if n else None for k in ("relinked_to_own_half", "linked_to_something_else", "left_open")}}
+    if counts:  # the cuts of the 5 draws overlap (the same long tracklets are drawn again), so the interval is too narrow
+        w = out["linked_to_something_else"]; made = w + out["relinked_to_own_half"]
+        res |= {"long_tracklets_that_can_be_cut": len(long), "draws": seeds, "wrong_relinks": w, "wrong_relinks_interval_95_cuts_as_independent": share_of(w, n)["interval_95"],
+                "wrong_share_of_the_relinks_made": share_of(w, made)}
+    return res
+
+
+def share_of(k: int, n: int) -> dict:
+    """{"k", "n", "share", "interval_95"}: a count with its share and 95 percent Wilson interval (None when n is 0)."""
+    return {"k": int(k), "n": int(n), "share": round(k / n, 4) if n else None, "interval_95": team_assign().wilson(int(k), int(n))}
+
+
+# ---- second step: three systems on equal terms, without truth ---------------------------------------------------------
+
+JOIN_KINDS = ("resumed_after_missing_frames", "online_revival", "offline_link")
+
+
+def lab_lookup(rows: dict, cache: dict, min_iou: float = 0.5) -> dict:
+    """{(track id, frame): cached torso Lab row} for the track boxes that found their detection in the cache."""
+    by_f = collections.defaultdict(list)
+    for t, (fr, bx, _) in rows.items():
+        for f, b in zip(fr.tolist(), bx):
+            by_f[f].append((t, b))
+    found, _ = team_assign().match_detections(by_f, cache, min_iou)
+    return {(t, f): row for t, v in found.items() for f, row in v}
+
+
+def chain_sequences(tl: list, chain: dict, lab: dict | None = None, revived: frozenset = frozenset()) -> dict:
+    """{chain id: (frames, boxes, lab rows, kinds, teams)} with the boxes of a chain in time order. kinds[i] says how
+    box i + 1 follows box i: "" for a plain step to the next frame inside one tracklet, "online_revival" when the
+    tracker's revival log names (track id, frame of box i + 1), "resumed_after_missing_frames" for any other step
+    inside a tracklet that skips frames, "offline_link" for a step from one tracklet to another. teams[i] is the
+    confident team of the tracklet of box i (or None). lab rows are NaN where the box has no cached colour."""
+    mem = collections.defaultdict(list)
+    for x in tl:
+        mem[chain[x.tid]].append(x)
+    out = {}
+    for c, M in mem.items():
+        M.sort(key=lambda x: int(x.frames[0])); fr = np.concatenate([x.frames for x in M]); part = np.concatenate([np.full(len(x.frames), k) for k, x in enumerate(M)])
+        src = np.concatenate([np.full(len(x.frames), x.src) for x in M]); kinds = np.full(len(fr) - 1, "", object)
+        kinds[np.diff(fr) > 1] = "resumed_after_missing_frames"
+        kinds[[i for i in range(len(fr) - 1) if (int(src[i + 1]), int(fr[i + 1])) in revived]] = "online_revival"
+        kinds[np.diff(part) != 0] = "offline_link"
+        rows = np.array([(lab or {}).get((int(t), int(f)), (np.nan,) * 4) for t, f in zip(src, fr)], float).reshape(-1, 4)
+        out[c] = (fr, np.concatenate([x.boxes for x in M]), rows, kinds, [x.team for x in M for _ in range(len(x.frames))])
+    return out
+
+
+def window_team(rows: np.ndarray, model, min_rows: int = 5) -> tuple[str | None, float]:
+    """(group, margin) of the median colour of a few boxes under a fitted team model; (None, 0) with too few usable rows."""
+    rows = rows[np.isfinite(rows).all(1)]
+    if model is None or len(rows) < min_rows:
+        return None, 0.0
+    g, m = team_assign().apply_teams(model, np.median(rows, 0)[None]); return g[0], float(m[0])
+
+
+def audit_joins(seqs: dict, Hinv: dict | None, R: Rules, model=None, seen: dict | None = None, window: int = 10, min_margin: float = 0.3, control_gaps: tuple = (3, 10)) -> dict:
+    """Every join of every chain audited the same way, by kind of join, without truth. Per kind:
+      speed   among the joins with both ends registered: how many imply more than R.max_speed between the two foot
+              points (no slack), and how many break the linker's speed rule (with R.slack_m); the no-slack count is also
+              given for the joins over missing frames alone (joins on the next frame are counted apart);
+      colour  the median torso colour of up to `window` boxes before and after the join (not reaching past the next
+              join), labelled by the team model: among the joins where both sides are confident (margin at or above
+              min_margin), how many change group;
+      cap     among the joins over missing frames whose tracklet has a team: in how many are R.cap others of that team
+              seen together in the gap (seen = {team: tracklets of that team per frame}).
+    "no_join_control" runs the same speed and colour checks across the middle of every unbroken stretch of at least
+    2 * window + gap plain steps, as if `gap` frames were a join there: what the checks flag where nothing was joined.
+    A flagged join is not a proven wrong join and an unflagged one is not a proven right one."""
+    Hinv = Hinv or {}; foot = lambda f, b: apply_h(Hinv[f], np.array([[(b[0] + b[2]) / 2, b[3]]]))[0]
+    blank = lambda: collections.Counter(); out = {k: blank() for k in JOIN_KINDS}; gaps = {k: [] for k in JOIN_KINDS}; ctrl = {g: blank() for g in control_gaps}
+
+    def check(c, fr, bx, rows, i, j, lo, hi):  # a join from box i to box j; colour windows stay inside [lo, hi)
+        fa, fb = int(fr[i]), int(fr[j]); c["joins"] += 1
+        if fa in Hinv and fb in Hinv:
+            d = float(np.linalg.norm(foot(fb, bx[j]) - foot(fa, bx[i]))); dt = (fb - fa) / R.fps
+            c["both_ends_registered"] += 1; c["over_max_speed"] += d / dt > R.max_speed; c["break_speed_rule"] += d > R.slack_m + R.max_speed * dt
+            c["registered_frames_missing"] += fb - fa > 1; c["over_max_speed_frames_missing"] += fb - fa > 1 and d / dt > R.max_speed
+        (ga, ma), (gb, mb) = window_team(rows[max(lo, i - window + 1):i + 1], model), window_team(rows[j:min(hi, j + window)], model)
+        if ga is not None and gb is not None:
+            c["colour_seen_on_both_sides"] += 1
+            if ma >= min_margin and mb >= min_margin:
+                c["colour_confident_on_both_sides"] += 1; c["colour_changes_group"] += ga != gb
+    for fr, bx, rows, kinds, teams in seqs.values():
+        at = [i for i in range(len(kinds)) if kinds[i]]; edge = [-1] + at + [len(fr) - 1]  # segment k is boxes edge[k]+1 .. edge[k+1]
+        for k, i in enumerate(at):
+            c = out[kinds[i]]; check(c, fr, bx, rows, i, i + 1, edge[k] + 1, edge[k + 2] + 1); gap = int(fr[i + 1] - fr[i]); gaps[kinds[i]].append(gap)
+            team = teams[i] or teams[i + 1]
+            if seen is not None and gap > 1 and team in CAPPED:
+                c["cap_checkable"] += 1; c["cap_others_seen_in_gap"] += int(seen[team][int(fr[i]) + 1:int(fr[i + 1])].max()) >= R.cap
+        for k in range(len(edge) - 1):
+            lo, hi = edge[k] + 1, edge[k + 1] + 1
+            for g in control_gaps:
+                if hi - lo >= 2 * window + g:
+                    m = lo + (hi - lo - g) // 2; check(ctrl[g], fr, bx, rows, m - 1, m - 1 + g, lo, hi)
+
+    def summary(c, gp=None):
+        r = {"joins": c["joins"]}
+        if gp:
+            r["gap_frames"] = {"median": float(np.median(gp)), "p90": round(float(np.percentile(gp, 90)), 1), "max": int(max(gp))}
+            # a join on the very next frame (an online revival in the frame the track lost its box, an offline link without a gap) has 1/fps
+            # of time, so ground-point noise alone can imply a high speed there: kinds are compared on the joins over missing frames
+            r["joins_on_the_next_frame"] = int(sum(g == 1 for g in gp))
+            r["over_max_speed_no_slack_among_both_ends_registered_and_frames_missing"] = share_of(c["over_max_speed_frames_missing"], c["registered_frames_missing"])
+        r |= {"over_max_speed_no_slack_among_both_ends_registered": share_of(c["over_max_speed"], c["both_ends_registered"]),
+              "break_speed_rule_with_slack_among_both_ends_registered": share_of(c["break_speed_rule"], c["both_ends_registered"]),
+              "colour_seen_on_both_sides": c["colour_seen_on_both_sides"],
+              "colour_changes_group_among_confident_on_both_sides": share_of(c["colour_changes_group"], c["colour_confident_on_both_sides"])}
+        if gp is not None and seen is not None:
+            r["five_others_of_the_team_seen_in_the_gap_among_checkable"] = share_of(c["cap_others_seen_in_gap"], c["cap_checkable"])
+        return r
+    tot = blank()
+    for k in JOIN_KINDS:
+        tot.update(out[k])
+    return {"all_joins": summary(tot, sum(gaps.values(), []) or None), **{k: summary(out[k], gaps[k] or None) for k in JOIN_KINDS if out[k]["joins"]},
+            "no_join_control": {f"as_if_{g}_frames_were_a_join": summary(ctrl[g]) for g in control_gaps}}
+
+
+def fragmentation(tl: list, chain: dict, fps: float = 30.0) -> dict:
+    """How the boxes are spread over ids, without truth: ids by length and the length of the id an average box is in."""
+    n = collections.Counter()
+    for x in tl:
+        n[chain[x.tid]] += len(x.frames)
+    L = np.array(sorted(n.values()), float); tot = max(L.sum(), 1.0)
+    return {**id_counts(tl, chain), "boxes": int(L.sum()), "ids_of_1_s_or_more": int((L >= fps).sum()), "ids_of_5_s_or_more": int((L >= 5 * fps).sum()),
+            "share_of_boxes_in_ids_of_5_s_or_more": round(float(L[L >= 5 * fps].sum() / tot), 4), "share_of_boxes_in_ids_of_10_s_or_more": round(float(L[L >= 10 * fps].sum() / tot), 4),
+            "median_id_length_s": round(float(np.median(L)) / fps, 2) if len(L) else None,
+            "length_of_the_id_of_an_average_box_s": round(float((L * L).sum() / tot) / fps, 2)}
+
+
+def id_teams(seqs: dict, model, min_margin: float = 0.3, min_rows: int = 6) -> dict:
+    """{chain id: group} from the median colour of ALL boxes of the id under a fitted team model, kept only at or above
+    min_margin. The same labelling for every system: an id that joins two kits gets one label for all its boxes."""
+    return {c: g for c, (g, m) in ((c, window_team(v[2], model, min_rows)) for c, v in seqs.items()) if g is not None and m >= min_margin}
+
+
+def over_cap(tl: list, chain: dict | None = None, cap: int = 5, of_chain: dict | None = None) -> dict:
+    """Share of the frames with a box in which more than `cap` ids of one team are seen at once. With chain, a tracklet
+    without a confident team takes the team of its chain (a wrong link can then put a sixth player into a team); with
+    of_chain = {chain id: group} as well, every tracklet takes that label of its chain and nothing else."""
+    team = {x.tid: x.team for x in tl}
+    if of_chain is not None:
+        team = {x.tid: of_chain.get(chain[x.tid]) for x in tl}
+    elif chain is not None:
+        of = {}
+        for x in tl:
+            if x.team:
+                of.setdefault(chain[x.tid], x.team)
+        team = {x.tid: x.team or of.get(chain[x.tid]) for x in tl}
+    T = max((int(x.frames[-1]) for x in tl), default=-1) + 1; n = {t: np.zeros(T, int) for t in CAPPED}; any_box = np.zeros(T, bool); boxes = lab = 0
+    for x in tl:
+        any_box[x.frames] = True; boxes += len(x.frames)
+        if team[x.tid] in n:
+            n[team[x.tid]][x.frames] += 1; lab += len(x.frames)
+    k = int(any_box.sum()); e = int(((n["team_a"] > cap) | (n["team_b"] > cap))[any_box].sum()) if k else 0
+    return {"frames_with_a_box": k, "share_of_boxes_with_a_team_of_five": round(lab / boxes, 4) if boxes else None,
+            **{t: round(float((n[t][any_box] > cap).mean()), 4) if k else None for t in CAPPED}, "either_team": share_of(e, k),
+            "most_of_one_team_in_a_frame": int(max(n["team_a"].max(), n["team_b"].max())) if T else None}
+
+
+def same_join(tl_a: list, chain_a: dict, seqs_b: dict, kinds: tuple, min_iou: float = 0.5, look: int = 5) -> dict:
+    """Do two systems agree on a join? For every join of the given kinds in system B (its chain sequences), the boxes
+    just before and just after it are looked up in system A (same frame, IoU at least min_iou; the id most often met
+    over up to `look` boxes on each side): the same A id on both sides means A made that join too."""
+    at = collections.defaultdict(list)
+    for x in tl_a:
+        for f, b in zip(x.frames.tolist(), x.boxes):
+            at[f].append((chain_a[x.tid], b))
+
+    def who(fr, bx, idx):
+        got = collections.Counter()
+        for i in idx:
+            L = at.get(int(fr[i]), [])
+            if L:
+                iou = iou_matrix(bx[i][None], np.array([b for _, b in L]))[0]; j = int(iou.argmax())
+                if iou[j] >= min_iou:
+                    got[L[j][0]] += 1
+        return got.most_common(1)[0][0] if got else None
+    out = collections.Counter()
+    for fr, bx, _, kd, _ in seqs_b.values():
+        at_j = [i for i in range(len(kd)) if kd[i]]; edge = [-1] + at_j + [len(fr) - 1]
+        for k, i in enumerate(at_j):
+            if kd[i] in kinds:
+                a, b = who(fr, bx, range(max(edge[k] + 1, i - look + 1), i + 1)), who(fr, bx, range(i + 1, min(edge[k + 2] + 1, i + 1 + look)))
+                out["joins"] += 1; out["not_found_in_the_other_system"] += a is None or b is None; out["same_id_in_the_other_system"] += a is not None and a == b
+    n = out["joins"]; found = n - out["not_found_in_the_other_system"]
+    return {"joins": n, "both_sides_found_in_the_other_system": found, "the_other_system_has_one_id_there": share_of(out["same_id_in_the_other_system"], found)}
+
+
+def three_way(p1: dict, v2: dict, cams: list, teams_p1: dict, teams_v2: dict, Hinv: dict | None, R: Rules, clip: str, lab_p1: dict | None = None,
+              lab_v2: dict | None = None, model=None, revived: frozenset = frozenset(), min_margin: float = 0.3, gaps: tuple = (15, 30, 60)) -> dict:
+    """The second step of decision record 03 on the detection cache: tracker v2 with online revival, pass 1 alone
+    (the same tracker, revival off) and pass 1 plus offline linking under the hard rules, each described and audited
+    by the same code. No identity labels: nothing here is IDF1, AssA, purity or a true wrong-link share."""
+    C, cuts = cam_chain(cams); own = lambda tl: {x.tid: x.tid for x in tl}
+    tv, _ = split_tracklets(v2, C, cuts, R, False, teams_v2, Hinv); tp, _ = split_tracklets(p1, C, cuts, R, False, teams_p1, Hinv)
+    ts, why = split_tracklets(p1, C, cuts, R, True, teams_p1, Hinv); res, res_s = link(tp, C, R), link(ts, C, R)
+    seen_p, seen_v = cap_state(tp, R)[0], cap_state(tv, R)[0]
+    sq = {"tracker_v2_with_online_revival": chain_sequences(tv, own(tv), lab_v2, revived), "pass_1_alone": chain_sequences(tp, own(tp), lab_p1),
+          "pass_1_plus_offline_linking": chain_sequences(tp, res["chain"], lab_p1), "pass_1_cut_at_overlaps_plus_offline_linking": chain_sequences(ts, res_s["chain"], lab_p1)}
+    sysm = {"tracker_v2_with_online_revival": (tv, own(tv), seen_v, len(v2)), "pass_1_alone": (tp, own(tp), seen_p, len(p1)),
+            "pass_1_plus_offline_linking": (tp, res["chain"], seen_p, None), "pass_1_cut_at_overlaps_plus_offline_linking": (ts, res_s["chain"], cap_state(ts, R)[0], None)}
+    out = {"note": "Second step of decision record 03 on the detection cache of one TRAINING clip. Truth-free: no identity labels exist, so IDF1, AssA, purity and the "
+                   "true wrong-link share are NOT reportable and nothing here is validated. Fewer ids is not better by itself: a wrong join also removes an id. "
+                   "Speed and colour flags are evidence against a join, not proof, and their no-join control shows what they flag where nothing was joined. "
+                   "Offline links pass the speed rule (with slack) and the team rule by construction; their flags are judged by the no-slack speed and by the "
+                   "colour windows. The colour windows are NOT independent of the team rule: both read the same cached torso colour under the same team model, "
+                   "so the team rule has already removed most links whose colour changes (see links_a_rule_would_have_refused_when_it_is_switched_off) and the "
+                   "colour flag favours the offline links by construction. The more-than-5 count mixes wrong team labels with wrong joins and grows with the "
+                   "share of boxes that carry a label (it is lowest for pass 1 alone, which joins nothing and labels the fewest boxes), so a lower count for "
+                   "one joining method is weak evidence at most. Teams are unsupervised and unvalidated; one team model, fitted on the pass-1 tracks, labels the "
+                   "colour windows of every system, the ids of every system in the more-than-5 count and (unless a team file is given for them) the online tracks. The 15-frame gap limit was chosen in the first step with "
+                   "the cut test on this same clip (older tracks); nothing else is tuned and nothing is fitted here. The cut test draws its cuts at random: "
+                   "5 draws give few cuts and the count moves from draw to draw, so the 40-draw entry is the steadier one (the same long tracklets are cut "
+                   "again in every draw, so its interval is still too narrow). Intervals are 95 percent Wilson intervals that "
+                   "treat joins (or frames, or cuts) as independent, which they are not within one clip. Aggregates only.",
+           "clip": clip, "frames": len(cams), "registered_frame_share": round(sum(f in (Hinv or {}) for f, _ in cams) / max(len(cams), 1), 3),
+           "settings": {"fps": R.fps, "max_gap_frames": R.max_gap, "max_speed_m_s": R.max_speed, "slack_m": R.slack_m, "body_height_m_for_reach": R.body_m, "per_team_cap": R.cap,
+                        "cap_premise_tolerance": R.cap_tol, "team_used_at_or_above_margin": min_margin, "colour_window_boxes": 10},
+           "systems": {}}
+    for name, (tl, ch, seen, raw) in sysm.items():
+        boxes = sum(len(x.frames) for x in tl)
+        out["systems"][name] = {"ids_as_numbered_by_the_tracker": raw, "ids_counted_per_shot": fragmentation(tl, ch, R.fps),
+                                "share_of_boxes_on_a_tracklet_with_a_confident_team": round(sum(len(x.frames) for x in tl if x.team) / max(boxes, 1), 4),
+                                "joins_audited": audit_joins(sq[name], Hinv, R, model, seen, min_margin=min_margin),
+                                "more_than_5_of_a_team_at_once": {
+                                    "every_id_labelled_by_its_own_median_colour": over_cap(tl, ch, R.cap, id_teams(sq[name], model, min_margin)) if model is not None else None,
+                                    "teams_of_the_tracklets_as_the_linker_used_them": over_cap(tl, None, R.cap),
+                                    "team_of_the_chain_given_to_its_tracklets_without_one": over_cap(tl, ch, R.cap)}}
+    out["pass_1_cut_at_overlaps"] = {"cuts_by_reason": why, "tracklets": len(ts)}
+    off = lambda r: {rule: len(link(tp, C, dataclasses.replace(R, use=R.use - {rule}))["links"]) for rule in ("team", "speed", "reach", "cap", "forced")}
+    out["pass_2_on_pass_1"] = {**link_summary(tp, res), "cap_rule": {"used_for_shot_team_pairs": len(res["cap_rule_used_for"]), "of_shot_team_pairs": len(CAPPED) * len({x.shot for x in tp}),
+                                                                   "share_of_frames_with_more_than_cap_seen": res["frames_over_cap"]},
+                               "links_if_one_rule_is_switched_off": off(R), "refused_because_the_chains_carry_two_teams": res["funnel"].get("refused_team_through_chain", 0)}
+    out["pass_2_on_pass_1_cut_at_overlaps"] = link_summary(ts, res_s)
+    out["links_a_rule_would_have_refused_when_it_is_switched_off"] = {}
+    for rule in ("speed", "team", "cap"):
+        L = link(tp, C, dataclasses.replace(R, use=R.use - {rule}))["links"]
+        out["links_a_rule_would_have_refused_when_it_is_switched_off"][rule] = share_of(sum(rule in l[6] for l in L), len(L))
+    out["do_the_two_methods_make_the_same_joins"] = {
+        "offline_links_of_pass_2_looked_up_in_tracker_v2": same_join(tv, own(tv), sq["pass_1_plus_offline_linking"], ("offline_link",)),
+        "online_revivals_of_tracker_v2_looked_up_in_pass_1_plus_linking": same_join(tp, res["chain"], sq["tracker_v2_with_online_revival"], ("online_revival",)),
+        "online_revivals_of_tracker_v2_looked_up_in_pass_1_alone": same_join(tp, own(tp), sq["tracker_v2_with_online_revival"], ("online_revival",))}
+    cuts_of = lambda tl, **kw: {f"max_gap_{m}_frames": {f"cut_of_{g}_frames": cut_test(tl, C, dataclasses.replace(R, max_gap=m), g, counts=True, **kw) for g in sorted({max(m // 2, 1), m})}
+                                for m in gaps}
+    out["cut_test"] = {"meaning": "long tracklets are cut on purpose away from occlusions, pass 2 runs, and each cut is relinked to its own other half, to something else "
+                                  "(a wrong relink) or left open; optimistic, because real breaks happen at occlusions",
+                       "on_pass_1_tracklets_cut_inside_a_stretch_without_missing_frames": cuts_of(tp, runs=True),
+                       "on_pass_1_tracklets_at_the_gap_limit_in_use_40_draws": cut_test(tp, C, R, R.max_gap, seeds=40, counts=True, runs=True),
+                       "on_pass_1_tracklets_that_miss_no_frame_at_all": cuts_of(tp),
+                       "on_pass_1_cut_at_overlaps_as_in_the_first_step": cuts_of(ts)}
+    whatever = link(tp, C, dataclasses.replace(R, cap_tol=1.0))  # the cap rule used although its premise fails: what the premise check switches off
+    out["pass_2_on_pass_1"]["if_the_cap_rule_is_used_whatever_its_premise"] = {
+        "links": len(whatever["links"]), "links_forced_by_5_per_team": sum(l[2] == "forced" for l in whatever["links"]), "candidate_pairs_broken_by_cap": whatever["funnel"].get("broken_cap", 0)}
+    out["pass_2_on_pass_1"]["links_if_slack_m"] = {str(v): len(link(tp, C, dataclasses.replace(R, slack_m=v))["links"]) for v in (0.0, 0.5, 1.0, 2.0)}
+    out["if_max_gap_frames"] = {}
+    for m in gaps:
+        Rm = dataclasses.replace(R, max_gap=m); rm = link(tp, C, Rm)
+        a = audit_joins(chain_sequences(tp, rm["chain"], lab_p1), Hinv, Rm, model, seen_p, min_margin=min_margin).get("offline_link", {"joins": 0})
+        out["if_max_gap_frames"][str(m)] = {"links": len(rm["links"]), "ids_counted_per_shot": id_counts(tp, rm["chain"])["ids"], "offline_links_audited": a}
+    return out
 
 
 def id_counts(tl: list, chain: dict, min_shot_frames: int = 30) -> dict:
@@ -463,18 +753,24 @@ def main():
     ap.add_argument("--cut-iou", type=float, default=0.3); ap.add_argument("--resume-iou", type=float, default=0.25); ap.add_argument("--max-gap", type=int, default=15); ap.add_argument("--max-speed", type=float, default=10.0)
     ap.add_argument("--slack", type=float, default=1.0); ap.add_argument("--ignore-floor", action="store_true", help="with --dets: track persons the floor filter dropped too")
     ap.add_argument("--team-margin", type=float, default=0.3); ap.add_argument("--agg", default=""); ap.add_argument("--clip", default="")
+    ap.add_argument("--three-way", default="", help="write the truth-free comparison of the online tracker, pass 1 and pass 1 plus pass 2 here (aggregates)")
+    ap.add_argument("--online-tracks", default="", help="with --three-way: tracks of the tracker with online revival on the same detections")
+    ap.add_argument("--online-teams", default=""); ap.add_argument("--online-detail", default="", help="its m0_track detail file (revival_log)")
+    ap.add_argument("--colour-dets", default="", help="with --three-way: the detection cache, for the kit colour before and after every join")
     a = ap.parse_args()
     if bool(a.tracks) == bool(a.dets):
         ap.error("give exactly one of --tracks and --dets")
-    if a.agg:
-        refuse_other_games(a.tracks, a.dets, a.teams, a.reg)
+    if a.three_way and not (a.tracks and a.online_tracks):
+        ap.error("--three-way needs --tracks (pass 1) and --online-tracks")
+    if a.agg or a.three_way:
+        refuse_other_games(a.tracks, a.dets, a.teams, a.reg, a.online_tracks, a.online_teams, a.online_detail, a.colour_dets)
     os.makedirs(a.out, exist_ok=True); teams = {}
     if a.tracks:
         rows, cams = read_tracks(a.tracks)
     else:
         rows, cams, lab = pass1(load_dets(a.dets), not a.ignore_floor); teams = team_groups(lab, min_margin=a.team_margin)
     if a.teams:
-        teams = {int(k): v for k, v in json.load(open(a.teams)).items()}
+        teams = read_teams(a.teams, a.team_margin)
     Hinv = load_reg(a.reg) if a.reg else None
     R = Rules(max_gap=a.max_gap, max_speed=a.max_speed, slack_m=a.slack, cut_iou=a.cut_iou, resume_iou=a.resume_iou)
     C, cuts = cam_chain(cams); tl, _ = split_tracklets(rows, C, cuts, R, not a.no_split, teams, Hinv); res = link(tl, C, R)
@@ -485,6 +781,22 @@ def main():
     print(json.dumps(link_summary(tl, res), indent=1))
     if a.agg:
         json.dump(baseline(rows, cams, teams, Hinv, R, a.clip), open(a.agg, "w"), indent=1)
+    if a.three_way:
+        v2, _ = read_tracks(a.online_tracks); lab_p1 = lab_v2 = model = None; online_teams = {}
+        if a.colour_dets:  # the team model is fitted on the pass-1 tracks and labels the colour windows of every system
+            ta = team_assign(); cache = load_dets(a.colour_dets); lab_p1, lab_v2 = lab_lookup(rows, cache), lab_lookup(v2, cache); per = collections.defaultdict(list)
+            for (t, _), row in lab_p1.items():
+                per[t].append(row)
+            _, X, w, _ = ta.track_features(per); model = ta.fit_teams(X.round(3), w)
+            if not a.online_teams:  # the online tracks get their teams from the same model, at the same margin, not from a clustering of their own
+                per = collections.defaultdict(list)
+                for (t, _), row in lab_v2.items():
+                    per[t].append(row)
+                ids2, X2, _, _ = ta.track_features(per); g2, m2 = ta.apply_teams(model, X2.round(3))
+                online_teams = {t: g for t, g, m in zip(ids2, g2, m2) if g in ta.GROUPS and m >= a.team_margin}
+        revived = frozenset((int(t), int(f)) for f, t, _ in json.load(open(a.online_detail))["revival_log"]) if a.online_detail else frozenset()
+        json.dump(three_way(rows, v2, cams, teams, read_teams(a.online_teams, a.team_margin) if a.online_teams else online_teams, Hinv, R, a.clip, lab_p1, lab_v2, model, revived, a.team_margin),
+                  open(a.three_way, "w"), indent=1)
 
 
 if __name__ == "__main__":

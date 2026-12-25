@@ -220,3 +220,179 @@ def test_load_teams_refuses_a_mixed_file_and_treats_a_missing_margin_as_not_conf
     assert ta.confident_teams(tmp_path / "v2.json") == {4: "other"}  # at the threshold counts; unassigned never does
     (tmp_path / "empty.json").write_text("{}")
     assert ta.load_teams(tmp_path / "empty.json") == ({}, None) and ta.confident_teams(tmp_path / "empty.json") == {}
+
+
+# ---- second step of decision record 03: kit colour from the detection cache ----------------------------------------
+
+def test_wilson_interval_matches_a_hand_computation():
+    assert ta.wilson(0, 0) is None
+    assert ta.wilson(5, 10) == [0.2366, 0.7634]  # centre 0.5, half width 1.96 * sqrt(0.025 + 0.009604) / 1.38416
+    assert ta.wilson(0, 10) == [0.0, round(3.8416 / 13.8416, 4)] and ta.wilson(10, 10)[1] == 1.0
+
+
+def test_match_detections_takes_the_best_overlap_among_persons_on_the_floor():
+    nan = np.full(4, np.nan); rows = []
+    for f in (0, 1):
+        rows += [(f, (0.0, 0, 10, 30), 0.9, "person", True, np.array(LIGHT)), (f, (100.0, 0, 110, 30), 0.9, "person", True, np.array(DARK) if f == 0 else nan),
+                 (f, (200.0, 0, 210, 30), 0.9, "person", False, np.array(GREY)), (f, (300.0, 0, 310, 30), 0.9, "sports ball", True, nan)]
+    cache = {"frame": np.array([r[0] for r in rows]), "box": np.array([r[1] for r in rows], np.float32), "label": np.array([r[3] for r in rows]),
+             "floor": np.array([r[4] for r in rows]), "lab": np.array([r[5] for r in rows], np.float32)}
+    by_f = {f: [(1, [1.0, 0, 11, 30]), (2, [100.0, 0, 110, 30]), (3, [200.0, 0, 210, 30]), (4, [300.0, 0, 310, 30]), (5, [6.0, 0, 16, 30])] for f in (0, 1)}
+    by_f[2] = [(1, [1.0, 0, 11, 30])]  # a frame without any cached detection
+    got, st = ta.match_detections(by_f, cache)
+    # track 1 overlaps the light detection by 9/11, track 2 sits on the dark one; 3 is on a fan (floor filter), 4 on a ball, 5 overlaps by 4/16 only
+    assert sorted(got) == [1, 2] and [f for f, _ in got[1]] == [0, 1] and np.allclose(got[1][0][1], LIGHT) and np.allclose(got[2][0][1], DARK)
+    assert st == {"track_boxes": 11, "found_their_detection": 4, "share_found": round(4 / 11, 4), "min_iou": 0.5, "median_iou_of_the_matches": round((9 / 11 + 1) / 2, 3),
+                  "share_of_track_boxes_with_a_usable_colour": round(3 / 11, 4)}  # the dark detection of frame 1 has no colour
+    got, st = ta.match_detections(by_f, cache, use_floor=False)
+    assert sorted(got) == [1, 2, 3] and st["found_their_detection"] == 6 and np.allclose(got[3][0][1], GREY)
+    assert sorted(ta.match_detections(by_f, cache, min_iou=0.2)[0]) == [1, 2, 5]
+    assert ta.match_detections({}, cache)[1]["share_found"] is None
+
+
+def test_a_fitted_model_labels_new_colours_as_the_clustering_does():
+    X, w, truth = world()
+    model = ta.fit_teams(X, w); labels, margins = ta.cluster_teams(X, w)
+    again, m2 = ta.apply_teams(model, X)
+    assert again == labels == truth and np.allclose(m2, margins, atol=1e-5)
+    mid = (np.array(LIGHT) + np.array(DARK)) / 2
+    g, m = ta.apply_teams(model, np.array([LIGHT, DARK, GREY, mid, [np.nan] * 4]))
+    assert g[:3] == ["team_a", "team_b", "other"] and m[:3].min() > 0.8 and m[3] < 0.15 and g[4] == ta.UNASSIGNED and m[4] == 0.0
+    assert ta.fit_teams(X[:2], w[:2]) is None and ta.apply_teams(None, X[:3]) == ([ta.UNASSIGNED] * 3, pytest.approx([0, 0, 0]))
+    assert ta.apply_teams(model, np.zeros((0, 4)))[0] == []
+    with pytest.raises(ValueError):
+        ta.fit_teams(X, w[:-1])
+
+
+def test_confident_per_frame_counts_boxes_and_frames_with_six_of_a_team():
+    v2 = {t: {"team": "team_a", "margin": 0.9} for t in range(6)} | {6: {"team": "team_a", "margin": 0.1}} | {t: {"team": "team_b", "margin": 0.9} for t in range(10, 15)}
+    v2 |= {20: {"team": "other", "margin": 0.9}, 21: {"team": "other", "margin": 0.3}, 30: {"team": ta.UNASSIGNED, "margin": 0.0}}
+    by_f = {f: list(range(6)) + list(range(10, 15)) + [20] for f in range(5)} | {f: list(range(5)) + [6] + list(range(10, 15)) + [20, 21, 30, 77] for f in range(5, 10)}
+    c = ta.confident_per_frame(by_f, v2)
+    assert c["track_boxes"] == 135 and c["frames"] == 10
+    assert c["share_of_track_boxes_with_a_confident_group"] == round(120 / 135, 4) and c["share_of_track_boxes_with_a_confident_team_of_five"] == round(105 / 135, 4)
+    assert c["share_of_track_boxes_on_tracks_too_short_or_unassigned"] == round(10 / 135, 4)  # track 30 and track 77, which has no label at all
+    assert c["share_confident_among_boxes_of_each_group"] == {"team_a": round(55 / 60, 4), "team_b": 1.0, "other": 1.0}
+    over = c["share_of_frames_with_more_than_5_confident_of_one_team"]
+    assert over["all_frames_with_a_box"] == {"frames": 10, "team_a": 0.5, "team_b": 0.0, "either_team": 0.5, "either_team_frames": 5,
+                                             "either_team_interval_95_frames_as_independent": ta.wilson(5, 10), "most_confident_of_one_team_in_a_frame": 6}
+    assert over["frames_with_8_to_13_boxes"]["frames"] == 5 and over["frames_with_8_to_13_boxes"]["either_team"] == 1.0  # the other five frames hold 15 boxes
+    assert c["confident_rest_group_per_frame"] == {"mean": 1.5, "share_of_frames_with_more_than_3": 0.0}
+    assert ta.confident_per_frame(by_f, v2, min_margin=0.95)["share_of_track_boxes_with_a_confident_group"] == 0.0
+    assert ta.confident_per_frame({}, v2) == {"track_boxes": 0, "frames": 0, "confident_margin": 0.3}
+
+
+def test_margin_distribution_over_tracks_and_over_boxes():
+    v2 = {1: {"team": "team_a", "margin": 0.1}, 2: {"team": "team_a", "margin": 0.2}, 3: {"team": "team_b", "margin": 0.6}, 4: {"team": "team_b", "margin": 0.8},
+          5: {"team": ta.UNASSIGNED, "margin": 0.0}}
+    d = ta.margin_distribution(v2, {1: 10, 2: 10, 3: 10, 4: 70, 5: 500})
+    assert d["n_tracks"] == 4 and d["over_tracks"] == [0.13, 0.175, 0.4, 0.65, 0.74]
+    assert d["over_boxes"] == [0.1, 0.6, 0.8, 0.8, 0.8]  # 70 of the 100 boxes are on the track with margin 0.8
+    assert d["share_of_tracks_under"]["0.3"] == 0.5 and d["share_of_boxes_on_tracks_under"] == {"0.1": 0.0, "0.2": 0.1, "0.3": 0.2, "0.5": 0.2}
+    assert d["by_group"]["team_b"] == {"tracks": 2, "boxes": 80, "over_tracks": [0.62, 0.65, 0.7, 0.75, 0.78], "over_boxes": [0.6, 0.8, 0.8, 0.8, 0.8]}
+    assert ta.margin_distribution({}, {}) == {"n_tracks": 0}
+
+
+def test_lightness_check_says_which_axis_separates_the_lighter_kit_from_the_rest_group():
+    rng = np.random.default_rng(0); w = np.full(24, 40.0)
+    # a rest group that is as neutral as the light kit and as dark as the dark kit: only lightness tells it from the light kit
+    X = np.vstack([np.array(c) + rng.normal(0, 1.5, (8, 4)) for c in (LIGHT, DARK, (60.0, 128.0, 128.0, 6.0))]); w[16:] = 30.0
+    labels, _ = ta.cluster_teams(X, w)
+    assert labels == ["team_a"] * 8 + ["team_b"] * 8 + ["other"] * 8
+    c = ta.lightness_check(X, w, labels)
+    assert c["computable"] and c["lighter_kit"] == "team_a" and c["darker_kit"] == "team_b" and c["boxes"] == {"lighter_kit": 320, "rest_group": 240}
+    assert c["lightness_L"]["d_prime"] > 50 and c["lightness_L"]["share_of_boxes_on_the_wrong_side_of_the_midpoint"] == {"lighter_kit": 0.0, "rest_group": 0.0}
+    assert abs(c["lightness_L"]["mean_lighter_kit"] - 200) < 2 and abs(c["lightness_L"]["mean_rest_group"] - 60) < 2
+    assert c["colour_a"]["d_prime"] < 1.5 and c["colour_b"]["d_prime"] < 1.5  # no colour difference was put in
+    assert c["darker_kit_against_rest_group_d_prime"]["colour_a"] > 10 and c["darker_kit_against_rest_group_d_prime"]["lightness_L"] < 1.5
+    assert c["clustered_again_without_lightness"]["share_of_the_boxes_of_both_that_change_group"] > 0.1  # without L the two cannot be told apart
+    # the usual world: the rest group also differs in colour, so dropping lightness changes nothing
+    X, w, truth = world(); c = ta.lightness_check(X, w, truth)
+    assert c["clustered_again_without_lightness"]["share_of_the_boxes_of_both_that_change_group"] == 0.0 and c["clustered_again_on_a_and_b_only"]["groups_of_this_run_that_map_to_distinct_groups"] == 3
+    assert ta.lightness_check(X[:18], w[:18], truth[:18]) == {"computable": False}  # no rest group
+
+
+def cache_world(tmp_path, name="dets_G30.npz"):
+    """Six light, five dark and two grey people standing still for 12 frames, saved as a detection cache, and tracks on them."""
+    from msu_alpha.vision.track import save_dets
+    rng = np.random.default_rng(2); kit = [LIGHT] * 6 + [DARK] * 5 + [GREY] * 2; rows, tracks = [], []
+    for f in range(12):
+        for t, c in enumerate(kit):
+            b = (50.0 * t, 100.0, 50.0 * t + 20, 160.0)
+            rows.append((f, b, 0.9, "person", True, np.array(c) + rng.normal(0, 1.0, 4))); tracks.append([f, t + 1, [b[0] + 1, b[1], b[2] + 1, b[3]], 0.9])
+        rows.append((f, (900.0, 0.0, 920.0, 60.0), 0.9, "person", False, np.array(GREY)))  # a fan off the floor
+    tracks += [[f, 99, [900.0, 0.0, 920.0, 60.0], 0.9] for f in range(12)] + [[0, 50, [0.0, 100.0, 20.0, 160.0], 0.9]]  # a track on the fan, and one box only
+    save_dets(tmp_path / name, rows, [(f, None if f == 0 else np.array([[1.0, 0, 0], [0, 1.0, 0]])) for f in range(12)])
+    (tmp_path / "tracks_rows.json").write_text(json.dumps({"tracks": tracks}))
+    return tmp_path / name, tmp_path / "tracks_rows.json"
+
+
+def test_main_from_the_detection_cache_needs_no_video(tmp_path, monkeypatch, capsys):
+    pytest.importorskip("scipy")
+    dets, tracks = cache_world(tmp_path)
+    monkeypatch.setattr(sys, "argv", ["team_assign.py", "--dets", str(dets), str(tracks), "--out", str(tmp_path / "out"), "--agg", str(tmp_path / "agg.json"), "--agg-key", "pass_1"])
+    ta.main()
+    new = json.load(open(tmp_path / "out" / "teams_v2.json")); old = json.load(open(tmp_path / "out" / "teams.json"))
+    assert {t: r["team"] for t, r in new.items()} == old == {str(t): g for t, g in zip(range(1, 14), ["team_a"] * 6 + ["team_b"] * 5 + ["other"] * 2)}
+    assert min(r["margin"] for r in new.values()) > 0.8
+    agg = json.load(open(tmp_path / "agg.json"))["pass_1"]
+    assert agg["colour_source"] == "detection cache" and "NOT validated" in agg["note"] and agg["tracks_assigned"] == 13 and agg["tracks_too_short"] == 2
+    assert agg["detection_match"]["track_boxes"] == 13 * 12 + 13 and agg["detection_match"]["found_their_detection"] == 13 * 12 + 1  # the fan's track finds nothing
+    c = agg["confident_teams_by_box_and_frame"]
+    assert c["share_of_frames_with_more_than_5_confident_of_one_team"]["all_frames_with_a_box"]["team_a"] == 1.0  # six light players in every frame
+    assert c["share_of_frames_with_more_than_5_confident_of_one_team"]["all_frames_with_a_box"]["team_b"] == 0.0
+    assert agg["lightness_between_lighter_kit_and_rest_group"]["lighter_kit"] == "team_a" and agg["margin_distribution"]["n_tracks"] == 13
+    assert len(json.dumps(agg)) < 6000  # aggregates only
+    # a second run under another key keeps the first; a video or a feature cache next to --dets is refused
+    monkeypatch.setattr(sys, "argv", ["team_assign.py", "--dets", str(dets), str(tracks), "--out", str(tmp_path / "out"), "--agg", str(tmp_path / "agg.json"), "--agg-key", "again"])
+    ta.main()
+    assert sorted(json.load(open(tmp_path / "agg.json"))) == ["again", "pass_1"]
+    monkeypatch.setattr(sys, "argv", ["team_assign.py", "clip.mp4", str(tracks), "--dets", str(dets), "--out", str(tmp_path / "out")])
+    with pytest.raises(SystemExit):
+        ta.main()
+
+
+def test_cache_aggregates_are_refused_for_a_game_outside_training(tmp_path, monkeypatch):
+    pytest.importorskip("scipy")
+    dets, tracks = cache_world(tmp_path, "dets_G27.npz")
+    monkeypatch.setattr(sys, "argv", ["team_assign.py", "--dets", str(dets), str(tracks), "--out", str(tmp_path / "out"), "--agg", str(tmp_path / "agg.json")])
+    with pytest.raises(PermissionError):
+        ta.main()
+    assert not (tmp_path / "out").exists() and not (tmp_path / "agg.json").exists()
+    ta.refuse_other_games("/x/dets_G30.npz", "/x/G38/tracks.json")
+
+
+# ---- review of the cache route: tests that try to break it -----------------------------------------------------------
+
+def test_lightness_check_follows_the_lighter_kit_when_the_darker_kit_has_more_boxes():
+    """The lighter kit is not always team_a: names follow box counts. With more dark boxes the dark kit is team_a, and
+    the check must still compare the LIGHT kit with the rest group, and say so in its note."""
+    rng = np.random.default_rng(1)
+    X = np.vstack([np.array(c) + rng.normal(0, 1.5, (n, 4)) for c, n in ((DARK, 10), (LIGHT, 8), (GREY, 4))]); w = np.full(22, 40.0)
+    labels, _ = ta.cluster_teams(X, w)
+    assert labels == ["team_a"] * 10 + ["team_b"] * 8 + ["other"] * 4
+    c = ta.lightness_check(X, w, labels)
+    assert c["lighter_kit"] == "team_b" and c["darker_kit"] == "team_a" and c["boxes"] == {"lighter_kit": 320, "rest_group": 160} and "circular" in c["note"]
+    assert abs(c["lightness_L"]["mean_lighter_kit"] - LIGHT[0]) < 2 and abs(c["lightness_L"]["mean_rest_group"] - GREY[0]) < 2
+    assert c["lightness_L"]["share_of_boxes_on_the_wrong_side_of_the_midpoint"] == {"lighter_kit": 0.0, "rest_group": 0.0}
+    assert c["clustered_again_without_lightness"]["groups_of_this_run_that_map_to_distinct_groups"] == 3
+    # one track per group: no spread, so no distance in spreads; nothing divides by zero
+    one = ta.lightness_check(X[[0, 10, 18]], w[[0, 10, 18]], ["team_a", "team_b", "other"])
+    assert one["lightness_L"]["d_prime"] is None and one["lightness_L"]["pooled_spread"] == 0.0
+
+
+def test_a_track_whose_detections_have_no_colour_is_too_short_and_not_a_team(tmp_path, monkeypatch, capsys):
+    """Every box of a track finds its detection, but the cache holds no colour for it (NaN rows): the track must be
+    counted as found, get no team, and must not turn the margins of the others into NaN."""
+    pytest.importorskip("scipy")
+    from msu_alpha.vision.track import save_dets
+    dets, tracks = cache_world(tmp_path); t = json.loads(tracks.read_text())["tracks"]
+    z = np.load(dets); rows = [(int(f), tuple(b), float(s), str(l), bool(fl), lab) for f, b, s, l, fl, lab in zip(z["frame"], z["box"], z["score"], z["label"], z["floor"], z["lab"])]
+    rows += [(f, (700.0, 100.0, 720.0, 160.0), 0.9, "person", True, np.full(4, np.nan)) for f in range(12)]; t += [[f, 60, [700.0, 100.0, 720.0, 160.0], 0.9] for f in range(12)]
+    save_dets(dets, rows, [(f, None if f == 0 else np.array([[1.0, 0, 0], [0, 1.0, 0]])) for f in range(12)]); tracks.write_text(json.dumps({"tracks": t}))
+    monkeypatch.setattr(sys, "argv", ["team_assign.py", "--dets", str(dets), str(tracks), "--out", str(tmp_path / "out"), "--agg", str(tmp_path / "agg.json")])
+    ta.main()
+    agg = json.load(open(tmp_path / "agg.json")); new = json.load(open(tmp_path / "out" / "teams_v2.json"))
+    assert "60" not in new and agg["tracks_assigned"] == 13 and agg["tracks_too_short"] == 3 and all(np.isfinite(r["margin"]) and r["margin"] > 0.8 for r in new.values())
+    assert agg["detection_match"]["found_their_detection"] == 13 * 12 + 1 + 12 and agg["detection_match"]["share_of_track_boxes_with_a_usable_colour"] == round((13 * 12 + 1) / (13 * 12 + 13 + 12), 4)
+

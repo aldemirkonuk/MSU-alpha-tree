@@ -12,11 +12,11 @@ Generated from `src/msu_alpha/vision/params.py` by `tools/vision/params_run.py`;
 
 Summaries: `mean` (mean over the window), `std` (standard deviation over the window), `min` (smallest value), `p10` (10th percentile), `median` (median), `p90` (90th percentile), `max` (largest value), `abs_mean` (mean of the absolute value). A parameter is named `signal__summary`, for example `speed_mps__p90`. A summary is dropped where it says nothing the kept ones do not: a 0/1 flag keeps only `mean` (the share of frames); `abs_mean` stays only where the sign is a direction (on a signal that is never negative it equals `mean`; `y_m`, `dist_sideline_m` and `dist_baseline_m` go negative behind the rim line or out of bounds and lose it too); the former `range_p10_p90` is gone because both percentiles are kept. 5 signals keep 1; 42 signals keep 7; 23 signals keep 8.
 
-Run behind the shares and errors below: training clip G30, 120 s; poses on the first 600 frames only; 131 tracks of 60 frames or more.
+Run behind the shares and errors below: training clip G30, 120 s; tracker v2 (200 ids); ViTPose-base poses on every track-frame; team labels of the same tracks from torso colour (unsupervised, unvalidated); 129 tracks of 60 frames or more.
 
 ## Ground point
 
-Court positions come from the point where the player meets the floor: the midpoint of the two ankles where the pose model is confident about both (at least 0.5), elsewhere the box bottom moved by that track's running box-minus-ankle offset, and the box bottom alone for a track without poses. In this run: ankles 16%, box with ankle offset 18%, box alone 66% of the 29206 registered track-frames. On the 4534 frames that have both, the ankle point and the box bottom land 0.78 m apart on the floor (median; 90th percentile 1.07 m), so a distance between a track with poses and one without can be off by up to about that much. Which of the two is nearer the true foot position is not measured yet (decision 01, tests 2 to 4).
+Court positions come from the point where the player meets the floor: the midpoint of the two ankles where the pose model is confident about both (at least 0.5), elsewhere the box bottom moved by that track's running box-minus-ankle offset, and the box bottom alone for a track without poses. In this run: ankles 87%, box with ankle offset 13%, box alone 0% of the 29091 registered track-frames. On the 23791 frames that have both, the ankle point and the box bottom land 0.76 m apart on the floor (median; 90th percentile 1.12 m), so a distance between a track with poses and one without can be off by up to about that much. Which of the two is nearer the true foot position is not measured yet (decision 01, tests 2 to 4).
 
 ## Image box
 
@@ -30,60 +30,60 @@ Court positions come from the point where the player meets the floor: the midpoi
 
 ## Court movement (needs court registration)
 
-16 signals, 85 parameters. In this run a parameter of this group has a value on 78% of tracks on average.
+16 signals, 85 parameters. In this run a parameter of this group has a value on 70% of tracks on average.
 
 | Signal | Unit | Summaries | Simulated error of the mean | Definition |
 |---|---|---|---|---|
-| `x_m` | m | 8, with `abs_mean` | 0.044 m | Ground-point position across the court (0 = rim line, positive to one sideline). |
-| `y_m` | m | 7 | 0.056 m | Ground-point position along the court from the near rim. |
-| `speed_mps` | m/s | 7 | 0.083 m/s | Speed of the ground point on the floor, from smoothed positions. |
-| `accel_mps2` | m/s^2 | 8, with `abs_mean` | 0.065 m/s^2 | Rate of change of speed (positive = speeding up, negative = braking); coarse, about 1 s resolution. |
-| `accel_abs_mps2` | m/s^2 | 7 | 0.11 m/s^2 | Size of the acceleration vector (speeding up, braking and turning together); coarse, about 1 s resolution. |
-| `turn_rate_dps` | deg/s | 8, with `abs_mean` | 40 deg/s | How fast the direction of travel changes; only while moving faster than 1.5 m/s. |
-| `dist_near_rim_m` | m | 7 | 0.053 m | Distance from the near rim. |
+| `x_m` | m | 8, with `abs_mean` | 0.062 m | Ground-point position across the court (0 = rim line, positive to one sideline). |
+| `y_m` | m | 7 | 0.053 m | Ground-point position along the court from the near rim. |
+| `speed_mps` | m/s | 7 | 0.078 m/s | Speed of the ground point on the floor, from smoothed positions. |
+| `accel_mps2` | m/s^2 | 8, with `abs_mean` | 0.083 m/s^2 | Rate of change of speed (positive = speeding up, negative = braking); coarse, about 1 s resolution. |
+| `accel_abs_mps2` | m/s^2 | 7 | 0.13 m/s^2 | Size of the acceleration vector (speeding up, braking and turning together); coarse, about 1 s resolution. |
+| `turn_rate_dps` | deg/s | 8, with `abs_mean` | 20 deg/s | How fast the direction of travel changes; only while moving faster than 1.5 m/s. |
+| `dist_near_rim_m` | m | 7 | 0.05 m | Distance from the near rim. |
 | `dist_far_rim_m` | m | 7 | 0.039 m | Distance from the far rim. |
-| `dist_closest_rim_m` | m | 7 | 0.039 m | Distance from whichever rim is closer. |
-| `dist_sideline_m` | m | 7 | 0.036 m | Distance from the nearer sideline. |
-| `dist_baseline_m` | m | 7 | 0.056 m | Distance from the nearer end line. |
-| `in_paint` | share | `mean` only | 0.0076 share | 1 while inside either lane (between the lane lines, end line to free-throw line). |
-| `beyond_arc` | share | `mean` only | 0.011 share | 1 while farther than the three-point distance from the closer rim. |
-| `in_corner` | share | `mean` only | 0.0054 share | 1 while within 4.5 m of an end line and within 2 m of a sideline. |
-| `moving_fast` | share | `mean` only | 0.013 share | 1 while faster than 5 m/s (sprint). |
-| `standing` | share | `mean` only | 0.082 share | 1 while slower than 0.5 m/s. |
+| `dist_closest_rim_m` | m | 7 | 0.038 m | Distance from whichever rim is closer. |
+| `dist_sideline_m` | m | 7 | 0.046 m | Distance from the nearer sideline. |
+| `dist_baseline_m` | m | 7 | 0.053 m | Distance from the nearer end line. |
+| `in_paint` | share | `mean` only | 0.0095 share | 1 while inside either lane (between the lane lines, end line to free-throw line). |
+| `beyond_arc` | share | `mean` only | 0.0087 share | 1 while farther than the three-point distance from the closer rim. |
+| `in_corner` | share | `mean` only | 0.015 share | 1 while within 4.5 m of an end line and within 2 m of a sideline. |
+| `moving_fast` | share | `mean` only | 0.0076 share | 1 while faster than 5 m/s (sprint). |
+| `standing` | share | `mean` only | 0.065 share | 1 while slower than 0.5 m/s. |
 
 ## Relation to other tracked players (needs court registration)
 
-7 signals, 50 parameters. In this run a parameter of this group has a value on 82% of tracks on average.
+7 signals, 50 parameters. In this run a parameter of this group has a value on 74% of tracks on average.
 
 | Signal | Unit | Summaries | Simulated error of the mean | Definition |
 |---|---|---|---|---|
-| `nearest_player_m` | m | 7 | 0.03 m | Distance to the closest other tracked player. |
-| `second_nearest_player_m` | m | 7 | 0.03 m | Distance to the second closest other tracked player. |
-| `players_within_2m` | count | 7 | 0.03 count | Other tracked players within 2 m. |
-| `players_within_4m` | count | 7 | 0.04 count | Other tracked players within 4 m. |
-| `mean_dist_others_m` | m | 7 | 0.025 m | Mean distance to all other tracked players in the frame. |
-| `dist_group_centre_m` | m | 7 | 0.029 m | Distance from the centre of all tracked players in the frame. |
-| `closing_speed_nearest_mps` | m/s | 8, with `abs_mean` | 0.07 m/s | Rate at which the distance to the closest other player shrinks (positive = closing). |
+| `nearest_player_m` | m | 7 | 0.046 m | Distance to the closest other tracked player. |
+| `second_nearest_player_m` | m | 7 | 0.044 m | Distance to the second closest other tracked player. |
+| `players_within_2m` | count | 7 | 0.034 count | Other tracked players within 2 m. |
+| `players_within_4m` | count | 7 | 0.044 count | Other tracked players within 4 m. |
+| `mean_dist_others_m` | m | 7 | 0.033 m | Mean distance to all other tracked players in the frame. |
+| `dist_group_centre_m` | m | 7 | 0.035 m | Distance from the centre of all tracked players in the frame. |
+| `closing_speed_nearest_mps` | m/s | 8, with `abs_mean` | 0.074 m/s | Rate at which the distance to the closest other player shrinks (positive = closing). |
 
 ## Team-aware relations (needs court registration and team labels; teams come from jersey colour, unvalidated)
 
-9 signals, 64 parameters. In this run a parameter of this group has a value on 62% of tracks on average.
+9 signals, 64 parameters. In this run a parameter of this group has a value on 56% of tracks on average.
 
 | Signal | Unit | Summaries | Simulated error of the mean | Definition |
 |---|---|---|---|---|
-| `nearest_opponent_m` | m | 7 | 0.041 m | Distance to the closest tracked player of the other team. |
-| `nearest_teammate_m` | m | 7 | 0.069 m | Distance to the closest tracked player of the same team. |
-| `opponents_within_2m` | count | 7 | 0.02 count | Players of the other team within 2 m. |
-| `opponents_within_4m` | count | 7 | 0.028 count | Players of the other team within 4 m. |
-| `teammates_within_4m` | count | 7 | 0.025 count | Players of the same team within 4 m. |
-| `closing_speed_nearest_opponent_mps` | m/s | 8, with `abs_mean` | 0.073 m/s | Rate at which the distance to the closest opponent shrinks (positive = closing). |
-| `dist_own_team_centre_m` | m | 7 | 0.056 m | Distance from the centre of the tracked players of the same team. |
-| `own_team_spread_m` | m | 7 | 0.034 m | Mean distance of the same team's tracked players from their centre (spacing). |
-| `opp_team_spread_m` | m | 7 | 0.012 m | Mean distance of the other team's tracked players from their centre. |
+| `nearest_opponent_m` | m | 7 | 0.042 m | Distance to the closest tracked player of the other team. |
+| `nearest_teammate_m` | m | 7 | 0.057 m | Distance to the closest tracked player of the same team. |
+| `opponents_within_2m` | count | 7 | 0.025 count | Players of the other team within 2 m. |
+| `opponents_within_4m` | count | 7 | 0.026 count | Players of the other team within 4 m. |
+| `teammates_within_4m` | count | 7 | 0.03 count | Players of the same team within 4 m. |
+| `closing_speed_nearest_opponent_mps` | m/s | 8, with `abs_mean` | 0.066 m/s | Rate at which the distance to the closest opponent shrinks (positive = closing). |
+| `dist_own_team_centre_m` | m | 7 | 0.028 m | Distance from the centre of the tracked players of the same team. |
+| `own_team_spread_m` | m | 7 | 0.016 m | Mean distance of the same team's tracked players from their centre (spacing). |
+| `opp_team_spread_m` | m | 7 | 0.016 m | Mean distance of the other team's tracked players from their centre. |
 
 ## Body pose (needs keypoints)
 
-25 signals, 183 parameters. In this run a parameter of this group has a value on 22% of tracks on average.
+25 signals, 183 parameters. In this run a parameter of this group has a value on 100% of tracks on average.
 
 | Signal | Unit | Summaries | Simulated error of the mean | Definition |
 |---|---|---|---|---|
@@ -115,7 +115,7 @@ Court positions come from the point where the player meets the floor: the midpoi
 
 ## Body pose rates (needs keypoints)
 
-10 signals, 80 parameters. In this run a parameter of this group has a value on 21% of tracks on average.
+10 signals, 80 parameters. In this run a parameter of this group has a value on 99% of tracks on average.
 
 | Signal | Unit | Summaries | Simulated error of the mean | Definition |
 |---|---|---|---|---|
@@ -134,9 +134,9 @@ Court positions come from the point where the player meets the floor: the midpoi
 
 Every parameter has a card in `results/vision/param_error_G30.json`: error, n, coverage and tier, or "unmeasurable". 199 cards carry a number, 284 say unmeasurable (the image-box and pose parameters: no jitter replay exists for them).
 
-How the number is made: 16 stretches (2463 frames) of people standing still on G30 show how much the ground point jitters (median 0.059 m about their own 1.5 s average). That jitter is replayed in time blocks, 50 times, on every track's smoothed path, and each parameter is recomputed. The error is the root mean square distance between the replayed and the clean value, pooled over all tracks: it is small for a running player and much larger for a standing one, whose whole reading is jitter.
+How the number is made: 16 stretches (2506 frames) of people standing still on G30 show how much the ground point jitters (median 0.055 m about their own 1.5 s average). That jitter is replayed in time blocks, 50 times, on every track's smoothed path, and each parameter is recomputed. The error is the root mean square distance between the replayed and the clean value, pooled over all tracks: it is small for a running player and much larger for a standing one, whose whole reading is jitter.
 
-Check on the same clip: the replay predicts that a standing person reads 0.961 m/s at the 95th percentile; the observed value is 1.047 m/s (ratio 0.918, each stretch predicted from the others). The test game for this check is G31; it has not been run.
+Check on the same clip: the replay predicts that a standing person reads 1.036 m/s at the 95th percentile; the observed value is 0.739 m/s (ratio 1.402, each stretch predicted from the others). The test game for this check is G31; it has not been run.
 
 What the cards do not show: bias. A wrong court registration, a swapped identity or a wrong team label moves the clean and the replayed value together. Standing people are the easy frames, and jitter slower than 1.5 s is not replayed, so the real error of a running player is larger. A card never raises a tier.
 

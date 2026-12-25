@@ -13,8 +13,17 @@ The clean path is the observed one smoothed, so it still carries the slow part o
 The error is pooled over all tracks of the clip: small where a player runs, much larger where one stands.
 A card never raises a tier: every parameter stays "computable".
 
-Residuals are kept in the image, in units of the person's box height. On G30 that unit transfers best between people:
-the spread of the residual size between standing segments is 26% in box heights against 57% in court metres.
+Also here, for the catalogue run on a cached Colab clip (tools/vision/params_run.py): poses_from_rows and id_agreement
+keep keypoints and per-track labels of ANOTHER tracking run out (track ids mean nothing across runs); cluster_quantiles
+and share_outside give the plausibility percentiles an interval whose unit is a track, not a frame; ground_point_split
+counts where the ground point of every player-frame came from; gap_spanning and near_change mark the frames whose
+smoothing window crosses a hole in the track or a change of ground-point source. None of them involves truth either.
+
+Residuals are kept in the image, in units of the person's box height. Whether that unit transfers better between people
+than court metres is not settled: on the G30 run with whole-clip poses the spread of the residual size between the 16
+standing segments (standard deviation over mean of the per-segment root mean square; pool_summary) is 59% in box heights
+against 77% in court metres, and box heights are the lower of the two in about 9 of 10 redraws of the segments. An
+earlier run (first 600 frames of poses) gave 26% against 57%.
 """
 from __future__ import annotations
 
@@ -26,6 +35,7 @@ TRAINING_GAMES = frozenset({"G30", "G31", "G32", "G33", "G34", "G35", "G36", "G3
 KIND = "simulated precision, not a validation"  # on every card: replayed standing-player jitter, no truth involved
 GROUPS = ("court", "relation", "team")  # the groups the replay reaches; box and pose parameters get "unmeasurable"
 MIN_UNITS = 10  # tracks with a value below which a card says "unmeasurable"
+BOOT = 200  # redraws behind every 95% interval here; the unit redrawn is a whole track or a whole standing segment
 
 
 def require_training(game: str) -> None:
@@ -129,7 +139,7 @@ def _values(sim: dict, Hs, reg_ok, teams: dict | None, keep: set, names: list[st
 
 
 def error_cards(tracks: dict, Hs, reg_ok, blocks: list[np.ndarray], game: str, teams: dict | None = None, draws: int = 50, seed: int = 0,
-                min_frames: int = 60, path_frames: int = 31) -> dict:
+                min_frames: int = 60, path_frames: int = 31, poses: dict | None = None) -> dict:
     """{parameter name: card} for every catalogue parameter.
     tracks = {id: (frames, boxes)} of a training clip; blocks = residual series in box heights (still_segments(...)['res']).
     Each track's observed court path, low-passed over path_frames, stands in for the true path (a plausible one, not the
@@ -140,8 +150,10 @@ def error_cards(tracks: dict, Hs, reg_ok, blocks: list[np.ndarray], game: str, t
     the clean value between tracks (track_sd is context only: the "resolved" test needs possessions or labelled windows).
     Every other parameter, and any with fewer than MIN_UNITS tracks, gets error = "unmeasurable" and the reason; so does
     every parameter when no residual frame exists (no standing segment), because nothing can be replayed.
-    The clean path is the box-bottom path of every track: poses are not used here, the measured jitter (blocks) carries
-    whatever ground point it was measured with."""
+    poses = {id: (kp (T, 17, 2), conf (T, 17))}, optional: where given, the clean path of that track is the path of the
+    ground point the catalogue itself uses (params.ground_point: ankles, or the box moved by the ankle offset), so the
+    cards describe the values as computed; a track without poses keeps its box-bottom path. The replay itself moves
+    boxes only: the measured jitter (blocks) carries whatever ground point it was measured with."""
     require_training(game); rng = np.random.default_rng(seed); cat = params.catalogue()
     if not sum(len(b) for b in blocks):
         return {c["name"]: {"unit": c["unit"], "tier": c["tier"], "kind": KIND, "error": "unmeasurable", "reason": "no standing segment, so no jitter to replay"} for c in cat}
@@ -149,7 +161,8 @@ def error_cards(tracks: dict, Hs, reg_ok, blocks: list[np.ndarray], game: str, t
     clean = {}
     for t, (frames, boxes) in tracks.items():
         frames = np.asarray(frames); boxes = np.asarray(boxes, float)
-        clean[t] = (frames, _boxes_at(lowpass(params.court_positions(frames, boxes, Hs, reg_ok)[0], frames, path_frames), frames, boxes, Hs))
+        kp, conf = poses[t] if poses and t in poses else (None, None)
+        clean[t] = (frames, _boxes_at(lowpass(params.court_positions(frames, boxes, Hs, reg_ok, kp, conf)[0], frames, path_frames), frames, boxes, Hs))
     keep = {t for t, (f, _) in clean.items() if len(f) >= min_frames}
     base = _values(clean, Hs, reg_ok, teams, keep, names) if keep else np.zeros((0, len(names)))
     err = np.stack([_values({t: (f, _shift(b, noise(blocks, len(f), rng))) for t, (f, b) in clean.items()}, Hs, reg_ok, teams, keep, names) - base
@@ -181,7 +194,7 @@ def standing_check(segments: list[dict], Hs, reg_ok, draws: int = 50, seed: int 
     with the speed it reports on the segment as observed. Returns the two 95th percentiles (m/s) and their ratio.
     Decision 04, test 2 asks for a ratio within 0.67 to 1.5 on the test game; on the game the blocks come from this is
     only a consistency check."""
-    rng = np.random.default_rng(seed); obs, sim = [], []
+    rng = np.random.default_rng(seed); obs, sim = [], []  # one entry per segment: observed speeds, replayed speeds of all draws
 
     def sp(frames, boxes):
         v = params.court_signals(frames, boxes, Hs, reg_ok)["speed_mps"]
@@ -193,12 +206,20 @@ def standing_check(segments: list[dict], Hs, reg_ok, draws: int = 50, seed: int 
             break
         base = _boxes_at(s["trend"], s["frames"], s["boxes"], Hs)
         obs.append(sp(s["frames"], _shift(base, s["res"])))
-        sim += [sp(s["frames"], _shift(base, noise(rest, len(s["frames"]), rng))) for _ in range(draws)]
+        sim.append(np.concatenate([sp(s["frames"], _shift(base, noise(rest, len(s["frames"]), rng))) for _ in range(draws)]))
     if not obs:
         return {"segments": len(segments), "observed_p95_mps": None, "predicted_p95_mps": None, "ratio": None}
     o, p = float(np.percentile(np.concatenate(obs), 95)), float(np.percentile(np.concatenate(sim), 95))
+    # 95% interval: the standing segments are the sample, so whole segments are redrawn (observed and replayed together)
+    boot = []
+    for _ in range(BOOT):
+        i = rng.integers(0, len(obs), len(obs)); bo = np.concatenate([obs[k] for k in i]); bs = np.concatenate([sim[k] for k in i])
+        if len(bo) and len(bs) and np.percentile(bo, 95) > 0:
+            boot.append([np.percentile(bo, 95), np.percentile(bs, 95), np.percentile(bs, 95) / np.percentile(bo, 95)])
+    lo, hi = (np.percentile(np.array(boot), [2.5, 97.5], axis=0) if boot else np.full((2, 3), np.nan)); iv = lambda j: [round(float(lo[j]), 3), round(float(hi[j]), 3)]
     return {"segments": len(segments), "frames": int(sum(len(s["frames"]) for s in segments)), "draws": draws,
-            "observed_p95_mps": round(o, 3), "predicted_p95_mps": round(p, 3), "ratio": round(p / o, 3)}
+            "observed_p95_mps": round(o, 3), "predicted_p95_mps": round(p, 3), "ratio": round(p / o, 3),
+            "interval_95": {"observed_p95_mps": iv(0), "predicted_p95_mps": iv(1), "ratio": iv(2), "how": f"{BOOT} redraws of whole segments"}}
 
 
 def pool_summary(segments: list[dict]) -> dict:
@@ -206,9 +227,140 @@ def pool_summary(segments: list[dict]) -> dict:
     if not segments:
         return {"segments": 0, "frames": 0}
     res = np.vstack([s["res"] for s in segments]); m = np.hypot(*np.vstack([s["res_m"] for s in segments]).T); src = np.concatenate([s["src"] for s in segments])
+    size = lambda key: np.array([np.sqrt((s[key] ** 2).sum(1).mean()) for s in segments])  # one root mean square per segment
+    cv = lambda v: round(float(v.std() / v.mean()), 3) if len(v) > 1 and v.mean() > 0 else None
     return {"segments": len(segments), "frames": int(len(res)),
+            "spread_between_segments": {"box_heights": cv(size("res")), "court_m": cv(size("res_m")),
+                                        "how": "standard deviation over mean of the per-segment root mean square residual"},
             "rms_box_heights": {"image_x": round(float(np.sqrt(np.mean(res[:, 0] ** 2))), 4), "image_y": round(float(np.sqrt(np.mean(res[:, 1] ** 2))), 4)},
             "scatter_m": {"median": round(float(np.median(m)), 3), "p95": round(float(np.percentile(m, 95)), 3)},
             "share_of_frames_by_ground_point": {"ankle": round(float(np.mean(src == params.GP_ANKLE)), 3),
                                                 "box_with_ankle_offset": round(float(np.mean(src == params.GP_BOX_OFFSET)), 3),
                                                 "box": round(float(np.mean(src == params.GP_BOX)), 3)}}
+
+
+def poses_from_rows(tracks: dict, frame, track, kp, conf, box=None, tol_px: float = 1.0) -> tuple[dict, dict]:
+    """Keypoint rows of a cache file (one row per person pose: frame, track id, kp (17, 2), conf (17,), box xyxy) laid on
+    the tracks of THE SAME run: {id: (kp (T, 17, 2), conf (T, 17))} in the order of tracks[id][0], nan and 0 where a
+    track-frame has no row, and a report. Track ids mean nothing across runs, so rows that do not belong are refused
+    with a ValueError: a row whose (frame, id) is not in the tracks, a (frame, id) given twice, or (when box is given)
+    a box more than tol_px from the track's box of that frame.
+    Report: rows, track_frames, share_of_track_frames_with_a_pose, tracks_with_a_pose, tracks, box_max_diff_px (None without box)."""
+    frame = np.asarray(frame).astype(int); track = np.asarray(track).astype(int); kp = np.asarray(kp, float); conf = np.asarray(conf, float)
+    at = {(int(t), int(f)): i for t, (fr, _) in tracks.items() for i, f in enumerate(fr)}
+    poses = {}; seen = set(); worst = 0.0
+    for r, (f, t) in enumerate(zip(frame.tolist(), track.tolist())):
+        if (t, f) not in at:
+            raise ValueError(f"keypoint row {r}: track {t} has no box in frame {f}; these keypoints are from a different run than the tracks")
+        if (t, f) in seen:
+            raise ValueError(f"keypoint row {r}: track {t} in frame {f} is given twice")
+        seen.add((t, f)); i = at[(t, f)]
+        if box is not None:
+            d = float(np.abs(np.asarray(box[r], float) - tracks[t][1][i]).max()); worst = max(worst, d)
+            if d > tol_px:
+                raise ValueError(f"keypoint row {r}: box of track {t} in frame {f} is {d:.1f} px from the track's box; these keypoints are from a different run than the tracks")
+        if t not in poses:
+            n = len(tracks[t][0]); poses[t] = (np.full((n, 17, 2), np.nan), np.zeros((n, 17)))
+        poses[t][0][i] = kp[r]; poses[t][1][i] = conf[r]
+    total = sum(len(fr) for fr, _ in tracks.values())
+    return poses, {"rows": int(len(frame)), "track_frames": int(total), "share_of_track_frames_with_a_pose": round(len(seen) / total, 4) if total else None,
+                   "tracks_with_a_pose": len(poses), "tracks": len(tracks), "box_max_diff_px": None if box is None else round(worst, 3)}
+
+
+def id_agreement(tracks: dict, other: dict, ids=None, min_iou: float = 0.5) -> dict:
+    """Do the ids of another run (other = {id: (frames, boxes)}) name the same people as the ids of this run (tracks)?
+    For every id in ids (default: all ids of other), each of its frames in other counts as agreeing when this run has
+    the same id in that frame with a box overlap (intersection over union) of min_iou or more.
+    Returns ids, ids_in_both, frames (of other, over ids) and share_of_frames_agreeing (None without a frame). Per-track
+    labels made on another run (team labels, say) may be used on this one only when the share is close to 1."""
+    ids = [int(t) for t in (other if ids is None else ids)]; n = good = both = 0
+    for t in ids:
+        if t not in other:
+            continue
+        fo, bo = other[t]; n += len(fo)
+        if t not in tracks:
+            continue
+        both += 1; mine = {int(f): b for f, b in zip(*tracks[t])}
+        for f, q in zip(fo, np.asarray(bo, float)):
+            p = mine.get(int(f))
+            if p is None:
+                continue
+            w = min(p[2], q[2]) - max(p[0], q[0]); h = min(p[3], q[3]) - max(p[1], q[1]); inter = max(w, 0.0) * max(h, 0.0)
+            union = (p[2] - p[0]) * (p[3] - p[1]) + (q[2] - q[0]) * (q[3] - q[1]) - inter
+            good += bool(union > 0 and inter / union >= min_iou)
+    return {"ids": len(ids), "ids_in_both": both, "frames": int(n), "min_iou": min_iou, "share_of_frames_agreeing": round(good / n, 4) if n else None}
+
+
+def near_change(change, half: int) -> np.ndarray:
+    """change (T - 1,) says whether something changes between sample i and sample i + 1 of a series of T samples.
+    Returns (T,) bool: True where the index window i - half .. i + half (cut at the ends) contains such a change."""
+    c = np.concatenate([[0], np.cumsum(np.asarray(change, bool))]); T = len(c); i = np.arange(T)
+    return c[np.minimum(i + half, T - 1)] > c[np.maximum(i - half, 0)]
+
+
+def gap_spanning(frames, half: int, min_missing: int = 1) -> np.ndarray:
+    """(T,) bool: True where the index window i - half .. i + half of one track's frame numbers contains a hole of
+    min_missing or more missing frames. params.court_signals smooths over array indexes, so a value whose window
+    spans a hole mixes positions from before and after it as if they were neighbours in time (a revived track)."""
+    return near_change(np.diff(np.asarray(frames)) - 1 >= min_missing, half)
+
+
+def _finite(by_unit) -> list[np.ndarray]:
+    """The finite values of every unit, units without one dropped."""
+    out = [np.asarray(v, float) for v in by_unit]
+    return [v[np.isfinite(v)] for v in out if np.isfinite(v).any()]
+
+
+def cluster_quantiles(by_unit, ps=(50, 95), draws: int = BOOT, seed: int = 0, digits: int = 2) -> dict | None:
+    """Percentiles of a per-frame signal pooled over units (one array of frames per track), each with a 95% interval.
+    Frames of one track are not independent, so the interval redraws whole tracks (with replacement, `draws` times),
+    not frames. Returns {"p50": value, ..., "interval_95": {"p50": [low, high], ...}, "frames": n, "tracks": units with a
+    finite frame}, None when no unit has a finite frame; with a single unit the interval is that value twice (no spread
+    between tracks can be seen)."""
+    units = _finite(by_unit)
+    if not units:
+        return None
+    rng = np.random.default_rng(seed); r = lambda x: round(float(x), digits)
+    val = np.percentile(np.concatenate(units), ps)
+    boot = np.array([np.percentile(np.concatenate([units[k] for k in rng.integers(0, len(units), len(units))]), ps) for _ in range(draws)])
+    lo, hi = np.percentile(boot, [2.5, 97.5], axis=0)
+    return {f"p{p}": r(v) for p, v in zip(ps, val)} | {"interval_95": {f"p{p}": [r(a), r(b)] for p, a, b in zip(ps, lo, hi)},
+                                                        "frames": int(sum(len(u) for u in units)), "tracks": len(units)}
+
+
+def share_outside(by_unit, low: float | None = None, high: float | None = None, draws: int = BOOT, seed: int = 0) -> dict | None:
+    """Share of the pooled finite frames below `low` or above `high` (strictly; a bound of None is not applied), with a
+    95% interval from redrawing whole tracks. The bounds are stated physical limits, not fitted values.
+    Returns {"low", "high", "share", "interval_95": [low, high], "frames", "tracks"}; None when no unit has a finite frame."""
+    units = _finite(by_unit)
+    if not units:
+        return None
+    bad = lambda v: ((v < low) if low is not None else np.zeros(len(v), bool)) | ((v > high) if high is not None else np.zeros(len(v), bool))
+    k = np.array([int(bad(u).sum()) for u in units], float); n = np.array([len(u) for u in units], float)
+    rng = np.random.default_rng(seed); i = rng.integers(0, len(units), (draws, len(units)))
+    lo, hi = np.percentile(k[i].sum(1) / n[i].sum(1), [2.5, 97.5])
+    return {"low": low, "high": high, "share": round(float(k.sum() / n.sum()), 4), "interval_95": [round(float(lo), 4), round(float(hi), 4)],
+            "frames": int(n.sum()), "tracks": len(units)}
+
+
+def ground_point_split(tracks: dict, poses: dict | None = None, reg_ok=None) -> dict:
+    """How the ground point of every player-frame was found (params.ground_point): ankles, the box moved by the track's
+    ankle offset, or the box bottom alone. Counted over all track-frames, or over the registered ones when reg_ok is
+    given. Also how many tracks use one source only and how many mix them: a track never mixes the plain box with the
+    other two, so `tracks_box_only` are exactly the tracks that never show both ankles."""
+    n = {params.GP_ANKLE: 0, params.GP_BOX_OFFSET: 0, params.GP_BOX: 0}; kinds = {"ankle_only": 0, "ankle_and_box_with_offset": 0, "box_with_offset_only": 0, "box_only": 0}
+    for t, (frames, boxes) in tracks.items():
+        kp, conf = poses[t] if poses and t in poses else (None, None)
+        src = params.ground_point(np.asarray(boxes, float), kp, conf, np.asarray(frames))[1]
+        if reg_ok is not None:
+            src = src[[f in reg_ok for f in frames]]
+        if not len(src):
+            continue
+        for c in n:
+            n[c] += int((src == c).sum())
+        a, o, b = (bool((src == c).any()) for c in (params.GP_ANKLE, params.GP_BOX_OFFSET, params.GP_BOX))
+        kinds["box_only" if b else "ankle_and_box_with_offset" if a and o else "ankle_only" if a else "box_with_offset_only"] += 1
+    total = sum(n.values()); sh = lambda c: round(n[c] / total, 4) if total else None
+    return {"frames": int(total), "ankle": sh(params.GP_ANKLE), "box_with_ankle_offset": sh(params.GP_BOX_OFFSET), "box": sh(params.GP_BOX),
+            "frames_by_source": {"ankle": n[params.GP_ANKLE], "box_with_ankle_offset": n[params.GP_BOX_OFFSET], "box": n[params.GP_BOX]},
+            "tracks": int(sum(kinds.values())), "tracks_by_sources_used": kinds}
