@@ -1,0 +1,63 @@
+{
+ "note": "Parameter catalogue run. Computable is not validated: no value here has been checked against labelled truth. Aggregates only.",
+ "clip": "training clip G30, 120 s; poses on the first 600 frames only",
+ "tracks_with_min_frames": 131,
+ "min_frames": 60,
+ "signals": 62,
+ "stats_per_signal": 9,
+ "parameters_defined": 558,
+ "parameters_by_group": {
+  "box": 27,
+  "court": 144,
+  "relation": 63,
+  "pose": 234,
+  "pose_rate": 90
+ },
+ "mean_share_of_tracks_with_a_value_by_group": {
+  "box": 1.0,
+  "court": 0.814,
+  "relation": 0.829,
+  "pose": 0.22,
+  "pose_rate": 0.208
+ },
+ "parameters_with_a_value_on_half_the_tracks_or_more": 234,
+ "plausibility": {
+  "speed_mps": {
+   "p50": 1.08,
+   "p95": 4.57,
+   "p99": 7.25,
+   "p100": 23.87,
+   "frames": 22479
+  },
+  "accel_abs_mps2": {
+   "p50": 3.49,
+   "p95": 16.84,
+   "p99": 34.62,
+   "frames": 20036
+  },
+  "nearest_player_m": {
+   "p5": 0.58,
+   "p50": 1.99,
+   "p95": 4.85,
+   "frames": 26550
+  },
+  "knee_l_deg": {
+   "p5": 96.08,
+   "p50": 161.51,
+   "p95": 179.12,
+   "frames": 5165
+  },
+  "crouch_ratio": {
+   "p5": 0.54,
+   "p50": 0.61,
+   "p95": 0.7,
+   "frames": 5119
+  },
+  "hands_up": {
+   "p50": 0.0,
+   "p95": 1.0,
+   "frames": 4940
+  }
+ },
+ "reading": "558 parameters are defined (62 signals x 9 summaries). On this clip the court and relation groups have a value for about 81-83% of tracks; the pose groups only about 21% because poses exist for the first 600 of 3,601 frames. Plausibility: speed looks human up to the 99th percentile (7.3 m/s) but the maximum (23.9 m/s) is impossible, so registration jumps leak through; the acceleration size has a median of 3.5 and a 95th percentile of 16.8 m/s^2, far above what a player can do, so acceleration parameters are noise-dominated at this smoothing and must not be used yet. No parameter is validated against truth."
+}
