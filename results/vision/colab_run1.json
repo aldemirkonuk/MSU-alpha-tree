@@ -1,0 +1,89 @@
+{
+ "note": "First Colab run of tools/vision/colab/vision_runs_colab.ipynb on a free Tesla T4, 25 Dec 2026: frozen tracker settings with revival, two detectors, on the two TRAINING clips G30 and G31 (120 s each); pose bake-off on the first 240 frames of each track set. Aggregates only. No ground truth: counts and speed, not accuracy.",
+ "repo_commit": "25cf1095a0a401ec753586312492d12d02c80558",
+ "tracker": {
+  "G30_rtdetr_r18_640": {
+   "fps_end_to_end": 9.3,
+   "people_mean": 10.49,
+   "share_8_to_13": 0.839,
+   "ids_created": 200,
+   "revivals": 101,
+   "spawns_near_lost_per_min": 8.5
+  },
+  "G30_rtdetr_r50_1280": {
+   "fps_end_to_end": 5.1,
+   "people_mean": 9.98,
+   "share_8_to_13": 0.885,
+   "ids_created": 164,
+   "revivals": 92,
+   "spawns_near_lost_per_min": 4.5
+  },
+  "G31_rtdetr_r18_640": {
+   "fps_end_to_end": 8.3,
+   "people_mean": 10.6,
+   "share_8_to_13": 0.731,
+   "ids_created": 277,
+   "revivals": 92,
+   "spawns_near_lost_per_min": 6.5
+  },
+  "G31_rtdetr_r50_1280": {
+   "fps_end_to_end": 4.7,
+   "people_mean": 10.12,
+   "share_8_to_13": 0.768,
+   "ids_created": 229,
+   "revivals": 101,
+   "spawns_near_lost_per_min": 5.0
+  }
+ },
+ "pose": {
+  "G30_rtdetr_r18_640_vitpose_base": {
+   "ms_per_frame": 68.5,
+   "mean_conf": 0.818,
+   "person_poses": 1667,
+   "median_frame_to_frame_kp_px": 4.85
+  },
+  "G30_rtdetr_r18_640_vitpose_large": {
+   "ms_per_frame": 390.1,
+   "mean_conf": 0.855,
+   "person_poses": 1667,
+   "median_frame_to_frame_kp_px": 4.44
+  },
+  "G30_rtdetr_r50_1280_vitpose_base": {
+   "ms_per_frame": 72.4,
+   "mean_conf": 0.82,
+   "person_poses": 1560,
+   "median_frame_to_frame_kp_px": 4.73
+  },
+  "G30_rtdetr_r50_1280_vitpose_large": {
+   "ms_per_frame": 395.2,
+   "mean_conf": 0.855,
+   "person_poses": 1560,
+   "median_frame_to_frame_kp_px": 4.4
+  },
+  "G31_rtdetr_r18_640_vitpose_base": {
+   "ms_per_frame": 124.1,
+   "mean_conf": 0.77,
+   "person_poses": 2890,
+   "median_frame_to_frame_kp_px": 6.23
+  },
+  "G31_rtdetr_r18_640_vitpose_large": {
+   "ms_per_frame": 696.3,
+   "mean_conf": 0.816,
+   "person_poses": 2890,
+   "median_frame_to_frame_kp_px": 5.72
+  },
+  "G31_rtdetr_r50_1280_vitpose_base": {
+   "ms_per_frame": 130.3,
+   "mean_conf": 0.77,
+   "person_poses": 2744,
+   "median_frame_to_frame_kp_px": 6.2
+  },
+  "G31_rtdetr_r50_1280_vitpose_large": {
+   "ms_per_frame": 688.4,
+   "mean_conf": 0.816,
+   "person_poses": 2744,
+   "median_frame_to_frame_kp_px": 5.74
+  }
+ },
+ "reading": "The T4 reproduces the Mac tracker on G30 (200 ids, 10.5 people per frame; Mac 202 and 10.6). The larger detector (R50 at 1280) cuts ids by 18 percent on G30 (200 to 164) and 17 percent on G31 (277 to 229) and raises the share of frames with 8-13 people by about 4 points, at about half the speed on the T4 (5 against 9 frames per second). ViTPose large is 5 to 6 times slower than base for 0.04 more mean confidence and slightly smaller frame-to-frame keypoint motion; accuracy is not measured. The T4 is not faster than the Mac for this pipeline (the non-network steps are on the CPU); the point of Colab is to take the load off the Mac."
+}
