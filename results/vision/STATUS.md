@@ -8,7 +8,7 @@ Basis: two 120-second training clips (G30, G31); 13 short clips (G32, G35). Noth
 - **Camera from one still.** 15 of 15 stills matched a same-game still; 0 of 104 wrong-camera pairs did. [2]
 - **Whole clips.** The new camera is accepted on 74% (G32) and 51% (G35) of frames and finds both ends. Error at one clicked frame per clip: 0.07-0.22 m. [19]
 - **Short camera gaps** (5 frames) can be filled, always marked; hidden-gap test 0.064 m against a 0.10 m limit. An option in the tools. [20]
-- **End to end.** 13 clips, 4.9 minutes: 50,461 poses, 255 track pieces with parameters, no speed over 10 m/s. But 1,028 ids: people break into pieces. [23]
+- **End to end.** 13 clips, 4.9 minutes: 50,461 poses, 255 track pieces with parameters, no speed over 10 m/s. But 1,028 ids. [23]
 - G30 and G31 still use the older line fit: 77% and 36% of frames. [4][7]
 - **Ankles are visible.** Both confident on 86.7% (G30) and 81.4% (G31) of player-frames with a court position. [4]
 
@@ -25,7 +25,7 @@ Nothing below is validated.
 ## What did not work
 
 - **Fitting all clicked stills together.** The deciding test was void; the current method stays. [21]
-- **Jersey numbers.** Second run, enlarged number bands: 9 of 268 track pieces accepted on G30, 11 of 354 on G31 (first run: 0), covering 7-8% of tracked frames. Every run holds one contradiction, so at least one number is wrong. Off the roster: 22 of 106 checked reads on G30, 2 of 105 on G31. Not usable for names. [14][22]
+- **Jersey numbers.** Second run, enlarged number bands: 9 of 268 track pieces accepted on G30, 11 of 354 on G31 (first run: 0), covering 7-8% of tracked frames. Every run holds one contradiction. Off the roster: 22 of 106 checked reads on G30, 2 of 105 on G31. Not usable for names. [14][22]
 - **Team colours.** No variant works on both clips: 6 of 48 pass on G30, 0 on G31 (over 5 confident players of one team on 50% of frames; 9% on G30). Team rules stay off on clips like G31. [12][17]
 - **Unchanged negatives.** Line refinement (10 px off the clicks against 1 px by hand). [6] Offline linking (204 against 200 ids on G30). [7] Runtime score for court fits (rank correlation -0.20, n = 10). [9] Joint angles as fingerprints (screen position explains 52% of left-knee angle). [8] Tracking-only closeout detector (131 fires against 2 marked). [9] Agent clicks as truth (4.0 px median; the bar is 3). [10] Stops and cuts (no smoother passed in simulation). [11]
 
