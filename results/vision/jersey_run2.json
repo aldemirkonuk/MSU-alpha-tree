@@ -1,0 +1,285 @@
+{
+ "note": "Second jersey-number run (Colab, free T4, 25 Dec 2026): the same recogniser as run 1, reading three enlarged number bands beside the torso crop. Training clips G30 (fitting) and G31 (confirmation), every third frame, voted per tracklet, checked against a private roster. Aggregates only; no number is checked against truth.",
+ "compare_with": "results/vision/jersey_run1.json (0 accepted numbers in every run)",
+ "repo_commit": "b61b370ff45aa4905f5304b8a37b5a916e9ce282",
+ "recogniser": {
+  "name": "PARSeq (parseq, pretrained)",
+  "source": "https://github.com/baudm/parseq",
+  "input_hw": [
+   32,
+   128
+  ],
+  "classes": 95,
+  "weights": {
+   "parseq-bb5792a6.pt": "bb5792a68e367476abca029cbf8699abc805f3d3dc7e57aae45c8ec4f7b7cd00"
+  },
+  "code_commit": "1902db043c029a7e03a3818c616c06600af574be"
+ },
+ "settings": {
+  "crop": {
+   "HEAD_FRAC": 0.18,
+   "HEAD_KPS": [
+    0,
+    1,
+    2,
+    3,
+    4
+   ],
+   "HEAD_PAD": 0.05,
+   "BOX_ROWS": [
+    0.18,
+    0.55
+   ],
+   "BOX_COLS": [
+    0.15,
+    0.85
+   ],
+   "KP_CONF": 0.5,
+   "POSE_PAD": 1.15,
+   "MIN_HALF_WIDTH": 0.3,
+   "SIDE_ON_RATIO": 0.45,
+   "MIN_CROP_H": 24,
+   "MIN_CROP_W": 16,
+   "INK_CONTRAST": 25.0,
+   "INK_SHARE": [
+    0.02,
+    0.5
+   ],
+   "INK_COL": 0.15,
+   "EDGE_FRAC": 0.08
+  },
+  "vote": {
+   "conf_min": 0.9,
+   "weak_conf": 0.5,
+   "occluded_max": 0.25,
+   "min_reads": 2,
+   "min_gap_frames": 10,
+   "off_roster_vetoes": true
+  },
+  "every": 3,
+  "team_margin": 0.3,
+  "pose_iou": 0.7,
+  "aspect": 4.0,
+  "crops": "bands",
+  "bands": {
+   "BAND_HEIGHT": 0.5,
+   "BAND_TOPS": [
+    0.0,
+    0.15,
+    0.3
+   ],
+   "BAND_MAX_ASPECT": 4.0
+  },
+  "one_digit_centre_max": 0.1,
+  "looks": "all crops of a frame are one look: its best confident read; confident reads of different numbers in one frame disagree"
+ },
+ "settings_sha256": "64d0e02f41258ff37f3cce7d0ac88058b11a01a520b9e2f4818bb0ea691c86e1",
+ "runs": {
+  "G30_rtdetr_r18_640_pass1_norevive": {
+   "tracklets": 268,
+   "status_counts": {
+    "accepted": 9,
+    "agreed_unchecked": 1,
+    "off_roster": 0,
+    "may_be_partial": 0,
+    "disagreement": 6,
+    "reads_too_close": 7,
+    "single_read": 12,
+    "no_confident_read": 233
+   },
+   "accepted_share": {
+    "k": 9,
+    "n": 268,
+    "share": 0.0336,
+    "interval_95_wilson": [
+     0.0178,
+     0.0626
+    ]
+   },
+   "share_of_track_frames_on_an_accepted_tracklet": {
+    "k": 2555,
+    "n": 37876,
+    "share": 0.0675,
+    "interval_95_tracklets_resampled": [
+     0.0242,
+     0.117
+    ]
+   },
+   "distinct_team_and_number_pairs_accepted": 4,
+   "pairs_of_one_team_with_the_same_accepted_number_at_once": 1,
+   "looks": 10757,
+   "confident_reads": 115,
+   "confident_reads_checked_against_a_roster": 106,
+   "of_them_off_roster": 22,
+   "tracklets_with_2_or_more_confident_reads": 23,
+   "of_them_with_more_than_one_number": 6,
+   "crop_height_px_p10_p50_p90": [
+    27.0,
+    34.0,
+    43.0
+   ],
+   "confident_by_crop": {
+    "band0": 80,
+    "band1": 30,
+    "band2": 24,
+    "torso": 0
+   }
+  },
+  "G30_rtdetr_r18_640_v2_frozen": {
+   "tracklets": 200,
+   "status_counts": {
+    "accepted": 8,
+    "agreed_unchecked": 0,
+    "off_roster": 1,
+    "may_be_partial": 0,
+    "disagreement": 7,
+    "reads_too_close": 5,
+    "single_read": 7,
+    "no_confident_read": 172
+   },
+   "accepted_share": {
+    "k": 8,
+    "n": 200,
+    "share": 0.04,
+    "interval_95_wilson": [
+     0.0204,
+     0.0769
+    ]
+   },
+   "share_of_track_frames_on_an_accepted_tracklet": {
+    "k": 2360,
+    "n": 37789,
+    "share": 0.0625,
+    "interval_95_tracklets_resampled": [
+     0.023,
+     0.1118
+    ]
+   },
+   "distinct_team_and_number_pairs_accepted": 3,
+   "pairs_of_one_team_with_the_same_accepted_number_at_once": 1,
+   "looks": 10714,
+   "confident_reads": 116,
+   "confident_reads_checked_against_a_roster": 116,
+   "of_them_off_roster": 41,
+   "tracklets_with_2_or_more_confident_reads": 21,
+   "of_them_with_more_than_one_number": 7,
+   "crop_height_px_p10_p50_p90": [
+    27.0,
+    34.0,
+    43.0
+   ],
+   "confident_by_crop": {
+    "band0": 81,
+    "band1": 29,
+    "band2": 24,
+    "torso": 0
+   }
+  },
+  "G31_rtdetr_r18_640_pass1_norevive": {
+   "tracklets": 354,
+   "status_counts": {
+    "accepted": 11,
+    "agreed_unchecked": 0,
+    "off_roster": 0,
+    "may_be_partial": 0,
+    "disagreement": 1,
+    "reads_too_close": 5,
+    "single_read": 5,
+    "no_confident_read": 332
+   },
+   "accepted_share": {
+    "k": 11,
+    "n": 354,
+    "share": 0.0311,
+    "interval_95_wilson": [
+     0.0174,
+     0.0548
+    ]
+   },
+   "share_of_track_frames_on_an_accepted_tracklet": {
+    "k": 3112,
+    "n": 38158,
+    "share": 0.0816,
+    "interval_95_tracklets_resampled": [
+     0.0311,
+     0.14
+    ]
+   },
+   "distinct_team_and_number_pairs_accepted": 5,
+   "pairs_of_one_team_with_the_same_accepted_number_at_once": 1,
+   "looks": 10955,
+   "confident_reads": 125,
+   "confident_reads_checked_against_a_roster": 105,
+   "of_them_off_roster": 2,
+   "tracklets_with_2_or_more_confident_reads": 17,
+   "of_them_with_more_than_one_number": 1,
+   "crop_height_px_p10_p50_p90": [
+    27.0,
+    35.0,
+    46.0
+   ],
+   "confident_by_crop": {
+    "band0": 101,
+    "band1": 24,
+    "band2": 10,
+    "torso": 1
+   }
+  },
+  "G31_rtdetr_r18_640_v2_frozen": {
+   "tracklets": 277,
+   "status_counts": {
+    "accepted": 11,
+    "agreed_unchecked": 0,
+    "off_roster": 0,
+    "may_be_partial": 0,
+    "disagreement": 1,
+    "reads_too_close": 5,
+    "single_read": 4,
+    "no_confident_read": 256
+   },
+   "accepted_share": {
+    "k": 11,
+    "n": 277,
+    "share": 0.0397,
+    "interval_95_wilson": [
+     0.0223,
+     0.0697
+    ]
+   },
+   "share_of_track_frames_on_an_accepted_tracklet": {
+    "k": 3655,
+    "n": 38166,
+    "share": 0.0958,
+    "interval_95_tracklets_resampled": [
+     0.0368,
+     0.1641
+    ]
+   },
+   "distinct_team_and_number_pairs_accepted": 5,
+   "pairs_of_one_team_with_the_same_accepted_number_at_once": 1,
+   "looks": 10935,
+   "confident_reads": 124,
+   "confident_reads_checked_against_a_roster": 102,
+   "of_them_off_roster": 2,
+   "tracklets_with_2_or_more_confident_reads": 17,
+   "of_them_with_more_than_one_number": 1,
+   "crop_height_px_p10_p50_p90": [
+    27.0,
+    35.0,
+    46.0
+   ],
+   "confident_by_crop": {
+    "band0": 100,
+    "band1": 24,
+    "band2": 10,
+    "torso": 1
+   }
+  }
+ },
+ "reading": [
+  "the number bands make the difference: at most 1 confident read per run comes from the torso crop, the other 115 to 125 from a band",
+  "every run holds one pair of tracks of one team with the same accepted number at the same time, so at least one accepted number per run is wrong",
+  "accepted numbers cover 6 to 10 percent of tracked frames: too little to name players",
+  "team groups come from unsupervised shirt colour; on G31 that grouping is known to fail its own test, so a roster check there may use the wrong team"
+ ]
+}
