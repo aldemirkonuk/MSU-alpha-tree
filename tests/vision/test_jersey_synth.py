@@ -127,3 +127,65 @@ def test_the_dot_inside_a_zero_goes_and_nothing_else_does():
     assert np.array_equal(synth.plain_zero(beside), beside) and synth._shape(synth.plain_zero(beside))[0] == 2
     slashed = zero.copy(); slashed[cy - 1:cy + 1, xs.min():xs.max() + 1] = True                     # a bar through the ring is one piece with two holes: left for the check
     assert np.array_equal(synth.plain_zero(slashed), slashed) and synth._shape(slashed) == (1, 2)
+
+
+# ---------------------------------------------------------------- the second attempt: other fonts, milder pictures, track pieces
+
+def test_the_pictures_of_the_first_attempt_are_unchanged(atlas):
+    """Values taken from the code before swap_set and draw_pieces were added (all 174 arrays were compared bit for bit then)."""
+    T = synth.atlas_to(atlas)
+    for seed, spec, kw, mean, scale, off in (([5, 1], None, {}, 131.95810869004993, 971.1927186279272, 450.52107171307534), ([7, 2], synth.GATE_D, {"readable_share": 1.0}, 110.00009155273438, 969.1260518270287, 605.3843436987333)):
+        x, _, q = synth.draw_batch(seed, 96, atlas, T, spec, **kw); assert float(x.float().mean()) == pytest.approx(mean, abs=0.01) and q["scale"].sum() == pytest.approx(scale, rel=1e-5) and abs(q["off"]).sum() == pytest.approx(off, rel=1e-5)
+
+
+@pytest.fixture(scope="module")
+def families():
+    return synth.build_atlas([(n, "abc"[i // 2], m) for i, (n, _, m) in enumerate(synth.block_sets())], 1)
+
+
+def test_swapping_the_font_and_back_gives_the_same_sample(families):
+    q = synth.compose(np.random.default_rng(3), 200, families, synth.GATE_D, readable_share=1.0); other = synth.swap_set(q, (q["set"] + 2) % 6, families); back = synth.swap_set(other, q["set"], families)
+    assert all(np.array_equal(back[k], q[k]) for k in q) and not np.allclose(other["off"], q["off"]) and all(np.array_equal(other[k], q[k]) for k in ("H", "kit", "ink", "digit_h", "motion", "number", "cx"))
+    lo, hi = families["shift"][other["set"]].T; assert (other["shift"] >= lo).all() and (other["shift"] <= hi).all()
+
+
+def test_paired_samples_differ_in_the_font_only(families):
+    g = synth.paired_params(np.random.default_rng(1), 400, families, {"x": ["a", "b"], "y": ["c"]}, synth.GATE_D); x, y = g["x"], g["y"]; font = {"set", "shift", "scale", "off", "num_w", "visible"}
+    assert all(np.array_equal(x[k], y[k]) == (k not in font) for k in x) and x["readable"].all() and y["readable"].all() and set(x["set"]) == {0, 1, 2, 3} and set(y["set"]) == {4, 5}
+    c = np.bincount(synth.paired_params(np.random.default_rng(2), 5050, families, {"x": ["a"]}, synth.GATE_D)["x"]["number"], minlength=101); assert ((c - 50) ** 2 / 50).sum() < 150       # numbers stay uniform though unreadable places are refused
+    with pytest.raises(RuntimeError, match="found no place"):
+        synth.paired_params(np.random.default_rng(1), 20, families, {"x": ["a"]}, {"digit_px": (3.0, 4.0)}, tries=3)
+
+
+def test_each_rung_makes_one_thing_mild(families):
+    q = synth.compose(np.random.default_rng(5), 300, families, synth.GATE_D, readable_share=1.0); grey = np.array([0.299, 0.587, 0.114])
+    changed = {r: {k for k in q if not np.array_equal(q[k], synth.milder(q, r)[k])} for r in (*synth.RUNGS, "all_mild")}
+    assert changed["motion"] == {"motion"} and changed["contrast"] == {"kit", "ink", "kit_grey", "contrast"} and changed["noise_and_compression"] == {"noise", "quality"} and changed["folds_and_outlines"] == {"fold_amp", "shade", "ol1", "ol2"}
+    assert changed["all_mild"] == set().union(*(changed[r] for r in synth.RUNGS))
+    m = synth.milder(q, "all_mild"); L = np.hypot(*m["motion"].T); assert L.max() <= 1 + 1e-9 and np.allclose(L, np.minimum(1, np.hypot(*q["motion"].T))) and m["contrast"].min() == 100 and (m["quality"] == 85).all() and m["noise"].max() <= 1
+    assert np.allclose(abs(m["ink"] @ grey - m["kit"] @ grey), m["contrast"], atol=0.01) and all(m[k].min() >= -0.01 and m[k].max() <= 255.01 for k in ("ink", "kit"))
+    with pytest.raises(ValueError):
+        synth.milder(q, "sharp")
+
+
+def test_what_stays_and_what_changes_in_a_track_piece(families):
+    P = synth.draw_pieces(np.random.default_rng(3), 2000, families); q, pi = P["q"], P["piece"]; same = pi[1:] == pi[:-1]; steady = lambda v: np.array_equal(v[1:][same], v[:-1][same]); lag = lambda v: np.corrcoef(v[1:][same], v[:-1][same])[0, 1]
+    assert all(steady(q[k]) for k in ("set", "stroke_t", "gap", "h", "w", "kit", "ink", "contrast", "noise", "quality", "side", "cx", "cy", "cov_n")) and np.array_equal(np.bincount(pi), P["looks"]) and set(P["looks"]) == {3, 4, 5, 6, 7, 8, 9, 10, 12}
+    assert not any(steady(q[k]) for k in ("fold_k", "noise_at", "grid", "motion", "blur", "digit_h", "ang")); assert (P["looks"] == 12).mean() == pytest.approx(128 / 320, abs=0.04) and (P["looks"] == 3).mean() == pytest.approx(47 / 320, abs=0.03)
+    mot = np.hypot(*q["motion"].T); assert lag(P["yaw"]) == pytest.approx(0.8, abs=0.04) and lag(mot) == pytest.approx(0.7, abs=0.05) and lag(q["blur"]) == pytest.approx(0.7, abs=0.05)
+    for v, (lo, hi) in ((P["yaw"], (-50, 50)), (mot, (0, 5)), (q["blur"], (0.4, 1.5))):               # a single look is distributed as in training: uniform over the whole range, never gate D's narrower one
+        assert lo <= v.min() < lo + 0.02 * (hi - lo) and hi - 0.02 * (hi - lo) < v.max() <= hi and np.allclose(np.quantile(v, [0.25, 0.5, 0.75]), np.linspace(lo, hi, 5)[1:4], atol=0.03 * (hi - lo))
+    assert 9 <= q["digit_h"].min() and q["digit_h"].max() <= 11 and 0.45 < q["cov_on"].mean() < 0.55
+    no = ~q["has"]; runs = [len(r) for i in np.flatnonzero(P["looks"] == 12) for r in "".join("x" if v else " " for v in no[pi == i]).split()]; assert no.mean() == pytest.approx(0.30, abs=0.02) and 2 < np.mean(runs) < 3.2        # runs of mean 3, cut by the piece's ends
+    assert set(q["kind"][no]) == {"cloth", "lettering"} and (q["number"][no] == -1).all() and not q["readable"][no].any() and all((s is False) == (abs(y) < 40) for s, y in zip(P["side_on"], P["yaw"]))
+    a = synth.draw_pieces(np.random.default_rng(3), 50, families, family="b"); assert set(a["family"]) == {"b"} and set(a["q"]["set"]) == {2, 3} and np.array_equal(a["readable_looks"], np.bincount(a["piece"], a["q"]["readable"]))
+
+
+def test_blank_and_half_hidden_pieces(families):
+    b = synth.draw_pieces(np.random.default_rng(4), 200, families, "blank"); assert (b["number"] == -1).all() and not b["q"]["has"].any() and set(b["q"]["kind"]) == set(synth.BLANK_KINDS)
+    P = synth.draw_pieces(np.random.default_rng(4), 300, families, "half_hidden"); assert P["valid"].mean() > 0.9 and all(len(jersey.LEGAL_NUMBERS[n]) == 2 for n in P["number"])
+    K = synth.only_pieces(P, P["valid"]); v = K["q"]["visible"]; low = v < synth.MIN_VISIBLE; assert (low.sum(1) == 1).all() and not K["q"]["readable"].any() and K["q"]["has"].all()
+    assert all(len(set(low[K["piece"] == i].argmax(1))) == 1 for i in range(len(K["looks"]))) and 0.35 < low[:, 0].mean() < 0.65                       # the same digit in every look of a piece; tens and units alike often
+    ink, cover = synth._render_chunk({k: v[:12] for k, v in K["q"].items()}, synth.atlas_to(families), None)[1], K["q"]["visible"][:12]; assert (ink.sum((1, 2)) > 0).all() and cover.max(1).min() >= synth.MIN_VISIBLE
+    with pytest.raises(ValueError):
+        synth.draw_pieces(np.random.default_rng(4), 3, families, "other")

@@ -130,3 +130,38 @@ Graduate draws its zero with a dot inside, which no jersey has. The dot is remov
 - The milder readings miss as well: 76.6% with little motion blur, 75.6% with fair contrast. No reading of the gate would have passed it.
 - G30 and G31 stay unread by this reader. The weights are kept privately and are not used.
 - A second attempt needs a new amendment that says what changes and why. This gate has now been seen once, so it should be judged on other unseen fonts.
+
+## Amendment: second attempt at the drawn-number reader (2026-12-26)
+
+**Attempt 1 failed gate D: 68.7%, 80% needed.** That verdict stands; its weights stay barred from real crops.
+
+**Pilot first** (one session; bars in points):
+- Attempt 1 scored on training fonts, Quantico and Teko, then with blur, contrast and noise made mild.
+- Four short training arms. Causes shown: *length*, old net trained on, +3; *net*, larger net with a finer map against the old one, both from scratch, +3; *fonts*, Quantico and Teko added to training, +5 on them.
+- No bar met: the line stops at 720p. Otherwise one resumable full run changes only what was shown. A second failure ends the line.
+
+**Gate E, drawn track pieces**, because names come from many looks. Number, font, kit and contrast stay fixed; no look has milder ranges than gate D. Frozen fusion, three unseen font families, scored once:
+1. Pieces with 3 or more readable looks: at least 80% named correctly (margin 5), each family at least 70%.
+2. Wrong among names: 95% upper bound at most 1% (margin 3).
+3. Blank pieces named, half-hidden pieces named wrongly: the same bound each.
+4. One look, gate D's ranges, new fonts: at least 5 points above attempt 1.
+
+**Not an easier gate.** Gate D is printed first. Attempt 1 takes gate E before the full run; if it meets 1 to 3, gate E proves nothing and gate D's 80% is required too.
+
+G30 and G31 conditions are unchanged.
+
+### Settled before the pilot (2026-12-26, stream owner)
+
+- Stop the line if attempt 1's weights meet conditions 1 to 3 of gate E and the best pilot arm stays under 75% in the training fonts.
+- Condition 2 of gate E covers named pieces with at least 3 readable looks, as built. Wrong names on the other pieces are reported beside it.
+- State: the pilot is built (`tools/vision/colab/vision_jersey_train_colab.ipynb`, commit placeholder not set) and has **not** been run. Work paused by the owner.
+
+## Who is on the floor: court camera against colour (2026-12-26)
+
+`results/vision/floor_test_g32.json`, G32 only. **Nothing is adopted or confirmed.**
+
+- The colour flag is false for 81% of confident boxes in the painted lane. With a 1.0 m margin the camera flag accepts 11,658 boxes that colour refuses, 9,408 of them inside the lines, and refuses 43 that colour accepts.
+- As a tracker input it does not help by itself: 479 ids against 470 today, because the tracks then end behind other people instead.
+- Together with three tracker settings that already failed on G35 (there with one more), it passes the written rule on G32 with 363 ids. The pass is weak: it holds in 5 of 11 random draws of the crossing scenes, the colour flag with the same settings gives fewer ids (344) and passes 7 of 11, and frames with more than 13 people rise from 0.1% to 15%.
+- One setting is frozen by hash for a single reading on G34, which needs clicked keyframes: 12 main-camera stills with at least 6 points each, and 8 clips. Open first: whether 12 of the 24 G34 truth stills may be used for fitting. Any edit to the hashed tracker files blocks the confirmation.
+- Hidden feet push the floor point away from the camera: 0.6 m with a tenth of the box hidden, 1.2 m with a fifth.

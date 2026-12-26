@@ -573,6 +573,8 @@ LEGAL_NUMBERS = tuple(str(n) for n in range(100)) + ("00",)   # the 101 jersey n
 _TENS = np.array([0 if len(n) == 1 else 1 + int(n[0]) for n in LEGAL_NUMBERS]); _UNITS = np.array([int(n[-1]) for n in LEGAL_NUMBERS])   # tens class: 0 = blank, 1 + digit
 DRAWN_INPUT = 64                 # the torso crop, letterboxed to a square, in this many pixels a side
 DRAWN_CHANNELS = (32, 64, 128, 192)
+MAP_CHANNELS = (48, 96, 160, 256)     # the wider net of the second attempt's pilot, used with the "map" head
+DRAWN_HEADS = ("pool", "map")
 SHORTS_ROWS = (0.50, 0.70)       # box rows of the shorts control (a place where a number is not expected)
 MARGIN_GRID = (3.0, 5.0, 7.0, 9.0, 12.0)   # the only values of the naming margin; the smallest that passes on the fitting clip is taken
 
@@ -622,9 +624,11 @@ def shows_another_head(rect, other_boxes) -> bool:
     return any(min(x1, b[2]) > max(x0, b[0]) and min(y1, b[1] + HEAD_FRAC * (b[3] - b[1])) > max(y0, b[1]) for b in other_boxes)
 
 
-def drawn_net(channels=DRAWN_CHANNELS, blocks: int = 2):
+def drawn_net(channels=DRAWN_CHANNELS, blocks: int = 2, head: str = "pool"):
     """The classifier: a residual net of four stages, from scratch. Input (n, 3, 64, 64) RGB in -1..1; output (n, 22) logits:
-    readable, tens (blank, 0-9), units (0-9). The last map keeps 2 x 4 places, so that left and right stay apart."""
+    readable, tens (blank, 0-9), units (0-9). head "pool" (the first attempt): the last map is 8 x 8 and is averaged to 2 x 4 places, so
+    that left and right stay apart. head "map" (second attempt): one halving less, so the last map is 16 x 16; two fixed channels say
+    where a place is, and readable, tens and units each gather the map with an attention of their own before a linear layer."""
     import torch
     from torch import nn
 
@@ -637,10 +641,25 @@ def drawn_net(channels=DRAWN_CHANNELS, blocks: int = 2):
         def forward(self, x):
             return torch.relu(self.b2(self.c2(torch.relu(self.b1(self.c1(x))))) + self.skip(x))
 
+    class MapHead(nn.Module):
+        def __init__(self, a):
+            super().__init__()
+            self.look = nn.Conv2d(a + 2, 3, 1); self.out = nn.ModuleList(nn.Linear(a + 2, k) for k in (1, 11, 10))
+
+        def forward(self, x):
+            n, _, h, w = x.shape; y = torch.linspace(-1, 1, h, device=x.device, dtype=x.dtype).view(1, 1, h, 1).expand(n, 1, h, w); u = torch.linspace(-1, 1, w, device=x.device, dtype=x.dtype).view(1, 1, 1, w).expand(n, 1, h, w)
+            x = torch.cat([x, u, y], 1); at = self.look(x).flatten(2).softmax(2); got = torch.einsum("nkp,ncp->nkc", at, x.flatten(2))
+            return torch.cat([f(got[:, k]) for k, f in enumerate(self.out)], 1)
+
+    if head not in DRAWN_HEADS:
+        raise ValueError(f"head {head!r} is none of {DRAWN_HEADS}")
+    halve = (1, 2) if head == "pool" else (1,)
     layers, a = [nn.Conv2d(3, channels[0], 5, 2, 2, bias=False), nn.BatchNorm2d(channels[0]), nn.ReLU()], channels[0]
     for i, b in enumerate(channels):
         for k in range(blocks):
-            layers.append(Block(a, b, 2 if k == 0 and i in (1, 2) else 1)); a = b
+            layers.append(Block(a, b, 2 if k == 0 and i in halve else 1)); a = b
+    if head == "map":
+        return nn.Sequential(*layers, MapHead(a))
     return nn.Sequential(*layers, nn.AdaptiveAvgPool2d((2, 4)), nn.Flatten(), nn.Linear(a * 8, 22))
 
 

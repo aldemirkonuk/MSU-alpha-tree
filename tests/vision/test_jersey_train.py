@@ -259,6 +259,12 @@ def test_a_font_that_is_not_the_pinned_one_stops_the_run(tmp_path, monkeypatch):
 
 # ---------------------------------------------------------------- the command lines
 
+def passed_record(d=True, first=False, **e):
+    """The record gate2 writes for weights that passed gate E."""
+    return {"gate_d": {"passed": d, "accuracy": 0.8, "false_reads": 0.0, "n": 20000}, "gate_e": {"passed": True, "conditions": {k: True for k in "1234"}, "numbered": 5001, "blank": 5000, "half_hidden": 2000, **e},
+            "attempt_1_meets_gate_e_1_to_3": first, "gate_e_id": jt.gate_e_id()}
+
+
 @pytest.fixture(scope="module")
 def tiny(tmp_path_factory):
     """Weights from the real train command on block digits, too short to be any good."""
@@ -276,16 +282,16 @@ def test_the_train_command_writes_weights_and_an_aggregate(tiny):
     a = json.loads((tiny / "train.json").read_text()); net, meta = jt.load_weights(str(tiny / "w.npz")); assert a["samples_done"] == 96 and a["settings"]["real_share"] == 0.10 and a["weights_sha256"] == meta["weights_sha256"] and meta["gate_d"] is None
     with pytest.raises(RuntimeError, match="held-out fonts"):
         jt.main(["gate", "--fonts", "", "--weights", str(tiny / "w.npz"), "--agg", str(tiny / "g.json"), "--device", "cpu"])
-    with pytest.raises(RuntimeError, match="no passed gate D"):
+    with pytest.raises(RuntimeError, match="no record of gates D and E"):
         jr.DrawnReader(str(tiny / "w.npz"))
-    for gate, ok in (({"passed": True, "n": 64}, False), ({"passed": False, "n": 20000}, False), ({"passed": True, "n": 20000}, True)):      # a gate on a handful of samples opens nothing
-        jt.save_weights(str(tiny / "gated.npz"), net, {**meta, "gate_d": gate})
+    for change, ok in (({"second_attempt": None, "gate_d": {"passed": True, "n": 20000}}, False), ({"second_attempt": passed_record(blank=64)}, False), ({"second_attempt": passed_record()}, True)):      # a gate D of the old kind opens nothing any more
+        jt.save_weights(str(tiny / "gated.npz"), net, {**meta, **change})
         if ok:
             bgr = np.random.default_rng(1).integers(0, 256, (3, 64, 64, 3), np.uint8); r, t, u = jr.DrawnReader(str(tiny / "gated.npz"))(list(bgr))
             want = jersey.split_logits(jt.logits(net, torch.as_tensor(bgr[..., [2, 1, 0]].transpose(0, 3, 1, 2).copy()), "cpu"), meta["temperature_readable"], meta["temperature_digits"])
             assert np.allclose(r, want[0]) and np.allclose(t, want[1]) and np.allclose(u, want[2]) and not np.allclose(want[1], jersey.split_logits(jt.logits(net, torch.as_tensor(bgr.transpose(0, 3, 1, 2).copy()), "cpu"))[1])      # OpenCV's order in, the net's order out
         else:
-            with pytest.raises(RuntimeError, match="no passed gate D"):
+            with pytest.raises(RuntimeError, match="no record of gates D and E|too few drawn samples"):
                 jr.DrawnReader(str(tiny / "gated.npz"))
     g = jt.gate_d(net, meta, jt.atlases("", "train"), "cpu", 64); assert not g["passed"] and g["exact_number_accuracy"]["n"] == 64 and g["false_reads_on_blanks"]["n"] == 64
     with np.load(tiny / "w.npz") as z:
@@ -367,7 +373,233 @@ def test_the_drawn_command_line_refuses(capsys):
     capsys.readouterr(); r = subprocess.run([sys.executable, str(ROOT / "tools/vision/jersey_read.py"), "--reader", "drawn", "--help"], capture_output=True, text=True, env={"PYTHONPATH": str(ROOT / "src"), "PATH": "/usr/bin"}); assert r.returncode == 0 and "--fit-record" in r.stdout
 
 
-# ---------------------------------------------------------------- the notebook
+# ---------------------------------------------------------------- the second attempt: net, fonts, resume
+
+def test_the_map_head_is_under_its_limit_and_the_old_hash_does_not_know_it(tiny, tmp_path):
+    net = jersey.drawn_net(jersey.MAP_CHANNELS, 2, "map").eval(); assert sum(p.numel() for p in net.parameters()) < 4_000_000
+    x = torch.randn(2, 3, 64, 64); assert net[:-1](x).shape == (2, 256, 16, 16) and net(x).shape == (2, 22) and not torch.allclose(net(x), net(x.flip(3)))
+    head = net[-1]; a = torch.zeros(1, 256, 16, 16); assert not torch.allclose(head(a), head(a + torch.linspace(0, 1, 16)))
+    old, meta = jt.load_weights(str(tiny / "w.npz")); assert "head" not in meta and jt.sha_arrays({}, meta) == jt.sha_arrays({}, {**meta, "gate_d": 1}) != jt.sha_arrays({}, {**meta, "head": "map"})
+    small = jersey.drawn_net((4, 4, 8, 8), 1, "map"); m = jt.save_weights(str(tmp_path / "m.npz"), small, {**meta, "head": "map"}); back, got = jt.load_weights(str(tmp_path / "m.npz")); assert got == m and torch.equal(back(x), small.eval()(x))
+    with pytest.raises(ValueError):
+        jersey.drawn_net(head="other")
+
+
+def test_the_fonts_of_the_second_attempt(tmp_path, monkeypatch):
+    old = {f for f, _ in jt.FONT_FILES.items()}; assert len(jt.FONT_FILES) == 13 and not old & {*jt.UNSEEN_FILES, *jt.EXTRA_FILES} and len(jt.UNSEEN_FILES) == len(jt.EXTRA_FILES) == 12
+    for sets, files in ((jt.UNSEEN_CANDIDATES, jt.UNSEEN_FILES), (jt.EXTRA_SETS, jt.EXTRA_FILES)):
+        assert {f for _, f, _ in sets} | {f.split("/")[0] + "/OFL.txt" for _, f, _ in sets} == set(files) and all(len(i) == 40 and n > 0 for i, n in files.values())
+    used = [n for n, _, _ in (*jt.TRAIN_SETS, *jt.EXTRA_SETS)]; assert not {*jt.UNSEEN, *jt.SPENT} & set(used) and set(jt.SPENT) == {n for n, _, _ in jt.HELD_OUT_SETS} and [n for n, _, _ in jt.unseen_sets()] == list(jt.UNSEEN) and len(jt.UNSEEN) == 3
+    good = synth.block_digits(0.16, 0.62, 0.0); low = list(good); low[3] = cv2.resize(good[3].astype(np.uint8), None, fx=1, fy=0.8, interpolation=cv2.INTER_NEAREST) > 0      # a 3 of old-style height: _field would stretch it unnoticed
+    assert jt.digit_height_spread(good) == 0 and jt.digit_height_spread(low) == pytest.approx(0.2, abs=0.01)
+    bad = {"chakra": low}; monkeypatch.setattr(jt.synth, "font_digits", lambda path, axes=None: bad.get(next((k for k in bad if k in path), ""), good))
+    with pytest.raises(ValueError, match="differ in height by 20%"):
+        jt.new_font("D", *jt.UNSEEN_CANDIDATES[1])
+    r = jt.second_fonts_report("D"); assert set(r["failed"]) == {"chakra"} and r["usable_list"] == ["alumni", "changa", "bigshoulders"] and "NOT USABLE" in r["lines"][-1] and any("#" in l and l.count("|") == 4 for l in r["lines"])
+    bad.clear(); r = jt.second_fonts_report("D"); assert not r["failed"] and jt.font_list_id() in r["lines"][-1]; one = jt.font_list_id(); monkeypatch.setattr(jt, "UNSEEN", ("alumni", "changa", "bigshoulders")); assert jt.font_list_id() != one
+    with pytest.raises(RuntimeError, match="look at the printed digits"):
+        jt.parse_args(["first", "--fonts", "F", "--first", "w", "--agg", "a", "--font-list", one])
+
+
+def test_every_atlas_has_its_own_lettering_and_the_right_families(monkeypatch):
+    a = {k: jt.atlases("", k) for k in jt.ATLASES}; assert len(set(jt.ATLASES.values())) == len(a) and set(jt.SPENT) < set(a["joint"]["families"]) and a["spent"]["families"] == sorted(jt.SPENT) and a["unseen"]["families"] == sorted(jt.UNSEEN)
+    keys = list(a); assert all(abs(a[x]["strips"][:40, None] - a[y]["strips"][None, :40]).mean((2, 3)).min() > 0.02 for i, x in enumerate(keys) for y in keys[:i])
+    got = {}; monkeypatch.setattr(jt, "check_fonts", lambda f, files=None: {}); monkeypatch.setattr(synth, "font_digits", lambda p, axes: synth.block_digits(0.16, 0.62, 0.0)); monkeypatch.setattr(synth, "build_atlas", lambda s, seed, fonts, n: {x[1] for x in s})
+    got = {k: jt.atlases("D", k) for k in jt.ATLASES}; extra = {n for n, _, _ in jt.EXTRA_SETS}; assert got["train_plus"] == got["train"] | extra and got["joint"] == got["train"] | set(jt.SPENT) and got["unseen"] == set(jt.UNSEEN) and not got["train_plus"] & {*jt.SPENT, *jt.UNSEEN}
+
+
+def test_a_stopped_and_resumed_run_is_the_same_run_bit_for_bit(tmp_path):
+    atlas = jt.atlases("", "train"); nb = jt.batches(atlas, "cpu", 8, 5)
+
+    def run(folder, every=5, **kw):
+        torch.manual_seed(1); net = jersey.drawn_net((4, 4, 8, 8), 1, "map"); return net, jt.fit_resumable(nb, net, "cpu", 12, 1e9, str(tmp_path / folder), {"code": "c", "fonts": "f", "settings": "s"}, every=every, warmup=3, timed=0, **kw)
+    same = lambda a, b: all(torch.equal(x, y) for x, y in zip(a.state_dict().values(), b.state_dict().values()))
+    one, la = run("one"); half, lb = run("two", halt_at=5, patches="p1"); assert lb["steps_done"] == 5 and not same(one, half)
+    two, lc = run("two", patches="p2"); assert same(one, two) and lc["steps_done"] == 12 and lc["resumed_at"] == [5] and lc["loss_curve"] == la["loss_curve"] and lc["real_patch_sets_used"] == 2       # patches cut anew with another hash are recorded, not refused
+    files = jt.state_files(str(tmp_path / "two")); assert files == ["jersey4_state_00000012.pkl", "jersey4_state_00000010.pkl"] and not list((tmp_path / "two").glob("*.part"))
+    newest = tmp_path / "two" / files[0]; raw = newest.read_bytes(); newest.write_bytes(raw[:len(raw) // 2]); three, ld = run("two"); assert same(one, three) and ld["resumed_at"] == [5, 10]                       # a damaged file: the one before it is taken
+    for k in ("code", "fonts", "settings"):
+        with pytest.raises(RuntimeError, match=f"made with another {k}"):
+            jt.load_state(str(tmp_path / "two"), {"code": "c", "fonts": "f", "settings": "s", k: "other"})
+    [f.write_bytes(b"x" * 100) for f in (tmp_path / "two").glob("*.pkl")]
+    with pytest.raises(RuntimeError, match="every checkpoint is damaged"):
+        run("two")
+    assert jt.load_state(str(tmp_path / "none"), {}) is None
+
+
+def test_the_planned_steps_are_fixed_once_and_kept(tmp_path):
+    nb = jt.batches(jt.atlases("", "train"), "cpu", 4, 5); net = jersey.drawn_net((4, 4, 4, 4), 1); go = lambda seconds, **kw: jt.fit_resumable(nb, net, "cpu", 100000, seconds, str(tmp_path), {"x": 1}, every=2, warmup=4, timed=4, **kw)
+    a = go(1e7, halt_at=6); b = go(0.0, halt_at=8); assert a["steps_planned"] == b["steps_planned"] >= 8 and b["steps_done"] == 8 and b["resumed_at"] == [6]        # a shorter clock in the second session does not cut the plan again
+
+
+# ---------------------------------------------------------------- the second attempt: gate E
+
+CLASSES = np.array([jersey.number_classes(n) for n in jersey.LEGAL_NUMBERS])
+
+
+def scripted(kind):
+    """A reader that knows the drawn parameters: "perfect"; "blank" (never readable); "half" (also reads the visible digit of a half-hidden number as a one-digit number); "eights" (every units 3 is an 8)."""
+    def read(q):
+        n = len(q["h"]); a, b = (v.copy() for v in CLASSES[np.maximum(q["number"], 0)].T); on = q["readable"] & (kind != "blank")
+        if kind == "half":
+            low = q["visible"] < synth.MIN_VISIBLE; one = q["has"] & (q["digits"][:, 0] < 10) & (low.sum(1) == 1); a[one] = 0; b[one] = np.where(low[:, 0], q["digits"][:, 1], q["digits"][:, 0])[one]; on = on | one
+        if kind == "eights":
+            b[b == 3] = 8
+        t, u = np.full((n, 11), 0.001), np.full((n, 10), 0.001); t[np.arange(n), a] = u[np.arange(n), b] = 0.99; return np.where(on, 0.98, 0.01), t / t.sum(1, keepdims=True), u / u.sum(1, keepdims=True)
+    return read
+
+
+@pytest.mark.parametrize("kind, conditions", [("perfect", (True, True, True)), ("blank", (False, False, True)), ("half", (True, True, False)), ("eights", (True, False, True))])
+def test_gate_e_with_readers_whose_verdict_is_known(kind, conditions):
+    sizes = {"per_family": 300, "blank": 400, "half_hidden": 400}; e = jt.gate_e(scripted(kind), jt.atlases("", "unseen"), sizes); v = jt.gate_e_verdict(e); assert tuple(v["conditions"].values()) == conditions, v
+    N = e["numbered"]; assert all(f[5.0]["pieces"] == 300 for f in N["by_family"].values()) and sum(x[5.0]["pieces"] for x in N["by_readable_looks"].values()) == 900 and N["pieces_drawn"] == 900 + N["not_judged_too_few_readable_looks"][5.0]["pieces"]
+    assert e["blank"]["pieces"] == e["half_hidden"]["pieces"] == 400 and not v["enough_pieces"] and not v["meets_1_to_3"] and set(N["by_margin"]) == set(jersey.MARGIN_GRID)              # few pieces: even the perfect reader has not met the gate
+    if kind == "perfect":
+        few, all_ = N["not_judged_too_few_readable_looks"][3.0], v["beside_the_gate_wrong_among_all_names_also_of_pieces_not_judged"]; assert all_["k"] == 0 and all_["n"] == N["by_margin"][3.0]["right"] + few["right"] > N["by_margin"][3.0]["right"]
+        assert N["by_margin"][5.0]["right"] > 0.97 * 900 and N["by_margin"][3.0]["wrong"] == 0
+        big = json.loads(json.dumps(jt.gate_e_verdict({**e, "numbered": {**N, "by_family": {f: {5.0: {"right": 1400, "wrong": 0, "pieces": 1667}} for f in jt.UNSEEN}, "by_margin": {5.0: {"right": 4200, "wrong": 0, "pieces": 5001}, 3.0: {"right": 4300, "wrong": 0, "pieces": 5001}}}, "blank": {"pieces": 5000, "wrong_names": {3.0: 0}}, "half_hidden": {"pieces": 2000, "wrong_names": {3.0: 0}}}))); assert big["meets_1_to_3"]
+
+
+def counts_e(right=4001, fam=(1400, 1300, 1301), wrong=0, blank=0, half=0):
+    by = {m: {"right": right, "wrong": wrong, "pieces": 5001} for m in jersey.MARGIN_GRID}
+    return {"numbered": {"by_margin": by, "by_family": {f: {5.0: {"right": k, "wrong": 0, "pieces": 1667}} for f, k in zip(jt.UNSEEN, fam)}}, "blank": {"pieces": 5000, "wrong_names": {3.0: blank}}, "half_hidden": {"pieces": 2000, "wrong_names": {3.0: half}}}
+
+
+def test_the_bars_of_gate_e():
+    ok = lambda **k: tuple(jt.gate_e_verdict(counts_e(**k))["conditions"].values()); assert jt.gate_e_verdict(counts_e())["meets_1_to_3"]
+    assert ok(right=4000)[0] is False and ok(fam=(1667, 1667, 1166))[0] is False and ok(fam=(1667, 1167, 1167))[0] is True                              # 80 percent of 5,001 and 70 percent of each family
+    top = lambda n: max(k for k in range(80) if jersey.clopper_pearson(k, n, "upper") <= 0.01); w = top(4040); assert jt.gate_e_verdict(counts_e(right=4040 - w, wrong=w))["conditions"]["2_wrong_among_names"] == (jersey.clopper_pearson(w, 4040, "upper") <= 0.01)
+    assert ok(blank=top(5000))[2] and not ok(blank=top(5000) + 1)[2] and ok(half=top(2000))[2] and not ok(half=top(2000) + 1)[2]
+    for k, n in ((0, 30), (3, 400), (40, 5000), (12, 2000)):
+        assert jt.error_bound(k, n) == pytest.approx(jersey.clopper_pearson(k, n, "upper"), rel=1e-6)
+    beta = pytest.importorskip("scipy.stats").beta; assert jt.error_bound(900, 5000) == pytest.approx(beta.ppf(0.95, 901, 4100)) and jt.error_bound(0, 0) == jt.error_bound(7, 7) == 1.0           # the plain sum overflows here
+    assert (jt.GATE_E["named_right"], jt.GATE_E["named_right_each_family"], jt.GATE_E["error_bound"], jt.GATE_E["margin_coverage"], jt.GATE_E["margin_errors"], jt.GATE_E["points_over_attempt_1"]) == (0.80, 0.70, 0.01, 5.0, 3.0, 5)
+
+
+def test_which_record_opens_the_real_clips():
+    ask = lambda r, sha="x": jt.second_problem({"weights_sha256": sha, "second_attempt": r}); assert ask(passed_record()) == "" and ask(passed_record(d=False)) == "" and ask(passed_record(first=True)) == ""
+    assert "gate D must be passed too" in ask(passed_record(d=False, first=True)) and "barred" in ask(passed_record(), jt.FIRST_WEIGHTS_SHA) and "no record" in ask(None)
+    unknown = passed_record(d=False); del unknown["attempt_1_meets_gate_e_1_to_3"]; assert "gate D must be passed too" in ask(unknown)                                       # an unknown branch counts as the stricter one
+    for change in ({"passed": False}, {"conditions": {**{k: True for k in "123"}, "4": False}}, {"conditions": {"1": True}}):
+        assert "did not pass gate E" in ask(passed_record(**change))
+    for change in ({"numbered": 5000}, {"blank": 4999}, {"half_hidden": 1999}):
+        assert "too few" in ask(passed_record(**change))
+    few = passed_record(); few["gate_d"]["n"] = 19999; assert "too few" in ask(few) and "other settings" in ask({**passed_record(), "gate_e_id": "0"})
+    own = lambda k, meets=True: {"gate_d_unseen_fonts": {"passed": False, "exact_number_accuracy": {"k": k, "n": 20000, "share": k / 20000}, "false_reads_on_blanks": {"share": 0.0, "n": 20000}}, "gate_e_1_to_3": {**jt.gate_e_verdict(counts_e()), "meets_1_to_3": meets}, "gate_e_counts": counts_e(), "gate_e_id": jt.gate_e_id()}
+    assert ask(jt.second_record(own(14000), 13000, 20000, False)) == "" and "did not pass gate E" in ask(jt.second_record(own(13999), 13000, 20000, False)) and "did not pass gate E" in ask(jt.second_record(own(14000, False), 13000, 20000, False))     # five points over attempt 1, not one sample less
+    assert "gate D must be passed too" in ask(jt.second_record(own(14000), 13000, 20000, True))
+
+
+# ---------------------------------------------------------------- the second attempt: the pilot
+
+def arms_result(L=0, S0=0, N=0, F=0, L_spent=0, base=10000, judged=True):
+    """Arms with these numbers of right samples above `base` of 20,000."""
+    k = {"L": base + L, "S0": base + S0, "N": base + N, "F": base}; d = lambda a, b: {"k_first": a, "k_second": b, "n": 20000}
+    return {"judged": judged, "scores": {a: {"training": {"exact_number": {"k": v, "n": 20000}}} for a, v in k.items()}, "differences": {"length": d(k["L"], base), "net": d(k["N"], k["S0"]), "fonts": d(5000 + F, 5000 + L_spent)}}
+
+
+@pytest.mark.parametrize("arms, meets, action, causes", [
+    ({}, False, "stop", []), ({"L": 599, "N": 599, "F": 999}, False, "stop", []), ({"L": 600}, False, "full_run", ["length"]), ({"N": 600}, False, "full_run", ["net"]), ({"N": 900, "S0": 301}, False, "stop", []), ({"F": 1000}, False, "full_run", ["fonts"]),
+    ({"F": 1400, "L_spent": 401}, False, "stop", []), ({"L": 600, "N": 700, "F": 1000}, False, "full_run", ["length", "net", "fonts"]), ({"L": 600, "base": 14399}, True, "stop", ["length"]), ({"L": 600, "base": 14400}, True, "full_run", ["length"]),
+    ({"L": 600, "base": 14399}, False, "full_run", ["length"]), ({"L": 5000, "judged": False}, False, "not judged", [])])
+def test_every_branch_of_the_pilot_rules(arms, meets, action, causes):
+    r = jt.pilot_rules(arms_result(**arms), {"meets_gate_e_1_to_3": meets}); assert r["action"] == action and r["causes_shown"] == causes and (r["plan"] is not None) == (action == "full_run")
+    if r["plan"]:
+        p = r["plan"]; assert (p["samples"] == 6_000_000) == ("length" in causes) and (p["head"], p["start"]) == (("map", "scratch") if "net" in causes else ("pool", "attempt 1")) and p["glyphs"] == ("train_plus" if "fonts" in causes else "train")
+
+
+@pytest.fixture(scope="module")
+def stand_in(tmp_path_factory):
+    """In place of attempt 1: a tiny untrained net of the old kind."""
+    p = tmp_path_factory.mktemp("first") / "first.npz"; torch.manual_seed(0); m = jt.save_weights(str(p), jersey.drawn_net((4, 4, 8, 8), 1), {"channels": [4, 4, 8, 8], "blocks": 1, "temperature_readable": 1.0, "temperature_digits": 1.0}); return str(p), m["weights_sha256"]
+
+
+def test_the_pilot_scores_only_attempt_1_under_its_name(stand_in, monkeypatch):
+    with pytest.raises(RuntimeError, match="not the weights file of attempt 1"):
+        jt.load_first(stand_in[0])
+    monkeypatch.setattr(jt, "FIRST_WEIGHTS_SHA", stand_in[1]); net, meta = jt.load_first(stand_in[0]); atlas = jt.atlases("", "joint"); a, b = (jt.score_paired({"one": (net, (1, 1)), "two": (net, (1, 1))}, atlas, "cpu", 24, ("motion",), batch=12) for _ in range(2))
+    assert all(np.array_equal(a["one"][r][g][0], x[r][g][0]) for x in (a["two"], b["one"]) for r in ("gate_ranges", "motion") for g in ("training", "spent")) and len(a["one"]["motion"]["spent"][0]) == 24
+    d = jt.paired_difference([1, 1, 0, 0], [1, 0, 0, 0]); assert d["points"] == 25.0 and (d["k_first"], d["k_second"], d["n"]) == (2, 1, 4) and d["interval_95_points"][0] < 25 < d["interval_95_points"][1]
+
+
+def test_the_arms_share_one_batch_and_f_keeps_the_share_of_real_patches():
+    seen = {k: [] for k in ("a", "f")}
+    class Net(torch.nn.Module):
+        def __init__(self, k):
+            super().__init__(); self.k, self.w = k, torch.nn.Parameter(torch.zeros(22))
+
+        def forward(self, x):
+            seen[self.k].append(((x[:, 0, 0, 0] + 1) * 127.5).round().int().tolist()); return self.w.expand(len(x), 22)
+    n = 40; k = 4; real = torch.arange(n) >= n - k; b = (torch.arange(n, dtype=torch.uint8)[:, None, None, None].expand(n, 3, 64, 64), torch.zeros(n), torch.zeros(n, dtype=torch.long), torch.zeros(n, dtype=torch.long), torch.where(real, 0.3, 1.0)); e = tuple(v[:10] for v in b[:1]) + tuple(v[:10] for v in b[1:])
+    r = jt.run_arms({"a": (Net("a"), 1e-3, False), "f": (Net("f"), 1e-3, True)}, lambda i: b, lambda i: (torch.full((10, 3, 64, 64), 200, dtype=torch.uint8), *e[1:]), "cpu", n, 2, 2, 1e9, 1, 0); a, f = seen["a"][0], seen["f"][0]
+    assert r["judged"] and sorted(a) == list(range(n)) and f[:30] == a[:30] and f[30:] == [200] * 10 and sum(v >= n - k for v in f[:30]) == 3                                             # 3 of 30 real, as 4 of 40
+    r = jt.run_arms({"a": (Net("a"), 1e-3, False)}, lambda i: b, lambda i: e, "cpu", n, 100000, 90000, 0.2, 5, 5); assert not r["judged"] and r["steps_done"] == 5 and r["steps_planned"] < 90000      # the clock is too short: it stops at once
+
+
+def test_the_dry_run_goes_through_every_step(stand_in, tiny, tmp_path, monkeypatch, capsys):
+    monkeypatch.setattr(jt, "FIRST_WEIGHTS_SHA", stand_in[1]); monkeypatch.setattr(jersey, "MAP_CHANNELS", (8, 8, 8, 8)); monkeypatch.setattr(jersey, "DRAWN_CHANNELS", (8, 8, 8, 8)); out = tmp_path / "dry.json"
+    jt.main(["dry", "--fonts", "", "--first", stand_in[0], "--negatives", str(tiny / "patches.npz"), "--device", "cpu", "--batch", "20", "--small", "--agg", str(out)]); d = json.loads(out.read_text()); assert d["dry"] is True and list(d["steps"]) == [
+        "glyphs", "glyphs of the extra training families", "ladder", "arms", "gates D and E with an untrained net", "a full run stopped and resumed"] and "exact" not in capsys.readouterr().out
+    with pytest.raises(RuntimeError, match="scored once, on at least"):                                                                                                            # a toy look would use up the one look of attempt 1
+        jt.main(["first", "--fonts", "F", "--first", stand_in[0], "--agg", str(out), "--device", "cpu", "--font-list", jt.font_list_id(), "--n", "19999"])
+    for do in ("ladder", "arms", "first"):                                                                                                                                         # nothing is judged on block digits
+        with pytest.raises(RuntimeError, match="judged in real fonts"):
+            jt.main([do, "--fonts", "", "--first", stand_in[0], "--agg", str(out), "--device", "cpu"] + (["--negatives", "x"] if do == "arms" else ["--font-list", jt.font_list_id()] if do == "first" else []))
+
+
+def test_from_the_pilots_files_to_a_judged_full_run(stand_in, tiny, tmp_path, monkeypatch, capsys):
+    """rules, train2 (stopped and resumed) and gate2 from their command lines, on block digits at toy size."""
+    real = jt.atlases; monkeypatch.setattr(jt, "atlases", lambda folder, which: real("", which)); monkeypatch.setattr(jt, "check_fonts", lambda folder, files=None: {}); monkeypatch.setattr(jt, "GATE_MIN_N", 24); [monkeypatch.setitem(jt.GATE_E, k, n) for k, n in (("per_family", 3), ("blank", 6), ("half_hidden", 6))]
+    monkeypatch.setattr(jt, "FIRST_WEIGHTS_SHA", stand_in[1]); f = {k: str(tmp_path / f"{k}.json") for k in ("ladder", "arms", "first", "pilot", "train", "gate")}; code = {"code_sha256": jt.code_sha()}; put = lambda k, d: pathlib.Path(f[k]).write_text(json.dumps(d))
+    put("ladder", {**code, "n": 20000, "picture_quality_contributes": False}); put("arms", {**code, "n": 20000, **arms_result(L=600)}); one = {**code, "gate_e_id": jt.gate_e_id(), "gate_d_unseen_fonts": {"exact_number_accuracy": {"n": 20000}}, "gate_e_1_to_3": {"enough_pieces": True, "meets_1_to_3": False}}
+    rules = ["rules", "--ladder", f["ladder"], "--arms", f["arms"], "--first-gates", f["first"], "--agg", f["pilot"]]
+    for change, word in (({"code_sha256": "0"}, "not made by this code"), ({"dry": True}, "not made by this code"), ({"gate_e_id": "0"}, "not made by this code"), ({"gate_e_1_to_3": {"enough_pieces": False}}, "too few samples")):
+        put("first", {**one, **change})
+        with pytest.raises(RuntimeError, match=word):
+            jt.main(rules)
+    put("first", one); jt.main(rules); pilot = json.loads(pathlib.Path(f["pilot"]).read_text()); assert pilot["action"] == "full_run" and pilot["plan"]["samples"] == 6_000_000 and pilot["attempt_1_meets_gate_e_1_to_3"] is False
+    monkeypatch.setattr(jt, "FULL_SAMPLES", {True: 48, False: 24}); pilot["plan"]["samples"] = 48; w = str(tmp_path / "second.npz"); train = ["train2", "--fonts", "D", "--negatives", str(tiny / "patches.npz"), "--pilot", f["pilot"], "--first", stand_in[0], "--state", str(tmp_path / "state"), "--out", w, "--agg", f["train"], "--batch", "8", "--calib-n", "32", "--device", "cpu"]
+    put("pilot", {**pilot, "action": "stop"})
+    with pytest.raises(RuntimeError, match="does not allow a full run"):
+        jt.main(train)
+    for flag, word in (("--fonts", "judged in real fonts"), ("--negatives", "needs the real patches")):                                                                                # an empty argument never trains on block digits or without patches
+        with pytest.raises(RuntimeError, match=word):
+            jt.main([*train, flag, ""])
+    put("pilot", pilot); jt.main(train + ["--halt-at", "3"]); assert json.loads(pathlib.Path(f["train"]).read_text())["finished"] is False and not pathlib.Path(w).exists()
+    jt.main(train); t = json.loads(pathlib.Path(f["train"]).read_text()); assert t["finished"] and t["log"]["resumed_at"] == [3] and t["samples_done"] == 48 and t["settings"]["families"] == ["block"]
+    gate = ["gate2", "--fonts", "D", "--pilot", f["pilot"], "--first", stand_in[0], "--weights", w, "--font-list", jt.font_list_id(), "--gate-n", "24", "--device", "cpu", "--agg", f["gate"]]
+    for change, more, word in (({"why": "other"}, [], "trained from another pilot record"), ({}, ["--gate-n", "23"], "scored once, on at least"), ({"gate_e_id": "0"}, [], "must have taken the same ones first")):       # each before anything is scored
+        put("pilot", {**pilot, **change}); capsys.readouterr()
+        with pytest.raises(RuntimeError, match=word):
+            jt.main(gate + more)
+        assert "GATE" not in capsys.readouterr().out and jt.load_weights(w)[1]["second_attempt"] is None
+    put("pilot", pilot); capsys.readouterr(); jt.main(gate); said = capsys.readouterr().out; g = json.loads(pathlib.Path(f["gate"]).read_text()); assert said.index("GATE D") < said.index("GATE E") and "68.7%" in said.splitlines()[0]
+    assert not g["opens_g30"] and "did not pass gate E" in g["why_not"] and g["attempt_1_on_the_same_gate_d_pictures"]["n"] == 24 and set(g["record"]["gate_e"]["conditions"]) == {"1_named_correctly", "2_wrong_among_names", "3_blank_and_half_hidden", "4_points_over_attempt_1"}
+    with pytest.raises(RuntimeError, match="scored once"):
+        jt.main(gate)
+    with pytest.raises(RuntimeError, match="judged already"):                                                                                                                       # training again would wipe the record
+        jt.main(train)
+    with pytest.raises(RuntimeError, match="no real crop is read"):
+        jr.DrawnReader(w)
+
+
+def test_the_id_of_the_gates_changes_with_their_code(tmp_path, monkeypatch):
+    """Attempt 2 must take the gates attempt 1 took: another drawing module, fusion, judge or number gives another id."""
+    one = jt.gate_e_id(); assert one == jt.gate_e_id(); ids = {one}
+    other = tmp_path / "jersey_synth.py"; other.write_text(pathlib.Path(synth.__file__).read_text() + "\n# changed\n")
+    for target, name, value in ((synth, "__file__", str(other)), (jersey, "fuse_looks", lambda *a: None), (jt, "gate_verdict", lambda *a: None), (jt, "FALSE_RP", 0.99), (jt, "LETTER_STRIPS", 3)):
+        with monkeypatch.context() as m:
+            m.setattr(target, name, value); ids.add(jt.gate_e_id())
+    assert len(ids) == 6 and jt.gate_e_id() == one
+
+
+def test_a_font_without_valid_half_hidden_pieces_stops_the_gate(monkeypatch):
+    draw = synth.draw_pieces; monkeypatch.setattr(synth, "draw_pieces", lambda rng, m, atlas, what="numbered", family=None: (lambda P: {**P, "valid": P["valid"] & (what != "half_hidden")})(draw(rng, m, atlas, what, family)))
+    with pytest.raises(RuntimeError, match="too few drawn half_hidden"):
+        jt.gate_e(scripted("blank"), jt.atlases("", "unseen"), {"per_family": 2, "blank": 2, "half_hidden": 2}, chunk=8)
+
+
+# ---------------------------------------------------------------- the notebook of the pilot
 
 NB = ROOT / "tools" / "vision" / "colab" / "vision_jersey_train_colab.ipynb"
 CODE = ["".join(c["source"]) for c in json.loads(NB.read_text())["cells"] if c["cell_type"] == "code"]
@@ -377,76 +609,59 @@ def test_the_notebook_keeps_the_safety_design():
     nb = json.loads(NB.read_text()); text = "\n".join(CODE); ns = {}; exec(CODE[0], ns); [ast.parse(c) for c in CODE]
     assert nb["metadata"]["accelerator"] == "GPU" and nb["metadata"]["colab"]["gpuType"] == "T4" and all(not c.get("outputs") for c in nb["cells"]) and ns["GPU_REQUIRED"] == "T4"
     assert ns["REPO_REF"] == ns["REPO_REF_PLACEHOLDER"] or ns["pin_problem"](ns["REPO_REF"]) == ""; assert CODE[1].splitlines()[1].startswith("if pin_problem(REPO_REF):") and "drive.mount" in CODE[2]
-    assert ns["SEGMENTS"] == {"G30": "seg_G30_580_120.mp4", "G31": "seg_G31_300_120.mp4"} and ns["CLOTH_GAME"] == "G32" and len(ns["CLOTH_CLIPS"]) == 8 and set(ns["TRAINING_GAMES"]) == set(jersey.TRAINING_GAMES)
-    assert int(ns["CHECK_N"]) >= jt.GATE_MIN_N and ns["OUT_DIR"].endswith("/work/vision_colab_out_jersey3") and ns["PRIV_DIR"].endswith("/work/vision_colab_private") and ns["TMP_DIR"].startswith("/content/") and float(ns["MAX_MINUTES"]) <= 60
-    everything = NB.read_text(); assert not re.search(r"G2[5-9]|G0\d|G1\d|G37", everything) and "/Users/" not in everything and "@" not in everything and not re.search(r"michigan|detroit|penn|minnesota|nebraska", everything, re.I)
-    for word in ("imwrite", "VideoWriter", "files.download"):
+    assert ns["FONT_LIST_CONFIRMED"] in ("", jt.font_list_id()) and ns["CLOTH_GAME"] == "G32" and len(ns["CLOTH_CLIPS"]) == 8 and ns["STEPS"] == ("ladder", "arms", "first", "rules")
+    assert ns["OUT_DIR"].endswith("/work/vision_colab_out_jersey4") and ns["AGG_PREFIX"] == "jersey4agg_" and ns["TMP_DIR"].startswith("/content/") and float(ns["MAX_MINUTES"]) <= 60
+    everything = NB.read_text(); assert set(re.findall(r"G\d\d", everything)) == {"G32"} and "/Users/" not in everything and "@" not in everything and not re.search(r"michigan|detroit|penn|minnesota|nebraska", everything, re.I)      # the clips the reader is fitted and confirmed on are not even named
+    for word in ("imwrite", "VideoWriter", "files.download", "jersey_read.py\", \"--reader", "vision_rosters", "train2\"", "gate2\""):
         assert word not in text
 
 
 class World:
-    """Colab for the notebook: git, pip and the GPU query are answered here, the training and the reads by stand-ins that check their arguments with the real parsers."""
+    """Colab for the notebook: git, pip and the GPU query are answered here, the tool by stand-ins that check their arguments with the real parser."""
     PIPE, STDOUT = subprocess.PIPE, subprocess.STDOUT
 
-    def __init__(self, gate=True, fit=True):
-        self.gate, self.fit, self.calls, self.fail = gate, fit, [], None
+    def __init__(self, gpu="Tesla T4, 15360 MiB\n", failed=()):
+        self.gpu, self.failed, self.calls, self.break_at, self.commit = gpu, failed, [], None, "c" * 40
 
     def Popen(self, cmd, **kw):
         r = self.run([c for c in cmd if c != "-u"]); return types.SimpleNamespace(stdout=iter((r.stdout + r.stderr).splitlines(True)), wait=lambda: r.returncode)
 
     def run(self, cmd, **kw):
-        R = lambda out="", code=0, err="": types.SimpleNamespace(returncode=code, stdout=out, stderr=err); opt = lambda k: pathlib.Path(cmd[cmd.index(k) + 1])
+        R = lambda out="", code=0, err="": types.SimpleNamespace(returncode=code, stdout=out, stderr=err)
         if cmd[0] == "nvidia-smi":
-            return R("Tesla T4, 15360 MiB\n")
+            return R(self.gpu)
         if cmd[0] == "git":
             if "clone" in cmd:
                 shutil.copytree(ROOT / "tools" / "vision", pathlib.Path(cmd[-1]) / "tools" / "vision", ignore=shutil.ignore_patterns("colab", "__pycache__")); shutil.copytree(ROOT / "src" / "msu_alpha" / "vision", pathlib.Path(cmd[-1]) / "src" / "msu_alpha" / "vision", ignore=shutil.ignore_patterns("__pycache__"))
-            return R("c" * 40 + "\n" if "rev-parse" in cmd else "")
+            return R(self.commit + "\n" if "rev-parse" in cmd else "")
         if cmd[1:4] == ["-m", "pip", "install"] or "--selfcheck" in cmd:
             return R("selfcheck ok\n")
         if cmd[1] == "-c":
-            return R(json.dumps({"torch": "x", "cuda": True}) + "\n")
+            return R(json.dumps({"torch": "x", "cuda": bool(self.gpu)}) + "\n")
         if "--help" in cmd:
-            return R("--weights --fit-record --once --looks --kp --teams --team-features --roster --kit-light --agg --tag")
-        name = cmd[1].rsplit("/", 1)[-1]; do = cmd[2] if name == "jersey_train.py" else ("looks" if "--looks" in cmd else "video") + "_" + cmd[cmd.index("--game") + 1] if name == "jersey_read.py" else name; self.calls.append(do)
-        if name == "team_assign.py":
-            opt("--out").mkdir(parents=True); [(opt("--out") / f).write_text("{}") for f in ("teams_v2.json", "team_features.json")]; return R()
-        if name == "jersey_train.py":
-            a = jt.parse_args(cmd[2:])
-            if do == "fonts":
-                assert a.fetch; pathlib.Path(a.out).mkdir(parents=True)
-            elif do == "negatives":
-                assert len(a.pair) == 8 and all(pathlib.Path(p).is_file() for pair in a.pair for p in pair); pathlib.Path(a.out).write_bytes(b"patches")
-            elif do == "train":
-                assert pathlib.Path(a.negatives).is_file(); pathlib.Path(a.out).write_bytes(b"trained"); pathlib.Path(a.agg).write_text(json.dumps({"parameters": 5, "log": {}}))
-            else:
-                pathlib.Path(a.weights).write_bytes(b"weights"); pathlib.Path(a.agg).write_text(json.dumps({"passed": self.gate, "exact_number_accuracy": {}, "false_reads_on_blanks": {}}))
-            return R("210 ms a step; 9 of 9 steps planned\n")
-        a = jr.drawn_args(cmd[2:]); g = a.game; assert pathlib.Path(a.weights).read_bytes() == b"weights"
-        if self.fail == "before":
+            return R("{sheet,fonts,negatives,train,gate,dry,ladder,arms,first,rules,train2,gate2}")
+        a = jt.parse_args(cmd[2:]); self.calls.append(a.do); assert cmd[1].endswith("jersey_train.py")
+        if a.do == self.break_at:
             return R("", 1, "the tool broke")
-        if not a.looks:
-            pathlib.Path(a.out).mkdir(parents=True, exist_ok=True); (pathlib.Path(a.out) / f"{a.tag}_looks.npz").write_bytes(b"looks")
-            if a.once:
-                assert not pathlib.Path(a.once).exists(); pathlib.Path(a.once).write_text("{}")
-        if self.fail == "after":
-            return R("", 1, "the tool broke")
-        (pathlib.Path(a.out) / f"{a.tag}_names.json").write_text("{}"); res = {"verdict": "margin chosen", "fit_record": {"passed": self.fit, "margin": 5.0 if self.fit else None}} if g == "G30" else {"verdict": "pass", "rules": {}, "margin": 5.0}
-        pathlib.Path(a.agg).write_text(json.dumps({"game": g, **res})); return R()
+        if a.do == "fonts":
+            assert a.fetch and a.second; pathlib.Path(a.out).mkdir(parents=True); return R("digits\n" + json.dumps({"failed": {k: "why" for k in self.failed}, "list": list(jt.UNSEEN), "usable_list": ["alumni", "changa", "bigshoulders"], "font_list_id": jt.font_list_id()}) + "\n")
+        if a.do == "negatives":
+            assert len(a.pair) == 8 and all(pathlib.Path(p).is_file() for pair in a.pair for p in pair); pathlib.Path(a.out).write_bytes(b"patches"); return R()
+        if a.do != "rules":
+            assert pathlib.Path(a.first).read_bytes() == b"attempt 1" and pathlib.Path(a.fonts).is_dir() and (a.do not in ("dry", "arms") or pathlib.Path(a.negatives).is_file())
+        else:
+            assert all(json.loads(pathlib.Path(p).read_text())["step"] == k for p, k in ((a.ladder, "ladder"), (a.arms, "arms"), (a.first_gates, "first")))
+        pathlib.Path(a.agg).write_text(json.dumps({"step": a.do, "rungs": {}, "judged": True, "gate_d_unseen_fonts": {"passed": False}, "gate_e_1_to_3": {"meets_1_to_3": False}, "action": "stop", "causes_shown": [], "why": "no cause is shown", "plan": None})); return R("ok\n")
 
 
-def notebook(tmp_path, monkeypatch, world):
-    root = tmp_path / "drive"; ns = {}; exec(CODE[0], ns); ns.update(subprocess=world, DRIVE_ROOT=str(root), SEG_DIR=str(root / "segs"), CLIP_DIR=str(root / "clips"), PRIV_DIR=str(root / "priv"), ROSTER_DIR=str(root / "rosters"), OUT_DIR=str(root / "vision_colab_out_jersey3"),
-                                                                 TMP_DIR=str(tmp_path / "tmp"), REPO_DIR=str(tmp_path / "repo"), CLOTH_CLIPS={k: 4 for k in ns["CLOTH_CLIPS"]}, REPO_REF="c" * 40)
+def notebook(tmp_path, monkeypatch, world, confirmed=True):
+    root = tmp_path / "drive"; ns = {}; exec(CODE[0], ns); mounted = []
+    ns.update(subprocess=world, DRIVE_ROOT=str(root), CLIP_DIR=str(root / "clips"), PRIV_DIR=str(root / "priv"), OUT_DIR=str(root / "vision_colab_out_jersey4"), TMP_DIR=str(tmp_path / "tmp"), REPO_DIR=str(tmp_path / "repo"), CLOTH_CLIPS={k: 4 for k in ns["CLOTH_CLIPS"]}, REPO_REF=world.commit,
+              FONT_LIST_CONFIRMED=jt.font_list_id() if confirmed else "", FONT_STEP=not confirmed)
     if not root.exists():
-        for d in ("segs", "clips/G32", "priv", "rosters"):
-            (root / d).mkdir(parents=True)
-        [(root / "segs" / f).write_bytes(b"video") for f in ns["SEGMENTS"].values()]; [(root / "clips" / "G32" / f).write_bytes(b"clip") for f in ns["CLOTH_CLIPS"]]
+        [(root / d).mkdir(parents=True) for d in ("clips/G32", "priv")]; [(root / "clips" / "G32" / f).write_bytes(b"clip") for f in ns["CLOTH_CLIPS"]]; (root / "priv" / "jersey3_weights.npz").write_bytes(b"attempt 1")
         [(root / "priv" / f"vclips_tracks_G32_Still_{int(f[:3])}.json").write_text("{}") for f in ns["CLOTH_CLIPS"]]
-        for g in ("G30", "G31"):
-            [(root / "priv" / f).write_text(g) for f in (f"tracks_{g}_rtdetr_r18_640_pass1_norevive.json", f"kp_{g}_rtdetr_r18_640_v2_frozen_vitpose_base.npz", f"dets_{g}_rtdetr_r18_640.npz")]; (root / "rosters" / f"roster_{g}.json").write_text(json.dumps({"home": [1, 2], "away": [3]}))
-        (root / "rosters" / "kit_light.json").write_text(json.dumps({g: {"light": "home", "seen_on_video": True} for g in ("G30", "G31")}))
-    colab = types.ModuleType("google.colab"); colab.drive = types.SimpleNamespace(mount=lambda p: None, flush_and_unmount=lambda: None); monkeypatch.setitem(sys.modules, "google.colab", colab)
+    colab = types.ModuleType("google.colab"); colab.drive = types.SimpleNamespace(mount=mounted.append, flush_and_unmount=lambda: None); monkeypatch.setitem(sys.modules, "google.colab", colab); ns["mounted"] = mounted
     if "google" not in sys.modules:
         monkeypatch.setitem(sys.modules, "google", types.ModuleType("google"))
     return ns, root
@@ -457,57 +672,61 @@ def run_cells(ns, first=1, last=12):
         exec(c, ns)
 
 
-READS = ["team_assign.py", "video_G30", "team_assign.py", "video_G31"]
-TRAINS = ["fonts", "negatives", "train", "gate"]
+BEFORE, PILOT = ["fonts", "negatives", "dry"], ["ladder", "arms", "first", "rules"]
 
 
-def test_the_notebook_runs_in_order_resumes_and_reads_g31_once(tmp_path, monkeypatch):
-    w = World(); ns, root = notebook(tmp_path, monkeypatch, w); out = root / "vision_colab_out_jersey3"; other = root / "priv" / "jersey2_reads_G30_x.json"; other.write_text("{}")
-    ns["REPO_REF"] = ns["REPO_REF_PLACEHOLDER"]
+def test_the_font_step_needs_no_gpu_and_no_drive_and_ends_before_anything_is_scored(tmp_path, monkeypatch):
+    w = World(gpu=""); ns, root = notebook(tmp_path, monkeypatch, w, confirmed=False); ns["REPO_REF"] = ns["REPO_REF_PLACEHOLDER"]
     with pytest.raises(RuntimeError, match="STOP: REPO_REF is still the placeholder"):
         exec(CODE[1], ns)
-    ns["REPO_REF"] = "c" * 40; run_cells(ns); assert w.calls == TRAINS + READS
-    s = json.loads((out / "summary.json").read_text()); assert s["confirmation"]["verdict"] == "pass" and s["fitting"]["fit_record"]["margin"] == 5.0 and s["gate_d"]["passed"] and s["errors"] == [] and s["confirmation_not_run_because"] == ""
-    assert {f.name for f in (root / "priv").iterdir() if f.name.startswith("jersey3_")} == {"jersey3_trained.npz", "jersey3_weights.npz", *(f"jersey3_{g}_rtdetr_r18_640_pass1_norevive_{k}" for g in ("G30", "G31") for k in ("looks.npz", "names.json")), "jersey3_G31_rtdetr_r18_640_pass1_norevive_read_once.json"}
-    assert other.exists() and not (tmp_path / "tmp").exists() and not list(root.rglob("*patches*")) and not list(root.rglob("*.ttf"))
-    w.calls.clear(); ns, _ = notebook(tmp_path, monkeypatch, w); run_cells(ns); assert w.calls == [] and json.loads((out / "summary.json").read_text())["confirmation"]["verdict"] == "pass"          # all done: nothing runs again
-    (root / "rosters" / "kit_light.json").write_text(json.dumps({"G30": {"light": "home", "seen_on_video": True}, "G31": {"light": "away", "seen_on_video": True}})); ns, _ = notebook(tmp_path, monkeypatch, w); run_cells(ns)
-    assert w.calls == [] and "no second run" in ns["CONFIRM_REFUSED"]                                                          # another kit entry after the read changes nothing
-
-
-@pytest.mark.parametrize("gate, fit, calls, words", [(False, True, TRAINS, "no passed G30 record"), (True, False, TRAINS + READS[:2], "no passed G30 record")])
-def test_the_notebook_stops_reading_when_a_gate_fails(tmp_path, monkeypatch, gate, fit, calls, words):
-    w = World(gate, fit); ns, root = notebook(tmp_path, monkeypatch, w); run_cells(ns); s = json.loads((root / "vision_colab_out_jersey3" / "summary.json").read_text())
-    assert w.calls == calls and words in s["confirmation_not_run_because"] and s["confirmation"] is None and not list((root / "priv").glob("jersey3_G31*"))
-
-
-def test_the_confirmation_clip_waits_for_the_kit_and_survives_a_broken_session(tmp_path, monkeypatch):
-    w = World(); ns, root = notebook(tmp_path, monkeypatch, w); kit = root / "rosters" / "kit_light.json"; kit.write_text(json.dumps({g: {"light": "home", "seen_on_video": False} for g in ("G30", "G31")})); run_cells(ns)
-    assert w.calls == TRAINS + READS[:2] and "waiting" in ns["CONFIRM_REFUSED"]
-    kit.write_text(json.dumps({g: {"light": "home", "seen_on_video": True} for g in ("G30", "G31")})); w.calls.clear(); w.fail = "before"; ns, _ = notebook(tmp_path, monkeypatch, w)
-    with pytest.raises(RuntimeError, match="STOP"):
+    ns["REPO_REF"] = w.commit
+    with pytest.raises(RuntimeError, match="font step is finished, as planned.*" + jt.font_list_id()):
         run_cells(ns)
-    assert w.calls == ["team_assign.py", "video_G31"] and not list((root / "priv").glob("jersey3_G31*"))                          # it broke before the read: nothing was seen, it may be read
-    w.calls.clear(); w.fail = "after"; ns, _ = notebook(tmp_path, monkeypatch, w)
-    with pytest.raises(RuntimeError, match="STOP"):
+    assert w.calls == ["fonts"] and not ns["mounted"] and not (root / "vision_colab_out_jersey4").exists()
+    w = World(gpu="", failed=("chakra",)); ns, _ = notebook(tmp_path, monkeypatch, w, confirmed=False)
+    with pytest.raises(RuntimeError, match="failed its check.*alumni, changa, bigshoulders"):
         run_cells(ns)
-    w.calls.clear(); w.fail = None; ns, _ = notebook(tmp_path, monkeypatch, w); run_cells(ns); assert w.calls == ["team_assign.py", "looks_G31"]                                       # the saved looks are judged, the clip is not opened again
-    assert json.loads((root / "vision_colab_out_jersey3" / "summary.json").read_text())["confirmation"]["verdict"] == "pass"
 
 
-def test_the_notebook_refuses_other_videos_and_missing_inputs(tmp_path, monkeypatch):
+def test_the_pilot_runs_in_order_dry_first_and_never_a_step_twice(tmp_path, monkeypatch):
+    w = World(); ns, root = notebook(tmp_path, monkeypatch, w); out = root / "vision_colab_out_jersey4"; private = sorted(f.name for f in (root / "priv").iterdir()); run_cells(ns); assert w.calls == BEFORE + PILOT
+    s = json.loads((out / "summary.json").read_text()); assert s["rules"]["action"] == "stop" and s["ran_this_session"] == PILOT and s["errors"] == [] and {f.name for f in out.iterdir()} == {"summary.json", *(f"{p}{k}.json" for p in ("done_", "jersey4agg_") for k in PILOT)}
+    assert sorted(f.name for f in (root / "priv").iterdir()) == private and not (tmp_path / "tmp").exists() and not list(root.rglob("*patches*")) and not list(root.rglob("*.ttf"))              # nothing is written to the private folder
+    w.calls.clear(); ns, _ = notebook(tmp_path, monkeypatch, w); run_cells(ns); assert w.calls == ["fonts"] and json.loads((out / "summary.json").read_text())["skipped_as_done"] == PILOT
+    w.calls.clear(); w.commit = "d" * 40; ns, _ = notebook(tmp_path, monkeypatch, w)
+    with pytest.raises(RuntimeError, match="not run a second time"):                                                                                                  # another commit is no reason for a second look
+        run_cells(ns)
+    assert w.calls == ["fonts"] and json.loads((out / "done_first.json").read_text())["repo_commit"] == "c" * 40
+
+
+def test_a_broken_dry_run_stops_before_the_long_steps_and_a_broken_session_goes_on(tmp_path, monkeypatch):
+    w = World(); w.break_at = "dry"; ns, root = notebook(tmp_path, monkeypatch, w); out = root / "vision_colab_out_jersey4"
+    with pytest.raises(RuntimeError, match="STOP.*failed for dry"):
+        run_cells(ns)
+    assert w.calls == BEFORE and (out / "error_dry.json").exists(); w.calls.clear(); w.break_at = "first"; ns, _ = notebook(tmp_path, monkeypatch, w)
+    with pytest.raises(RuntimeError, match="STOP.*failed for first"):
+        run_cells(ns)
+    assert w.calls == BEFORE + PILOT[:3] and not (out / "error_dry.json").exists(); (out / "jersey4agg_first.json").write_text("{}"); w.calls.clear(); w.break_at = None; ns, _ = notebook(tmp_path, monkeypatch, w); run_cells(ns)
+    assert w.calls == BEFORE + PILOT[2:] and json.loads((out / "summary.json").read_text())["errors"] == []
+
+
+def test_the_notebook_refuses_other_videos_missing_inputs_and_an_unseen_font_list(tmp_path, monkeypatch):
     w = World(); ns, root = notebook(tmp_path, monkeypatch, w); extra = root / "clips" / "G32" / "099_x.mp4"; extra.write_bytes(b"v")
-    for word, fix in (("whitelisted", extra.unlink), ("vclips_tracks_G32", None)):
-        if fix is None:
-            (root / "priv" / "vclips_tracks_G32_Still_3.json").unlink()
-        with pytest.raises(RuntimeError, match=word):
-            exec(CODE[3], ns)
-        if fix:
-            fix()
-    ns["CLOTH_GAME"] = "G31"
+    with pytest.raises(RuntimeError, match="whitelisted"):
+        exec(CODE[3], ns)
+    extra.unlink(); (root / "priv" / "jersey3_weights.npz").rename(root / "w")
+    with pytest.raises(RuntimeError, match="jersey3_weights.npz"):
+        exec(CODE[3], ns)
+    (root / "w").rename(root / "priv" / "jersey3_weights.npz"); ns["CLOTH_GAME"] = "G31"
     with pytest.raises(RuntimeError, match="refuses"):
         exec(CODE[3], ns)
-    assert w.calls == []
+    ns, _ = notebook(tmp_path, monkeypatch, World(gpu="A100"))
+    with pytest.raises(RuntimeError, match="not the free T4"):
+        exec(CODE[1], ns)
+    ns, _ = notebook(tmp_path, monkeypatch, w); ns["FONT_LIST_CONFIRMED"] = "0" * 12
+    with pytest.raises(RuntimeError, match="Somebody has to look at the digits"):
+        run_cells(ns)
+    assert w.calls == ["fonts"]
 
 
 def test_a_busy_font_server_is_asked_again_and_a_missing_file_stops_at_once(monkeypatch):

@@ -13,6 +13,8 @@ reader's 64 x 64 input. The last two steps are those of jersey.drawn_input, so t
   visible_share   how much of each digit's strokes lies inside the crop and under no cover, from geometry alone
   render          the pictures of a batch as (n, 3, 64, 64) uint8 RGB, on any torch device
   draw_batch      compose + render + labels
+  swap_set, paired_params, milder   the same samples in other fonts, or with one thing made mild (pilot of the second attempt)
+  draw_pieces     drawn track pieces: one shirt seen 3 to 12 times (gate E of the second attempt; ranges in PIECES)
 
 LABEL. "Unreadable" when the digits are under 5 source px tall or any digit shows less than 60 percent of its strokes; so a
 two-digit number with one digit hidden is unreadable, never a one-digit number. Contrast and blur do not enter the label.
@@ -187,6 +189,28 @@ def _colour(rng, grey):
     return (grey[:, None] + t * (room * rng.uniform(0, 1, n) * (rng.random(n) > 0.33))[:, None]).astype(np.float32)
 
 
+_AXES = np.array([[1, 0], [-1, 0], [0, 1], [0, -1]], float)     # where a cover comes in from: left, right, top, bottom
+
+
+def _place(q: dict, atlas: dict) -> None:
+    """Glyph threshold, scale, the two digits' places and the number's width, from set, digits, digit height, stroke and gap."""
+    g, dig, t = q["set"], q["digits"], q["stroke_t"]; lo, hi = atlas["shift"][g].T; o = np.clip((t - atlas["stroke"][g]) / (2 * (1 - t)), lo, hi); q["shift"] = o; q["scale"] = q["digit_h"] / (1 + 2 * o)
+    gw = (atlas["width"][g[:, None], dig] + 2 * o[:, None]) * q["scale"][:, None]; two = dig[:, 0] < 10; gap = q["gap"] * gw.sum(1) / 2
+    q["off"] = np.stack([-(gw[:, 1] + gap) / 2, np.where(two, (gw[:, 0] + gap) / 2, 0.0)], 1); q["num_w"] = np.where(two, gw.sum(1) + gap, gw[:, 1])
+
+
+def _pose(q: dict) -> None:
+    """The cloth-to-picture homography and its inverse from the angles (yaw, pitch, roll; radians) and the crop height."""
+    (cy, cp, cr), (sy, sp, sr) = np.cos(q["ang"]).T, np.sin(q["ang"]).T; n = len(cy)
+    r = np.empty((n, 3, 2)); r[:, 0, 0], r[:, 0, 1] = cr * cy - sr * sp * sy, -sr * cp; r[:, 1, 0], r[:, 1, 1] = sr * cy + cr * sp * sy, cr * cp; r[:, 2, 0], r[:, 2, 1] = -cp * sy, sp
+    H = np.zeros((n, 3, 3)); H[:, :2, :2] = r[:, :2]; H[:, 2, :2] = r[:, 2] / (6.0 * q["h"])[:, None]; H[:, 2, 2] = 1; q["H"] = H; q["Hinv"] = np.linalg.inv(H)
+
+
+def _cover_to(q: dict, depth) -> None:
+    """The cover's edge at this share of the crop, from the side q["side"]."""
+    axis = _AXES[q["side"]]; ext = np.where(q["side"] < 2, q["w"], q["h"]); q["cov_p"] = np.stack([q["w"] / 2, q["h"] / 2], 1) - axis * (ext / 2)[:, None] + axis * (depth * ext)[:, None]
+
+
 def draw_params(rng, n: int, atlas: dict, numbers, kinds, spec: dict | None = None) -> dict:
     """n parameter sets, every entry an array of length n. numbers: indices into LEGAL_NUMBERS (ignored for kinds without a number); kinds: "number" or one of NEG_KINDS."""
     R = {**RANGES, **(spec or {})}; U = lambda lo, hi, *s: rng.uniform(lo, hi, (n, *s)); kinds = np.asarray(kinds); numbers = np.asarray(numbers)
@@ -198,20 +222,16 @@ def draw_params(rng, n: int, atlas: dict, numbers, kinds, spec: dict | None = No
     q["cx"], q["cy"] = w * (0.5 + U(*R["centre_x"])), h * U(*R["top"]) + dh / 2
     tens = np.array([number_classes(x)[0] - 1 for x in LEGAL_NUMBERS]); units = np.array([number_classes(x)[1] for x in LEGAL_NUMBERS])   # -1: no tens digit
     dig = np.stack([np.where(tens[numbers] < 0, 10, tens[numbers]), units[numbers]], 1); dig[~has] = 10; q["digits"] = dig
-    sn = atlas["stroke"][g]; lo, hi = atlas["shift"][g].T; t = U(*R["stroke"]); o = np.clip((t - sn) / (2 * (1 - t)), lo, hi); q["shift"] = o; q["scale"] = dh / (1 + 2 * o)
-    gw = (atlas["width"][g[:, None], dig] + 2 * o[:, None]) * q["scale"][:, None]; two = dig[:, 0] < 10; gap = U(*R["gap"]) * gw.sum(1) / 2
-    q["off"] = np.stack([-(gw[:, 1] + gap) / 2, np.where(two, (gw[:, 0] + gap) / 2, 0.0)], 1); q["num_w"] = np.where(two, gw.sum(1) + gap, gw[:, 1])
+    q["stroke_t"], q["gap"] = U(*R["stroke"]), U(*R["gap"]); _place(q, atlas)
     k = rng.integers(R["outlines"][0], R["outlines"][1] + 1, n); ow = U(*R["outline_w"], 2); q["ol1"], q["ol2"] = np.where(k >= 1, ow[:, 0], 0) * dh, np.where(k >= 2, ow.sum(1), np.where(k >= 1, ow[:, 0], 0)) * dh
-    ang = np.deg2rad(np.stack([U(-R["yaw"], R["yaw"]), U(-R["pitch"], R["pitch"]), U(-R["roll"], R["roll"])], 1)); (cy, cp, cr), (sy, sp, sr) = np.cos(ang).T, np.sin(ang).T
-    r = np.empty((n, 3, 2)); r[:, 0, 0], r[:, 0, 1] = cr * cy - sr * sp * sy, -sr * cp; r[:, 1, 0], r[:, 1, 1] = sr * cy + cr * sp * sy, cr * cp; r[:, 2, 0], r[:, 2, 1] = -cp * sy, sp
-    H = np.zeros((n, 3, 3)); H[:, :2, :2] = r[:, :2]; H[:, 2, :2] = r[:, 2] / (6.0 * h)[:, None]; H[:, 2, 2] = 1; q["H"] = H; q["Hinv"] = np.linalg.inv(H)
+    q["ang"] = np.deg2rad(np.stack([U(-R["yaw"], R["yaw"]), U(-R["pitch"], R["pitch"]), U(-R["roll"], R["roll"])], 1)); _pose(q)
     fold = np.where(kinds == "folds", 1.0, rng.random(n)); wl = U(0.4, 1.4, 2) * h[:, None]; th = U(0, 2 * math.pi, 2)
     q["fold_amp"] = (R["fold"] * fold * dh)[:, None] * np.stack([(m := U(0, 1)), 1 - m], 1); q["fold_k"] = (2 * math.pi / wl)[..., None] * np.stack([np.cos(th), np.sin(th)], -1); q["fold_ph"] = U(0, 2 * math.pi, 4)
     q["shade"] = R["shade"] * fold[:, None] * U(-0.5, 0.5, 2)
     cov = np.where(kinds == "hidden", True, np.where(kinds == "arms", True, rng.random(n) < R["cover_share"])); depth = np.where(cov, U(*R["cover"]), 0.0)
-    depth = np.where((kinds == "hidden") & cov, U(0.2, 0.60), depth); side = rng.integers(0, 4, n); tilt = U(-0.35, 0.35); axis = np.array([[1, 0], [-1, 0], [0, 1], [0, -1]])[side].astype(float)
-    ca, sa = np.cos(tilt), np.sin(tilt); nrm = np.stack([axis[:, 0] * ca - axis[:, 1] * sa, axis[:, 0] * sa + axis[:, 1] * ca], 1); ext = np.where(side < 2, w, h)
-    mid = np.stack([w / 2, h / 2], 1) - axis * (ext / 2)[:, None]; q["cov_p"] = mid + axis * (depth * ext)[:, None]; q["cov_n"] = nrm; q["cov_on"] = cov & (depth > 0)
+    depth = np.where((kinds == "hidden") & cov, U(0.2, 0.60), depth); side = rng.integers(0, 4, n); tilt = U(-0.35, 0.35); axis = _AXES[side]; q["side"] = side
+    ca, sa = np.cos(tilt), np.sin(tilt); nrm = np.stack([axis[:, 0] * ca - axis[:, 1] * sa, axis[:, 0] * sa + axis[:, 1] * ca], 1)
+    _cover_to(q, depth); q["cov_n"] = nrm; q["cov_on"] = cov & (depth > 0)
     arm = np.where(kinds == "arms", rng.random(n) < 0.7, rng.random(n) < 0.35); q["cov_half"] = np.where(arm, U(0.08, 0.20) * h, 1e6); q["cov_at"] = np.where(arm, U(-0.35, 0.35) * np.where(side < 2, h, w), 0.0)
     # colours: the contrast between kit and ink is drawn first, then a kit that has room for it
     c = U(*R["contrast"]); light = rng.random(n) < 0.5; kit = np.where(light, U(0, 1) * (255 - c), c + U(0, 1) * (255 - c)); q["contrast"], q["light"] = c, light
@@ -286,6 +306,145 @@ def compose(rng, n: int, atlas: dict, spec: dict | None = None, readable_share: 
     order = rng.permutation(n); q = {k: v[order] for k, v in q.items()}
     q["readable"] = q["has"] & (q["digit_h"] >= MIN_DIGIT_PX) & (q["visible"] >= MIN_VISIBLE).all(1)
     return q
+
+
+# ---------------------------------------------------------------- the same sample in another font, or milder (second attempt, pilot)
+
+def swap_set(q: dict, sets, atlas: dict) -> dict:
+    """The same samples in the glyph sets `sets` (n,): shift, scale, places, width and visibility are worked out anew, everything else stays."""
+    out = {k: v.copy() for k, v in q.items()}; out["set"] = np.asarray(sets).copy(); _place(out, atlas); out["readable"] = is_readable(out, atlas)
+    return out
+
+
+def pick_sets(atlas: dict, families, u_family, u_set) -> np.ndarray:
+    """A glyph set per sample from two uniform draws in 0..1: every family alike often, every set of a family alike often."""
+    of = [np.flatnonzero(np.array(atlas["family"]) == f) for f in families]
+    return np.array([of[int(a * len(of))][int(b * len(of[int(a * len(of))]))] for a, b in zip(u_family, u_set)])
+
+
+def paired_params(rng, n: int, atlas: dict, groups: dict, spec: dict | None = None, tries: int = 400) -> dict:
+    """{group: parameters} of n readable samples that differ between the groups in the font only. groups = {name: [families]}.
+    Numbers are uniform; a sample that is unreadable in any group is placed again in all of them (compose places again per font, so equal seeds would not pair)."""
+    numbers = rng.integers(0, len(LEGAL_NUMBERS), n); out, todo = {}, np.arange(n)
+    for _ in range(tries):
+        q = draw_params(rng, len(todo), atlas, numbers[todo], ["number"] * len(todo), spec); u = rng.random((2, len(todo))); got = {g: swap_set(q, pick_sets(atlas, f, *u), atlas) for g, f in groups.items()}
+        ok = np.logical_and.reduce([p["readable"] for p in got.values()])
+        for g, p in got.items():
+            if g not in out:
+                out[g] = {k: v.copy() for k, v in p.items()}
+            else:
+                for k, v in p.items():
+                    out[g][k][todo[ok]] = v[ok]
+        todo = todo[~ok]
+        if not todo.size:
+            return out
+    raise RuntimeError(f"{len(todo)} of {n} samples found no place in which they are readable in every font group")
+
+
+def _to_grey(rgb, grey):
+    """Colours moved to another grey level; the tint stays, made weaker where it has no room."""
+    old = rgb @ np.array([0.299, 0.587, 0.114]); t = rgb - old[:, None]
+    with np.errstate(divide="ignore", invalid="ignore"):
+        room = np.where(t > 1e-6, (255 - grey[:, None]) / t, np.where(t < -1e-6, -grey[:, None] / t, np.inf)).min(1)
+    return (grey[:, None] + t * np.minimum(1.0, room)[:, None]).astype(np.float32)
+
+
+RUNGS = ("motion", "contrast", "noise_and_compression", "folds_and_outlines")     # each alone; "all_mild" is all four
+
+
+def milder(q: dict, rung: str) -> dict:
+    """The same samples with one thing made mild: motion blur at most 1 px, contrast at least 100, noise at most 1 with quality 85, or no folds and no outlines."""
+    if rung not in (*RUNGS, "all_mild"):
+        raise ValueError(rung)
+    q = {k: v.copy() for k, v in q.items()}; do = lambda r: rung in (r, "all_mild")
+    if do("motion"):
+        q["motion"] = q["motion"] * np.minimum(1.0, 1.0 / np.maximum(np.hypot(*q["motion"].T), 1e-9))[:, None]
+    if do("contrast"):                                    # the kit keeps its place in the range its contrast leaves it
+        c, new = q["contrast"], np.maximum(q["contrast"], 100.0); u = np.where(q["light"], q["kit_grey"], q["kit_grey"] - c) / (255 - c); kit = np.where(q["light"], u * (255 - new), new + u * (255 - new)); ink = np.where(q["light"], kit + new, kit - new)
+        q["kit"], q["ink"], q["kit_grey"], q["contrast"] = _to_grey(q["kit"], kit), _to_grey(q["ink"], ink), kit, new
+    if do("noise_and_compression"):
+        q["noise"], q["quality"] = np.minimum(q["noise"], 1.0), np.full_like(q["quality"], 85)
+    if do("folds_and_outlines"):
+        for k in ("fold_amp", "shade", "ol1", "ol2"):
+            q[k] = np.zeros_like(q[k])
+    return q
+
+
+# ---------------------------------------------------------------- drawn track pieces (second attempt, gate E)
+# A piece is one player's shirt seen several times, 10 frames apart. FIXED in a piece: number, font set, stroke, gap, outlines, colours,
+# contrast, crop shape, base digit height, noise level, compression quality, cover side - and, because the design does not list them,
+# everything else of the drawing model too (the number's place, pitch, roll, motion direction, sharpening, lettering, stripes): looks that
+# share more share more mistakes, so this is the harder reading. CHANGING, correlated from look to look (a Gaussian AR(1) mapped to
+# the training range, so that a single look is distributed as in training): yaw, motion and optical blur, cover depth, digit height. FRESH in
+# every look: folds, noise field, compression grid. The correlations and the 30 percent are conventions, not measurements.
+
+PIECES = {"digit_px": (9.0, 11.0), "height": 0.05, "rho": {"yaw": 0.8, "motion": 0.7, "blur": 0.7, "cover": 0.7, "height": 0.8}, "no_number": 0.30, "no_number_run": 3.0, "side_on_from_deg": 40.0, "frames_apart": 10,
+          "looks": (((3,), 47), ((4,), 20), ((5,), 22), ((6, 7), 58), ((8, 9, 10), 45), ((12,), 128)),      # looks per piece and weight: 320 tracks of training game G32, capped at 12
+          "half_hidden_cover": (0.45, 1.05)}                                                                # how much of the hidden digit's width the cover takes
+PIECE_KINDS = ("numbered", "blank", "half_hidden")
+
+
+def _walk(rng, m: int, n: int, rho: float) -> np.ndarray:
+    """(m, n) values in 0..1, each uniform, neighbours in a row correlated: a stationary Gaussian AR(1) through its distribution function."""
+    e = rng.standard_normal((m, n)); z = e.copy()
+    for k in range(1, n):
+        z[:, k] = rho * z[:, k - 1] + math.sqrt(1 - rho * rho) * e[:, k]
+    return 0.5 * (1 + np.frompyfunc(math.erf, 1, 1)(z / math.sqrt(2)).astype(float))
+
+
+def _runs(rng, m: int, n: int) -> np.ndarray:
+    """(m, n) bool: looks without a number, a stationary on-off chain with the share and the mean run length of PIECES."""
+    s, off = PIECES["no_number"], 1 / PIECES["no_number_run"]; on = s / (1 - s) * off; u = rng.random((m, n)); out = np.empty((m, n), bool); out[:, 0] = u[:, 0] < s
+    for k in range(1, n):
+        out[:, k] = np.where(out[:, k - 1], u[:, k] >= off, u[:, k] < on)
+    return out
+
+
+def _hide_one_digit(q: dict, atlas: dict, which, share) -> None:
+    """Put the cover over this share of the width of the tens (which 0, from the left) or the units digit (1, from the right), its edge along the digit's height as the picture shows it."""
+    n = np.arange(len(which)); gw = (atlas["width"][q["set"], q["digits"][n, which]] + 2 * q["shift"]) * q["scale"]; side = np.where(which == 0, 1.0, -1.0); u = q["off"][n, which] - side * gw / 2 + side * share * gw; ends = []
+    for v in (-0.5, 0.5):
+        p = np.einsum("nij,nj->ni", q["H"], np.stack([u, v * q["digit_h"], np.ones(len(u))], 1)); ends.append(np.stack([q["cx"], q["cy"]], 1) + p[:, :2] / p[:, 2:])
+    d = ends[1] - ends[0]; q["cov_n"] = np.stack([d[:, 1], -d[:, 0]], 1) / np.hypot(*d.T)[:, None] * side[:, None]; q["cov_p"] = ends[0]
+    q["cov_on"], q["cov_half"], q["cov_at"] = np.ones(len(u), bool), np.full(len(u), 1e6), np.zeros(len(u))
+
+
+def draw_pieces(rng, m: int, atlas: dict, what: str = "numbered", family: str | None = None) -> dict:
+    """m drawn track pieces: {"q": parameters of every look (render draws them), "piece" (looks,), "looks" (m,), "number" (m,) index or -1,
+    "family" (m,), "side_on": False or None per look, "readable_looks" (m,), "valid" (m,)}. what: "numbered" (30 percent of the looks show cloth or lettering of the same kit),
+    "blank" (no look has a number; one of BLANK_KINDS per piece), "half_hidden" (a two-digit number whose same digit is hidden in every look, the other not; pieces where the geometry does not give that are not valid)."""
+    if what not in PIECE_KINDS:
+        raise ValueError(what)
+    P = PIECES; spec = {"digit_px": P["digit_px"]}; numbers = rng.integers(0, len(LEGAL_NUMBERS), m) if what != "half_hidden" else rng.integers(10, len(LEGAL_NUMBERS), m)     # from index 10 on: 10 to 99 and 00
+    kinds = rng.choice(np.array(BLANK_KINDS, dtype=object), m) if what == "blank" else np.array(["number"] * m, dtype=object); fams = atlas["families"]
+    b = draw_params(rng, m, atlas, numbers, kinds, spec); f = np.full(m, fams.index(family)) if family else np.arange(m) % len(fams); b["set"] = pick_sets(atlas, fams, (f + 0.5) / len(fams), rng.random(m)); _place(b, atlas)
+    w = np.array([k for _, k in P["looks"]], float); n = np.array([P["looks"][i][0][int(u * len(P["looks"][i][0]))] for i, u in zip(rng.choice(len(w), m, p=w / w.sum()), rng.random(m))]); most = max(max(v) for v, _ in P["looks"])
+    pi = np.repeat(np.arange(m), n); li = np.concatenate([np.arange(k) for k in n]); N = len(pi); q = {k: v[pi].copy() for k, v in b.items()}; fresh = draw_params(rng, N, atlas, numbers[pi], kinds[pi], spec)
+    for k in ("fold_k", "fold_ph", "shade", "noise_at", "grid"):
+        q[k] = fresh[k]
+    walk = {k: _walk(rng, m, most, r)[pi, li] for k, r in P["rho"].items()}; between = lambda k: RANGES[k][0] + (RANGES[k][1] - RANGES[k][0]) * walk[k]
+    dh = np.clip(q["digit_h"] * (1 + P["height"] * (2 * walk["height"] - 1)), *P["digit_px"]); q["ol1"], q["ol2"] = q["ol1"] * dh / q["digit_h"], q["ol2"] * dh / q["digit_h"]; q["fold_amp"] = fresh["fold_amp"] * (dh / fresh["digit_h"])[:, None]; q["digit_h"] = dh; _place(q, atlas)
+    yaw = RANGES["yaw"] * (2 * walk["yaw"] - 1); q["ang"][:, 0] = np.deg2rad(yaw); _pose(q); q["blur"] = between("blur"); q["motion"] = q["motion"] / np.maximum(np.hypot(*q["motion"].T), 1e-9)[:, None] * between("motion")[:, None]; _cover_to(q, between("cover"))
+    valid = np.ones(m, bool)
+    if what == "numbered":
+        off = _runs(rng, m, most)[pi, li]; letters = off & (rng.random(N) < NEG_SHARES[1] / (NEG_SHARES[0] + NEG_SHARES[1])); L = draw_params(rng, m, atlas, numbers, ["lettering"] * m, spec)       # one line of lettering per shirt
+        wh = L["line_wh"] * (b["h"] / L["h"])[:, None]; wh[:, 0] = np.minimum(wh[:, 0], 1.1 * b["w"]); xy = L["line_xy"] * np.stack([b["w"] / L["w"], b["h"] / L["h"]], 1)
+        q["has"][off] = False; q["number"][off] = -1; q["digits"][off] = 10; q["kind"][off] = "cloth"; q["kind"][letters] = "lettering"; q["line_on"][letters] = True
+        for k, v in (("strip", L["strip"]), ("line_wh", wh), ("line_xy", xy)):
+            q[k][letters] = v[pi][letters]
+    elif what == "half_hidden":
+        which = rng.integers(0, 2, m)[pi]; lo, hi = P["half_hidden_cover"]; share = lo + (hi - lo) * walk["cover"]; row = np.arange(N); _hide_one_digit(q, atlas, which, share)
+        short = visible_share(q, atlas)[row, which] >= MIN_VISIBLE; _hide_one_digit(q, atlas, which, np.where(short, hi, share)); v = visible_share(q, atlas)      # still readable there: cover the whole digit
+        valid = np.bincount(pi, (v[row, which] >= MIN_VISIBLE) | (v[row, 1 - which] < MIN_VISIBLE), m) == 0
+    q["readable"] = is_readable(q, atlas); no_number = what == "blank"
+    return {"q": q, "piece": pi, "looks": n, "number": np.full(m, -1) if no_number else numbers, "family": np.array(fams, dtype=object)[f], "side_on": np.where(abs(yaw) < P["side_on_from_deg"], False, None),
+            "yaw": yaw, "readable_looks": np.bincount(pi, q["readable"], m).astype(int), "valid": valid}
+
+
+def only_pieces(P: dict, keep) -> dict:
+    """The pieces of draw_pieces with keep (m,) bool, numbered anew."""
+    keep = np.asarray(keep, bool); on = keep[P["piece"]]; new = np.cumsum(keep) - 1
+    return {"q": {k: v[on] for k, v in P["q"].items()}, "piece": new[P["piece"][on]], **{k: P[k][on] for k in ("side_on", "yaw")}, **{k: P[k][keep] for k in ("looks", "number", "family", "readable_looks", "valid")}}
 
 
 # ---------------------------------------------------------------- pictures

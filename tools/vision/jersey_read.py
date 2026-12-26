@@ -674,13 +674,14 @@ def _trainer():
 
 
 class DrawnReader:
-    """The trained classifier from its weights file. Refuses weights without a passed gate D."""
+    """The trained classifier from its weights file. Refuses attempt 1 in every case, and any weights whose record of gates D and E does not open the
+    real clips (jersey_train.second_problem; record 03, amendment for the second attempt)."""
 
     def __init__(self, path: str, device: str = "cpu"):
         jt = _trainer(); self.net, self.meta = jt.load_weights(path, device); self.device, self._logits, self.code = device, jt.logits, jt.code_sha()
-        gate = self.meta.get("gate_d") or {}
-        if gate.get("passed") is not True or gate.get("n", 0) < jt.GATE_MIN_N:
-            raise RuntimeError(f"these weights have no passed gate D on at least {jt.GATE_MIN_N} samples (tools/vision/jersey_train.py gate): no real crop is read with them")
+        why = jt.second_problem(self.meta)
+        if why:
+            raise RuntimeError(why + ": no real crop is read with them")
 
     def __call__(self, images: list) -> tuple:
         """BGR uint8 inputs (jersey.drawn_input) -> (readable (n,), tens (n, 11), units (n, 10)) probabilities."""
@@ -867,7 +868,7 @@ def drawn_main(argv=None) -> dict:
 
     res, names = drawn_judge(a.game, looks, tracklet_table(tracks), tracks, roster_of, fit, info)
     agg = {"what": "Jersey numbers read by the classifier trained on drawn numbers, combined per tracklet (decision record 03, amendment of 2026-12-26). Counts, shares and bounds only.", "game": a.game, "split": "training",
-           "tier": "computable", "tracks": tag, "reader": "drawn", "settings": drawn_settings(), **info, "gate_d": reader.meta["gate_d"], "crops_and_frames": counts, **res,
+           "tier": "computable", "tracks": tag, "reader": "drawn", "settings": drawn_settings(), **info, "gate_d": reader.meta["gate_d"], "second_attempt": reader.meta.get("second_attempt"), "crops_and_frames": counts, **res,
            "caveats": ["no identity labels exist: a pass means computable, not validated, and never a lock", "a misread that repeats and lands on a roster passes every rule here",
                        "tracklets of one player count as independent in the bounds", "which roster team wears the lighter kit is an input, not something read from the video",
                        "the drawn calibration is not known to hold on real crops; the working threshold is the margin", *(["G30 reads were seen while this reader was designed: these are fitting numbers"] if not fit else [])]}
