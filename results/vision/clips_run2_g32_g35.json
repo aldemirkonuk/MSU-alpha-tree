@@ -1,0 +1,748 @@
+{
+ "what": "Colab run from the clicked-keyframe camera to parameters on training clips of G32 and G35; aggregates only. The per-frame and per-track files are in the private folder MyDrive/MSU-Alpha-3/work/vision_colab_private/ and are listed here by name and size only.",
+ "written_utc": "2026-12-26T18:28:39Z",
+ "gpu": "Tesla T4, 15360 MiB",
+ "versions": {
+  "torch": "2.16.0+cu132",
+  "torchvision": "0.29.1+cu130",
+  "transformers": "5.27.1",
+  "numpy": "2.4.6",
+  "scipy": "1.18.1",
+  "opencv": "4.14.0",
+  "cuda": true,
+  "gpu": "Tesla T4"
+ },
+ "repo": "https://github.com/aldemirkonuk/MSU-alpha-tree.git",
+ "repo_commit": "e3fe2fbccc8dae7d85af283cd6fd8d12ff3faf43",
+ "games": [
+  "G32",
+  "G35"
+ ],
+ "split": "training",
+ "clips_without_a_registration": [],
+ "wall_time_estimate": {
+  "frames": 11175,
+  "accepted_frames": 7960,
+  "tracking_min": [
+   20,
+   22
+  ],
+  "pose_model_only_min": [
+   9,
+   16
+  ],
+  "pose_wall_min": 38,
+  "how": "frames x the speeds of results/vision/colab_run1.json (free T4, G30 and G31); its pose figure is the network alone, so the pose wall time is taken from the cache notebook's full-clip runs. Not included: install, model loads, the parameter step (CPU, not timed on Colab)"
+ },
+ "settings": {
+  "detector": "PekingU/rtdetr_r18vd",
+  "input": "640,640",
+  "floor_thr": 26.0,
+  "foot_thr": 0.25,
+  "revive": true,
+  "fps": 30.0,
+  "pose_model": "usyd-community/vitpose-base-simple",
+  "min_frames": 60,
+  "bridge": true
+ },
+ "ran_this_session": {
+  "reg": 9,
+  "track": 10,
+  "pose": 10,
+  "params": 10
+ },
+ "skipped_as_done": {
+  "reg": 7,
+  "track": 6,
+  "pose": 6,
+  "params": 6
+ },
+ "steps_at_another_commit": 0,
+ "errors": [],
+ "tool_wall_min": {
+  "reg": 0.3,
+  "track": 22.1,
+  "pose": 31.1,
+  "params": 1.1
+ },
+ "per_clip": {
+  "G32_Minnesota_12": {
+   "frames": 705,
+   "accepted_share": 0.566,
+   "pieces": 44,
+   "cuts": 0,
+   "people_mean": 8.32,
+   "track_ids": 78,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 32,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 3553,
+   "tracks_with_parameters": 20,
+   "of_them_with_a_court_position": 19,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 534,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 2,
+    "of_frames": 932
+   },
+   "floor_step_against_the_picture": {
+    "n": 355,
+    "median_m": 0.005,
+    "p95_m": 0.022,
+    "max_m": 0.187
+   },
+   "frames_with_a_filled_camera": 67,
+   "track_frames_with_a_speed": {
+    "track_frames": 4105,
+    "measured_only": 534,
+    "with_fills_using_no_filled_camera": 534,
+    "with_fills_using_a_filled_camera": 1147
+   }
+  },
+  "G32_Minnesota_15": {
+   "frames": 615,
+   "accepted_share": 0.953,
+   "pieces": 19,
+   "cuts": 0,
+   "people_mean": 9.37,
+   "track_ids": 49,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 16,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 5501,
+   "tracks_with_parameters": 22,
+   "of_them_with_a_court_position": 22,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 3031,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 6,
+    "of_frames": 3508
+   },
+   "floor_step_against_the_picture": {
+    "n": 567,
+    "median_m": 0.009,
+    "p95_m": 0.024,
+    "max_m": 0.096
+   },
+   "frames_with_a_filled_camera": 22,
+   "track_frames_with_a_speed": {
+    "track_frames": 5264,
+    "measured_only": 3031,
+    "with_fills_using_no_filled_camera": 3031,
+    "with_fills_using_a_filled_camera": 72
+   }
+  },
+  "G32_Minnesota_18": {
+   "frames": 780,
+   "accepted_share": 0.685,
+   "pieces": 90,
+   "cuts": 1,
+   "people_mean": 8.76,
+   "track_ids": 83,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 20,
+   "cut_or_unusable_frames": 3,
+   "person_poses": 4614,
+   "tracks_with_parameters": 27,
+   "of_them_with_a_court_position": 21,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 500,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 0,
+    "of_frames": 957
+   },
+   "floor_step_against_the_picture": {
+    "n": 443,
+    "median_m": 0.008,
+    "p95_m": 0.031,
+    "max_m": 0.071
+   },
+   "frames_with_a_filled_camera": 130,
+   "track_frames_with_a_speed": {
+    "track_frames": 4342,
+    "measured_only": 500,
+    "with_fills_using_no_filled_camera": 500,
+    "with_fills_using_a_filled_camera": 1163
+   }
+  },
+  "G32_Minnesota_21": {
+   "frames": 885,
+   "accepted_share": 0.801,
+   "pieces": 49,
+   "cuts": 0,
+   "people_mean": 7.97,
+   "track_ids": 52,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 29,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 5930,
+   "tracks_with_parameters": 26,
+   "of_them_with_a_court_position": 25,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 2110,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 0,
+    "of_frames": 2777
+   },
+   "floor_step_against_the_picture": {
+    "n": 660,
+    "median_m": 0.008,
+    "p95_m": 0.026,
+    "max_m": 0.08
+   },
+   "frames_with_a_filled_camera": 52,
+   "track_frames_with_a_speed": {
+    "track_frames": 6436,
+    "measured_only": 2110,
+    "with_fills_using_no_filled_camera": 2110,
+    "with_fills_using_a_filled_camera": 1044
+   }
+  },
+  "G32_Minnesota_24": {
+   "frames": 705,
+   "accepted_share": 0.921,
+   "pieces": 30,
+   "cuts": 0,
+   "people_mean": 7.25,
+   "track_ids": 66,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 20,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 4689,
+   "tracks_with_parameters": 22,
+   "of_them_with_a_court_position": 19,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 1565,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 3,
+    "of_frames": 2050
+   },
+   "floor_step_against_the_picture": {
+    "n": 619,
+    "median_m": 0.006,
+    "p95_m": 0.02,
+    "max_m": 0.067
+   },
+   "frames_with_a_filled_camera": 37,
+   "track_frames_with_a_speed": {
+    "track_frames": 4037,
+    "measured_only": 1565,
+    "with_fills_using_no_filled_camera": 1565,
+    "with_fills_using_a_filled_camera": 348
+   }
+  },
+  "G32_Minnesota_3": {
+   "frames": 705,
+   "accepted_share": 0.604,
+   "pieces": 24,
+   "cuts": 0,
+   "people_mean": 8.54,
+   "track_ids": 123,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 11,
+   "cut_or_unusable_frames": 10,
+   "person_poses": 3510,
+   "tracks_with_parameters": 25,
+   "of_them_with_a_court_position": 20,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 933,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 15,
+    "of_frames": 1390
+   },
+   "floor_step_against_the_picture": {
+    "n": 402,
+    "median_m": 0.006,
+    "p95_m": 0.024,
+    "max_m": 0.04
+   },
+   "frames_with_a_filled_camera": 31,
+   "track_frames_with_a_speed": {
+    "track_frames": 4356,
+    "measured_only": 933,
+    "with_fills_using_no_filled_camera": 933,
+    "with_fills_using_a_filled_camera": 739
+   }
+  },
+  "G32_Minnesota_6": {
+   "frames": 1155,
+   "accepted_share": 0.661,
+   "pieces": 49,
+   "cuts": 0,
+   "people_mean": 8.25,
+   "track_ids": 130,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 27,
+   "cut_or_unusable_frames": 36,
+   "person_poses": 7059,
+   "tracks_with_parameters": 26,
+   "of_them_with_a_court_position": 26,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 2972,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 16,
+    "of_frames": 3788
+   },
+   "floor_step_against_the_picture": {
+    "n": 714,
+    "median_m": 0.006,
+    "p95_m": 0.022,
+    "max_m": 0.079
+   },
+   "frames_with_a_filled_camera": 70,
+   "track_frames_with_a_speed": {
+    "track_frames": 7353,
+    "measured_only": 2972,
+    "with_fills_using_no_filled_camera": 2972,
+    "with_fills_using_a_filled_camera": 1225
+   }
+  },
+  "G32_Minnesota_9": {
+   "frames": 345,
+   "accepted_share": 0.841,
+   "pieces": 27,
+   "cuts": 0,
+   "people_mean": 9.21,
+   "track_ids": 34,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 10,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 2627,
+   "tracks_with_parameters": 17,
+   "of_them_with_a_court_position": 15,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 798,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 1,
+    "of_frames": 1089
+   },
+   "floor_step_against_the_picture": {
+    "n": 263,
+    "median_m": 0.008,
+    "p95_m": 0.027,
+    "max_m": 0.092
+   },
+   "frames_with_a_filled_camera": 47,
+   "track_frames_with_a_speed": {
+    "track_frames": 2878,
+    "measured_only": 798,
+    "with_fills_using_no_filled_camera": 798,
+    "with_fills_using_a_filled_camera": 382
+   }
+  },
+  "G35_Nebraska_12": {
+   "frames": 495,
+   "accepted_share": 0.121,
+   "pieces": 11,
+   "cuts": 0,
+   "people_mean": 8.11,
+   "track_ids": 67,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 10,
+   "cut_or_unusable_frames": 1,
+   "person_poses": 452,
+   "tracks_with_parameters": 0,
+   "of_them_with_a_court_position": 0,
+   "speed_over_10_mps": null,
+   "nearest_player_under_0.3_m": null,
+   "floor_step_against_the_picture": null,
+   "frames_with_a_filled_camera": 3,
+   "track_frames_with_a_speed": {
+    "track_frames": 0,
+    "measured_only": 0,
+    "with_fills_using_no_filled_camera": 0,
+    "with_fills_using_a_filled_camera": 0
+   }
+  },
+  "G35_Nebraska_15": {
+   "frames": 510,
+   "accepted_share": 0.739,
+   "pieces": 28,
+   "cuts": 0,
+   "people_mean": 6.89,
+   "track_ids": 99,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 39,
+   "cut_or_unusable_frames": 37,
+   "person_poses": 2761,
+   "tracks_with_parameters": 14,
+   "of_them_with_a_court_position": 14,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 799,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 2,
+    "of_frames": 1180
+   },
+   "floor_step_against_the_picture": {
+    "n": 349,
+    "median_m": 0.007,
+    "p95_m": 0.021,
+    "max_m": 0.12
+   },
+   "frames_with_a_filled_camera": 27,
+   "track_frames_with_a_speed": {
+    "track_frames": 2389,
+    "measured_only": 799,
+    "with_fills_using_no_filled_camera": 799,
+    "with_fills_using_a_filled_camera": 320
+   }
+  },
+  "G35_Nebraska_18": {
+   "frames": 525,
+   "accepted_share": 0.762,
+   "pieces": 34,
+   "cuts": 0,
+   "people_mean": 8.85,
+   "track_ids": 43,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 12,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 3558,
+   "tracks_with_parameters": 21,
+   "of_them_with_a_court_position": 19,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 729,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 1,
+    "of_frames": 1262
+   },
+   "floor_step_against_the_picture": {
+    "n": 366,
+    "median_m": 0.013,
+    "p95_m": 0.034,
+    "max_m": 0.11
+   },
+   "frames_with_a_filled_camera": 51,
+   "track_frames_with_a_speed": {
+    "track_frames": 4270,
+    "measured_only": 729,
+    "with_fills_using_no_filled_camera": 729,
+    "with_fills_using_a_filled_camera": 1159
+   }
+  },
+  "G35_Nebraska_21": {
+   "frames": 975,
+   "accepted_share": 0.636,
+   "pieces": 23,
+   "cuts": 1,
+   "people_mean": 8.59,
+   "track_ids": 92,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 20,
+   "cut_or_unusable_frames": 5,
+   "person_poses": 5895,
+   "tracks_with_parameters": 35,
+   "of_them_with_a_court_position": 33,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 2256,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 5,
+    "of_frames": 2975
+   },
+   "floor_step_against_the_picture": {
+    "n": 597,
+    "median_m": 0.005,
+    "p95_m": 0.019,
+    "max_m": 0.059
+   },
+   "frames_with_a_filled_camera": 25,
+   "track_frames_with_a_speed": {
+    "track_frames": 5737,
+    "measured_only": 2256,
+    "with_fills_using_no_filled_camera": 2256,
+    "with_fills_using_a_filled_camera": 349
+   }
+  },
+  "G35_Nebraska_24": {
+   "frames": 435,
+   "accepted_share": 0.126,
+   "pieces": 3,
+   "cuts": 0,
+   "people_mean": 5.55,
+   "track_ids": 112,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 7,
+   "cut_or_unusable_frames": 53,
+   "person_poses": 312,
+   "tracks_with_parameters": 0,
+   "of_them_with_a_court_position": 0,
+   "speed_over_10_mps": null,
+   "nearest_player_under_0.3_m": null,
+   "floor_step_against_the_picture": null,
+   "frames_with_a_filled_camera": 1,
+   "track_frames_with_a_speed": {
+    "track_frames": 0,
+    "measured_only": 0,
+    "with_fills_using_no_filled_camera": 0,
+    "with_fills_using_a_filled_camera": 0
+   }
+  },
+  "G35_Nebraska_3": {
+   "frames": 1200,
+   "accepted_share": 0.988,
+   "pieces": 15,
+   "cuts": 0,
+   "people_mean": 6.88,
+   "track_ids": 65,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 21,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 8149,
+   "tracks_with_parameters": 33,
+   "of_them_with_a_court_position": 32,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 3575,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 11,
+    "of_frames": 4675
+   },
+   "floor_step_against_the_picture": {
+    "n": 1170,
+    "median_m": 0.008,
+    "p95_m": 0.028,
+    "max_m": 0.061
+   },
+   "frames_with_a_filled_camera": 15,
+   "track_frames_with_a_speed": {
+    "track_frames": 7592,
+    "measured_only": 3575,
+    "with_fills_using_no_filled_camera": 3575,
+    "with_fills_using_a_filled_camera": 977
+   }
+  },
+  "G35_Nebraska_6": {
+   "frames": 585,
+   "accepted_share": 0.802,
+   "pieces": 51,
+   "cuts": 0,
+   "people_mean": 8.23,
+   "track_ids": 54,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 15,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 3778,
+   "tracks_with_parameters": 21,
+   "of_them_with_a_court_position": 18,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 978,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 1,
+    "of_frames": 1446
+   },
+   "floor_step_against_the_picture": {
+    "n": 418,
+    "median_m": 0.009,
+    "p95_m": 0.024,
+    "max_m": 0.048
+   },
+   "frames_with_a_filled_camera": 72,
+   "track_frames_with_a_speed": {
+    "track_frames": 4200,
+    "measured_only": 978,
+    "with_fills_using_no_filled_camera": 978,
+    "with_fills_using_a_filled_camera": 839
+   }
+  },
+  "G35_Nebraska_9": {
+   "frames": 555,
+   "accepted_share": 0.789,
+   "pieces": 4,
+   "cuts": 0,
+   "people_mean": 8.04,
+   "track_ids": 47,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 8,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 3366,
+   "tracks_with_parameters": 13,
+   "of_them_with_a_court_position": 13,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 1605,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 5,
+    "of_frames": 2024
+   },
+   "floor_step_against_the_picture": {
+    "n": 434,
+    "median_m": 0.007,
+    "p95_m": 0.02,
+    "max_m": 0.085
+   },
+   "frames_with_a_filled_camera": 2,
+   "track_frames_with_a_speed": {
+    "track_frames": 3589,
+    "measured_only": 1605,
+    "with_fills_using_no_filled_camera": 1605,
+    "with_fills_using_a_filled_camera": 5
+   }
+  }
+ },
+ "not_measured": [
+  "accuracy of any position, speed or pose: no truth was read",
+  "error cards on these two games",
+  "team labels and team parameters",
+  "possession and pair parameters"
+ ],
+ "pooled": {
+  "clips": 16,
+  "frames": 11175,
+  "minutes": 6.21,
+  "track_ids": 1194,
+  "track_ids_per_minute": 192.3,
+  "people_mean_per_frame": 8.04,
+  "person_poses": 65754,
+  "tracks_with_parameters": 322,
+  "of_them_with_a_court_position": 296,
+  "speed_over_10_mps": {
+   "frames": 0,
+   "of_frames": 22385
+  },
+  "nearest_player_under_0.3_m": {
+   "frames": 68,
+   "of_frames": 30053
+  },
+  "track_frames_of_tracks_with_parameters": 66548,
+  "track_frames_with_a_speed": {
+   "measured_only": 22385,
+   "added_with_a_filled_camera": 9769,
+   "share_measured_only": 0.336,
+   "share_with_fills": 0.483
+  }
+ },
+ "a_few_values_across_tracks_measured_only": {
+  "speed_mps": {
+   "mean": {
+    "n": 248,
+    "p10": 0.2764,
+    "median": 1.297,
+    "p90": 2.56
+   },
+   "p90": {
+    "n": 248,
+    "p10": 0.5344,
+    "median": 2.184,
+    "p90": 4.247
+   }
+  },
+  "accel_abs_mps2": {
+   "mean": {
+    "n": 109,
+    "p10": 0.2163,
+    "median": 1.263,
+    "p90": 2.383
+   },
+   "p90": {
+    "n": 109,
+    "p10": 0.2976,
+    "median": 2.066,
+    "p90": 3.824
+   }
+  },
+  "nearest_player_m": {
+   "mean": {
+    "n": 296,
+    "p10": 1.488,
+    "median": 2.424,
+    "p90": 4.198
+   },
+   "p90": {
+    "n": 296,
+    "p10": 1.875,
+    "median": 3.515,
+    "p90": 5.792
+   }
+  },
+  "closing_speed_nearest_mps": {
+   "mean": {
+    "n": 258,
+    "p10": -0.7363,
+    "median": 0.02836,
+    "p90": 0.8453
+   },
+   "p90": {
+    "n": 258,
+    "p10": 0.2933,
+    "median": 1.494,
+    "p90": 3.189
+   }
+  },
+  "hands_up": {
+   "mean": {
+    "n": 295,
+    "p10": 0.0,
+    "median": 0.05,
+    "p90": 0.2972
+   },
+   "p90": {
+    "n": 295,
+    "p10": 0.0,
+    "median": 0.0,
+    "p90": 1.0
+   }
+  },
+  "crouch_ratio": {
+   "mean": {
+    "n": 292,
+    "p10": 0.5849,
+    "median": 0.6099,
+    "p90": 0.6403
+   },
+   "p90": {
+    "n": 292,
+    "p10": 0.6186,
+    "median": 0.6469,
+    "p90": 0.6981
+   }
+  }
+ },
+ "cautions": [
+  "a track is a piece of one person's play, not a player: one person gives several tracks, so tracks are not independent and no interval is given",
+  "referees and anyone else standing on the floor are among the tracks",
+  "every value comes from accepted frames only, which are not a fair sample of play",
+  "two games, two arenas; a difference between them mixes arena, camera, registration and teams",
+  "two sessions: 6 clips on 25 December, 10 on 26 December, same commit and settings"
+ ],
+ "compare_with": "results/vision/clips_run1_g32_g35.json (13 clips, before the corrections of speeds beside gaps, pose rates and closing speed)"
+}
