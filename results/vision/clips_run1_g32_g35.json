@@ -1,0 +1,456 @@
+{
+ "what": "Colab run from the clicked-keyframe camera to parameters on training clips of G32 and G35; aggregates only. The per-frame and per-track files are in the private folder MyDrive/MSU-Alpha-3/work/vision_colab_private/ and are listed here by name and size only.",
+ "written_utc": "2026-12-26T00:02:18Z",
+ "gpu": "Tesla T4, 15360 MiB",
+ "versions": {
+  "torch": "2.16.0+cu132",
+  "torchvision": "0.29.1+cu130",
+  "transformers": "5.27.1",
+  "numpy": "2.4.6",
+  "scipy": "1.18.1",
+  "opencv": "4.14.0",
+  "cuda": true,
+  "gpu": "Tesla T4"
+ },
+ "repo": "https://github.com/aldemirkonuk/MSU-alpha-tree.git",
+ "repo_commit": "31831174380b6512daa360b38fbefe1c54d53b9a",
+ "games": [
+  "G32",
+  "G35"
+ ],
+ "split": "training",
+ "clips_without_a_registration": [
+  "G35_Nebraska_3",
+  "G35_Nebraska_6",
+  "G35_Nebraska_9"
+ ],
+ "wall_time_estimate": {
+  "frames": 8835,
+  "accepted_frames": 5868,
+  "tracking_min": [
+   16,
+   18
+  ],
+  "pose_model_only_min": [
+   7,
+   12
+  ],
+  "pose_wall_min": 28,
+  "how": "frames x the speeds of results/vision/colab_run1.json (free T4, G30 and G31); its pose figure is the network alone, so the pose wall time is taken from the cache notebook's full-clip runs. Not included: install, model loads, the parameter step (CPU, not timed on Colab)"
+ },
+ "settings": {
+  "detector": "PekingU/rtdetr_r18vd",
+  "input": "640,640",
+  "floor_thr": 26.0,
+  "foot_thr": 0.25,
+  "revive": true,
+  "fps": 30.0,
+  "pose_model": "usyd-community/vitpose-base-simple",
+  "min_frames": 60
+ },
+ "ran_this_session": {
+  "reg": 13,
+  "track": 13,
+  "pose": 13,
+  "params": 13
+ },
+ "skipped_as_done": {
+  "reg": 0,
+  "track": 0,
+  "pose": 0,
+  "params": 0
+ },
+ "steps_at_another_commit": 0,
+ "errors": [],
+ "tool_wall_min": {
+  "reg": 0.2,
+  "track": 16.9,
+  "pose": 23.8,
+  "params": 0.6
+ },
+ "per_clip": {
+  "G32_Minnesota_12": {
+   "frames": 705,
+   "accepted_share": 0.566,
+   "pieces": 44,
+   "cuts": 0,
+   "people_mean": 8.32,
+   "track_ids": 78,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 32,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 3553,
+   "tracks_with_parameters": 20,
+   "of_them_with_a_court_position": 19,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 534,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 2,
+    "of_frames": 932
+   },
+   "floor_step_against_the_picture": {
+    "n": 355,
+    "median_m": 0.005,
+    "p95_m": 0.022,
+    "max_m": 0.187
+   }
+  },
+  "G32_Minnesota_15": {
+   "frames": 615,
+   "accepted_share": 0.953,
+   "pieces": 19,
+   "cuts": 0,
+   "people_mean": 9.37,
+   "track_ids": 49,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 16,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 5501,
+   "tracks_with_parameters": 22,
+   "of_them_with_a_court_position": 22,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 3031,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 6,
+    "of_frames": 3508
+   },
+   "floor_step_against_the_picture": {
+    "n": 567,
+    "median_m": 0.009,
+    "p95_m": 0.024,
+    "max_m": 0.096
+   }
+  },
+  "G32_Minnesota_18": {
+   "frames": 780,
+   "accepted_share": 0.685,
+   "pieces": 90,
+   "cuts": 1,
+   "people_mean": 8.76,
+   "track_ids": 83,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 20,
+   "cut_or_unusable_frames": 3,
+   "person_poses": 4614,
+   "tracks_with_parameters": 27,
+   "of_them_with_a_court_position": 21,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 500,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 0,
+    "of_frames": 957
+   },
+   "floor_step_against_the_picture": {
+    "n": 443,
+    "median_m": 0.008,
+    "p95_m": 0.031,
+    "max_m": 0.071
+   }
+  },
+  "G32_Minnesota_21": {
+   "frames": 885,
+   "accepted_share": 0.801,
+   "pieces": 49,
+   "cuts": 0,
+   "people_mean": 7.97,
+   "track_ids": 52,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 29,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 5930,
+   "tracks_with_parameters": 26,
+   "of_them_with_a_court_position": 25,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 2110,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 0,
+    "of_frames": 2777
+   },
+   "floor_step_against_the_picture": {
+    "n": 660,
+    "median_m": 0.008,
+    "p95_m": 0.026,
+    "max_m": 0.08
+   }
+  },
+  "G32_Minnesota_24": {
+   "frames": 705,
+   "accepted_share": 0.921,
+   "pieces": 30,
+   "cuts": 0,
+   "people_mean": 7.25,
+   "track_ids": 66,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 20,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 4689,
+   "tracks_with_parameters": 22,
+   "of_them_with_a_court_position": 19,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 1565,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 3,
+    "of_frames": 2050
+   },
+   "floor_step_against_the_picture": {
+    "n": 619,
+    "median_m": 0.006,
+    "p95_m": 0.02,
+    "max_m": 0.067
+   }
+  },
+  "G32_Minnesota_3": {
+   "frames": 705,
+   "accepted_share": 0.604,
+   "pieces": 24,
+   "cuts": 0,
+   "people_mean": 8.54,
+   "track_ids": 123,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 11,
+   "cut_or_unusable_frames": 10,
+   "person_poses": 3510,
+   "tracks_with_parameters": 25,
+   "of_them_with_a_court_position": 20,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 933,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 15,
+    "of_frames": 1390
+   },
+   "floor_step_against_the_picture": {
+    "n": 402,
+    "median_m": 0.006,
+    "p95_m": 0.024,
+    "max_m": 0.04
+   }
+  },
+  "G32_Minnesota_6": {
+   "frames": 1155,
+   "accepted_share": 0.661,
+   "pieces": 49,
+   "cuts": 0,
+   "people_mean": 8.25,
+   "track_ids": 130,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 27,
+   "cut_or_unusable_frames": 36,
+   "person_poses": 7059,
+   "tracks_with_parameters": 26,
+   "of_them_with_a_court_position": 26,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 2972,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 16,
+    "of_frames": 3788
+   },
+   "floor_step_against_the_picture": {
+    "n": 714,
+    "median_m": 0.006,
+    "p95_m": 0.022,
+    "max_m": 0.079
+   }
+  },
+  "G32_Minnesota_9": {
+   "frames": 345,
+   "accepted_share": 0.841,
+   "pieces": 27,
+   "cuts": 0,
+   "people_mean": 9.21,
+   "track_ids": 34,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 10,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 2627,
+   "tracks_with_parameters": 17,
+   "of_them_with_a_court_position": 15,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 798,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 1,
+    "of_frames": 1089
+   },
+   "floor_step_against_the_picture": {
+    "n": 263,
+    "median_m": 0.008,
+    "p95_m": 0.027,
+    "max_m": 0.092
+   }
+  },
+  "G35_Nebraska_12": {
+   "frames": 495,
+   "accepted_share": 0.121,
+   "pieces": 11,
+   "cuts": 0,
+   "people_mean": 8.11,
+   "track_ids": 67,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 10,
+   "cut_or_unusable_frames": 1,
+   "person_poses": 452,
+   "tracks_with_parameters": 0,
+   "of_them_with_a_court_position": 0,
+   "speed_over_10_mps": null,
+   "nearest_player_under_0.3_m": null,
+   "floor_step_against_the_picture": null
+  },
+  "G35_Nebraska_15": {
+   "frames": 510,
+   "accepted_share": 0.739,
+   "pieces": 28,
+   "cuts": 0,
+   "people_mean": 6.89,
+   "track_ids": 99,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 39,
+   "cut_or_unusable_frames": 37,
+   "person_poses": 2761,
+   "tracks_with_parameters": 14,
+   "of_them_with_a_court_position": 14,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 799,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 2,
+    "of_frames": 1180
+   },
+   "floor_step_against_the_picture": {
+    "n": 349,
+    "median_m": 0.007,
+    "p95_m": 0.021,
+    "max_m": 0.12
+   }
+  },
+  "G35_Nebraska_18": {
+   "frames": 525,
+   "accepted_share": 0.762,
+   "pieces": 34,
+   "cuts": 0,
+   "people_mean": 8.85,
+   "track_ids": 43,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 12,
+   "cut_or_unusable_frames": 0,
+   "person_poses": 3558,
+   "tracks_with_parameters": 21,
+   "of_them_with_a_court_position": 19,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 729,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 1,
+    "of_frames": 1262
+   },
+   "floor_step_against_the_picture": {
+    "n": 366,
+    "median_m": 0.013,
+    "p95_m": 0.034,
+    "max_m": 0.11
+   }
+  },
+  "G35_Nebraska_21": {
+   "frames": 975,
+   "accepted_share": 0.636,
+   "pieces": 23,
+   "cuts": 1,
+   "people_mean": 8.59,
+   "track_ids": 92,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 20,
+   "cut_or_unusable_frames": 5,
+   "person_poses": 5895,
+   "tracks_with_parameters": 35,
+   "of_them_with_a_court_position": 33,
+   "speed_over_10_mps": {
+    "frames": 0,
+    "of_frames": 2256,
+    "tracks": 0
+   },
+   "nearest_player_under_0.3_m": {
+    "frames": 5,
+    "of_frames": 2975
+   },
+   "floor_step_against_the_picture": {
+    "n": 597,
+    "median_m": 0.005,
+    "p95_m": 0.019,
+    "max_m": 0.059
+   }
+  },
+  "G35_Nebraska_24": {
+   "frames": 435,
+   "accepted_share": 0.126,
+   "pieces": 3,
+   "cuts": 0,
+   "people_mean": 5.55,
+   "track_ids": 112,
+   "tracks_that_crossed_a_cut": 0,
+   "revivals": 7,
+   "cut_or_unusable_frames": 53,
+   "person_poses": 312,
+   "tracks_with_parameters": 0,
+   "of_them_with_a_court_position": 0,
+   "speed_over_10_mps": null,
+   "nearest_player_under_0.3_m": null,
+   "floor_step_against_the_picture": null
+  }
+ },
+ "not_measured": [
+  "accuracy of any position, speed or pose: no truth was read",
+  "error cards on these two games",
+  "team labels and team parameters",
+  "possession and pair parameters"
+ ],
+ "pooled": {
+  "clips": 13,
+  "frames": 8835,
+  "minutes": 4.91,
+  "track_ids": 1028,
+  "track_ids_per_minute": 209.4,
+  "people_mean_per_frame": 8.19,
+  "person_poses": 50461,
+  "tracks_with_parameters": 255,
+  "of_them_with_a_court_position": 233,
+  "clips_without_any_parameter_track": [
+   "G35_Nebraska_12",
+   "G35_Nebraska_24"
+  ],
+  "speed_over_10_mps": {
+   "frames": 0,
+   "of_frames": 16227
+  },
+  "nearest_player_under_0.3_m": {
+   "frames": 51,
+   "of_frames": 21908
+  }
+ },
+ "caveat": "Nothing here is accuracy. The code of this run predates the correction of params._smooth (2026-12-25): tracks held accepted frames only, so court speeds had no one-sided windows, but pose rates beside missing keypoints were affected. Parameter values are therefore not published; the notebook is to be run again."
+}
