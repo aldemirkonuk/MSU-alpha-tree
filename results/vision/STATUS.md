@@ -38,9 +38,8 @@ Nothing below is validated.
 ## What runs where
 
 - **Mac (CPU only):** code, tests, analysis. **Free Colab (T4):** detection, tracking, poses, jersey reading. [3]
-- **Next on Colab:** training the new jersey reader.
-- **Prepared:** a jersey reader trained on drawn numbers. 1080p did not help the present one: 0.9% confident looks against 1.1% at 720p, one minute. [18]
+- **Failed its first gate:** a jersey reader trained on drawn numbers: 69% right in unseen fonts, 80% needed; it read no real jersey. [25] 1080p did not help the older one (one minute). [18]
 
 ## Sources (under `results/vision/`)
 
-1 `validation.json`; 2 `ptz_from_clicks_g32_g35.json`; 3 `colab_run1.json`; 4 `ground_point_G30.json`, `ground_point_G31.json`; 5 `params_catalogue_G30.json`; 6 `anchor_fit_g32_g35_v0.json`; 7 `id_baseline_G31.json`; 8 `pose_profile_position_confound_G30.json`; 9 `decisions/`, board rows of 2026-12-25/26; 10 `blind_click_test.json`; 11 `kinematics_sim.json`; 12 `team_assign_G31.json`; 13 `params_catalogue_G31.json`; 14 `jersey_run1.json`; 15 `params_context_G30.json`; 16 `closeout_suggestions_G30.json`; 17 `team_assign_study.json`; 18 `resolution_test_g38.json`; 19 `ptz_clips_g32_g35.json`; 20 `camera_track_g32_g35.json`; 21 `ptz_joint_g32_g35.json`; 22 `jersey_run2.json`; 23 `clips_run2_g32_g35.json`; 24 `track_breaks_g32_g35.json`.
+1 `validation.json`; 2 `ptz_from_clicks_g32_g35.json`; 3 `colab_run1.json`; 4 `ground_point_G30.json`, `ground_point_G31.json`; 5 `params_catalogue_G30.json`; 6 `anchor_fit_g32_g35_v0.json`; 7 `id_baseline_G31.json`; 8 `pose_profile_position_confound_G30.json`; 9 `decisions/`, board rows of 2026-12-25/26; 10 `blind_click_test.json`; 11 `kinematics_sim.json`; 12 `team_assign_G31.json`; 13 `params_catalogue_G31.json`; 14 `jersey_run1.json`; 15 `params_context_G30.json`; 16 `closeout_suggestions_G30.json`; 17 `team_assign_study.json`; 18 `resolution_test_g38.json`; 19 `ptz_clips_g32_g35.json`; 20 `camera_track_g32_g35.json`; 21 `ptz_joint_g32_g35.json`; 22 `jersey_run2.json`; 23 `clips_run2_g32_g35.json`; 24 `track_breaks_g32_g35.json`; 25 `jersey_run3_gate.json`.

@@ -1,0 +1,340 @@
+{
+ "note": "A small jersey reader trained on drawn numbers only (decision record 03, amendment of 2026-12-26), one full run on a free T4. It FAILED gate D, so by the rule fixed beforehand no real crop was read with it. Aggregates only.",
+ "result": "gate D failed: 68.7 percent of drawn numbers right in two fonts the training never saw, 80 needed; no false read on 20,000 drawn blanks (at most 1 percent allowed)",
+ "gate": {
+  "what": "Gate D: drawn numbers in two fonts that training never saw. Nothing real.",
+  "exact_number_accuracy": {
+   "k": 13731,
+   "n": 20000,
+   "share": 0.6865,
+   "interval_95_wilson": [
+    0.6801,
+    0.6929
+   ],
+   "needs_at_least": 0.8
+  },
+  "false_reads_on_blanks": {
+   "k": 0,
+   "n": 20000,
+   "share": 0.0,
+   "interval_95_wilson": [
+    0.0,
+    0.0002
+   ],
+   "needs_at_most": 0.01
+  },
+  "passed": false,
+  "beside_the_gate": {
+   "gate_samples_also_called_readable": {
+    "n": 20000,
+    "share": 0.6643
+   },
+   "gate_accuracy_motion_blur_under_2_px": {
+    "n": 8018,
+    "share": 0.7659
+   },
+   "gate_accuracy_contrast_over_60": {
+    "n": 15280,
+    "share": 0.7557
+   },
+   "accuracy_by_digit_height_px_full_ranges": {
+    "5_to_7": {
+     "n": 1519,
+     "share": 0.2126
+    },
+    "7_to_9": {
+     "n": 2473,
+     "share": 0.3922
+    },
+    "9_to_11": {
+     "n": 2566,
+     "share": 0.5705
+    },
+    "11_to_14": {
+     "n": 2556,
+     "share": 0.7261
+    },
+    "14_to_21": {
+     "n": 1902,
+     "share": 0.8275
+    }
+   },
+   "accuracy_one_digit_full_ranges": {
+    "n": 1074,
+    "share": 0.6536
+   },
+   "accuracy_two_digits_full_ranges": {
+    "n": 9942,
+    "share": 0.5517
+   },
+   "false_reads_by_kind": {
+    "cloth": {
+     "n": 1415,
+     "share": 0.0
+    },
+    "lettering": {
+     "n": 1829,
+     "share": 0.0
+    },
+    "stripes": {
+     "n": 842,
+     "share": 0.0
+    },
+    "folds": {
+     "n": 884,
+     "share": 0.0
+    },
+    "arms": {
+     "n": 947,
+     "share": 0.0
+    },
+    "hidden": {
+     "n": 2169,
+     "share": 0.0014
+    },
+    "too_small": {
+     "n": 898,
+     "share": 0.0011
+    }
+   },
+   "calibration_error_readable": 0.0113,
+   "calibration_error_number": 0.0114
+  },
+  "ranges": {
+   "gate": {
+    "digit_px": [
+     9.0,
+     11.0
+    ],
+    "blur": [
+     0.4,
+     1.0
+    ],
+    "yaw": 30.0,
+    "cover_share": 0.0
+   },
+   "all_others": "as in training (motion blur, contrast and folds included: the amendment does not narrow them)"
+  },
+  "fonts": [
+   "quantico",
+   "teko"
+  ],
+  "weights_sha256": "6c0df338e89a649da36604dd5ae9780fecaf0a80e3cf11bbe3427f69362466b6",
+  "repo_commit": "35127afdd6c9a1b2cfe6f554da76e46f12b5cbd7",
+  "args": {
+   "check_n": "20000",
+   "device": "cuda",
+   "tool": "tools/vision/jersey_train.py",
+   "trained": "63ce0290e28067256780d9c4bc1f7c4630103bd48033264a9bb82a87993c0850"
+  },
+  "tool_wall_s_incl_model_load": 56.1
+ },
+ "training": {
+  "parameters": 1973686,
+  "samples_done": 2999808,
+  "temperature_readable": 1.0,
+  "temperature_digits": 1.0,
+  "log": {
+   "steps_asked": 11718,
+   "steps_planned": 11718,
+   "steps_done": 11718,
+   "ms_per_step": 245.9,
+   "seconds": 2946.6,
+   "loss_curve": [
+    [
+     585,
+     2.352
+    ],
+    [
+     1170,
+     1.8061
+    ],
+    [
+     1755,
+     1.7726
+    ],
+    [
+     2340,
+     1.4873
+    ],
+    [
+     2925,
+     1.5766
+    ],
+    [
+     3510,
+     1.6048
+    ],
+    [
+     4095,
+     1.4166
+    ],
+    [
+     4680,
+     1.5948
+    ],
+    [
+     5265,
+     1.437
+    ],
+    [
+     5850,
+     1.4434
+    ],
+    [
+     6435,
+     1.3098
+    ],
+    [
+     7020,
+     1.2858
+    ],
+    [
+     7605,
+     1.3387
+    ],
+    [
+     8190,
+     1.2191
+    ],
+    [
+     8775,
+     1.2554
+    ],
+    [
+     9360,
+     1.1542
+    ],
+    [
+     9945,
+     1.2241
+    ],
+    [
+     10530,
+     1.3333
+    ],
+    [
+     11115,
+     1.2188
+    ],
+    [
+     11700,
+     1.2545
+    ],
+    [
+     11718,
+     1.1923
+    ]
+   ]
+  },
+  "repo_commit": "35127afdd6c9a1b2cfe6f554da76e46f12b5cbd7",
+  "settings": {
+   "seed": 20261226,
+   "ranges": {
+    "crop_h": [
+     24,
+     50
+    ],
+    "aspect": [
+     0.6,
+     1.4
+    ],
+    "digit_frac": [
+     0.17,
+     0.4
+    ],
+    "digit_px": null,
+    "centre_x": [
+     -0.2,
+     0.2
+    ],
+    "top": [
+     0.05,
+     0.45
+    ],
+    "stroke": [
+     0.12,
+     0.28
+    ],
+    "outlines": [
+     0,
+     2
+    ],
+    "outline_w": [
+     0.03,
+     0.08
+    ],
+    "gap": [
+     0.0,
+     0.25
+    ],
+    "yaw": 50.0,
+    "roll": 15.0,
+    "pitch": 15.0,
+    "fold": 0.12,
+    "shade": 0.25,
+    "cover": [
+     0.0,
+     0.6
+    ],
+    "cover_share": 0.5,
+    "contrast": [
+     15.0,
+     200.0
+    ],
+    "blur": [
+     0.4,
+     1.5
+    ],
+    "motion": [
+     0.0,
+     5.0
+    ],
+    "halo_share": 0.3,
+    "quality": [
+     25,
+     85
+    ],
+    "noise": [
+     0.0,
+     6.0
+    ],
+    "real_texture_share": 0.3,
+    "panel_share": 0.25,
+    "stripe_share": 0.1,
+    "line_share": 0.35
+   },
+   "neg_kinds": {
+    "cloth": 0.15,
+    "lettering": 0.2,
+    "stripes": 0.1,
+    "folds": 0.1,
+    "arms": 0.1,
+    "hidden": 0.25,
+    "too_small": 0.1
+   },
+   "readable_share": 0.55,
+   "real_share": 0.1,
+   "real_weight": 0.3,
+   "real_game": "G32",
+   "batch": 256,
+   "samples_asked": 3000000,
+   "lr": 0.002,
+   "weight_decay": 0.05,
+   "font_commit": "ba5b6e57f9ba58c967fbe54dafb5eaa12fcc77c9",
+   "families": [
+    "anton",
+    "block",
+    "graduate",
+    "saira",
+    "squada"
+   ]
+  }
+ },
+ "reading": [
+  "the milder readings beside the gate miss 80 percent too (76.6 with little motion blur, 75.6 with fair contrast)",
+  "accuracy follows digit height: 57 percent at 9 to 11 px over the full ranges, 83 at 14 to 21",
+  "no training font was scored, so it is not known how much of the miss is the unseen fonts and how much is picture quality",
+  "two earlier starts ended at the font step before any training"
+ ]
+}

@@ -121,3 +121,12 @@ Gate D keeps motion blur up to 5 px and contrast down to 15; the milder readings
 ### Note on one font (2026-12-26, before any training)
 
 Graduate draws its zero with a dot inside, which no jersey has. The dot is removed; the shape check is unchanged and every other digit of all nine font sets passes it. Two earlier starts of the notebook ended at the font step (a busy font server, then this dot); nothing had been trained or read.
+
+### Outcome of the drawn-number reader (2026-12-26)
+
+**Gate D failed; no real crop was read.** `results/vision/jersey_run3_gate.json`: 3 million drawn samples, 49 minutes.
+
+- Exact numbers in two unseen fonts: 68.7% (interval 68.0 to 69.3), 80% needed. False reads on blanks: 0 of 20,000.
+- The milder readings miss as well: 76.6% with little motion blur, 75.6% with fair contrast. No reading of the gate would have passed it.
+- G30 and G31 stay unread by this reader. The weights are kept privately and are not used.
+- A second attempt needs a new amendment that says what changes and why. This gate has now been seen once, so it should be judged on other unseen fonts.
