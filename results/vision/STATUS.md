@@ -1,12 +1,12 @@
 # Vision stream: where it stands (2026-12-25)
 
-Basis: two 120-second training clips (G30, G31); 13 short clips (G32, G35). Nothing feeds analytics.
+Basis: two 120-second training clips (G30, G31); 16 short clips (G32, G35). Nothing feeds analytics.
 
 ## What works today
 
 - **Court map from clicks.** A fixed-position camera model lands an unseen click 0.10 m away (median; 24 points, 4 stills). [1]
 - **Camera from one still.** 15 of 15 stills matched a same-game still; 0 of 104 wrong-camera pairs did. [2]
-- **Whole clips.** The new camera is accepted on 74% (G32) and 51% (G35) of frames and finds both ends. Error at one clicked frame per clip: 0.07-0.22 m. [19]
+- **Whole clips.** The new camera is accepted on 74% (G32) and 68% (G35) of frames and finds both ends. Error at one clicked frame per clip: 0.07-0.22 m. [19]
 - **Short camera gaps** (5 frames) can be filled, always marked; hidden-gap test 0.064 m against a 0.10 m limit. An option in the tools. [20]
 - **End to end.** 13 clips, 4.9 minutes: 50,461 poses, 255 track pieces with parameters, no speed over 10 m/s. But 1,028 ids. [23]
 - G30 and G31 still use the older line fit: 77% and 36% of frames. [4][7]
@@ -38,7 +38,7 @@ Nothing below is validated.
 ## What runs where
 
 - **Mac (CPU only):** code, tests, analysis. **Free Colab (T4):** detection, tracking, poses, jersey reading. [3]
-- **Running on Colab:** the last clicked clips; players, poses and parameters on the new camera.
+- **Running on Colab:** the 1080p test; players and parameters on all 16 clips.
 - **Prepared:** a 1080p jersey test on 60 seconds of training game G38. The recording may be enlarged 720p. [18]
 
 ## Sources (under `results/vision/`)

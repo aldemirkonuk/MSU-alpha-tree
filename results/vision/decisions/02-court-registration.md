@@ -134,12 +134,12 @@ Built: `src/msu_alpha/vision/ptz_joint.py`, `tools/vision/ptz_joint.py`. Result:
 
 ### First real clips (2026-12-25)
 
-`results/vision/ptz_clips_g32_g35.json`, 13 of 16 clips, 8,835 frames, each clip's own clicks left out.
+`results/vision/ptz_clips_g32_g35.json`, all 16 clips, 11,175 frames, each clip's own clicks left out. (The joint adjustment and the gap bridge were tested on the first 13.)
 
-- Accepted: 74% of frames on G32, 51% on G35. Error at the one clicked frame per clip: 0.07 to 0.22 m (12 clips; only 6 of those frames were themselves accepted).
+- Accepted: 74% of frames on G32, 68% on G35 (12% to 99% by clip). Error at the one clicked frame per clip: 0.07 to 0.22 m (15 clips; only 8 of those frames were themselves accepted).
 - Steady within a shot: 0.007 m median, 0.048 m p99. Steady is not accurate.
 - Both ends of the floor are found in both games. Two cuts between main-camera shots were found; anything smoothed must be split there.
-- Acceptance is fragmented: 427 runs, median 2 frames, though runs of 1 s or more hold 76% of accepted time.
+- Acceptance is fragmented: 496 runs, median 2 frames, though runs of 1 s or more hold 80% of accepted time.
 
 ## Amendment: bridging short camera gaps (2026-12-25)
 

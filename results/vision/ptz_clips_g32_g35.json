@@ -1,8 +1,8 @@
 {
  "what": "health check without truth of clips registered frame by frame (fixed camera centre, mode every_frame, each clip's own clicked still left out of the keyframes)",
- "steadiness_is_not_accuracy": "a wrong but steady camera passes every check here except the report's truth block; that block is one clicked frame per clip, a few clicks inside the key, and only 6 of the 12 clicked frames with an error were themselves accepted",
+ "steadiness_is_not_accuracy": "a wrong but steady camera passes every check here except the report's truth block; that block is one clicked frame per clip, a few clicks inside the key, and only 8 of the 15 clicked frames with an error were themselves accepted",
  "covers": {
-  "clips": 13,
+  "clips": 16,
   "by_game": {
    "G32": [
     "Minnesota_12",
@@ -19,16 +19,15 @@
     "Nebraska_15",
     "Nebraska_18",
     "Nebraska_21",
-    "Nebraska_24"
-   ]
-  },
-  "clicked_clips_without_a_record": {
-   "G32": [],
-   "G35": [
+    "Nebraska_24",
     "Nebraska_3",
     "Nebraska_6",
     "Nebraska_9"
    ]
+  },
+  "clicked_clips_without_a_record": {
+   "G32": [],
+   "G35": []
   }
  },
  "definitions": {
@@ -79,39 +78,39 @@
   "segments": "runs of consecutive accepted frames, split at cuts; frames divided by the clip's frame rate"
  },
  "pooled": {
-  "clips": 13,
-  "frames": 8835,
-  "accepted": 5868,
-  "accepted_share": 0.664,
+  "clips": 16,
+  "frames": 11175,
+  "accepted": 7960,
+  "accepted_share": 0.712,
   "steadiness_m": {
-   "triples_of_accepted_frames": 5192,
+   "triples_of_accepted_frames": 7174,
    "no_point_on_court": 0,
    "all": {
-    "n": 5192,
-    "median": 0.0071,
-    "p90": 0.0204,
-    "p99": 0.0484,
+    "n": 7174,
+    "median": 0.0074,
+    "p90": 0.0207,
+    "p99": 0.048,
     "max": 2.5159
    },
    "within_a_shot": {
-    "n": 5188,
-    "median": 0.007,
-    "p90": 0.0204,
-    "p99": 0.0479,
+    "n": 7170,
+    "median": 0.0074,
+    "p90": 0.0206,
+    "p99": 0.0472,
     "max": 0.127
    },
    "within_a_shot_keyframe_set_changes": {
-    "n": 1349,
-    "median": 0.0087,
-    "p90": 0.0239,
-    "p99": 0.0649,
+    "n": 1540,
+    "median": 0.0093,
+    "p90": 0.0263,
+    "p99": 0.0693,
     "max": 0.127
    },
    "within_a_shot_same_keyframe_set": {
-    "n": 3839,
-    "median": 0.0065,
-    "p90": 0.019,
-    "p99": 0.0412,
+    "n": 5630,
+    "median": 0.007,
+    "p90": 0.0191,
+    "p99": 0.0422,
     "max": 0.0817
    },
    "above_0.3_m": 4,
@@ -128,72 +127,72 @@
    },
    "fastest_without_a_cut": {
     "pan_or_tilt_deg_per_s": {
-     "n": 5441,
-     "median": 0.7527,
-     "p90": 5.1169,
-     "p99": 12.9769,
+     "n": 7464,
+     "median": 0.7242,
+     "p90": 4.3334,
+     "p99": 12.4324,
      "max": 30.2707
     },
     "ln_focal_per_s": {
-     "n": 5441,
-     "median": 0.032,
-     "p90": 0.1162,
-     "p99": 0.2508,
+     "n": 7464,
+     "median": 0.0329,
+     "p90": 0.1199,
+     "p99": 0.2341,
      "max": 0.8327
     }
    },
    "jumps_touching_an_unaccepted_frame": 31
   },
   "view_centre": {
-   "low_y_half": 1981,
-   "low_y_half_share": 0.338,
-   "high_y_half": 3887,
-   "high_y_half_share": 0.662,
+   "low_y_half": 2368,
+   "low_y_half_share": 0.297,
+   "high_y_half": 5592,
+   "high_y_half_share": 0.703,
    "off_the_court_by_over_1_m": 0,
    "both_ends_found": true,
-   "clips_with_both_ends": 9
+   "clips_with_both_ends": 10
   },
   "accepted_focal_px": {
    "min": 1734,
-   "median": 2373,
+   "median": 2666,
    "max": 4219,
    "outside_stated_range": 0
   },
   "not_accepted": {
-   "frames": 2967,
+   "frames": 3215,
    "by_reason": {
     "lost": 935,
-    "chained": 133,
+    "chained": 134,
     "absurd_fit": 19,
-    "one_source": 797,
-    "pair_disagreement": 1083
+    "one_source": 938,
+    "pair_disagreement": 1189
    },
    "pair_disagreement": {
-    "top_two_sources_agree": 841,
-    "le_0.5_m": 736,
-    "le_0.7_m": 1036,
-    "le_1_m": 1057,
-    "gt_1_m": 26
+    "top_two_sources_agree": 876,
+    "le_0.5_m": 797,
+    "le_0.7_m": 1117,
+    "le_1_m": 1149,
+    "gt_1_m": 40
    }
   },
   "segments": {
-   "count": 427,
+   "count": 496,
    "seconds": {
-    "n": 427,
+    "n": 496,
     "median": 0.0667,
-    "p90": 0.9073,
-    "p99": 6.3773,
+    "p90": 1.3342,
+    "p99": 7.3908,
     "max": 14.6
    },
-   "accepted_seconds": 195.7,
-   "at_least_1_s": 41,
-   "share_of_accepted_time_in_segments_of_1_s_or_more": 0.763,
+   "accepted_seconds": 265.4,
+   "at_least_1_s": 56,
+   "share_of_accepted_time_in_segments_of_1_s_or_more": 0.804,
    "longest_s": [
     14.6,
+    14.5,
     13.67,
-    10.1,
-    7.25,
-    6.53
+    13.47,
+    10.1
    ]
   }
  },
@@ -318,40 +317,40 @@
    }
   },
   "G35": {
-   "clips": 5,
-   "frames": 2940,
-   "accepted": 1512,
-   "accepted_share": 0.514,
+   "clips": 8,
+   "frames": 5280,
+   "accepted": 3604,
+   "accepted_share": 0.683,
    "steadiness_m": {
-    "triples_of_accepted_frames": 1356,
+    "triples_of_accepted_frames": 3338,
     "no_point_on_court": 0,
     "all": {
-     "n": 1356,
-     "median": 0.0068,
+     "n": 3338,
+     "median": 0.0077,
      "p90": 0.0213,
-     "p99": 0.0509,
+     "p99": 0.0482,
      "max": 2.257
     },
     "within_a_shot": {
-     "n": 1354,
-     "median": 0.0068,
-     "p90": 0.0212,
-     "p99": 0.0489,
-     "max": 0.073
+     "n": 3336,
+     "median": 0.0077,
+     "p90": 0.0213,
+     "p99": 0.0472,
+     "max": 0.105
     },
     "within_a_shot_keyframe_set_changes": {
-     "n": 96,
-     "median": 0.0101,
-     "p90": 0.0367,
-     "p99": 0.0702,
-     "max": 0.073
+     "n": 287,
+     "median": 0.0143,
+     "p90": 0.0354,
+     "p99": 0.07,
+     "max": 0.105
     },
     "within_a_shot_same_keyframe_set": {
-     "n": 1258,
-     "median": 0.0065,
-     "p90": 0.0204,
-     "p99": 0.0455,
-     "max": 0.0674
+     "n": 3049,
+     "median": 0.0074,
+     "p90": 0.0197,
+     "p99": 0.0438,
+     "max": 0.0765
     },
     "above_0.3_m": 2,
     "above_0.3_m_spanning_a_cut": 2
@@ -367,72 +366,72 @@
     },
     "fastest_without_a_cut": {
      "pan_or_tilt_deg_per_s": {
-      "n": 1414,
-      "median": 0.954,
-      "p90": 4.714,
-      "p99": 12.2265,
+      "n": 3437,
+      "median": 0.7459,
+      "p90": 3.4878,
+      "p99": 10.694,
       "max": 16.0221
      },
      "ln_focal_per_s": {
-      "n": 1414,
-      "median": 0.0386,
-      "p90": 0.1424,
-      "p99": 0.2762,
-      "max": 0.3397
+      "n": 3437,
+      "median": 0.0364,
+      "p90": 0.13,
+      "p99": 0.2291,
+      "max": 0.451
      }
     },
     "jumps_touching_an_unaccepted_frame": 0
    },
    "view_centre": {
-    "low_y_half": 449,
-    "low_y_half_share": 0.297,
-    "high_y_half": 1063,
-    "high_y_half_share": 0.703,
+    "low_y_half": 836,
+    "low_y_half_share": 0.232,
+    "high_y_half": 2768,
+    "high_y_half_share": 0.768,
     "off_the_court_by_over_1_m": 0,
     "both_ends_found": true,
-    "clips_with_both_ends": 4
+    "clips_with_both_ends": 5
    },
    "accepted_focal_px": {
     "min": 2217,
-    "median": 3191,
+    "median": 3175,
     "max": 4219,
     "outside_stated_range": 0
    },
    "not_accepted": {
-    "frames": 1428,
+    "frames": 1676,
     "by_reason": {
      "lost": 732,
-     "chained": 113,
+     "chained": 114,
      "absurd_fit": 0,
-     "one_source": 432,
-     "pair_disagreement": 151
+     "one_source": 573,
+     "pair_disagreement": 257
     },
     "pair_disagreement": {
-     "top_two_sources_agree": 49,
-     "le_0.5_m": 87,
-     "le_0.7_m": 122,
-     "le_1_m": 141,
-     "gt_1_m": 10
+     "top_two_sources_agree": 84,
+     "le_0.5_m": 148,
+     "le_0.7_m": 203,
+     "le_1_m": 233,
+     "gt_1_m": 24
     }
    },
    "segments": {
-    "count": 98,
+    "count": 167,
     "seconds": {
-     "n": 98,
-     "median": 0.0668,
-     "p90": 1.5533,
-     "p99": 5.693,
-     "max": 7.2482
+     "n": 167,
+     "median": 0.0667,
+     "p90": 1.9016,
+     "p99": 9.3625,
+     "max": 14.5
     },
-    "accepted_seconds": 50.5,
-    "at_least_1_s": 14,
-    "share_of_accepted_time_in_segments_of_1_s_or_more": 0.806,
+    "accepted_seconds": 120.2,
+    "at_least_1_s": 29,
+    "share_of_accepted_time_in_segments_of_1_s_or_more": 0.872,
     "longest_s": [
+     14.5,
+     13.47,
      7.25,
-     5.64,
-     5.34,
-     4.63,
-     2.97
+     5.7,
+     5.64
     ]
    }
   }
@@ -620,148 +619,157 @@
     }
    },
    "G35": {
-    "clips": 5,
+    "clips": 8,
     "keyframes_per_clip": {
-     "n": 5,
+     "n": 8,
      "median": 6.0,
-     "p90": 6.6,
+     "p90": 6.3,
      "max": 7.0
     },
     "any_own_still_among_keyframes": false,
     "frame_step": [
      1
     ],
-    "frames": 2940,
-    "accepted": 1512,
-    "accepted_share": 0.514,
+    "frames": 5280,
+    "accepted": 3604,
+    "accepted_share": 0.683,
     "accepted_share_per_clip": {
-     "n": 5,
-     "median": 0.636,
-     "p90": 0.753,
-     "max": 0.762
+     "n": 8,
+     "median": 0.75,
+     "p90": 0.858,
+     "max": 0.988
     },
-    "accepted_by_top_two_score": 1561,
-    "accepted_by_top_two_score_share": 0.531,
-    "top_two_would_accept_but_a_pair_disagrees": 49,
-    "one_source_only_unaccepted": 432,
-    "one_source_share": 0.147,
-    "registered_from_keyframes": 2095,
-    "chained_from_previous_frame": 113,
+    "accepted_by_top_two_score": 3688,
+    "accepted_by_top_two_score_share": 0.698,
+    "top_two_would_accept_but_a_pair_disagrees": 84,
+    "one_source_only_unaccepted": 573,
+    "one_source_share": 0.109,
+    "registered_from_keyframes": 4434,
+    "chained_from_previous_frame": 114,
     "lost": 732,
-    "two_or_more_sources": 1663,
+    "two_or_more_sources": 3861,
     "runtime_score_all_pairs_m": {
-     "n": 1663,
-     "median": 0.154,
-     "p90": 0.266,
+     "n": 3861,
+     "median": 0.146,
+     "p90": 0.213,
      "max": 17.398,
      "not_finite": 0,
      "median_interval_95": [
-      0.15,
-      0.158
+      0.144,
+      0.148
      ],
      "share_by_bin_m": {
-      "n": 1663,
-      "le_0.05": 0.01,
-      "le_0.1": 0.177,
-      "le_0.2": 0.643,
-      "le_0.3": 0.079,
-      "le_0.5": 0.052,
-      "le_1": 0.032,
+      "n": 3861,
+      "le_0.05": 0.012,
+      "le_0.1": 0.178,
+      "le_0.2": 0.679,
+      "le_0.3": 0.064,
+      "le_0.5": 0.038,
+      "le_1": 0.022,
       "gt_1": 0.006
      }
     },
     "runtime_score_top_two_m": {
-     "n": 1663,
-     "median": 0.1,
-     "p90": 0.211,
+     "n": 3861,
+     "median": 0.099,
+     "p90": 0.191,
      "max": 0.859,
      "not_finite": 0,
      "median_interval_95": [
       0.097,
-      0.101
+      0.1
      ],
      "share_by_bin_m": {
-      "n": 1663,
-      "le_0.05": 0.058,
-      "le_0.1": 0.447,
-      "le_0.2": 0.39,
-      "le_0.3": 0.044,
-      "le_0.5": 0.054,
-      "le_1": 0.008,
+      "n": 3861,
+      "le_0.05": 0.052,
+      "le_0.1": 0.459,
+      "le_0.2": 0.407,
+      "le_0.3": 0.038,
+      "le_0.5": 0.039,
+      "le_1": 0.005,
       "gt_1": 0.0
      }
     },
     "keyframes_matched_per_frame": {
-     "n": 2940,
-     "median": 2.0,
+     "n": 5280,
+     "median": 3.0,
      "p90": 4.0,
      "max": 6.0
     },
     "inliers_registered_frames": {
-     "n": 2208,
-     "median": 246.0,
-     "p90": 512.0,
+     "n": 4548,
+     "median": 253.0,
+     "p90": 454.0,
      "max": 2225.0
     },
     "seconds_per_frame": {
-     "n": 2940,
-     "median": 3.742,
-     "p90": 5.815,
+     "n": 5280,
+     "median": 3.715,
+     "p90": 5.803,
      "max": 7.68,
      "what": "features of the frame, matching to the keyframes and the fits; decoding is not in it"
     },
     "seconds_total_per_clip": {
-     "n": 5,
-     "median": 2239.4,
-     "p90": 3354.18,
-     "max": 4097.1
+     "n": 8,
+     "median": 2315.35,
+     "p90": 4429.23,
+     "max": 5204.2
     },
     "truth": {
-     "clips": 5,
-     "truth_frames_with_an_error": 4,
+     "clips": 8,
+     "truth_frames_with_an_error": 7,
      "no_truth": {
       "not_main_camera": 1,
       "still_not_found": 0,
       "not_registered": 0
      },
-     "clicked_points": 20,
+     "clicked_points": 35,
      "error_m_at_clicked_frame": {
-      "n": 4,
-      "median": 0.12,
-      "p90": 0.189,
+      "n": 7,
+      "median": 0.11,
+      "p90": 0.174,
       "max": 0.215,
       "not_finite": 0,
-      "median_interval_95": null
+      "median_interval_95": [
+       0.096,
+       0.147
+      ]
      },
      "error_m_worst_click_per_frame": {
-      "n": 4,
-      "median": 0.206,
-      "p90": 0.296,
-      "max": 0.332
+      "n": 7,
+      "median": 0.2,
+      "p90": 0.335,
+      "max": 0.34
      },
-     "truth_frames_accepted": 2,
+     "truth_frames_accepted": 4,
      "error_m_accepted": {
-      "n": 2,
-      "median": 0.113,
-      "p90": 0.126,
+      "n": 4,
+      "median": 0.096,
+      "p90": 0.119,
       "max": 0.129
      },
      "error_m_not_accepted": {
-      "n": 2,
-      "median": 0.163,
-      "p90": 0.205,
+      "n": 3,
+      "median": 0.147,
+      "p90": 0.202,
       "max": 0.215
      },
      "truth_frames_one_source": 2,
      "rank_correlation_all_pairs_score_vs_error": {
-      "n": 2,
-      "spearman": null,
-      "interval_95": null
+      "n": 5,
+      "spearman": 0.4,
+      "interval_95": [
+       -0.87,
+       1.0
+      ]
      },
      "rank_correlation_top_two_score_vs_error": {
-      "n": 2,
-      "spearman": null,
-      "interval_95": null
+      "n": 5,
+      "spearman": 0.7,
+      "interval_95": [
+       -0.67,
+       1.0
+      ]
      }
     }
    }
@@ -771,59 +779,59 @@
     "G32",
     "G35"
    ],
-   "clips": 13,
-   "truth_frames_with_an_error": 12,
+   "clips": 16,
+   "truth_frames_with_an_error": 15,
    "no_truth": {
     "not_main_camera": 1,
     "still_not_found": 0,
     "not_registered": 0
    },
-   "clicked_points": 58,
+   "clicked_points": 73,
    "error_m_at_clicked_frame": {
-    "n": 12,
+    "n": 15,
     "median": 0.096,
-    "p90": 0.173,
+    "p90": 0.165,
     "max": 0.215,
     "not_finite": 0,
     "median_interval_95": [
-     0.079,
-     0.135
+     0.085,
+     0.142
     ]
    },
    "error_m_worst_click_per_frame": {
-    "n": 12,
+    "n": 15,
     "median": 0.2,
-    "p90": 0.315,
-    "max": 0.332
+    "p90": 0.326,
+    "max": 0.34
    },
-   "truth_frames_accepted": 6,
+   "truth_frames_accepted": 8,
    "error_m_accepted": {
-    "n": 6,
+    "n": 8,
     "median": 0.094,
-    "p90": 0.113,
+    "p90": 0.106,
     "max": 0.129
    },
    "error_m_not_accepted": {
-    "n": 6,
-    "median": 0.126,
-    "p90": 0.196,
+    "n": 7,
+    "median": 0.142,
+    "p90": 0.192,
     "max": 0.215
    },
    "truth_frames_one_source": 4,
    "rank_correlation_all_pairs_score_vs_error": {
-    "n": 8,
-    "spearman": -0.12,
+    "n": 11,
+    "spearman": 0.2,
     "interval_95": [
-     -0.8,
-     0.75
+     -0.53,
+     0.83
     ]
    },
    "rank_correlation_top_two_score_vs_error": {
-    "n": 8,
-    "spearman": 0.07,
+    "n": 11,
+    "spearman": 0.47,
     "interval_95": [
-     -0.92,
-     0.72
+     -0.3,
+     0.9
     ]
    }
   }
