@@ -117,3 +117,13 @@ def test_compression_keeps_a_flat_picture_and_loses_more_at_low_quality():
 def test_real_cloth_goes_under_the_number_only_where_asked(atlas):
     T = synth.atlas_to(atlas); q = plain(atlas, "8", n=2); q["texture"] = np.array([0.0, -1.0]); cloth = torch.zeros((1, 3, 58, 78), dtype=torch.uint8); cloth[:, 1] = 200       # a pure green cloth
     x = synth.render(q, T, cloth).float(); corner = x[:, :, 32, 4]; assert corner[0, 1] > 180 and corner[0, 0] < 25 and not (corner[1, 1] > 180 and corner[1, 0] < 25 and corner[1, 2] < 25)
+
+
+def test_the_dot_inside_a_zero_goes_and_nothing_else_does():
+    zero = synth.block_digits(0.16, 0.62, 0.0)[0]; ys, xs = np.nonzero(zero); cy, cx = (ys.min() + ys.max()) // 2, (xs.min() + xs.max()) // 2; k = max(2, (ys.max() - ys.min()) // 12)
+    dotted = zero.copy(); dotted[cy - k:cy + k, cx - k:cx + k] = True
+    assert synth._shape(dotted) == (2, 1) and np.array_equal(synth.plain_zero(dotted), zero) and np.array_equal(synth.plain_zero(zero), zero)
+    beside = np.pad(zero, ((0, 0), (0, 6 * k))); beside[cy - k:cy + k, -3 * k:-k] = True             # a dot outside the ring stays, and the shape check refuses it
+    assert np.array_equal(synth.plain_zero(beside), beside) and synth._shape(synth.plain_zero(beside))[0] == 2
+    slashed = zero.copy(); slashed[cy - 1:cy + 1, xs.min():xs.max() + 1] = True                     # a bar through the ring is one piece with two holes: left for the check
+    assert np.array_equal(synth.plain_zero(slashed), slashed) and synth._shape(slashed) == (1, 2)

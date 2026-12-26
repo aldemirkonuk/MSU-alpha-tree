@@ -117,3 +117,7 @@ Gate D keeps motion blur up to 5 px and contrast down to 15; the milder readings
 - On G32, tracks ending inside the picture: 35% merge with or pass behind another person, 30% lose the floor flag, 24% have no detection, 8% are there but not matched, 3% are thrown away with the camera motion. The order depends on looking 5 frames ahead; at 20 frames, missing detections lead.
 - **No repair adopted.** 26 settings were tried on G32 and 10 met the rule written beforehand. The one with the fewest ids (470 to 310 on G32, 227 to 184 on G35) failed its single confirmation on G35: more shirt-colour changes inside a track and slightly more swaps behind another person. The misses are small and rest on 11 ids.
 - G35 is used up for this family. The next attempt needs another training game with clicked keyframes (G33, G34, G36 or G38), and should test replacing the colour-based floor flag by the court camera.
+
+### Note on one font (2026-12-26, before any training)
+
+Graduate draws its zero with a dot inside, which no jersey has. The dot is removed; the shape check is unchanged and every other digit of all nine font sets passes it. Two earlier starts of the notebook ended at the font step (a busy font server, then this dot); nothing had been trained or read.

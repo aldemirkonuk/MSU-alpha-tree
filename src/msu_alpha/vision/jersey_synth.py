@@ -83,8 +83,20 @@ def font_digits(path: str, axes: dict | None = None, text="0123456789", px: int 
         f.set_variation_by_axes([float(np.clip(axes.get(name(a), a["default"]), a["minimum"], a["maximum"])) for a in have])
     out = []
     for ch in text:
-        im = Image.new("L", (3 * px, 3 * px)); ImageDraw.Draw(im).text((px, px // 2), ch, font=f, fill=255); out.append(np.asarray(im) > 127)
+        im = Image.new("L", (3 * px, 3 * px)); ImageDraw.Draw(im).text((px, px // 2), ch, font=f, fill=255); m = np.asarray(im) > 127; out.append(plain_zero(m) if ch == "0" else m)
     return out
+
+
+def plain_zero(mask):
+    """A zero without the dot some fonts set inside it to tell it from an O (Graduate does; no jersey has one). Only a second piece that
+    lies wholly inside the ring and is under a fifth of its area goes; anything else is left for the shape check to refuse."""
+    import cv2
+    n, lab, st, _ = cv2.connectedComponentsWithStats(np.asarray(mask, np.uint8), connectivity=8)
+    if n != 3:
+        return mask
+    ring, dot = (1, 2) if st[1, cv2.CC_STAT_AREA] >= st[2, cv2.CC_STAT_AREA] else (2, 1)
+    filled = np.zeros(mask.shape, np.uint8); cv2.drawContours(filled, cv2.findContours((lab == ring).astype(np.uint8), cv2.RETR_EXTERNAL, cv2.CHAIN_APPROX_NONE)[0], -1, 1, -1)
+    return lab == ring if filled[lab == dot].all() and st[dot, cv2.CC_STAT_AREA] < 0.2 * st[ring, cv2.CC_STAT_AREA] else mask
 
 
 def _shape(mask) -> tuple:
