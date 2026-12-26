@@ -25,9 +25,9 @@ Nothing below is validated.
 ## What did not work
 
 - **Fitting all clicked stills together.** The deciding test was void; the current method stays. [21]
-- **Jersey numbers.** Second run, enlarged number bands: 9 of 268 track pieces accepted on G30, 11 of 354 on G31 (first run: 0), covering 7-8% of tracked frames. Every run holds one contradiction. Off the roster: 22 of 106 checked reads on G30, 2 of 105 on G31. Not usable for names. [14][22]
+- **Jersey numbers.** Second run, enlarged number bands: 9 of 268 track pieces accepted on G30, 11 of 354 on G31 (first run: 0), covering 7-8% of tracked frames. Every run holds one contradiction. Not usable for names. [14][22]
 - **Team colours.** No variant works on both clips: 6 of 48 pass on G30, 0 on G31 (over 5 confident players of one team on 50% of frames; 9% on G30). Team rules stay off on clips like G31. [12][17]
-- **Unchanged negatives.** Line refinement (10 px off the clicks against 1 px by hand). [6] Offline linking (204 against 200 ids on G30). [7] Runtime score for court fits (rank correlation -0.20, n = 10). [9] Joint angles as fingerprints (screen position explains 52% of left-knee angle). [8] Tracking-only closeout detector (131 fires against 2 marked). [9] Agent clicks as truth (4.0 px median; the bar is 3). [10] Stops and cuts (no smoother passed in simulation). [11]
+- **Unchanged negatives.** Line refinement (10 px off the clicks against 1 px by hand). [6] Offline linking (204 against 200 ids on G30). [7] Runtime score for court fits (rank correlation -0.20, n = 10). [9] Joint angles as fingerprints (screen position explains 52% of left-knee angle). [8] Tracking-only closeout detector (131 fires against 2 marked). [9] Agent clicks as truth. [10] Stops and cuts (no smoother passed in simulation). [11]
 
 ## Needed from the owner, in order of value
 
