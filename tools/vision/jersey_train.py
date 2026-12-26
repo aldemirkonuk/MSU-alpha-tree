@@ -71,11 +71,29 @@ def check_fonts(folder: str) -> dict:
     return out
 
 
+FETCH_WAITS_S = (5, 15, 45, 120, 240)   # waits between tries; the first Colab run died on one 503 of the file server
+
+
+def fetch(url: str, waits=FETCH_WAITS_S) -> bytes:
+    """The bytes at url. A busy server (429, 5xx) or a broken connection is tried again after each wait; any other answer (404) stops at once.
+    What comes back is not trusted here: check_fonts compares every file with its pinned id."""
+    for wait in (*waits, None):
+        try:
+            with urllib.request.urlopen(url, timeout=60) as r:
+                return r.read()
+        except OSError as e:   # HTTPError, URLError, time-outs and reset connections are all OSErrors
+            code = getattr(e, "code", None)
+            if wait is None or (code is not None and code != 429 and code < 500):
+                raise
+            print(f"font server: {e}; next try in {wait} s", flush=True); time.sleep(wait)
+
+
 def fetch_fonts(folder: str) -> None:
     for f in FONT_FILES:
         url = f"https://raw.githubusercontent.com/{FONT_REPO}/{FONT_COMMIT}/ofl/" + urllib.parse.quote(f); p = os.path.join(folder, f); os.makedirs(os.path.dirname(p), exist_ok=True)
-        with urllib.request.urlopen(url, timeout=60) as r, open(p, "wb") as fh:
-            fh.write(r.read())
+        data = fetch(url)
+        with open(p, "wb") as fh:
+            fh.write(data)
 
 
 def atlases(folder: str, which: str) -> dict:

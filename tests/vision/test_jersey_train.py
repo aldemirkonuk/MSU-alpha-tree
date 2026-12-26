@@ -508,3 +508,36 @@ def test_the_notebook_refuses_other_videos_and_missing_inputs(tmp_path, monkeypa
     with pytest.raises(RuntimeError, match="refuses"):
         exec(CODE[3], ns)
     assert w.calls == []
+
+
+def test_a_busy_font_server_is_asked_again_and_a_missing_file_stops_at_once(monkeypatch):
+    """Known answers: two 503s and one broken connection, then the bytes; a 404 is asked once; a server that stays busy ends in its own error."""
+    import io, urllib.error, urllib.request
+    tool = _load_tool_for_fetch(); asked, slept = [], []
+    monkeypatch.setattr(tool.time, "sleep", slept.append)
+    busy = lambda code: urllib.error.HTTPError("https://example.test/f", code, "x", {}, None)
+
+    def server(*answers):
+        left = list(answers)
+
+        def urlopen(url, timeout=None):
+            asked.append(url); a = left.pop(0)
+            if isinstance(a, Exception):
+                raise a
+            return io.BytesIO(a)
+        return urlopen
+    monkeypatch.setattr(urllib.request, "urlopen", server(busy(503), busy(503), ConnectionResetError("reset"), b"font"))
+    assert tool.fetch("https://example.test/f", waits=(1, 2, 3)) == b"font" and slept == [1, 2, 3] and len(asked) == 4
+    asked.clear(); slept.clear(); monkeypatch.setattr(urllib.request, "urlopen", server(busy(404), b"never"))
+    with pytest.raises(urllib.error.HTTPError):
+        tool.fetch("https://example.test/f", waits=(1, 2, 3))
+    assert len(asked) == 1 and not slept
+    asked.clear(); monkeypatch.setattr(urllib.request, "urlopen", server(*[busy(503)] * 3))
+    with pytest.raises(urllib.error.HTTPError):
+        tool.fetch("https://example.test/f", waits=(1, 2))
+    assert len(asked) == 3 and slept == [1, 2]
+
+
+def _load_tool_for_fetch():
+    spec = importlib.util.spec_from_file_location("jersey_train_fetch", ROOT / "tools" / "vision" / "jersey_train.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m
