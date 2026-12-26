@@ -167,4 +167,4 @@ Not adopted yet; one frozen test decides.
 - Frames that can carry a speed: G32 44% to 69%, G35 30% to 42%. Every added one uses a filled camera and is flagged. This counts the camera only, not players tracked.
 - Ruling on wording: the longest-length arm takes stretches greedily among the hard ones, as built. The other reading would leave exactly the minimum of 40 on G35; its error was not computed, because G35 runs once.
 - Weak point: 18 of 68 G35 gaps, mostly the fast camera moves, had no matching test stretch.
-- No reader uses the bridged files yet. Tools that count any status other than "none" must not be given them.
+- Readers: `ptz_to_h.py --bridge` writes the files; `params_run.py` and `params_by_possession.py` take them as an option and report measured-only and with-fills counts side by side. Without the option nothing changes. `closeout_eval.py` and `reg_metrics.py` refuse them.

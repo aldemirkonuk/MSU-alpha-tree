@@ -32,6 +32,12 @@ beyond the stated limits, coverage). On the fitting clip the file is written wit
 written rule gives (param_error.choose_smoother); the default in code is params.DEFAULT_SMOOTHER and the file says whether
 the two agree. With --fit-* the comparison of this clip is added to the same file as a confirmation: nothing is chosen
 from it. The catalogue itself is always computed with params.DEFAULT_SMOOTHER.
+--bridged-H FILE --bridged-rows FILE [--bridged-tracks FILE] (opt-in): H_bridged.npy and bridged_rows.json of ptz_to_h.py --bridge, the
+same clip with camera gaps of a few frames filled. --bridged-tracks is the track file with the boxes on every frame (--tracks-out
+of ptz_to_h.py --split-tracks); without it --tracks is read, which has no box on a filled frame when it holds accepted frames
+only. Everything above stays measured only. Added: the block "speed_with_fills" of --agg (speed, acceleration and turn rate on
+the same tracks, measured only and with fills side by side, values that read a filled camera apart) and the private
+params_with_fills.json. The bridge was adopted for speeds, so no position, distance or court share is read with fills.
 --md FILE: writes the per-track part of the catalogue page. A page that already holds the context sections of
 tools/vision/params_by_possession.py (everything from the marker context.BEGIN on) keeps them as they are, and the total line
 under the title is written anew by that tool; a page without the marker gets the per-track part alone, as before."""
@@ -46,7 +52,11 @@ ap.add_argument("--clip", default=""); ap.add_argument("--teams", default=""); a
 ap.add_argument("--game", default=""); ap.add_argument("--error", default=""); ap.add_argument("--draws", type=int, default=50); ap.add_argument("--seed", type=int, default=0)
 ap.add_argument("--cam", default=""); ap.add_argument("--confirm", default=""); ap.add_argument("--kinematics", default="")
 ap.add_argument("--fit-game", default=""); ap.add_argument("--fit-tracks", default=""); ap.add_argument("--fit-H", default=""); ap.add_argument("--fit-H-rows", default=""); ap.add_argument("--fit-kp", default="")
+for k in ("bridged-H", "bridged-rows", "bridged-tracks"):
+    ap.add_argument("--" + k, default="")
 a = ap.parse_args()
+if bool(a.bridged_H) != bool(a.bridged_rows) or (a.bridged_tracks and not a.bridged_H):
+    raise SystemExit("--bridged-H and --bridged-rows go together, and --bridged-tracks with them")
 if a.game:
     param_error.require_training(a.game)  # before anything is created or read
 if a.fit_game or a.fit_tracks:
@@ -60,16 +70,20 @@ if a.kinematics and a.fit_tracks and not os.path.exists(a.kinematics):
 os.makedirs(a.out, exist_ok=True)
 
 
-def load_clip(tracks_path, H_path, rows_path, kp_path, flag="--kp"):
-    """One private clip run: tracks {id: (frames, boxes)}, Hs, the registered frames, the frames at which the registration
-    was found anew ("search"), the poses laid on the tracks (same run only) with every shared pose dropped, and two reports."""
-    rows = json.load(open(tracks_path))["tracks"]; Hs = np.load(H_path); reg_rows = json.load(open(rows_path))["rows"]
-    breaks = {r[0] for r in reg_rows if r[1] == "search"}; reg_ok = params.Registered((r[0] for r in reg_rows if r[1] in ("flow", "search")), breaks)
+def by_track(rows):
+    """{id: (frames, boxes)} of the rows of a track file, in order of frame."""
     by_t = collections.defaultdict(list)
     for f, tid, b, s in rows:
         by_t[tid].append((f, b))
-    tracks = {int(t): (np.array([f for f, _ in L]), np.array([b for _, b in L], float)) for t, L in ((t, sorted(L)) for t, L in by_t.items())}
-    poses = {}; pose_report = None
+    return {int(t): (np.array([f for f, _ in L]), np.array([b for _, b in L], float)) for t, L in ((t, sorted(L)) for t, L in by_t.items())}
+
+
+def load_clip(tracks_path, H_path, rows_path, kp_path, flag="--kp"):
+    """One private clip run: tracks {id: (frames, boxes)}, Hs, the registered frames, the frames at which the registration
+    was found anew ("search"), the poses laid on the tracks (same run only) with every shared pose dropped, and two reports."""
+    rows = json.load(open(tracks_path))["tracks"]; Hs = np.load(H_path); reg_rows = params.measured_rows(json.load(open(rows_path)))
+    breaks = {r[0] for r in reg_rows if r[1] == "search"}; reg_ok = params.Registered((r[0] for r in reg_rows if r[1] in ("flow", "search")), breaks)
+    tracks = by_track(rows); poses = {}; pose_report = None
     if kp_path.endswith(".npz"):
         z = np.load(kp_path)
         if "box" not in z.files:
@@ -163,7 +177,8 @@ for tid in kept:
         S.update(params.pose_signals(frames, kp, cf))
         xb, _ = params.court_positions(frames, boxes, Hs, reg_ok)
         m = (source[tid] == params.GP_ANKLE) & np.isfinite(raw[tid]).all(1) & np.isfinite(xb).all(1); apart.append(np.hypot(*(raw[tid][m] - xb[m]).T))
-    # the rates that have no value beside a missing sample (gaps="drop"): how many the plain mean would have given, how many are left out
+    # how many values the plain mean would have given, and how many of those are left out now (the pose rates: every one beside a missing sample).
+    # For the closing speeds the plain mean is that of the distance to whoever is nearest; left out are those whose one followed player has too few positions
     for kind, k, br, pairs in (("closing_speeds", 9, breaks, (("nearest_player_m", "closing_speed_nearest_mps"), ("nearest_opponent_m", "closing_speed_nearest_opponent_mps"))),
                                ("pose_rates", 5, None, params.POSE_RATES)):
         for src, dst in pairs:
@@ -214,9 +229,13 @@ if a.fit_tracks:
                                                                   "longer reads an invented heading (turn-rate values and their share of tracks changed on both clips), and set operations on "
                                                                   "the registered frames keep the breaks (no number changed). No limit, window or rule was changed; the speed, acceleration and "
                                                                   "distance blocks and this confirmation block were reproduced unchanged. A third fault was fixed later, again found and settled without this clip: "
-                                                                  "a smoothing window that lacks samples is read by a straight line instead of their mean (guards.windows_with_missing_samples), and the closing "
-                                                                  "speeds have no value there. That one does change speeds, accelerations and distances beside a gap. Leaving out the pose rates beside "
-                                                                  "a missing keypoint was decided last, on G30 alone, after this clip had been read with the line in their place; no court value changed with it."}
+                                                                  "a smoothing window that lacks samples is read by a straight line instead of their mean (guards.windows_with_missing_samples). "
+                                                                  "That one does change speeds, accelerations and distances beside a gap. Leaving out the pose rates beside "
+                                                                  "a missing keypoint was decided last, on G30 alone, after this clip had been read with the line in their place; no court value changed with it. "
+                                                                  "The two closing speeds were redefined after that, on synthetic paths and G30 before this clip was read with them: each value follows the one player "
+                                                                  "closest at that moment instead of whoever is closest at each sample. Beside a missing position they first had no value; this clip was "
+                                                                  "read once so. That lost more values than the rule written beforehand allowed, so they now read the line there, which meets that "
+                                                                  "rule on synthetic paths and on G30; this clip had no part in it."}
     confirmation |= params.standing_transfer([sg["res"] for sg in fit_segments], segments, Hs, reg_ok, a.draws, a.seed)
 elif a.game:
     segments = param_error.still_segments(tracks, Hs, reg_ok, a.game, poses)
@@ -308,7 +327,7 @@ guards = {
                             "consequence": "where the registration steps by metres, the positions on at least one side of the step are wrong by about that much; the rule removes "
                                            "the speed this fakes, not the wrong positions"},
     "windows_with_missing_samples": {"rule": "where a smoothing window lacks samples (frames of the run without a court position) the value is that of the least-squares straight line through the samples "
-                                             "it has, at its centre, not their mean, which belongs to another moment; the two closing speeds and the pose rates have no value there. Moving average only; the other three rules stand unchanged",
+                                             "it has, at its centre, not their mean, which belongs to another moment; a closing speed does the same with the distance to the one other player it follows; the pose rates have no value there. Moving average only; the other three rules stand unchanged",
                                      "speed": gap_block("speed", "m/s"), "acceleration": gap_block("acceleration", "m/s^2 (size of the vector)"),
                                      **{k: {"readable_with_the_mean": dropped[k][0], "dropped": dropped[k][1]} for k in ("closing_speeds", "pose_rates")}},
     "shared_poses": {"rule": "a pose that two tracks of one frame share (median joint distance under 0.05 heights of the smaller box: one skeleton returned for two overlapping "
@@ -395,6 +414,12 @@ agg = {"note": "Parameter catalogue run. Every parameter is tier 'computable': n
                         "knee_l_deg": q("knee_l_deg", (1, 5, 50, 95)), "crouch_ratio": q("crouch_ratio", (1, 5, 50, 95, 99)), "hands_up": q("hands_up", (50, 95)),
                         "hands_up_share_of_frames": {str(n): round(float(np.mean(np.concatenate(pooled["hands_up"]) == n)), 3) for n in (0, 1, 2)} if pooled["hands_up"] else None},
        "parameters": [{"name": c["name"], "group": c["group"], "unit": c["unit"], "tier": c["tier"], "share_of_tracks_with_a_value": round(avail[c["name"]] / max(1, n_tracks), 3)} for c in cat]}
+if a.bridged_H:
+    rec = json.load(open(a.bridged_rows)); Hb = np.load(a.bridged_H); bridged = params.bridged_frames(rec, Hb, json.load(open(a.H_rows))["rows"], Hs)
+    read = params.read_with_fills(tracks, poses, Hs, reg_ok, by_track(json.load(open(a.bridged_tracks))["tracks"]) if a.bridged_tracks else tracks, Hb, bridged, kept)
+    agg["speed_with_fills"] = params.fill_coverage(read, bridged, len(Hb), rec["limit_frames"]) | {
+        "scope": f"the {n_tracks} tracks with {a.min_frames} boxes or more in --tracks, in both readings; track_frames counts their boxes in " + ("--bridged-tracks" if a.bridged_tracks else "--tracks")}
+    json.dump(params.fill_summaries(read), open(os.path.join(a.out, "params_with_fills.json"), "w"))
 if confirmation:
     del agg["speed_and_holes_in_tracks"]  # a record of the fitting clip's old reading; not part of a confirmation
 print(json.dumps({k: v for k, v in agg.items() if k != "parameters"}, indent=1))

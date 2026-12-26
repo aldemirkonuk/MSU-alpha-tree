@@ -262,6 +262,114 @@ def test_a_runner_beside_a_gap_keeps_his_speed_with_the_whole_and_the_accepted_o
     assert np.nanmax(whole) < 0.01 and np.nanmax(kept) < 0.01 and np.isfinite(kept).sum() == (50 - 24) + (35 - 24)   # whole read up to 1.75 m/s wrong before params._smooth fitted a line beside gaps
 
 
+# ------------------------------------------------------------------ (2b) the bridged files, beside the measured ones
+def bridgeable(rec, cams):
+    """The record as ptz_sequence.py writes it: every frame has two sources, a refused one a single source, all on its true camera."""
+    rec["frames_per_second"] = 30.0
+    for r, cam in zip(rec["rows"], cams):
+        n = 2 if r["accepted"] else 1
+        r.update(n_sources=n, in_step=True, keyframes=[dict(zip(("pan", "tilt", "f"), cam), keyframe=k) for k in ("K1", "K2")[:n]])
+        if n == 1:
+            r.update(score_m=None, score_max_m=None)
+    return rec
+
+
+HOLES = [*range(40, 45), *range(70, 73), *range(100, 105), *range(150, 160)]   # three short gaps and one that is too long to fill
+SPEEDS = {1: 0.0, 2: 1.0, 3: 2.5, 4: 3.4}   # m/s along the floor: 27 m in 8 s is the whole length of it
+
+
+def moving_clip(tmp_path, *more):
+    """A panning camera with HOLES and four people with known speeds: the folder written by ptz_to_h.py, and the two track files."""
+    n = 240; ok = np.ones(n, bool); ok[HOLES] = False; y = 6.0 + 2.0 * np.sin(np.arange(n) / 40); cams = [p2h.aimed(C, 0.0, v, 1900.0) for v in y]
+    rec, H = p2h.example(cams, accepted=ok, C=C); src = write_record(tmp_path, bridgeable(rec, cams), H)
+    reg = tmp_path / "reg"; p2h.main([*src, "--out", str(reg), *more]); fr = np.arange(n)
+    rows = [[int(f), t, b.tolist(), 0.9] for t, v in SPEEDS.items() for f, b in zip(fr, boxes_of(np.c_[np.full(n, t - 2.0), -1.0 + v * fr / 30], H, cams))]
+    whole = {"tracks": rows}; (tmp_path / "all.json").write_text(json.dumps(whole))
+    (tmp_path / "ok.json").write_text(json.dumps(p2h.on_accepted(whole, json.loads((reg / "register_rows.json").read_text())["rows"])))
+    return rec, H, reg, src
+
+
+def test_bridge_writes_the_files_of_the_frozen_tool_and_leaves_the_measured_ones_as_they_are(tmp_path, monkeypatch):
+    rec, H, reg, src = moving_clip(tmp_path, "--bridge"); plain = tmp_path / "plain"; p2h.main([*src, "--out", str(plain)])
+    assert sorted(p.name for p in plain.iterdir()) == ["H_per_frame.npy", "register_rows.json"] and sorted(p.name for p in reg.iterdir()) == ["H_bridged.npy", "H_per_frame.npy", "bridged_rows.json", "register_rows.json"]
+    for f in ("H_per_frame.npy", "register_rows.json"):
+        assert (reg / f).read_bytes() == (plain / f).read_bytes()
+    assert {r[1] for r in json.loads((reg / "register_rows.json").read_text())["rows"]} == {"search", "flow", "none"}
+    import camera_track as tool
+    priv = tmp_path / "priv"; priv.mkdir(); key = "msu_alpha/vision/camera_track.py"; (priv / tool.FROZEN).write_text(json.dumps({"settings": tool.settings(), "code": {key: tool.fingerprints()[key]}}))
+    tool.main(["--write", str(tmp_path / "w"), "--clip", "G32_Drawn_1", "--rows-dir", str(tmp_path), "--private", str(priv), "--out", str(p2h.BRIDGE_RESULT)])
+    for f in ("H_bridged.npy", "bridged_rows.json"):
+        assert (reg / f).read_bytes() == (tmp_path / "w" / f).read_bytes()
+    out = json.loads((reg / "bridged_rows.json").read_text()); assert [r["frame"] for r in out["rows"] if r["camera_source"] == "filled"] == HOLES[:13] and out["breaks"] == [0, 160] and out["limit_frames"] == 5
+    # the refusals of that tool, before anything is written
+    result = json.loads(p2h.BRIDGE_RESULT.read_text()); other = tmp_path / "result.json"
+    for change, why in (({"adoption": {"adopted": False}}, "not adopted"), ({"settings": result["settings"] | {"pass_p95_m": 0.2}}, "not the frozen ones")):
+        other.write_text(json.dumps(result | change)); monkeypatch.setattr(p2h, "BRIDGE_RESULT", other)
+        with pytest.raises(SystemExit, match=why):
+            p2h.main([*src, "--out", str(tmp_path / "x"), "--bridge"])
+    monkeypatch.undo(); monkeypatch.setattr(p2h, "BRIDGE_CODE", "0" * 64)
+    with pytest.raises(SystemExit, match="not the frozen ones"):
+        p2h.main([*src, "--out", str(tmp_path / "x"), "--bridge"])
+    monkeypatch.undo(); rec["rows"][10]["n_sources"] = 1; bad = write_record(tmp_path, rec, H)
+    with pytest.raises(SystemExit, match="another accept rule"):
+        p2h.main([*bad, "--out", str(tmp_path / "x"), "--bridge"])
+    with pytest.raises(SystemExit, match="goes with --rows"):
+        p2h.main(["--bridge", "--split-tracks", "t.json", "--H-rows", "r.json", "--tracks-out", str(tmp_path / "t.json")])
+    assert not (tmp_path / "x").exists()
+
+
+def test_fills_give_the_true_speeds_and_are_never_counted_as_measured(tmp_path):
+    """The drawn clip through params_run.py: with fills the speeds are the drawn ones, on more frames; everything measured only is as without them."""
+    rec, H, reg, _ = moving_clip(tmp_path, "--bridge"); R = ["--H", str(reg / "H_per_frame.npy"), "--H-rows", str(reg / "register_rows.json")]; B = ["--bridged-H", str(reg / "H_bridged.npy"), "--bridged-rows", str(reg / "bridged_rows.json")]
+
+    def run(name, *more):
+        r = subprocess.run([sys.executable, str(TOOLS / "params_run.py"), "--tracks", str(tmp_path / "ok.json"), *R, "--out", str(tmp_path / name), "--agg", str(tmp_path / f"{name}.json"), "--clip", "drawn", *more],
+                           capture_output=True, text=True, env={"PYTHONPATH": str(ROOT / "src")})
+        return r, json.loads((tmp_path / f"{name}.json").read_text()) if r.returncode == 0 else None
+    r, plain = run("plain"); assert r.returncode == 0 and "speed_with_fills" not in plain and [p.name for p in (tmp_path / "plain").iterdir()] == ["params_per_track.json"]
+    r, agg = run("both", *B, "--bridged-tracks", str(tmp_path / "all.json")); assert r.returncode == 0, r.stderr
+    block = agg.pop("speed_with_fills"); assert agg == plain and (tmp_path / "both" / "params_per_track.json").read_bytes() == (tmp_path / "plain" / "params_per_track.json").read_bytes()
+    assert plain["registered_frames"] == {"registered": 240 - 23, "frames": 240}                       # a filled frame is not a registered one
+    assert block["clip_frames"] == {"all": 240, "measured": 217, "filled": 13, "without_a_camera": 10} and block["track_frames"] == 4 * 240 and block["track_frames_on_a_filled_camera"] == 4 * 13
+    sp = block["signals"]["speed_mps"]; runs = (40, 25, 27, 45, 80); left = sum(n - 24 for n in runs)
+    assert sp["measured_only"]["track_frames"] == 4 * left and sp["with_fills"]["track_frames"] == 4 * (150 - 24 + 80 - 24) and sp["with_fills"]["of_them_using_no_filled_camera"] == 4 * left
+    assert sp["with_fills"]["of_them_using_a_filled_camera"] == 4 * (126 + 56 - left) and sp["with_fills"]["of_them_on_a_filled_frame"] == 4 * 13 and sp["read_measured_only_but_not_with_fills"] == 0 and sp["largest_difference_where_no_filled_camera_is_used"] < 1e-6
+    # the values themselves, frame by frame, against the drawn speeds
+    Hb = np.load(reg / "H_bridged.npy"); bridged = params.bridged_frames(json.loads((reg / "bridged_rows.json").read_text()), Hb); fr = np.array(sorted(bridged)); rows = json.loads((tmp_path / "all.json").read_text())["tracks"]; worst = 0.0
+    for t, v in SPEEDS.items():
+        S = params.court_signals(fr, np.array([b for f, i, b, _ in rows if i == t and f in bridged]), Hb, bridged); used = S["uses_filled"] & np.isfinite(S["speed_mps"])
+        assert used.sum() == 126 + 56 - left; worst = max(worst, float(np.abs(S["speed_mps"][used] - v).max())); assert np.nanmax(S["accel_abs_mps2"]) < 0.5
+    print("largest speed error on values that read a filled camera: %.3f m/s" % worst); assert worst < 0.1
+    per = json.loads((tmp_path / "both" / "params_with_fills.json").read_text()); main = json.loads((tmp_path / "both" / "params_per_track.json").read_text())
+    for t, v in SPEEDS.items():
+        p = per[str(t)]; assert abs(p["with_fills"]["speed_mps__median"] - v) < 0.05 and all(p["measured_only"][k] == main[str(t)]["params"][k] for k in p["measured_only"]) and not any(k.startswith("x_m") for k in p["with_fills"])
+    # tracks without boxes on the filled frames gain nothing, and say so
+    r, alone = run("alone", *B); s = alone["speed_with_fills"]; assert s["track_frames_on_a_filled_camera"] == 0 and s["signals"]["speed_mps"]["with_fills"]["of_them_using_a_filled_camera"] == 0
+    # refusals: half of the option, tracks of another run, the bridged rows as registered frames
+    assert "go together" in run("x", *B[:2])[0].stderr
+    moved = json.loads((tmp_path / "all.json").read_text()); moved["tracks"][5][2][0] += 1; (tmp_path / "moved.json").write_text(json.dumps(moved))
+    assert "another run than --tracks" in run("x", *B, "--bridged-tracks", str(tmp_path / "moved.json"))[0].stderr
+    assert "holds bridged (filled) cameras" in run("x", "--H", str(reg / "H_bridged.npy"), "--H-rows", str(reg / "bridged_rows.json"))[0].stderr
+
+
+def test_readers_that_take_every_status_but_none_refuse_the_bridged_file(tmp_path):
+    _, _, reg, _ = moving_clip(tmp_path, "--bridge"); env = {"PYTHONPATH": str(ROOT / "src")}
+    (tmp_path / "teams.json").write_text(json.dumps({"1": "team_a", "2": "team_b"})); (tmp_path / "anchors.json").write_text(json.dumps({"game": "G32", "anchors": [{"attempt": "a", "frame": 135}]}))
+    call = lambda H, rows: subprocess.run([sys.executable, str(TOOLS / "closeout_eval.py"), "evaluable", "--game", "G32", "--tracks", str(tmp_path / "all.json"), "--teams", str(tmp_path / "teams.json"), "--H", str(H), "--H-rows", str(rows),
+                                           "--anchors", str(tmp_path / "anchors.json")], capture_output=True, text=True, env=env)
+    r = call(reg / "H_bridged.npy", reg / "bridged_rows.json"); assert r.returncode != 0 and "holds bridged (filled) cameras" in r.stderr and r.stdout == ""
+    for H in ("H_per_frame.npy", "H_bridged.npy"):                                                    # the bridged homographies with the registered rows add nothing
+        r = call(reg / H, reg / "register_rows.json"); assert r.returncode == 0, r.stderr
+        assert json.loads(r.stdout)["registered_share_of_clip"] == round(217 / 240, 3)
+    d = tmp_path / "as_reg"; d.mkdir(); shutil.copyfile(reg / "H_bridged.npy", d / "H_per_frame.npy"); shutil.copyfile(reg / "bridged_rows.json", d / "register_rows.json")
+    r = subprocess.run([sys.executable, str(TOOLS / "reg_metrics.py"), str(tmp_path / "none.mp4"), str(d), "0"], capture_output=True, text=True, env=env)
+    assert r.returncode != 0 and "holds bridged (filled) cameras" in r.stderr and not (d / "metrics.json").exists()
+    # m0_register.py reads no rows file; the other readers index a row by position, which a bridged row does not have
+    assert "json.load" not in (TOOLS / "m0_register.py").read_text()
+    with pytest.raises(KeyError):
+        [r for r in json.loads((reg / "bridged_rows.json").read_text())["rows"] if r[1] in ("flow", "search")]
+
+
 # ------------------------------------------------------------------ (3) params_run.py --md keeps the context sections
 def test_params_run_md_keeps_the_context_sections_and_writes_the_total_line_anew(tmp_path):
     rec, H = pan_record(np.full(90, 5.0)); np.save(tmp_path / "H.npy", H); (tmp_path / "r.json").write_text(json.dumps({"rows": [[f, "flow"] for f in range(90)]}))
@@ -308,8 +416,8 @@ def test_notebook_structure_and_built_in_rules():
     exec("".join(json.loads((TOOLS / "colab" / "vision_ptz_colab.ipynb").read_text())["cells"][1]["source"]), other)
     assert ns["CLIPS"] == other["CLIPS"] and ns["KEYFRAMES_SHA256"] == other["KEYFRAMES_SHA256"] and ns["PTZ_OUT_DIR"] == other["OUT_DIR"] and ns["PTZ_PREFIX"] == other["PRIVATE_PREFIX"]
     assert set(ns["TRAINING_GAMES"]) == seq.TRAINING_GAMES and re.fullmatch(r"|[0-9a-f]{40}", ns["REPO_REF"])
-    assert ns["PRIV_DIR"].endswith("/work/vision_colab_private") and ns["OUT_DIR"].endswith("/work/vision_colab_out_clips")
-    assert not any(ns["PRIVATE_PREFIX"].startswith(p) or p.startswith(ns["PRIVATE_PREFIX"]) for p in ("ptzloo_", "dets_", "tracks_", "trackdetail_", "kp_", "jersey", "res_"))   # no other notebook sweeps these
+    assert ns["PRIV_DIR"].endswith("/work/vision_colab_private") and ns["OUT_DIR"].endswith("/work/vision_colab_out_clips_bridge") and ns["BRIDGE"] is True and ns["PRIVATE_PREFIX"] == "vclipsb_"
+    assert not any(ns["PRIVATE_PREFIX"].startswith(p) or p.startswith(ns["PRIVATE_PREFIX"]) for p in ("vclips_", "ptzloo_", "dets_", "tracks_", "trackdetail_", "kp_", "jersey", "res_"))   # no other notebook sweeps these
     for msg in re.findall(r'raise RuntimeError\(\s*"([^"]*)', text.replace('\\"', '"')):
         assert msg.startswith(("STOP: ", "CHECK: ")), msg
     tool_src = "".join((TOOLS / t).read_text() for t in ("ptz_to_h.py", "m0_track.py", "bakeoff_pose.py", "params_run.py"))
@@ -329,10 +437,10 @@ class FakeColab:
         self.root = tmp_path / "content"; self.cells = notebook_cells()[1]; self.clips = settings()["CLIPS"]; self.calls = []; self.real_run = subprocess.run
         self.gpu = "Tesla T4, 15360 MiB"; self.fail = None; self.short_read = False; self.flushed = 0
         work = self.root / "drive" / "MyDrive" / "MSU-Alpha-3" / "work"; self.clip_dir = work / "vision_ptz_clips"
-        self.priv, self.reg, self.out = work / "vision_colab_private", work / "vision_colab_out3", work / "vision_colab_out_clips"
+        self.priv, self.reg, self.out = work / "vision_colab_private", work / "vision_colab_out3", work / "vision_colab_out_clips_bridge"
         for d in (self.priv, self.reg):
             d.mkdir(parents=True)
-        (self.priv / "tracks_G30_other_notebook.json").write_text("other notebook's cache")
+        (self.priv / "tracks_G30_other_notebook.json").write_text("other notebook's cache"); (self.priv / "vclips_H_G32_Still_0.npy").write_bytes(b"the run before the bridge")
         kf = {}
         for g, files in self.clips.items():
             (self.clip_dir / g).mkdir(parents=True); kf[g] = {}
@@ -344,12 +452,13 @@ class FakeColab:
         self.H = {}
         for g, n, ok in (("G32", 0, "all"), ("G32", 3, "all"), ("G35", 2, "all"), ("G35", 5, "none")):   # four of the sixteen have a finished registration
             y = np.r_[np.full(65, 5.0), np.full(65, 20.0)] if n == 3 else np.full(self.N, 5.0 + n)      # G32 Still_3 has a cut at 65
-            rec, H = pan_record(y, np.full(self.N, ok == "all"), game=g); rec.update(still=f"Still_{n}", clip=kf[g][f"Still_{n}"]["clip"])
+            good = np.full(self.N, ok == "all"); good[60:65] &= (g, n) != ("G32", 0)                      # G32 Still_0 has a gap of five frames
+            cams = [p2h.aimed(C, 0.0, v, 2200.0) for v in y]; rec, H = pan_record(y, good, game=g); bridgeable(rec, cams); rec.update(still=f"Still_{n}", clip=kf[g][f"Still_{n}"]["clip"])
             write_record(self.priv, rec, H); tag = f"{g}_Still_{n}"; self.H[rec["clip"]] = H
             sizes = {f"ptzloo_{tag}{e}": (self.priv / f"ptzloo_{tag}{e}").stat().st_size for e in ("_rows.json", "_H.npy")}
             (self.reg / f"done_ptzloo_{tag}.json").write_text(json.dumps({"repo_commit": "c" * 40, "private_files": sizes,
                                                                           "settings": {"game": g, "clip": {"file": rec["clip"]}, "frame_step": 1, "accept_pairs": "all"}}))
-            (self.reg / f"clip_{tag}.json").write_text(json.dumps({"frames": self.N, "accepted": self.N * (ok == "all")}))
+            (self.reg / f"clip_{tag}.json").write_text(json.dumps({"frames": self.N, "accepted": int(good.sum())}))
         (self.priv / "ptzloo_G35_Still_6_rows.json").write_text("half")                                # files without a completion record: not finished, left out
         self.ptz_before = {p.name: p.read_bytes() for p in self.priv.glob("ptzloo_*")}
         drive = types.SimpleNamespace(mount=lambda path: None, flush_and_unmount=lambda: setattr(self, "flushed", self.flushed + 1))
@@ -358,7 +467,7 @@ class FakeColab:
 
     def clone(self, dst):
         for rel in ("src/msu_alpha/__init__.py", "config/vocab/rules_edition.yaml", "results/vision/m0_redo_frozen_settings.json", "results/vision/colab_run1.json",
-                    *("tools/vision/" + t for t in ("ptz_to_h.py", "m0_track.py", "bakeoff_pose.py", "params_run.py", "requirements.txt"))):
+                    *("tools/vision/" + t for t in ("ptz_to_h.py", "m0_track.py", "bakeoff_pose.py", "params_run.py", "requirements.txt", "camera_track.py", "ptz_clip_check.py", "ptz_sequence.py")), "results/vision/camera_track_g32_g35.json"):
             Path(dst, rel).parent.mkdir(parents=True, exist_ok=True); shutil.copyfile(ROOT / rel, Path(dst, rel))
         shutil.copytree(ROOT / "src/msu_alpha/vision", Path(dst, "src/msu_alpha/vision"), ignore=shutil.ignore_patterns("__pycache__"))
 
@@ -425,8 +534,8 @@ def test_notebook_dry_run_resume_and_clean_up(tmp_path, monkeypatch):
     tags = ["G32_Still_0", "G32_Still_3", "G35_Still_2", "G35_Still_5"]; steps = [s + "_" + t for t in tags for s in ("reg", "track", "pose", "params")]
     out, priv = sorted(p.name for p in fake.out.iterdir()), sorted(p.name for p in fake.priv.iterdir())
     assert out == sorted([s + ".json" for s in steps] + ["done_" + s + ".json" for s in steps] + ["pooled_params.json", "summary.json"])
-    mine = [n for n in priv if n.startswith("vclips_")]
-    assert mine == sorted(n for n in (f"vclips_{k}_{t}{e}" for t in tags for k, e in (("H", ".npy"), ("reg", ".json"), ("tracks", ".json"), ("tracksok", ".json"), ("trackdetail", ".json"), ("dets", ".npz"), ("kp", ".npz"), ("params", ".json"))) if n not in ("vclips_kp_G35_Still_5.npz", "vclips_params_G35_Still_5.json"))   # nothing to pose or measure without an accepted frame
+    mine = [n for n in priv if n.startswith("vclipsb_")]; assert (fake.priv / "vclips_H_G32_Still_0.npy").read_bytes() == b"the run before the bridge"
+    assert mine == sorted(n for n in (f"vclipsb_{k}_{t}{e}" for t in tags for k, e in (("H", ".npy"), ("reg", ".json"), ("tracks", ".json"), ("tracksok", ".json"), ("trackdetail", ".json"), ("dets", ".npz"), ("kp", ".npz"), ("params", ".json"), ("Hbridged", ".npy"), ("bridged", ".json"), ("paramsfill", ".json"))) if n not in ("vclipsb_kp_G35_Still_5.npz", "vclipsb_params_G35_Still_5.json", "vclipsb_paramsfill_G35_Still_5.json"))   # nothing to pose or measure without an accepted frame
     assert {p.name: p.read_bytes() for p in fake.priv.glob("ptzloo_*")} == fake.ptz_before and (fake.priv / "tracks_G30_other_notebook.json").exists()   # read, never written
     assert ns["RAN"] == steps and len(ns["NO_REG"]) == 12 and "G35_Still_6" in ns["NO_REG"] and not (fake.root / "vision_tmp_clips").exists() and fake.flushed == 1
     for name in out:
@@ -441,23 +550,36 @@ def test_notebook_dry_run_resume_and_clean_up(tmp_path, monkeypatch):
     assert sp["n"] == 16 and abs(sp["p10"]) < 0.05 and abs(sp["median"] - 1.0) < 0.1 and abs(sp["p90"] - 4.0) < 0.1
     assert pooled["signals_per_game"]["G35"]["court"]["speed_mps"]["median"] == {"n": 4}                # under ten tracks: the count only
     assert sum(len(x) for g in pooled["signals"].values() for x in g.values()) == len(params.catalogue())   # every parameter is there, none dropped as a table
-    est = summary["wall_time_estimate"]; assert est["frames"] == 520 and est["accepted_frames"] == 390 and summary["errors"] == [] and summary["games"] == ["G32", "G35"]
+    est = summary["wall_time_estimate"]; assert est["frames"] == 520 and est["accepted_frames"] == 385 and summary["errors"] == [] and summary["games"] == ["G32", "G35"]
+    # both readings: the clip with a gap gains the speeds across it, four tracks of 130 frames; nobody else gains or loses one
+    fill = pooled["speed_with_fills"]; gap = summary["per_clip"]["G32_Still_0"]; assert gap["frames_with_a_filled_camera"] == 5 and set(fill["per_game"]) == {"G32", "G35"} and summary["settings"]["bridge"] is True
+    assert gap["track_frames_with_a_speed"] == {"track_frames": 4 * 130, "measured_only": 4 * (36 + 41), "with_fills_using_no_filled_camera": 4 * (36 + 41), "with_fills_using_a_filled_camera": 4 * (106 - 77)}
+    assert summary["per_clip"]["G35_Still_2"]["track_frames_with_a_speed"]["with_fills_using_a_filled_camera"] == 0 == summary["per_clip"]["G35_Still_5"]["track_frames_with_a_speed"]["track_frames"]
+    both = fill["all"]["signals"]; assert fill["all"]["tracks"] == 16 and both["measured_only"]["speed_mps"] == pooled["signals"]["court"]["speed_mps"] and abs(both["with_fills"]["speed_mps"]["median"]["p90"] - 4.0) < 0.1
     # again: everything is provably done; another commit: nothing is
     ns = fake.execute(); assert ns["RAN"] == [] and len(ns["SKIPPED"]) == 16 and fake.tools("m0_track.py") == [] == fake.tools("params_run.py")
     # a changed upstream file sends that clip's later steps to run again, and only those
-    p = fake.priv / "vclips_tracksok_G32_Still_0.json"; p.write_text(p.read_text() + " ")
+    p = fake.priv / "vclipsb_tracksok_G32_Still_0.json"; p.write_text(p.read_text() + " ")
     ns = fake.execute(); assert ns["RAN"] == ["track_G32_Still_0"]                                      # the size gives it away; made again it is the same file, so poses and parameters stand
     # a tool that fails leaves nothing of its step, and a killed session's orphans are swept
-    fake.fail = sorted(fake.clips["G35"])[2]; (fake.priv / "vclips_kp_G35_Still_9.npz").write_bytes(b"x"); (fake.priv / "vclips_x.json.part").write_bytes(b"x")
+    fake.fail = sorted(fake.clips["G35"])[2]; (fake.priv / "vclipsb_kp_G35_Still_9.npz").write_bytes(b"x"); (fake.priv / "vclipsb_x.json.part").write_bytes(b"x")
     with pytest.raises(RuntimeError, match="STOP: tools/vision/m0_track.py failed for track_G35_Still_2"):
         fake.execute(ref="89abcdef")
-    assert not (fake.priv / "vclips_kp_G35_Still_9.npz").exists() and not (fake.priv / "vclips_x.json.part").exists() and (fake.out / "error_track_G35_Still_2.json").exists()
-    assert not (fake.priv / "vclips_tracksok_G35_Still_2.json").exists() and not (fake.out / "done_track_G35_Still_2.json").exists() and (fake.priv / "tracks_G30_other_notebook.json").exists()
+    assert not (fake.priv / "vclipsb_kp_G35_Still_9.npz").exists() and not (fake.priv / "vclipsb_x.json.part").exists() and (fake.out / "error_track_G35_Still_2.json").exists()
+    assert not (fake.priv / "vclipsb_tracksok_G35_Still_2.json").exists() and not (fake.out / "done_track_G35_Still_2.json").exists() and (fake.priv / "tracks_G30_other_notebook.json").exists()
     fake.fail = None; fake.short_read = True
     with pytest.raises(RuntimeError, match="STOP: m0_track.py read 129 frames"):
         fake.execute(ref="89abcdef")
     with pytest.raises(RuntimeError, match="STOP: no completion record at this commit"):
         ns = fake.execute(ref="89abcdef", cells=8); exec(fake.cells[9], ns)
+
+
+def test_notebook_without_the_bridge_is_the_measured_only_run(tmp_path, monkeypatch):
+    fake = FakeColab(tmp_path, monkeypatch); fake.execute(edit=lambda ns: ns.update(BRIDGE=False))
+    assert not [p.name for p in fake.priv.iterdir() if re.match("vclipsb_(Hbridged|bridged|paramsfill)", p.name)] and not any("--bridge" in c or "--bridged-H" in c for c in fake.calls)
+    off = {f: json.loads((fake.out / f).read_text()) for f in ("pooled_params.json", "summary.json")}; assert "speed_with_fills" not in off["pooled_params.json"] and off["summary.json"]["settings"]["bridge"] is False
+    ns = fake.execute(); on = json.loads((fake.out / "pooled_params.json").read_text())                 # switched on: the registration and the parameters run again, the GPU steps do not
+    assert {s.split("_")[0] for s in ns["RAN"]} == {"reg", "params"} and {k: v for k, v in on.items() if k != "speed_with_fills"} == off["pooled_params.json"]
 
 
 def test_notebook_stops_before_anything_is_read(tmp_path, monkeypatch):
@@ -466,7 +588,7 @@ def test_notebook_stops_before_anything_is_read(tmp_path, monkeypatch):
     def stops(match, cloned=False, **kw):
         with pytest.raises(RuntimeError, match=match):
             fake.execute(**kw)
-        assert any(c[0] == "git" for c in fake.calls) == cloned and not any(p.name.startswith("vclips_") for p in fake.priv.iterdir()) and fake.tools("m0_track.py") == []
+        assert any(c[0] == "git" for c in fake.calls) == cloned and not any(p.name.startswith("vclipsb_") for p in fake.priv.iterdir()) and fake.tools("m0_track.py") == []
     for ref in ("", "main", "012345"):                                                                 # the placeholder, a branch, too short
         stops("STOP: REPO_REF", ref=ref)
     fake.gpu = "Tesla A100"; stops("not the free T4"); fake.gpu = ""; stops("STOP: no GPU"); fake.gpu = "Tesla T4"

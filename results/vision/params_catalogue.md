@@ -52,7 +52,7 @@ Three rules keep values out that the measurement itself fakes. Each was shown on
 2. **New registrations.** A frame at which the court registration was found anew starts a new run (23 such frames here). Measured against the camera motion, the floor steps by 4.941 m at such a frame (median; smallest 0.802 m, largest 25.738 m; n = 22) against 0.014 m between all other registered frames (largest 0.291 m; n = 2748). With this rule too: 0 of 16193 frames (0 tracks) above 10 m/s. The rule removes the faked speed only: where the registration steps by metres, the positions on at least one side of the step are wrong by about that much, and which side is not known.
 3. **Shared poses.** Where two boxes overlap, the pose model can return one skeleton for both; the ankles of one track are then the other player's. A pose shared by two tracks of a frame (median joint distance under 0.05 heights of the smaller box) is dropped for both: 1268 of 37789 track-frames here. Such a frame has no pose value, and its ground point is the box moved by the track's own ankle offset. The limit is not a clean gap in the distances: 1127 track-frames would be dropped at 0.03 and 1395 at 0.1. Closest other player nearer than 0.3 m: 174 of 19370 frames (37 tracks) with the shared poses kept, 86 of 19370 frames (25 tracks) with the rule.
 
-A window that lacks samples (the track has no court position on some of its frames) is read by a straight line through the samples it has, at the window's centre: their plain mean belongs to another moment and dragged the position. This concerns 710 of 16193 speed values and 963 of 9475 acceleration values here; the speeds among them moved by 0.05 m/s (median; 95th percentile 0.683, largest 2.552). The two closing speeds have no value there instead: the distance to the nearest player steps when a track appears or ends, and a line overshoots at a step. Nor have the pose rates: on real poses the line was farther from the reading with every sample than the mean. Values left out for this: 4366 of 31132 closing speeds and 22807 of 263276 pose rates.
+A window that lacks samples (the track has no court position on some of its frames) is read by a straight line through the samples it has, at the window's centre: their plain mean belongs to another moment and dragged the position. This concerns 710 of 16193 speed values and 963 of 9475 acceleration values here; the speeds among them moved by 0.05 m/s (median; 95th percentile 0.683, largest 2.552). The two closing speeds follow one other player through the window, the one closest at that moment, and read the same line where that player lacks a position. The pose rates have no value there instead: on real poses the line was farther from the reading with every sample than the mean. Values left out: 2933 of 31132 closing speeds and 22807 of 263276 pose rates.
 
 Not guarded: the 86 frames left with another player nearer than 0.3 m. In 82 of them the two boxes overlap by 0.3 or more (one player in front of another, the feet of the one behind hidden); whether the two are then that close on the floor is not measured. The suspicion that these are one person boxed twice does not hold: of the 141 pairs of tracks whose boxes ever overlap by 0.5 or more (512 pair-frames), 8 pairs (12 pair-frames) overlap for half of the shorter track or more; the others are two tracks passing, and no pair stays at that overlap for more than 8 frames in a row. This is a count of boxes, not a check of identities against labels.
 
@@ -93,7 +93,7 @@ The same rules on G31, unchanged (confirmation only; nothing was chosen there). 
 
 ## Relation to other tracked players (needs court registration)
 
-7 signals, 50 parameters. In this run a parameter of this group has a value on 69% of tracks on average.
+7 signals, 50 parameters. In this run a parameter of this group has a value on 70% of tracks on average.
 
 | Signal | Unit | Summaries | Simulated error of the mean | Definition |
 |---|---|---|---|---|
@@ -103,7 +103,7 @@ The same rules on G31, unchanged (confirmation only; nothing was chosen there). 
 | `players_within_4m` | count | 7 | 0.043 count | Other tracked players within 4 m. |
 | `mean_dist_others_m` | m | 7 | 0.033 m | Mean distance to all other tracked players in the frame. |
 | `dist_group_centre_m` | m | 7 | 0.036 m | Distance from the centre of all tracked players in the frame. |
-| `closing_speed_nearest_mps` | m/s | 8, with `abs_mean` | 0.11 m/s | Rate at which the distance to the closest other player shrinks (positive = closing). |
+| `closing_speed_nearest_mps` | m/s | 8, with `abs_mean` | 0.081 m/s | Rate at which the distance to the player who is closest at that moment shrinks (positive = closing). Every value follows that one player and never switches; beside a missing position it reads a straight line. |
 
 ## Team-aware relations (needs court registration and team labels; teams come from jersey colour, unvalidated)
 
@@ -116,7 +116,7 @@ The same rules on G31, unchanged (confirmation only; nothing was chosen there). 
 | `opponents_within_2m` | count | 7 | 0.026 count | Players of the other team within 2 m. |
 | `opponents_within_4m` | count | 7 | 0.028 count | Players of the other team within 4 m. |
 | `teammates_within_4m` | count | 7 | 0.03 count | Players of the same team within 4 m. |
-| `closing_speed_nearest_opponent_mps` | m/s | 8, with `abs_mean` | 0.062 m/s | Rate at which the distance to the closest opponent shrinks (positive = closing). |
+| `closing_speed_nearest_opponent_mps` | m/s | 8, with `abs_mean` | 0.089 m/s | Rate at which the distance to the opponent who is closest at that moment shrinks (positive = closing). Every value follows that one opponent and never switches; beside a missing position it reads a straight line. |
 | `dist_own_team_centre_m` | m | 7 | 0.027 m | Distance from the centre of the tracked players of the same team. |
 | `own_team_spread_m` | m | 7 | 0.015 m | Mean distance of the same team's tracked players from their centre (spacing). |
 | `opp_team_spread_m` | m | 7 | 0.018 m | Mean distance of the other team's tracked players from their centre. |

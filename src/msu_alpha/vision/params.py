@@ -111,14 +111,14 @@ SIGNALS: list[tuple[str, str, str, str, str]] = [
     ("players_within_4m", "relation", "count", "registration+others", "Other tracked players within 4 m."),
     ("mean_dist_others_m", "relation", "m", "registration+others", "Mean distance to all other tracked players in the frame."),
     ("dist_group_centre_m", "relation", "m", "registration+others", "Distance from the centre of all tracked players in the frame."),
-    ("closing_speed_nearest_mps", "relation", "m/s", "registration+others", "Rate at which the distance to the closest other player shrinks (positive = closing)."),
+    ("closing_speed_nearest_mps", "relation", "m/s", "registration+others", "Rate at which the distance to the player who is closest at that moment shrinks (positive = closing). Every value follows that one player and never switches; beside a missing position it reads a straight line."),
     # --- team-aware relations (need registration and a team label per track; teams come from jersey colour, unvalidated)
     ("nearest_opponent_m", "team", "m", "registration+teams", "Distance to the closest tracked player of the other team."),
     ("nearest_teammate_m", "team", "m", "registration+teams", "Distance to the closest tracked player of the same team."),
     ("opponents_within_2m", "team", "count", "registration+teams", "Players of the other team within 2 m."),
     ("opponents_within_4m", "team", "count", "registration+teams", "Players of the other team within 4 m."),
     ("teammates_within_4m", "team", "count", "registration+teams", "Players of the same team within 4 m."),
-    ("closing_speed_nearest_opponent_mps", "team", "m/s", "registration+teams", "Rate at which the distance to the closest opponent shrinks (positive = closing)."),
+    ("closing_speed_nearest_opponent_mps", "team", "m/s", "registration+teams", "Rate at which the distance to the opponent who is closest at that moment shrinks (positive = closing). Every value follows that one opponent and never switches; beside a missing position it reads a straight line."),
     ("dist_own_team_centre_m", "team", "m", "registration+teams", "Distance from the centre of the tracked players of the same team."),
     ("own_team_spread_m", "team", "m", "registration+teams", "Mean distance of the same team's tracked players from their centre (spacing)."),
     ("opp_team_spread_m", "team", "m", "registration+teams", "Mean distance of the other team's tracked players from their centre."),
@@ -236,15 +236,23 @@ def _fold(deg):
 class Registered(set):
     """The registered frames of one clip (a set of frame numbers) that also knows `breaks`: the frames at which the court
     registration was found anew instead of being carried on from the frame before. Anything that takes reg_ok takes this;
-    court_signals reads the breaks from it, so code that only passes reg_ok on (the error replay) keeps them too."""
+    court_signals reads the breaks from it, so code that only passes reg_ok on (the error replay) keeps them too.
+    `filled` = those of the frames whose camera was drawn between two accepted ones and not measured (camera_track.bridge,
+    opt-in; empty everywhere else). They are in the set because they have a camera; len() and `in` therefore count them, and
+    whoever counts registered frames counts `measured`."""
 
-    def __init__(self, frames=(), breaks=()):
-        super().__init__(frames); self.breaks = frozenset(breaks)
+    def __init__(self, frames=(), breaks=(), filled=()):
+        super().__init__(frames); self.breaks = frozenset(breaks); self.filled = frozenset(filled) & self
+
+    @property
+    def measured(self) -> frozenset:
+        return frozenset(self) - self.filled
 
 
 def _keeping_breaks(name):
-    def op(self, *others):
-        return Registered(getattr(set, name)(self, *others), self.breaks.union(*(getattr(o, "breaks", ()) for o in others)))
+    def op(self, *others):   # a frame that is filled on either side is filled in the result
+        return Registered(getattr(set, name)(self, *others), self.breaks.union(*(getattr(o, "breaks", ()) for o in others)),
+                          self.filled.union(*(getattr(o, "filled", ()) for o in others)))
     return op
 
 
@@ -274,6 +282,21 @@ def _runs(frames, breaks=None) -> list[slice]:
     return [slice(int(a), int(b)) for a, b in zip(np.r_[0, cut], np.r_[cut, len(frames)]) if b > a]
 
 
+def filled_windows(frames, reg_ok, half: int, breaks=None, has=None) -> tuple[np.ndarray, np.ndarray]:
+    """For every sample of one track and a value that reads the `half` samples on either side of it, inside its run (_runs):
+    (uses_filled, too_few), both (T,) bool. uses_filled = a frame with a filled camera (Registered.filled) lies in the window;
+    too_few = that, and under camera_track.MIN_MEASURED (half) of the window's 2 * half + 1 frames have a measured camera; with
+    has (T,) bool = the samples with a position, also under half of them have both: a measured camera without the person measures nothing."""
+    from .camera_track import MIN_MEASURED  # at call time: only a bridged clip needs it
+    frames = np.asarray(frames); uses = np.zeros(len(frames), bool); few = uses.copy(); filled = getattr(reg_ok, "filled", frozenset())
+    fill = np.array([f in filled for f in frames.tolist()], bool); measured = np.array([f in reg_ok for f in frames.tolist()], bool) & ~fill & (True if has is None else has)
+    for r in _runs(frames, breaks):
+        i = np.arange(r.stop - r.start); lo, hi = np.maximum(i - half, 0), np.minimum(i + half + 1, len(i))
+        n = lambda m: (lambda c: c[hi] - c[lo])(np.r_[0, np.cumsum(m[r])])
+        uses[r] = n(fill) > 0; few[r] = uses[r] & (n(measured) < MIN_MEASURED * (2 * half + 1))
+    return uses, few
+
+
 GAPS = ("line", "mean", "drop")  # what _smooth does with a window that lacks samples
 
 
@@ -290,7 +313,7 @@ def _smooth(x, k=9, frames=None, breaks=None, gaps="line"):
     error 0.22 against 0.24 m/s root mean square; 0.44 with the mean), so they are kept. The same on real paths: with the
     gaps of G30 cut into its own fully registered stretches, the speed beside a cut lies 0.11 m/s from the reading with every
     sample (0.22 with the mean), the acceleration 0.20 m/s^2 (0.46). "mean" = the old value, for comparisons only; "drop" = no
-    value where a sample is missing: the closing speeds (court_signals) and the pose rates (pose_signals), where the line lost.
+    value where a sample is missing: the pose rates (pose_signals).
     frames = the frame number of every sample: the average is then taken separately on every run (_runs: consecutive
     frame numbers, cut at `breaks`), so no window reaches across a hole in the track or a new registration, and the
     k // 2 samples either side of one are nan, like the ends of the track. Without frames the samples are taken to be
@@ -541,6 +564,28 @@ def nearest_other(frames, xs, ys, others: dict) -> tuple[np.ndarray, np.ndarray]
     return ids_out, dist
 
 
+def closing_to_nearest(frames, xs, ys, others: dict, near, breaks=None, fps: float = FPS) -> np.ndarray:
+    """(T,) closing speed (m/s, positive = closing) of one track at (xs, ys) towards the track near[i] that is the closest at
+    sample i (nan = nobody). Each value follows that ONE track: its distance, average of 9, difference over +-3, so it reads
+    samples i - 7 .. i + 7. Beside a missing position of that track the average is the straight line of _smooth (the distance to
+    ONE player does not step); nothing is read across the end of a run (_runs).
+    The distance to WHOEVER is closest was differentiated before; it steps when a third track appears, ends or loses its
+    position. On synthetic paths with the tracks, gaps and standing jitter of G30 (seeds not used for the choice) the error
+    against the speed towards the truly closest tracked player was 3.3 m/s root mean square (6.1 for the closest opponent) and is
+    0.7 (0.6). It loses 11 % of the old values there (12) and 9 % on G30 (8), within the 20 % allowed beforehand, and gains
+    about as many. Leaving out every value beside a missing position is no more accurate and loses a quarter of them."""
+    frames = np.asarray(frames); near = np.asarray(near, float); out = np.full(len(frames), np.nan)
+    at = [i for i, f in enumerate(frames.tolist()) if f in others]; want = np.unique(near[np.isfinite(near)])
+    if not at or not len(want):
+        return out
+    ids, pos = (np.concatenate([np.asarray(others[frames[i]][k]) for i in at]) for k in (0, 1)); row = np.repeat(at, [len(others[frames[i]][0]) for i in at])
+    d = np.hypot(pos[:, 0] - np.asarray(xs)[row], pos[:, 1] - np.asarray(ys)[row])
+    for t in want:
+        m = ids == t; x = np.full(len(frames), np.nan); x[row[m]] = d[m]; here = near == t
+        out[here] = -_rate(_smooth(x, frames=frames, breaks=breaks), frames, fps, breaks=breaks)[here]
+    return out
+
+
 def overlap_pairs(tracks: dict, min_iou: float = 0.5, lasting: float = 0.5) -> dict:
     """Are two tracks whose boxes overlap strongly one person boxed twice, or two people passing in front of each other?
     tracks = {id: (frames, boxes)}. For every pair of tracks with at least one common frame at box overlap min_iou or more
@@ -611,6 +656,12 @@ def standing_transfer(blocks: list, segments: list[dict], Hs, reg_ok, draws: int
                   "interval_inside_bounds": bool(0.67 <= lo[2] and hi[2] <= 1.5) if bt else None}
 
 
+# samples on either side of a value that the moving average reads for it, per kind of value (the closing speeds: average of 9 and
+# difference over +-3 of a distance between positions that are themselves smoothed)
+FILL_WINDOWS = {"position": MA_SPEED[0] // 2, "speed": MA_SPEED[0] // 2 + MA_SPEED[1], "turn": MA_SPEED[0] // 2 + MA_SPEED[1] + 5,
+                "accel": MA_ACCEL[0] // 2 + 2 * MA_ACCEL[1], "closing": MA_SPEED[0] // 2 + 9 // 2 + 3}
+
+
 def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dict | None = None, fps: float = FPS, teams: dict | None = None,
                   kp: np.ndarray | None = None, conf: np.ndarray | None = None, breaks=None, smoother: str | None = None, rts: dict | None = None) -> dict:
     """Signals of groups box, court, relation and team for one track.
@@ -625,10 +676,14 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
     Every smoothing and every difference stays inside one run of the track (_run_ids): consecutive frame numbers with no
     frame of `breaks` in between. With the moving average the 7 samples either side of a hole or a break therefore have no
     position (12 no speed, 31 no acceleration), like the ends of the track; with "rts" every sample of a piece has a value.
-    The two closing speeds are rates of a distance to ANOTHER player and keep their own short moving average in both.
+    The two closing speeds are rates of the distance to ONE other player, the closest at that sample (closing_to_nearest), and
+    keep their own short moving average in both.
     Beside a missing sample the moving average reads a straight line through the samples there are (_smooth, gaps="line").
-    Not so the closing speeds: that distance steps when another track appears or ends, a line through a step overshoots
-    (error 4.4 m/s against 3.5 with the one-sided mean, on synthetic paths with the tracks and gaps of G30), so they have no value there."""
+    Filled cameras (reg_ok a Registered with `filled`; moving average only): every rate whose window (FILL_WINDOWS) holds a
+    filled frame and under half measured ones (a measured camera and a position of this person) has no value. The result then also has one flag per sample and window, true
+    where the value reads a filled camera: "uses_filled" for the speed (and moving_fast, standing), "uses_filled_accel",
+    "uses_filled_turn", "uses_filled_closing", and "uses_filled_position" for x_m, y_m and everything read from them alone.
+    Without a filled frame there are no such keys and every value is what it was."""
     T = len(frames); nan = np.full(T, np.nan); S = {}
     breaks = getattr(reg_ok, "breaks", None) if breaks is None else breaks
     w, h = boxes[:, 2] - boxes[:, 0], boxes[:, 3] - boxes[:, 1]
@@ -641,9 +696,18 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
         # every sample is weighted by what a pixel is worth on the floor at its ground point (far from the camera = less trusted)
         from . import ground
         J = ground.court_jacobian(g["H"], g["px"]); R = float((rts or {}).get("sigma_px", RTS_SIGMA_PX)) ** 2 * J @ np.swapaxes(J, 1, 2)
-    k = court_kinematics(frames, xy, smoother, fps, breaks, R, rts)
+    k = court_kinematics(frames, xy, smoother, fps, breaks, R, rts); few = None
+    if getattr(reg_ok, "filled", None):
+        if smoother != "moving_average":
+            raise ValueError("filled cameras are read with the moving average only: the bridge was adopted for its speed window, and a value of 'rts' leans on its whole piece")
+        has = np.isfinite(xy).all(1); flags = {n: filled_windows(frames, reg_ok, half, breaks, has) for n, half in FILL_WINDOWS.items()}; few = {n: v[1] for n, v in flags.items()}
+        for n, kind in (("vx", "speed"), ("vy", "speed"), ("speed", "speed"), ("accel_t", "accel"), ("accel_abs", "accel")):
+            k[n][few[kind]] = np.nan
+        S.update({"uses_filled" if n == "speed" else "uses_filled_" + n: v[0] for n, v in flags.items()})
     xs, ys, vx, vy, speed = k["x"], k["y"], k["vx"], k["vy"], k["speed"]
     turn = np.degrees(_turn_rate(vx, vy, frames, fps, 5, breaks, k["piece"])); turn[~(speed > 1.5)] = np.nan
+    if few:
+        turn[few["turn"]] = np.nan
     dn, df = np.hypot(xs, ys), np.hypot(xs, ys - far_rim)
     dc = np.fmin(dn, df); dside = sx - np.abs(xs); dbase = np.fmin(ys - e0, e1 - ys)
     fin = np.isfinite(xs)
@@ -658,7 +722,7 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
     for k in ("nearest_player_m", "second_nearest_player_m", "players_within_2m", "players_within_4m", "mean_dist_others_m", "dist_group_centre_m"):
         S[k] = nan.copy()
     if others is not None:
-        own = others.get("_own")
+        own = others.get("_own"); near = nan.copy()
         for i, f in enumerate(frames):
             if not np.isfinite(xs[i]) or f not in others:
                 continue
@@ -666,26 +730,26 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
             m = (ids != own) & np.isfinite(pos[:, 0])
             if m.sum() < 1:
                 continue
-            d = np.sort(np.hypot(pos[m, 0] - xs[i], pos[m, 1] - ys[i]))
+            d = np.hypot(pos[m, 0] - xs[i], pos[m, 1] - ys[i]); near[i] = ids[m][np.argmin(d)]; d = np.sort(d)
             S["nearest_player_m"][i] = d[0]; S["second_nearest_player_m"][i] = d[1] if len(d) > 1 else np.nan
             S["players_within_2m"][i] = float((d < 2).sum()); S["players_within_4m"][i] = float((d < 4).sum())
             S["mean_dist_others_m"][i] = d.mean()
             cen = np.vstack([pos[m], [[xs[i], ys[i]]]]).mean(0); S["dist_group_centre_m"][i] = float(np.hypot(xs[i] - cen[0], ys[i] - cen[1]))
-    S["closing_speed_nearest_mps"] = -_rate(_smooth(S["nearest_player_m"], frames=frames, breaks=breaks, gaps="drop"), frames, fps, breaks=breaks)
+    S["closing_speed_nearest_mps"] = nan.copy() if others is None else closing_to_nearest(frames, xs, ys, others, near, breaks, fps)
     TK = ("nearest_opponent_m", "nearest_teammate_m", "opponents_within_2m", "opponents_within_4m", "teammates_within_4m", "dist_own_team_centre_m", "own_team_spread_m", "opp_team_spread_m")
     for k in TK:
         S[k] = nan.copy()
     own = others.get("_own") if others is not None else None
-    mine = teams.get(own) if teams else None
+    mine = teams.get(own) if teams else None; near = nan.copy()
     if mine in ("team_a", "team_b"):
         for i, f in enumerate(frames):
             if not np.isfinite(xs[i]) or f not in others:
                 continue
             ids, pos = others[f][:2]
             grp = np.array([teams.get(int(t)) for t in ids]); fin_o = np.isfinite(pos[:, 0]); me = np.array([xs[i], ys[i]])
-            opp = pos[fin_o & (grp != mine) & np.isin(grp, ("team_a", "team_b"))]; mates = pos[fin_o & (grp == mine) & (ids != own)]
+            rival = fin_o & (grp != mine) & np.isin(grp, ("team_a", "team_b")); opp = pos[rival]; mates = pos[fin_o & (grp == mine) & (ids != own)]
             if len(opp):
-                d = np.hypot(opp[:, 0] - me[0], opp[:, 1] - me[1]); S["nearest_opponent_m"][i] = d.min()
+                d = np.hypot(opp[:, 0] - me[0], opp[:, 1] - me[1]); S["nearest_opponent_m"][i] = d.min(); near[i] = ids[rival][np.argmin(d)]
                 S["opponents_within_2m"][i] = float((d < 2).sum()); S["opponents_within_4m"][i] = float((d < 4).sum())
                 if len(opp) >= 3:
                     S["opp_team_spread_m"][i] = float(np.hypot(*(opp - opp.mean(0)).T).mean())
@@ -694,8 +758,111 @@ def court_signals(frames: np.ndarray, boxes: np.ndarray, Hs, reg_ok, others: dic
                 if len(mates) >= 2:
                     team = np.vstack([mates, me]); cen = team.mean(0)
                     S["dist_own_team_centre_m"][i] = float(np.hypot(*(me - cen))); S["own_team_spread_m"][i] = float(np.hypot(*(team - cen).T).mean())
-    S["closing_speed_nearest_opponent_mps"] = -_rate(_smooth(S["nearest_opponent_m"], frames=frames, breaks=breaks, gaps="drop"), frames, fps, breaks=breaks)
+    S["closing_speed_nearest_opponent_mps"] = closing_to_nearest(frames, xs, ys, others or {}, near, breaks, fps)
+    if few:
+        for k in ("closing_speed_nearest_mps", "closing_speed_nearest_opponent_mps"):
+            S[k][few["closing"]] = np.nan
     return S
+
+
+# ---- bridged camera gaps (tools/vision/ptz_to_h.py --bridge, decision record 02): read beside the measured-only values, never in their place
+MOTION = {"speed_mps": "uses_filled", "accel_mps2": "uses_filled_accel", "accel_abs_mps2": "uses_filled_accel", "turn_rate_dps": "uses_filled_turn",
+          "moving_fast": "uses_filled", "standing": "uses_filled"}   # the signals read with fills, and the flag of each: the bridge was adopted for speeds only
+
+
+def measured_rows(record: dict, who: str = "--H-rows") -> list:
+    """The rows of a register_rows.json. A bridged_rows.json, or any row with the status "filled", is refused: a reader that
+    takes every status but "none" for a registered frame would count a camera nobody measured."""
+    rows = record["rows"]
+    if "limit_frames" in record or any(isinstance(r, dict) or r[1] == "filled" for r in rows):
+        raise ValueError(f"{who}: this file holds bridged (filled) cameras; it is not a list of registered frames. Give register_rows.json here; only the --bridged-* options read bridged_rows.json")
+    return rows
+
+
+def bridged_frames(record: dict, H, reg_rows=None, H_measured=None) -> Registered:
+    """The Registered of one bridged_rows.json and its H_bridged.npy: measured and filled frames, the filled ones named, and the
+    breaks that are left. Refused (ValueError) unless every frame has a homography exactly where it has a camera and no filled
+    frame says accepted, and every fill is at most limit_frames long between two measured frames; with reg_rows and H_measured (register_rows.json and H_per_frame.npy of the same clip) also unless
+    the measured frames are the registered ones with the same homographies to the last bit."""
+    rows, H = record.get("rows", []), np.asarray(H)
+    if "limit_frames" not in record or "breaks" not in record or not all(isinstance(r, dict) and r.get("camera_source") in ("measured", "filled", None) for r in rows):
+        raise ValueError("not a bridged_rows.json")
+    at = {s: {r["frame"] for r in rows if r["camera_source"] == s} for s in ("measured", "filled")}; has = at["measured"] | at["filled"]
+    if [r["frame"] for r in rows] != list(range(len(H))) or set(np.flatnonzero(np.isfinite(H).all((1, 2))).tolist()) != has:
+        raise ValueError("bridged_rows.json and H_bridged.npy do not belong together: a frame has a camera in one and none in the other")
+    if any(r["accepted"] for r in rows if r["camera_source"] == "filled"):
+        raise ValueError("bridged_rows.json calls a filled camera accepted")
+    for r in _runs(sorted(at["filled"])):   # a fill is a short gap between two measured cameras, whoever wrote the file
+        a, b = (sorted(at["filled"])[r][k] for k in (0, -1))
+        if b - a + 1 > record["limit_frames"] or not {a - 1, b + 1} <= at["measured"]:
+            raise ValueError("bridged_rows.json fills more than limit_frames in a row, or a gap without a measured camera on both sides")
+    if reg_rows is not None:   # a new piece goes away only where the gap before it was filled; one dropped at a jump would let a speed run across it
+        ok = {r[0] for r in reg_rows if r[1] in ("flow", "search")}; i = sorted(ok); Hm = np.asarray(H_measured); new = {r[0] for r in reg_rows if r[1] == "search" and r[0] - 1 not in at["filled"]}
+        if ok != at["measured"] or len(Hm) != len(H) or not np.array_equal(Hm[i], H[i]) or set(record["breaks"]) != new:
+            raise ValueError("the bridged files are not of the same registration as --H and --H-rows: the measured frames, their homographies or their new pieces differ")
+    return Registered(has, record["breaks"], at["filled"])
+
+
+def read_with_fills(tracks: dict, poses: dict, Hs, reg_ok, all_tracks: dict, Hb, bridged: Registered, ids=None) -> dict:
+    """Both readings of the MOTION signals of every track of ids: {id: {"frames": every frame with a box, "measured_only":
+    (frames, signals), "with_fills": (frames, signals)}}. tracks, poses, Hs, reg_ok = the measured-only inputs, as court_signals
+    takes them. all_tracks = the same tracks with their boxes on the frames without a camera too (tracks may hold accepted
+    frames only, and then have no box where a gap was filled); refused unless it holds every box of tracks. Filled frames
+    have no pose of their own when the poses were made on tracks: their ground point is the box moved by the track's ankle offset."""
+    out = {}
+    for t in tracks if ids is None else ids:
+        frames, boxes = tracks[t]; fa, ba = all_tracks.get(t, (np.array([], int), np.zeros((0, 4)))); at = np.searchsorted(fa, frames)
+        if len(fa) < len(frames) or not np.array_equal(fa[np.minimum(at, len(fa) - 1)], frames) or not np.array_equal(ba[at], boxes):
+            raise ValueError(f"the tracks for the bridged reading do not hold every box of track {t}: they are of another run than --tracks")
+        own = np.zeros(len(fa), bool); own[at] = True; keep = own | np.array([f in bridged for f in fa.tolist()], bool); fr = fa[keep]; kp = cf = None
+        if t in poses:
+            kp = np.full((len(fr), 17, 2), np.nan); cf = np.zeros((len(fr), 17)); kp[own[keep]], cf[own[keep]] = poses[t]
+        M = court_signals(frames, boxes, Hs, reg_ok, kp=poses[t][0] if t in poses else None, conf=poses[t][1] if t in poses else None)
+        W = court_signals(fr, ba[keep], Hb, bridged, kp=kp, conf=cf); none = np.zeros(len(fr), bool)
+        out[t] = {"frames": fa, "measured_only": (frames, {s: M[s] for s in MOTION}),
+                  "with_fills": (fr, {s: W[s] for s in MOTION} | {f: W.get(f, none) for f in set(MOTION.values())})}
+    return out
+
+
+def fill_coverage(read: dict, bridged: Registered, n_frames: int, limit: int, frames=None) -> dict:
+    """What the bridge changes on the tracks of read_with_fills, measured-only and with fills side by side. Counts of track
+    frames (over `frames` when given); values that read a filled camera always stand apart from those that do not."""
+    inside = lambda f: np.ones(len(f), bool) if frames is None else np.array([x in frames for x in f.tolist()], bool)
+    total = int(sum(inside(r["frames"]).sum() for r in read.values())); share = lambda n: round(n / total, 4) if total else None
+    here = set(range(n_frames)) if frames is None else set(frames); out = {}
+    q = lambda v: {"n": len(v)} | ({"median": round(float(np.median(v)), 3), "p95": round(float(np.percentile(v, 95)), 3), "max": round(float(v.max()), 3)} if len(v) else {})
+    for s, flag in MOTION.items():
+        if s in FLAG_SIGNALS:
+            continue
+        only, plain, used = [], [], []; on_fill = lost = 0; worst = 0.0
+        for r in read.values():
+            (fm, M), (fw, W) = r["measured_only"], r["with_fills"]; m, w = np.isfinite(M[s]) & inside(fm), np.isfinite(W[s]) & inside(fw)
+            only.append(M[s][m]); plain.append(W[s][w & ~W[flag]]); used.append(W[s][w & W[flag]]); on_fill += sum(f in bridged.filled for f in fw[w].tolist())
+            at = np.searchsorted(fw, fm); lost += int((m & ~w[at]).sum()); same = m & w[at] & ~W[flag][at]
+            worst = max(worst, float(np.abs(M[s][same] - W[s][at][same]).max(initial=0.0)))
+        only, plain, used = (np.abs(np.concatenate(v)) if v else np.array([]) for v in (only, plain, used))
+        out[s] = {"measured_only": {"track_frames": len(only), "share": share(len(only))},
+                  "with_fills": {"track_frames": len(plain) + len(used), "share": share(len(plain) + len(used)), "of_them_using_no_filled_camera": len(plain),
+                                 "of_them_using_a_filled_camera": len(used), "of_them_on_a_filled_frame": on_fill},
+                  "size_of_the_values": {"measured_only": q(only), "with_fills_using_no_filled_camera": q(plain), "with_fills_using_a_filled_camera": q(used)},
+                  "read_measured_only_but_not_with_fills": lost, "largest_difference_where_no_filled_camera_is_used": round(worst, 6)}
+        if s == "speed_mps":
+            out[s]["over_10_mps"] = {k: int((v > 10).sum()) for k, v in (("measured_only", only), ("with_fills_using_no_filled_camera", plain), ("with_fills_using_a_filled_camera", used))}
+    return {"note": "Camera gaps of at most limit_frames filled with a straight line (decision record 02, bridging). A filled camera is an assumption, not a measurement: it is never counted as registered, "
+                    "a value that reads one is counted apart, and a speed, acceleration or turn rate whose window has under half measured frames is left out. Every other block of this file is measured only. No truth is involved.",
+            "limit_frames": limit, "clip_frames": {"all": len(here), "measured": len(bridged.measured & here), "filled": len(bridged.filled & here), "without_a_camera": len(here - bridged)},
+            "tracks": len(read), "track_frames": total, "track_frames_on_a_filled_camera": int(sum(sum(f in bridged.filled for f in r["frames"][inside(r["frames"])].tolist()) for r in read.values())),
+            "signals": out}
+
+
+def fill_summaries(read: dict) -> dict:
+    """PRIVATE, per track: the summaries of the MOTION signals in both readings, and how many speeds stand behind each."""
+    pick = lambda S: {k: v for k, v in summarise({s: S[s] for s in MOTION}).items() if k.split("__")[0] in MOTION}; out = {}
+    for t, r in read.items():
+        M, W = r["measured_only"][1], r["with_fills"][1]; w = np.isfinite(W["speed_mps"])
+        out[t] = {"track_frames": int(len(r["frames"])), "speed_frames": {"measured_only": int(np.isfinite(M["speed_mps"]).sum()), "with_fills_using_no_filled_camera": int((w & ~W["uses_filled"]).sum()),
+                                                                         "with_fills_using_a_filled_camera": int((w & W["uses_filled"]).sum())}, "measured_only": pick(M), "with_fills": pick(W)}
+    return out
 
 
 POSE_RATES = (("knee_l_deg", "knee_l_rate_dps"), ("knee_r_deg", "knee_r_rate_dps"), ("hip_l_deg", "hip_l_rate_dps"), ("hip_r_deg", "hip_r_rate_dps"),
@@ -886,9 +1053,9 @@ def markdown(run: dict | None = None, error: dict | None = None, confirm: dict |
             L += [f"A window that lacks samples (the track has no court position on some of its frames) is read by a straight line through the samples it has, at the window's centre: their plain mean belongs to "
                   f"another moment and dragged the position. This concerns {v['values_beside_a_gap']} of {v['values']} speed values and {ac['values_beside_a_gap']} of {ac['values']} acceleration values here; "
                   f"the speeds among them moved by {v['change_from_the_mean']['median']} m/s (median; 95th percentile {v['change_from_the_mean']['p95']}, largest {v['change_from_the_mean']['max']}). "
-                  "The two closing speeds have no value there instead: the distance to the nearest player steps when a track appears or ends, and a line overshoots at a step. "
-                  "Nor have the pose rates: on real poses the line was farther from the reading with every sample than the mean. "
-                  f"Values left out for this: {mw['closing_speeds']['dropped']} of {mw['closing_speeds']['readable_with_the_mean']} closing speeds and "
+                  "The two closing speeds follow one other player through the window, the one closest at that moment, and read the same line where that player lacks a position. "
+                  "The pose rates have no value there instead: on real poses the line was farther from the reading with every sample than the mean. "
+                  f"Values left out: {mw['closing_speeds']['dropped']} of {mw['closing_speeds']['readable_with_the_mean']} closing speeds and "
                   f"{mw['pose_rates']['dropped']} of {mw['pose_rates']['readable_with_the_mean']} pose rates.", ""]
         if nr and ov:
             c = nr["catalogue"]; o = c["by_box_overlap_with_that_neighbour"]

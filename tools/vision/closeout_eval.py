@@ -17,7 +17,7 @@ evaluable: no labels and no fitted number are read. ANCHORS is {"game": code, "a
 the share from above (some candidate can be called) and gives the share of candidates that can. Output is aggregates only."""
 import argparse, collections, json
 import numpy as np
-from msu_alpha.vision import events
+from msu_alpha.vision import events, params
 
 
 def evaluable(anchors: list[dict], pos: dict, teams: dict, reg_ok: set, n_frames: int, window_s: float, fps: float = events.FPS) -> dict:
@@ -96,7 +96,7 @@ def main():
         if A.get("game") != game:
             raise SystemExit(f"anchors are of game {A.get('game')!r}, not {game}")
         T = json.load(open(a.tracks)); Hs = np.load(a.H); n_frames = len(Hs)
-        reg_ok = {r[0] for r in json.load(open(a.H_rows))["rows"] if r[1] not in ("none", "coast") and np.isfinite(Hs[r[0]]).all()}  # coasted and failed frames carry no homography
+        reg_ok = {r[0] for r in params.measured_rows(json.load(open(a.H_rows))) if r[1] not in ("none", "coast") and np.isfinite(Hs[r[0]]).all()}  # coasted and failed frames carry no homography
         teams = {int(k): v for k, v in json.load(open(a.teams)).items()}; pos = events.positions(T["tracks"], Hs, reg_ok)
         agg = {"note": "Evaluable share of closeout windows at shot anchors (decision record 05, first step): can the window be called at all "
                        "(shooter and a defender tracked and registered through it). No label and no fitted number is read; nothing is fitted or scored. "

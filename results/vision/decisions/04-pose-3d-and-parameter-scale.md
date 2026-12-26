@@ -82,9 +82,18 @@ Amended: the catalogue is 483 parameters (70 signals with 1, 7 or 8 summaries), 
 
 ## Correction: speeds beside registration gaps (2026-12-25)
 
-The moving average skipped missing positions, so beside a gap it was one-sided and bent the speed: up to 1.75 m/s on a simulated 5 m/s runner. It now reads a straight line through the samples it has; full windows are unchanged to the last bit. Closing speeds and pose rates have no value there instead, because the line did worse for them.
+The moving average skipped missing positions, so beside a gap it was one-sided and bent the speed: up to 1.75 m/s on a simulated 5 m/s runner. It now reads a straight line through the samples it has; full windows are unchanged to the last bit. Pose rates have no value there instead, because the line did worse for them.
 
 - Affected speed values: 710 of 16,193 on G30 (median change 0.05 m/s, largest 2.6) and 1,005 of 7,533 on G31 (0.07, largest 3.1).
 - 248 of 483 parameters changed on at least one G30 track, 208 on G31. All dependent result files are regenerated. Default smoother and every verdict stay as they were.
 - Checked by cutting real gap patterns into complete G30 paths: extra speed error 0.22 m/s before, 0.11 after. That is the error a gap adds, not the total error.
-- Worse on G31: one acceleration now reads 10.2 m/s^2, above the stated 10 limit. Closing speeds stay poor even without gaps (about 3.3 m/s in simulation).
+- Worse on G31: one acceleration now reads 10.2 m/s^2, above the stated 10 limit.
+
+## Correction: closing speed (2026-12-25)
+
+The two closing speeds used the distance to whoever was nearest, so every change of nearest player faked a jump. Each value now follows one player, the one nearest at that moment.
+
+- Rule, written beforehand: error at most half the old one, and at most 20% of the old values lost.
+- Simulation on new seeds: 3.3 to 0.7 m/s (any player) and 6.1 to 0.6 m/s (opponent); 11% and 12% lost. On G30, 9% and 8% lost, and readings over 10 m/s fall from 0.5% and 0.9% to 0.1% and 0.2%. Met.
+- A first version gave no value beside a gap. It missed the 20% limit (25%), and the limit had been waived after the result was seen. That version and the waiver are withdrawn.
+- Not checked against truth. An error of 0.6 to 0.7 m/s per value is still large against a closeout of a few m/s. The opponent version rests on unconfirmed team colours and cannot be read on G31.

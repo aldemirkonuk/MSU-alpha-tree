@@ -6,12 +6,12 @@
 import json, sys
 import cv2
 import numpy as np
-from msu_alpha.vision import court
+from msu_alpha.vision import court, params
 
 
 def main():
     seg, rdir, first = sys.argv[1], sys.argv[2], int(sys.argv[3])
-    Hs = np.load(f"{rdir}/H_per_frame.npy"); rows = json.load(open(f"{rdir}/register_rows.json"))["rows"]
+    Hs = np.load(f"{rdir}/H_per_frame.npy"); rows = params.measured_rows(json.load(open(f"{rdir}/register_rows.json")), "register_rows.json")
     pts = court.sample_template(); cap = cv2.VideoCapture(seg); cap.set(cv2.CAP_PROP_POS_FRAMES, first)
     out = []
     for k, (i, how, cost, n) in enumerate(rows):

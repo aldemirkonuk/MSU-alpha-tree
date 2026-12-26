@@ -26,6 +26,9 @@ done: it asks the part above the marker, without the total line, to equal params
 equal what this tool makes of that text and --agg-in results/vision/params_context_G30.json. No private data is read for --md.
 An aggregate written before the sections were added says in its not_done list that they are not in the file; that entry
 (NOT_YET_SECTIONS) is left out of the page, where it would be false, and is no longer written into a new aggregate.
+--bridged-H, --bridged-rows, --bridged-tracks (opt-in, as in tools/vision/params_run.py): the same clip with short camera gaps filled.
+Every value stays measured only; --agg gets one more block, "speed_with_fills": the track frames with a speed, acceleration or
+turn rate in the used possessions, measured only and with fills side by side.
 Per-possession values go to --out (private). --agg gets aggregates only: counts, coverage and the smallest, median and largest
 value across possessions. A clip holds a handful of possessions: nothing statistical can be said, and no comparison between
 teams on offense or between results is made or written. Every parameter is tier "computable": no truth is involved."""
@@ -36,7 +39,7 @@ from msu_alpha.vision import context, param_error, params
 MIN_INSIDE_S = 5.0  # a possession is used with at least this many seconds inside the clip; not tuned
 
 ap = argparse.ArgumentParser()
-for k in ("game", "possessions", "game-key", "tracks", "kp", "H", "H-rows", "teams", "offense-group-of-home", "out", "agg", "md", "agg-in"):
+for k in ("game", "possessions", "game-key", "tracks", "kp", "H", "H-rows", "teams", "offense-group-of-home", "out", "agg", "md", "agg-in", "bridged-H", "bridged-rows", "bridged-tracks"):
     ap.add_argument("--" + k, default="")
 ap.add_argument("--clip-start", type=float, default=0.0); ap.add_argument("--clip-seconds", type=float, default=0.0)
 a = ap.parse_args()
@@ -93,6 +96,8 @@ if not (a.possessions and a.game_key and a.H and a.H_rows and a.out and a.clip_s
     raise SystemExit("a run needs --possessions, --game-key, --clip-start, --clip-seconds, --tracks, --H, --H-rows and --out")
 if a.offense_group_of_home and (a.offense_group_of_home not in context.TEAMS or not a.teams):
     raise SystemExit(f"--offense-group-of-home is one of {context.TEAMS} and needs --teams")
+if bool(a.bridged_H) != bool(a.bridged_rows) or (a.bridged_tracks and not a.bridged_H):
+    raise SystemExit("--bridged-H and --bridged-rows go together, and --bridged-tracks with them")
 os.makedirs(a.out, exist_ok=True)
 
 # ---- possessions of this game: segs, team on offense, result; nothing else is taken
@@ -108,12 +113,18 @@ for p in poss:
 touching = [p for p in poss if p["frames_inside"]]; used = [p for p in touching if p["frames_inside"] >= MIN_INSIDE_S * context.FPS]
 
 # ---- the tracked clip, loaded as tools/vision/params_run.py loads it
-rows = json.load(open(a.tracks))["tracks"]; Hs = np.load(a.H); reg_rows = json.load(open(a.H_rows))["rows"]
+rows = json.load(open(a.tracks))["tracks"]; Hs = np.load(a.H); reg_rows = params.measured_rows(json.load(open(a.H_rows)))
 reg_ok = params.Registered((r[0] for r in reg_rows if r[1] in ("flow", "search")), {r[0] for r in reg_rows if r[1] == "search"})
-by_t = collections.defaultdict(list)
-for f, tid, b, s in rows:
-    by_t[tid].append((f, b))
-tracks = {int(t): (np.array([f for f, _ in L]), np.array([b for _, b in L], float)) for t, L in ((t, sorted(L)) for t, L in by_t.items())}
+
+
+def by_track(rows):
+    by_t = collections.defaultdict(list)
+    for f, tid, b, s in rows:
+        by_t[tid].append((f, b))
+    return {int(t): (np.array([f for f, _ in L]), np.array([b for _, b in L], float)) for t, L in ((t, sorted(L)) for t, L in by_t.items())}
+
+
+tracks = by_track(rows)
 poses = {}
 if a.kp:
     z = np.load(a.kp)
@@ -270,6 +281,15 @@ agg = {
         "One clip of one game: nothing here is confirmed on a second clip.",
     ] + (["Whether the court registration tells the two ends of the floor apart (see cautions): not looked into; it is an input of this tool, made elsewhere."] if cautions else []),
 }
+if a.bridged_H:
+    rec = json.load(open(a.bridged_rows)); Hb = np.load(a.bridged_H); bridged = params.bridged_frames(rec, Hb, reg_rows, Hs)
+    read = params.read_with_fills(tracks, poses, Hs, reg_ok, by_track(json.load(open(a.bridged_tracks))["tracks"]) if a.bridged_tracks else tracks, Hb, bridged)
+    in_play = lambda ranges: params.fill_coverage(read, bridged, len(Hb), rec["limit_frames"], set(context.window_frames(ranges).tolist()))
+    agg["speed_with_fills"] = in_play([r for p in used for r in p["ranges"]]) | {
+        "scope": "every track, frames in any used possession counted once; people outside the lines are counted here and not in the families, so the numbers differ from the coverage blocks",
+        "per_possession": [{"track_frames": c["track_frames"], **{s: {"measured_only": v["measured_only"]["track_frames"], "with_fills_using_no_filled_camera": v["with_fills"]["of_them_using_no_filled_camera"],
+                                                                     "with_fills_using_a_filled_camera": v["with_fills"]["of_them_using_a_filled_camera"]} for s, v in c["signals"].items()}}
+                           for c in (in_play(p["ranges"]) for p in used)]}
 if a.agg:
     json.dump(agg, open(a.agg, "w"), indent=1); print("wrote", a.agg)
 if a.md:

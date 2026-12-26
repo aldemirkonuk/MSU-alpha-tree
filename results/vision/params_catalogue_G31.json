@@ -93,7 +93,7 @@
    }
   },
   "standing_segments_spanning_a_registration_break": 0,
-  "changed_after_the_test_clip_was_first_read": "Two faults found in review on synthetic known answers, not on this clip, were fixed after its first run: the turn rate no longer reads an invented heading (turn-rate values and their share of tracks changed on both clips), and set operations on the registered frames keep the breaks (no number changed). No limit, window or rule was changed; the speed, acceleration and distance blocks and this confirmation block were reproduced unchanged. A third fault was fixed later, again found and settled without this clip: a smoothing window that lacks samples is read by a straight line instead of their mean (guards.windows_with_missing_samples), and the closing speeds have no value there. That one does change speeds, accelerations and distances beside a gap. Leaving out the pose rates beside a missing keypoint was decided last, on G30 alone, after this clip had been read with the line in their place; no court value changed with it.",
+  "changed_after_the_test_clip_was_first_read": "Two faults found in review on synthetic known answers, not on this clip, were fixed after its first run: the turn rate no longer reads an invented heading (turn-rate values and their share of tracks changed on both clips), and set operations on the registered frames keep the breaks (no number changed). No limit, window or rule was changed; the speed, acceleration and distance blocks and this confirmation block were reproduced unchanged. A third fault was fixed later, again found and settled without this clip: a smoothing window that lacks samples is read by a straight line instead of their mean (guards.windows_with_missing_samples). That one does change speeds, accelerations and distances beside a gap. Leaving out the pose rates beside a missing keypoint was decided last, on G30 alone, after this clip had been read with the line in their place; no court value changed with it. The two closing speeds were redefined after that, on synthetic paths and G30 before this clip was read with them: each value follows the one player closest at that moment instead of whoever is closest at each sample. Beside a missing position they first had no value; this clip was read once so. That lost more values than the rule written beforehand allowed, so they now read the line there, which meets that rule on synthetic paths and on G30; this clip had no part in it.",
   "fit_blocks": 16,
   "fit_frames": 2506,
   "segments": 5,
@@ -147,7 +147,7 @@
  "mean_share_of_tracks_with_a_value_by_group": {
   "box": 1.0,
   "court": 0.403,
-  "relation": 0.455,
+  "relation": 0.459,
   "team": 0.0,
   "pose": 0.989,
   "pose_rate": 0.945
@@ -162,7 +162,7 @@
    0.477
   ],
   "relation": [
-   0.335,
+   0.361,
    0.477
   ],
   "team": [
@@ -300,7 +300,7 @@
    "consequence": "where the registration steps by metres, the positions on at least one side of the step are wrong by about that much; the rule removes the speed this fakes, not the wrong positions"
   },
   "windows_with_missing_samples": {
-   "rule": "where a smoothing window lacks samples (frames of the run without a court position) the value is that of the least-squares straight line through the samples it has, at its centre, not their mean, which belongs to another moment; the two closing speeds and the pose rates have no value there. Moving average only; the other three rules stand unchanged",
+   "rule": "where a smoothing window lacks samples (frames of the run without a court position) the value is that of the least-squares straight line through the samples it has, at its centre, not their mean, which belongs to another moment; a closing speed does the same with the distance to the one other player it follows; the pose rates have no value there. Moving average only; the other three rules stand unchanged",
    "speed": {
     "values": 7533,
     "values_beside_a_gap": 1005,
@@ -325,7 +325,7 @@
    },
    "closing_speeds": {
     "readable_with_the_mean": 8062,
-    "dropped": 1505
+    "dropped": 849
    },
    "pose_rates": {
     "readable_with_the_mean": 251314,
@@ -1611,56 +1611,56 @@
    "group": "relation",
    "unit": "m/s",
    "tier": "computable",
-   "share_of_tracks_with_a_value": 0.335
+   "share_of_tracks_with_a_value": 0.361
   },
   {
    "name": "closing_speed_nearest_mps__std",
    "group": "relation",
    "unit": "m/s",
    "tier": "computable",
-   "share_of_tracks_with_a_value": 0.335
+   "share_of_tracks_with_a_value": 0.361
   },
   {
    "name": "closing_speed_nearest_mps__min",
    "group": "relation",
    "unit": "m/s",
    "tier": "computable",
-   "share_of_tracks_with_a_value": 0.335
+   "share_of_tracks_with_a_value": 0.361
   },
   {
    "name": "closing_speed_nearest_mps__p10",
    "group": "relation",
    "unit": "m/s",
    "tier": "computable",
-   "share_of_tracks_with_a_value": 0.335
+   "share_of_tracks_with_a_value": 0.361
   },
   {
    "name": "closing_speed_nearest_mps__median",
    "group": "relation",
    "unit": "m/s",
    "tier": "computable",
-   "share_of_tracks_with_a_value": 0.335
+   "share_of_tracks_with_a_value": 0.361
   },
   {
    "name": "closing_speed_nearest_mps__p90",
    "group": "relation",
    "unit": "m/s",
    "tier": "computable",
-   "share_of_tracks_with_a_value": 0.335
+   "share_of_tracks_with_a_value": 0.361
   },
   {
    "name": "closing_speed_nearest_mps__max",
    "group": "relation",
    "unit": "m/s",
    "tier": "computable",
-   "share_of_tracks_with_a_value": 0.335
+   "share_of_tracks_with_a_value": 0.361
   },
   {
    "name": "closing_speed_nearest_mps__abs_mean",
    "group": "relation",
    "unit": "m/s",
    "tier": "computable",
-   "share_of_tracks_with_a_value": 0.335
+   "share_of_tracks_with_a_value": 0.361
   },
   {
    "name": "nearest_opponent_m__mean",

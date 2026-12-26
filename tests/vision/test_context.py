@@ -530,6 +530,21 @@ def test_review_the_tool_end_to_end_counts_overlap_and_writes_aggregates_only(tm
     assert "1 of the 2 used possessions take more than half of their valid frames" in agg2["cautions"][1]
     assert agg2["families"]["possession_team"]["across_possessions"]["team_people_larger__mean"] == {"n": 2, "min": 3.0, "median": 3.0, "max": 3.0} and agg2["team_labels"]["tracks_in_a_colour_group"] == 6
     assert "across_possessions" not in agg2["families"]["possession_role"]                            # the labels alone do not say who has the ball
+    # ---- a gap of five frames, filled: every block stays as it is without the option, and the speeds of both readings stand side by side
+    clip3 = _clip(tmp_path / "c", far_only, T, unregistered=set(range(400, 405))); c3 = dict(zip(clip3[::2], clip3[1::2])); rows3 = json.loads(Path(c3["--H-rows"]).read_text())
+    for r3 in rows3["rows"]:
+        r3[1] = "search" if r3[0] in (0, 405) else r3[1]
+    Path(c3["--H-rows"]).write_text(json.dumps(rows3)); H3 = np.load(c3["--H"]); ok3 = [r3[1] in ("flow", "search") for r3 in rows3["rows"]]; Hb = H3.copy(); Hb[400:405] = H3[399]
+    np.save(tmp_path / "Hb.npy", Hb); (tmp_path / "b.json").write_text(json.dumps({"limit_frames": 5, "breaks": [0], "rows": [{"frame": f, "accepted": k, "camera_source": "measured" if k else "filled"} for f, k in enumerate(ok3)]}))
+    aggs = []
+    for name, more in (("c_plain", ()), ("c_both", ("--bridged-H", tmp_path / "Hb.npy", "--bridged-rows", tmp_path / "b.json"))):
+        r = run(*common, "--possessions", poss2, *clip3, "--out", tmp_path / name, "--agg", tmp_path / f"{name}.json", *more); assert r.returncode == 0, r.stderr
+        aggs.append(json.loads((tmp_path / f"{name}.json").read_text()))
+    fills = aggs[1].pop("speed_with_fills"); sp = fills["signals"]["speed_mps"]; assert aggs[0] == aggs[1] and (tmp_path / "c_plain" / "context_values_G30.json").read_bytes() == (tmp_path / "c_both" / "context_values_G30.json").read_bytes()
+    # these tracks keep their boxes in the gap, so the measured-only reading fits a line up to five samples nearer to it; with fills those five read a filled camera and say so
+    assert sp["measured_only"]["track_frames"] == 6 * (400 - 24 + 195 - 24 + 5) and sp["with_fills"]["of_them_using_no_filled_camera"] == 6 * (400 - 24 + 195 - 24) and sp["read_measured_only_but_not_with_fills"] == 0 and sp["with_fills"]["of_them_using_a_filled_camera"] == 6 * 29 and fills["clip_frames"]["filled"] == 5
+    assert [p["speed_mps"]["with_fills_using_a_filled_camera"] for p in fills["per_possession"]] == [0, 6 * 29] and sp["over_10_mps"]["with_fills_using_a_filled_camera"] == 0
+    r = run(*common, "--possessions", poss2, *clip3[:-1], tmp_path / "b.json", "--out", tmp_path / "c_bad"); assert clip3[-2] == "--H-rows" and r.returncode != 0 and "holds bridged (filled) cameras" in r.stderr
     # ---- the sections go into a copy of the catalogue file and leave the part above the marker byte for byte as it was
     published = (root / "results/vision/params_catalogue.md").read_text(); cat = tmp_path / "cat.md"; cat.write_text(published)
     for _ in range(2):

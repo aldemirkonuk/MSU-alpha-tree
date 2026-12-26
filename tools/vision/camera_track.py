@@ -10,7 +10,7 @@ cameras (src/msu_alpha/vision/camera_track.py; decision record 02, amendment "br
 
 --choose writes PRIVATE_DIR/camera_track_frozen.json (limit, settings, fingerprints of the code). --confirm refuses without it,
 with other code than it names, and a second time: PRIVATE_DIR/camera_track_confirmed.json is written before any G35 file is
-opened. --coverage of G35 needs the confirmation first. --coverage and --write refuse fill code or settings other than the frozen ones. --write needs an adopted result; no reader takes its files until it
+opened. --coverage of G35 needs the confirmation first. --coverage and --write refuse fill code or settings other than the frozen ones. --write needs an adopted result; readers take its files only through ptz_to_h.py --bridge, until it
 handles camera_source (a reader that accepts every status but "none" would count a filled camera as registered).
 """
 import argparse, hashlib, json, os, sys

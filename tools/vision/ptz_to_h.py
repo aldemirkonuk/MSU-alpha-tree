@@ -4,6 +4,7 @@ tools/vision/ptz_sequence.py --loo-clip (ptzloo_<game>_<still>_rows.json and ...
 m0_track.py, params_run.py and params_by_possession.py, and split tracks at the cuts found on the way.
   PYTHONPATH=src python tools/vision/ptz_to_h.py --rows PRIVATE/ptzloo_G32_X_rows.json --H PRIVATE/ptzloo_G32_X_H.npy --out PRIVATE_DIR
       [--game G32] [--summary aggregate.json]                    writes PRIVATE_DIR/H_per_frame.npy and PRIVATE_DIR/register_rows.json
+      [--bridge]                                                 also writes PRIVATE_DIR/H_bridged.npy and PRIVATE_DIR/bridged_rows.json
   PYTHONPATH=src python tools/vision/ptz_to_h.py --split-tracks RUN/tracks_rows.json --H-rows PRIVATE_DIR/register_rows.json
       --tracks-out PRIVATE/tracks_split.json [--tracks-accepted PRIVATE/tracks_accepted.json] [--summary aggregate.json]
   PYTHONPATH=src python tools/vision/ptz_to_h.py --selfcheck      known answers, no file is read
@@ -28,14 +29,22 @@ seen to be cuts) and the next largest at 1.0 m; CUT_M = 2 m was put into that em
 into a longer stretch without an accepted camera is not seen here: m0_track.py's own cut test has to end the tracks there.
 --tracks-accepted writes the split tracks a second time with their boxes on accepted frames only. params_run.py should be given
 THAT file: it keeps close-ups and other cameras out of the box and pose parameters. (Until 2026-12-25 the moving average of
-params.py also bent speeds beside a gap by up to 35% when a track went on through frames without a position; it now fits a line.)"""
-import argparse, json, os, re, sys
+params.py also bent speeds beside a gap by up to 35% when a track went on through frames without a position; it now fits a line.)
+
+--bridge (opt-in, decision record 02, bridging): the same two files as without it, to the last bit, and beside them the clip with
+its short camera gaps filled, exactly as tools/vision/camera_track.py --write makes it. The limit and the settings are those of
+the adopted result (BRIDGE_RESULT); it refuses when that is not adopted, or when the fill code or a setting is no longer the
+confirmed one. A filled camera is not a measurement. It stands in the bridged files only: register_rows.json never holds one.
+Read them with --bridged-H, --bridged-rows and --bridged-tracks of params_run.py and params_by_possession.py."""
+import argparse, hashlib, json, os, re, sys
 from pathlib import Path
 import numpy as np
 from msu_alpha.vision import court, param_error, ptz
 
 PREFIX = "ptzloo_"
 JUMP_M, CUT_M, MAX_GAP = 0.25, 2.0, 5
+BRIDGE_RESULT = Path(__file__).resolve().parents[2] / "results" / "vision" / "camera_track_g32_g35.json"
+BRIDGE_CODE = "038c1ee9a560de289e28a0c3498b3acaaf39dd0148a9f404ce0eec55b56a77d9"   # sha256 of src/msu_alpha/vision/camera_track.py as frozen before the confirmation
 NEW, ON, OFF = "search", "flow", "none"          # the status words the readers know: a new piece, going on, not registered
 GRID = tuple((x, y) for x in (0.1, 0.5, 0.9) for y in (0.45, 0.65, 0.85))   # shares of the picture; all on the floor side of the horizon in a main-camera view
 
@@ -115,6 +124,26 @@ def convert(rec: dict, H: np.ndarray, jump_m: float = JUMP_M, cut_m: float = CUT
     return Hs, out, agg
 
 
+def bridge(rec: dict, H: np.ndarray, reg: dict, result=None) -> tuple[np.ndarray, dict, dict]:
+    """(homographies with the short gaps filled, the private bridged_rows record, counts) of one ptzloo record; reg = the rows
+    record of convert() for it. The files of tools/vision/camera_track.py --write, with its refusals: the frozen settings are
+    read from the public result, which holds them, because the private freeze file is on one machine only."""
+    import camera_track as tool  # at call time: that tool imports this one
+    out = json.loads(Path(result or BRIDGE_RESULT).read_text()); limit = out.get("choice", {}).get("chosen_limit_frames")
+    if not out.get("adoption", {}).get("adopted") or limit is None:
+        raise SystemExit("--bridge: the bridge is not adopted")
+    if out.get("settings") != tool.settings() or hashlib.sha256(Path(tool.ct.__file__).read_bytes()).hexdigest() != BRIDGE_CODE:
+        raise SystemExit("--bridge: the fill code or its settings are not the frozen ones: the confirmed test does not cover them")
+    if "frames_per_second" not in rec:
+        raise SystemExit("--bridge: the record does not say its frames per second")
+    training(rec["game"]); tool.pcc.check_record(rec); b = tool.ct.bridge(tool.ct.Clip(rec, H, tool.rules()), limit)
+    kept = {r[0] for r in reg["rows"] if r[1] == NEW} - {g["b"] for g in b["gaps"] if g["filled"]}
+    n = lambda s: sum(r["camera_source"] == s for r in b["rows"])
+    return b["H"], {"game": rec["game"], "still": rec["still"], "clip": rec["clip"], "limit_frames": limit, "breaks": sorted(kept), "cuts": reg["cuts"], "rows": b["rows"]}, \
+        {"limit_frames": limit, "measured": n("measured"), "filled": n("filled"), "without_a_camera": n(None), "gaps": len(b["gaps"]), "gaps_filled": sum(g["filled"] for g in b["gaps"]), "pieces": len(kept),
+         "note": "filled = a straight line between two accepted cameras, not a measurement; not counted as accepted anywhere"}
+
+
 def split_tracks(data: dict, cuts: list[int]) -> tuple[dict, dict]:
     """tracks_rows.json with a new id, from each cut on, for every track that has boxes on both sides of it. New ids go on
     after the largest one, in order of cut and old id; every other field and every box stays as it was."""
@@ -175,9 +204,12 @@ def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     for k in ("rows", "H", "out", "game", "summary", "split-tracks", "H-rows", "tracks-out", "tracks-accepted"):
         ap.add_argument("--" + k, default="")
+    ap.add_argument("--bridge", action="store_true", help="also write H_bridged.npy and bridged_rows.json: camera gaps of a few frames filled with a line")
     ap.add_argument("--selfcheck", action="store_true"); a = ap.parse_args(argv)
     if a.selfcheck:
         print(json.dumps(selfcheck())); return
+    if a.bridge and a.split_tracks:
+        raise SystemExit("--bridge goes with --rows, --H and --out")
     if a.split_tracks:
         if not (a.H_rows and a.tracks_out):
             raise SystemExit("--split-tracks needs --H-rows (register_rows.json of this tool) and --tracks-out")
@@ -208,8 +240,11 @@ def main(argv=None) -> None:
         outside_repo(a.out, "--out"); rec = json.load(open(a.rows))
         if rec["game"] != game or f"{game}_{rec['still']}" != names[0][1]:
             raise SystemExit("the record inside the rows file is of another game or clip than its file name")
-        Hs, rows, agg = convert(rec, np.load(a.H)); os.makedirs(a.out, exist_ok=True)
+        H = np.load(a.H); Hs, rows, agg = convert(rec, H); filled = bridge(rec, H, rows) if a.bridge else None; os.makedirs(a.out, exist_ok=True)
         np.save(os.path.join(a.out, "H_per_frame.npy"), Hs); json.dump(rows, open(os.path.join(a.out, "register_rows.json"), "w"), allow_nan=False)
+        if filled:
+            np.save(os.path.join(a.out, "H_bridged.npy"), filled[0]); agg["bridge"] = filled[2]
+            Path(a.out, "bridged_rows.json").write_text(json.dumps(filled[1], allow_nan=False))
     if a.summary:
         json.dump(agg, open(a.summary, "w"), indent=1)
     print(json.dumps(agg, indent=1))

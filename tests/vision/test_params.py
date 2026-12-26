@@ -317,9 +317,9 @@ def test_the_line_costs_noise_beside_a_gap_and_still_wins_for_a_runner():
     assert sd(v["mean"]) < sd(v["line"]) < 0.13 and rms(v["line"]) < 0.1 * rms(v["mean"])  # noisier, but an order of magnitude nearer the truth
 
 
-def test_closing_speeds_have_no_value_beside_a_gap():
-    """The distance to the nearest player steps when another track appears; a line through a step overshoots the mean, so
-    the two closing speeds want a full window. Known answer: two people stand 6 m apart, a third appears 1 m away."""
+def test_closing_speeds_are_exact_beside_a_gap():
+    """First why a line is no way to read a series that steps (the distance to whoever is nearest): it comes nearer than anyone
+    ever was. The distance to ONE player does not step, so the closing speeds may read the line. Then the known answer: a player comes closer at 1 m/s, and the camera is lost on frames 60 to 69."""
     step = np.r_[np.full(20, 6.0), np.full(4, 1.0), np.full(6, np.nan)]
     line, mean = params._smooth(step, 9), params._smooth(step, 9, gaps="mean")
     assert np.nanmin(line) < 1.0 < np.nanmin(mean)  # nearer than anyone ever was
@@ -328,8 +328,84 @@ def test_closing_speeds_have_no_value_beside_a_gap():
     S = params.court_signals(frames, _standing([1.0, 4.0], frames), Hs, ok, others, teams={1: "team_a", 2: "team_b"})
     for k in ("closing_speed_nearest_mps", "closing_speed_nearest_opponent_mps"):
         fin = np.isfinite(S[k]); assert np.allclose(S[k][fin], 1.0)
-        # position from frame 7 on; four more for a full window of the distance, three for the difference; the same beside the gap
-        assert np.flatnonzero(fin).tolist() == [*range(14, 53), *range(77, 106)]
+        # the own position runs from frame 7 to 112; three more for the difference; the same beside the gap
+        assert np.flatnonzero(fin).tolist() == [*range(10, 57), *range(73, 110)]
+
+
+CLOSING = ("closing_speed_nearest_mps", "closing_speed_nearest_opponent_mps")
+
+
+def _closing_of(paths, T=120):
+    """The two closing speeds of a person standing at (1, 4) with other people on paths {id: f -> (x, y) or None}, all opponents."""
+    frames = np.arange(T); others = {"_own": 1}
+    for f in range(T):
+        L = [(1, (1.0, 4.0))] + [(t, p(f)) for t, p in paths.items() if p(f) is not None]
+        others[f] = (np.array([t for t, _ in L]), np.array([q for _, q in L], float))
+    return params.court_signals(frames, _standing([1.0, 4.0], frames), {f: H_CM for f in range(T)}, set(range(T)), others, teams={1: "team_a"} | {t: "team_b" for t in paths})
+
+
+def _old_closing(S, key="nearest_player_m"):
+    return -params._rate(params._smooth(S[key], 9, np.arange(len(S[key])), gaps="drop"), np.arange(len(S[key])))
+
+
+def test_closing_speed_follows_one_player_when_the_closest_changes():
+    """Player 2 comes at 2 m/s along y, player 3 leaves at 1 m/s along x; the closest changes from 3 to 2 at 3.6 m, on frame 78."""
+    S = _closing_of({2: lambda f: (1.0, 12.8 - 2.0 * f / 30), 3: lambda f: (2.0 + f / 30, 4.0)})
+    for k in CLOSING:
+        assert np.allclose(S[k][10:78], -1.0) and np.allclose(S[k][79:110], 2.0) and np.isnan(S[k][:10]).all() and np.isnan(S[k][110:]).all()
+        assert abs(S[k][78] + 1.0) < 1e-6 or abs(S[k][78] - 2.0) < 1e-6   # a tie: one of the two, nothing in between
+
+
+def test_a_player_who_appears_or_changes_id_fakes_no_closing_speed():
+    """Player 2 comes at 1 m/s from 10 m; on frame 50 a third person is there, standing 1 m away. Nobody closes faster than 1 m/s;
+    the distance to whoever is nearest said 25 m/s. On frame 80 the id of that person changes from 3 to 4."""
+    S = _closing_of({2: lambda f: (1.0, 14.0 - f / 30), 3: lambda f: (2.0, 4.0) if 50 <= f < 80 else None, 4: lambda f: (2.0, 4.0) if f >= 80 else None})
+    assert np.nanmax(np.abs(_old_closing(S))) > 25
+    for k in CLOSING:
+        assert np.allclose(S[k][10:50], 1.0)                                                       # player 2 is there throughout: a value up to the last frame
+        assert np.flatnonzero(np.isfinite(S[k])).tolist() == [*range(10, 50), *range(53, 77), *range(83, 110)]  # 3 samples to a side of the followed id
+        assert np.nanmax(np.abs(S[k][53:])) < 1e-9
+    # a follower without a position (off the floor) on one frame counts as missing there, although it keeps its id
+    S = _closing_of({2: lambda f: (np.nan, np.nan) if f == 60 else (1.0, 14.0 - f / 30)})
+    for k in CLOSING:
+        assert np.flatnonzero(np.isfinite(S[k])).tolist() == [f for f in range(10, 110) if f not in (57, 60, 63)] and np.allclose(S[k][np.isfinite(S[k])], 1.0)
+    alone = params.court_signals(np.arange(60), _standing([1.0, 4.0], np.arange(60)), {f: H_CM for f in range(60)}, set(range(60)))
+    assert all(np.isnan(alone[k]).all() for k in CLOSING)
+
+
+def test_the_closest_opponent_is_followed_past_a_closer_teammate():
+    """A teammate at 1 m leaves at 0.5 m/s; the only opponent comes at 2 m/s from 9 m; a referee (no team) stands at 0.5 m. Each signal follows its own player."""
+    T = 90; frames = np.arange(T); at = lambda f: np.array([[1.0, 4.0], [2.0 + f / 60, 4.0], [1.0, 13.0 - f / 15], [0.5, 4.0]])
+    others = {f: (np.array([1, 2, 3, 9]), at(f)) for f in range(T)} | {"_own": 1}; arg = (frames, _standing([1.0, 4.0], frames), {f: H_CM for f in range(T)}, set(range(T)))
+    S = params.court_signals(*arg, others, teams={1: "team_a", 2: "team_a", 3: "team_b", 9: "other"})
+    assert np.allclose(S[CLOSING[0]][14:76], 0.0, atol=1e-9) and np.allclose(S[CLOSING[1]][14:76], 2.0)
+    no_ref = {f: (others[f][0][:3], others[f][1][:3]) for f in range(T)} | {"_own": 1}; S = params.court_signals(*arg, no_ref, fps=60.0, teams={1: "team_a", 2: "team_a", 3: "team_b"})
+    assert np.allclose(S[CLOSING[0]][14:76], -1.0) and np.allclose(S[CLOSING[1]][14:76], 4.0)          # the same frames at 60 a second: twice the speed
+    assert np.isnan(params.court_signals(*arg, others, teams={2: "team_a", 3: "team_b"})[CLOSING[1]]).all()   # no team of its own: no opponent
+
+
+def test_closing_to_nearest_reads_nothing_across_a_new_registration():
+    """The own position has a value on every frame (as with the rts smoother); at frame 50 the floor map steps by 5 m under the other player only."""
+    f = np.arange(100); others = {i: (np.array([2]), np.array([[0.0, 10.0 - i / 30 + 5.0 * (i >= 50)]])) for i in range(100)}; z = np.zeros(100); near = np.full(100, 2.0)
+    v = params.closing_to_nearest(f, z, z, others, near, breaks={50})
+    assert np.flatnonzero(np.isfinite(v)).tolist() == [*range(7, 43), *range(57, 93)] and np.allclose(v[np.isfinite(v)], 1.0)
+    assert np.nanmax(np.abs(params.closing_to_nearest(f, z, z, others, near))) > 15                   # the break is what keeps the step out
+    assert np.isnan(params.closing_to_nearest(f, z, z, {}, near)).all() and np.isnan(params.closing_to_nearest(f, z, z, others, z * np.nan)).all()
+
+
+def test_closing_speed_error_is_under_half_of_the_old_one_in_a_crowd():
+    """Fixed seed: eight people on straight lines, each seen on two stretches of the clip, 3 cm of independent noise. The truth
+    is the closing speed of the player read as closest. The acceptance rule asked for half the old error and at most a fifth of the old values lost."""
+    rng = np.random.default_rng(11); T = 300; new, old, lost = [], [], []
+    for _ in range(6):
+        p0, v = rng.uniform((-5, 1), (5, 14), (8, 2)), rng.uniform(-1.0, 1.0, (8, 2)); seen = [set(range(a, a + 110)) | set(range(a + 140, 300)) for a in rng.integers(0, 60, 8)]
+        paths = {i + 2: (lambda f, i=i, e=rng.normal(0, 0.03, (T, 2)): p0[i] + v[i] * f / 30 + e[f] if f in seen[i] else None) for i in range(8)}
+        S = _closing_of(paths, T); o = _old_closing(S); u = p0[None] + v[None] * np.arange(T)[:, None, None] / 30 - np.array([1.0, 4.0]); d = np.linalg.norm(u, axis=2)
+        d_seen = np.array([[np.linalg.norm(paths[i + 2](f) - np.array([1.0, 4.0])) if f in seen[i] else np.inf for i in range(8)] for f in range(T)]); k = d_seen.argmin(1); a = np.arange(T)
+        truth = -(u[a, k] * v[k]).sum(1) / d[a, k]; c = S[CLOSING[0]]; lost.append(np.isfinite(o) & ~np.isfinite(c))
+        new.append((c - truth)[np.isfinite(c)]); old.append((o - truth)[np.isfinite(o)])
+    new, old = np.concatenate(new), np.concatenate(old); rms = lambda e: float(np.sqrt(np.mean(e ** 2)))
+    assert rms(new) < 0.5 * rms(old) and np.sum(lost) <= 0.2 * len(old), (rms(new), rms(old), np.sum(lost), len(old))
 
 
 def test_pose_rates_have_no_value_beside_a_missing_keypoint():
@@ -432,6 +508,76 @@ def test_the_breaks_cannot_be_lost_on_the_way_to_court_signals():
     assert np.nanmax(S["speed_mps"]) < 1e-9 and np.isfinite(S["speed_mps"]).sum() == 2 * (86 - 24)
     # a break at a frame before the track starts, or after it ends, cuts nothing
     assert np.isfinite(params.court_signals(np.arange(100, 180), _standing([1.0, 4.0], np.arange(100, 180)), Hs, reg)["speed_mps"]).sum() == 80 - 24
+
+
+# ------------------------------------------------------------------ filled cameras (the gap bridge of decision record 02)
+def test_registered_knows_its_filled_frames_through_every_set_operation():
+    reg = params.Registered(range(10), {0}, {3, 4, 99})
+    assert reg.filled == {3, 4} and reg.measured == set(range(10)) - {3, 4} and params.Registered(range(4), {1}).filled == frozenset()
+    for same in (reg.copy(), reg | {50}, reg & set(range(20)), set(range(20)) & reg, reg - {50}, reg.union({50}), reg.intersection(range(20))):
+        assert same.filled == {3, 4} and same.breaks == {0} and not same.measured & {3, 4}
+    assert (reg - {3}).filled == {4} and (reg & {1, 2}).filled == frozenset() and (reg | params.Registered({11, 12}, (), {12})).filled == {3, 4, 12}
+
+
+def test_a_rate_with_a_fill_in_its_window_is_flagged_and_dropped_under_half_measured():
+    """Known answers for a runner at 3 m/s on 200 frames: which samples read a filled camera, and which lose their value."""
+    n = 200; frames = np.arange(n); xy = np.stack([np.full(n, 1.0), 3.0 + 3.0 * frames / 30], 1); boxes = _standing(xy, frames); Hs = {f: H_CM for f in range(n)}
+    plain = params.court_signals(frames, boxes, Hs, params.Registered(range(n), {0}))
+    assert not any(k.startswith("uses_filled") for k in plain)
+    S = params.court_signals(frames, boxes, Hs, params.Registered(range(n), {0}, range(100, 105)))
+    for key, half, signal in (("uses_filled", 12, "speed_mps"), ("uses_filled_accel", 31, "accel_abs_mps2"), ("uses_filled_turn", 17, "turn_rate_dps"), ("uses_filled_position", 7, "x_m"), ("uses_filled_closing", 14, None)):
+        assert np.flatnonzero(S[key]).tolist() == list(range(100 - half, 105 + half)), key
+        assert signal is None or np.array_equal(S[signal], plain[signal], equal_nan=True)                 # five of 25 filled: every value stays, and stays the same
+    assert np.nanmax(np.abs(S["speed_mps"] - 3.0)) < 1e-6
+    # brute force on a clip with many fills: a value goes exactly when a fill is in its window and under half of it is measured
+    rng = np.random.default_rng(3); filled = set(rng.choice(np.arange(20, 180), 85, replace=False).tolist()); reg = params.Registered(range(n), {0}, filled); S = params.court_signals(frames, boxes, Hs, reg); gone = 0
+    for key, half in params.FILL_WINDOWS.items():
+        uses, few = params.filled_windows(frames, reg, half, {0})
+        for i in range(half, n - half):
+            k = sum(f in filled for f in range(i - half, i + half + 1)); assert uses[i] == (k > 0) and few[i] == (k > 0 and 2 * half + 1 - k < (2 * half + 1) / 2)
+        for s in {"speed": ("speed_mps", "standing", "moving_fast"), "accel": ("accel_mps2", "accel_abs_mps2"), "turn": ("turn_rate_dps",)}.get(key, ()):
+            lost = np.isfinite(plain[s]) & np.isnan(S[s]); gone += lost.sum(); assert not (np.isfinite(S[s]) & few).any() and (key == "turn" or np.array_equal(lost, np.isfinite(plain[s]) & few)), s
+    assert gone > 0 and np.nanmax(np.abs(S["speed_mps"] - 3.0)) < 1e-6
+    with pytest.raises(ValueError, match="moving average only"):
+        params.court_signals(frames, boxes, Hs, reg, smoother="rts")
+
+
+def test_a_measured_camera_without_the_person_does_not_support_a_speed():
+    """Ten filled frames of 25 leave a speed; with five of the fifteen measured ones off the floor (no position there) only ten are left, and it goes."""
+    n = 80; frames = np.arange(n); Hs = {f: H_CM for f in range(n)}; xy = np.tile([1.0, 5.0], (n, 1)); reg = params.Registered(range(n), {0}, [*range(33, 38), *range(43, 48)]); gone = xy.copy(); gone[[30, 31, 40, 49, 50], 0] = 30.0
+    kept, S = (params.court_signals(frames, _standing(p, frames), Hs, reg)["speed_mps"][40 + 1] for p in (xy, gone))
+    assert np.isfinite(kept) and np.isnan(S) and np.isfinite(params.court_kinematics(frames, np.where(gone > 20, np.nan, gone))["speed"][41])   # the average itself would have given one
+
+
+def test_closing_speeds_obey_the_same_rule():
+    n = 120; frames = np.arange(n); me = _standing([1.0, 5.0], frames); Hs = {f: H_CM for f in range(n)}
+    others = {f: (np.array([1, 2]), np.array([[1.0, 5.0], [1.0, 15.0 - 2.0 * f / 30]])) for f in range(n)} | {"_own": 1}; teams = {1: "team_a", 2: "team_b"}; names = ("closing_speed_nearest_mps", "closing_speed_nearest_opponent_mps")
+    few_filled, many = (params.court_signals(frames, me, Hs, params.Registered(range(n), {0}, f), others, teams=teams) for f in (range(50, 55), range(50, 70)))
+    for s in names:
+        assert few_filled[s][60] == pytest.approx(2.0) and few_filled["uses_filled_closing"][60] and np.isnan(many[s][60]) and many[s][90] == pytest.approx(2.0) and not many["uses_filled_closing"][90]
+
+
+def test_bridged_files_are_refused_where_registered_frames_are_read_and_when_they_do_not_fit():
+    n = 12; H = np.tile(H_CM, (n, 1, 1)); H[9:] = np.nan; row = lambda f: {"frame": f, "camera_source": None if f > 8 else "filled" if f in (4, 5) else "measured", "accepted": f <= 8 and f not in (4, 5)}
+    rec = {"limit_frames": 5, "breaks": [0], "rows": [row(f) for f in range(n)]}; reg_rows = [[f, "none" if f in (4, 5) or f > 8 else "search" if f in (0, 6) else "flow", 0.1, 2] for f in range(n)]
+    Hm = H.copy(); Hm[[4, 5]] = np.nan; got = params.bridged_frames(rec, H, reg_rows, Hm)
+    assert got == set(range(9)) and got.filled == {4, 5} and got.breaks == {0} and params.measured_rows({"rows": reg_rows}) == reg_rows
+    for bad in (rec, {"rows": rec["rows"]}, {"rows": [[0, "search"], [1, "filled"]]}):
+        with pytest.raises(ValueError, match="bridged"):
+            params.measured_rows(bad)
+    moved = Hm.copy(); moved[2, 0, 2] += 1e-9; more = H.copy(); more[9] = H_CM; called = json.loads(json.dumps(rec)); called["rows"][4]["accepted"] = True
+    for args, why in (((rec, more), "do not belong together"), ((called, H), "accepted"), (({"rows": reg_rows}, H), "not a bridged_rows"), ((rec, H, reg_rows, moved), "same registration"),
+                      ((rec, H, [[f, "flow"] for f in range(9)], Hm), "same registration"), ((rec | {"breaks": [0, 3]}, H, reg_rows, Hm), "same registration"), ((rec | {"breaks": []}, H, reg_rows, Hm), "same registration"), ((rec | {"breaks": [0, 6]}, H, reg_rows, Hm), "same registration"),
+                      ((rec | {"limit_frames": 1}, H), "more than limit_frames")):
+        with pytest.raises(ValueError, match=why):
+            params.bridged_frames(*args)
+    # a new piece at a jump (frame 2, no gap before it) must still be one in the bridged file: without it a speed would run across the jump
+    jump = [[f, "search" if f == 2 else s, *r] for f, s, *r in reg_rows]; assert params.bridged_frames(rec | {"breaks": [0, 2]}, H, jump, Hm).breaks == {0, 2}
+    with pytest.raises(ValueError, match="same registration"):
+        params.bridged_frames(rec, H, jump, Hm)
+    open_end = json.loads(json.dumps(rec)); open_end["rows"][8].update(camera_source="filled", accepted=False)   # a fill with nothing measured after it is an extrapolation
+    with pytest.raises(ValueError, match="both sides"):
+        params.bridged_frames(open_end, H)
 
 
 def test_registration_steps_measure_the_floor_against_the_camera_motion():
