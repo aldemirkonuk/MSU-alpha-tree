@@ -19,7 +19,7 @@ Nothing below is validated.
 - All 483 per-player parameters are "computable": defined, not checked. 199 have a simulated error. [5] Speeds beside camera gaps and closing speeds were wrong and are corrected; older copies must not be used (record 04).
 - **New: parameters by possession and by player pair.** 76 defined (32 possession, 12 team, 12 offense-defense, 20 pair); none has an error figure. Which colour group is which team is unconfirmed. The old court fit finds one end only on G30, so end-dependent values are unreliable. [15]
 - **Court check.** Held-out clicks: 0.097 m median, 0.18 p90. The scorer's self-test fails: a 0.5 m shift raised the median by 0.44 and 0.42 m. [1]
-- Standing-speed noise predicted from G30 matches G31: ratio 1.00 (0.88-1.12), 5 segments. [13]
+- Standing-speed noise predicted from G30 matches G31 (5 segments). [13]
 - **Closeout table, description only.** 53 AI suggestions on G30, none confirmed by the owner: not labels. Suggested closeouts 14 of 46 made, contests 27 of 63, uncontested 8 of 9; shot types differ, so it says nothing about defense. [16]
 
 ## What did not work
@@ -39,7 +39,7 @@ Nothing below is validated.
 
 - **Mac (CPU only):** code, tests, analysis. **Free Colab (T4):** detection, tracking, poses, jersey reading. [3]
 - **Running on Colab:** players and parameters on all 16 clips.
-- **Prepared:** a jersey reader trained on drawn numbers. 1080p did not help the present one: 0.9% confident looks against 1.1% at 720p, on one minute of another game. [18]
+- **Prepared:** a jersey reader trained on drawn numbers. 1080p did not help the present one: 0.9% confident looks against 1.1% at 720p, one minute. [18]
 
 ## Sources (under `results/vision/`)
 
