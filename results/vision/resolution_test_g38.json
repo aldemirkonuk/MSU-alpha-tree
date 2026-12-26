@@ -1,0 +1,261 @@
+{
+ "note": "Does 1080p help the present jersey reader? The same reader and crop setting (number bands) on one minute of a 1080p, 59.94 fps training recording (G38) and on the 720p clips G30 and G31 (results/vision/jersey_run2.json). Aggregates only; no number is checked against truth, and G38 has no roster.",
+ "run": {
+  "written_utc": "2026-12-26T01:09:39Z",
+  "gpu": "Tesla T4, 15360 MiB",
+  "repo_commit": "b61b370ff45aa4905f5304b8a37b5a916e9ce282",
+  "split": "training",
+  "tier": "computable",
+  "segment": {
+   "file": "seg_G38_600_60.mp4",
+   "bytes": 43592514,
+   "sha256": "f23f26a2c391888380a7be1ff9759b2443fc8d6f76d6a79da03f36c5e7f8a1a3",
+   "game": "G38",
+   "role": "training",
+   "fps": 59.9401,
+   "resolution": [
+    1920,
+    1080
+   ],
+   "frames": 3616,
+   "length_s": 60.327,
+   "start_s_in_the_recording": 599.6991,
+   "requested_start_s": 600,
+   "start_basis": "recording time: 10 minutes after the start of the recording; no game-clock alignment exists for G38 (config/gold_v1/core.yaml: no clock map, no possession cut), so live play in this minute is NOT confirmed",
+   "codec": "h264",
+   "cut": "stream copy, no re-encode (tools/vision/cut_segment.py)"
+  },
+  "frozen_settings": {
+   "frozen_on": "2026-12-11",
+   "frozen_on_clips": [
+    "G30",
+    "G31"
+   ],
+   "floor_thr": 26.0,
+   "foot_thr": 0.25,
+   "revive": true,
+   "detector_score_thr": 0.2,
+   "tracker": {
+    "hi": 0.4,
+    "lo": 0.2,
+    "new": 0.5,
+    "iou_hi": 0.25,
+    "iou_lo": 0.35,
+    "max_lost_frames": 60,
+    "min_hits": 2,
+    "track_linking": "not used (tried on G30: 10 percent fewer tracks, about half the joined pairs doubtful)"
+   },
+   "note": "set on 720p clips at 30 fps and used here unchanged; nothing is tuned on this segment"
+  },
+  "errors": []
+ },
+ "same_reader_and_crops": {
+  "v2_frozen": {
+   "1080p_G38": {
+    "looks": 4134,
+    "looks_with_a_confident_read": 37,
+    "share": 0.009,
+    "interval_95_wilson_looks_as_independent": [
+     0.0065,
+     0.0123
+    ],
+    "crop_height_px_p10_p50_p90": [
+     33.0,
+     48.0,
+     70.0
+    ],
+    "tracklets": 212,
+    "tracklets_with_two_agreeing_confident_reads": {
+     "k": 7,
+     "n": 212,
+     "share": 0.033,
+     "interval_95_wilson": [
+      0.0161,
+      0.0666
+     ]
+    },
+    "the_same_at_the_720p_time_gap": {
+     "k": 4,
+     "n": 212,
+     "share": 0.0189,
+     "interval_95_wilson": [
+      0.0074,
+      0.0475
+     ]
+    }
+   },
+   "720p_G30": {
+    "looks": 10714,
+    "looks_with_a_confident_read": 116,
+    "share": 0.0108,
+    "interval_95_wilson_looks_as_independent": [
+     0.009,
+     0.013
+    ],
+    "crop_height_px_p10_p50_p90": [
+     27.0,
+     34.0,
+     43.0
+    ],
+    "tracklets": 200,
+    "tracklets_with_two_agreeing_confident_reads": {
+     "k": 9,
+     "n": 200,
+     "share": 0.045
+    }
+   },
+   "720p_G31": {
+    "looks": 10935,
+    "looks_with_a_confident_read": 124,
+    "share": 0.0113,
+    "interval_95_wilson_looks_as_independent": [
+     0.0095,
+     0.0135
+    ],
+    "crop_height_px_p10_p50_p90": [
+     27.0,
+     35.0,
+     46.0
+    ],
+    "tracklets": 277,
+    "tracklets_with_two_agreeing_confident_reads": {
+     "k": 11,
+     "n": 277,
+     "share": 0.0397
+    }
+   }
+  },
+  "pass1_norevive": {
+   "1080p_G38": {
+    "looks": 4167,
+    "looks_with_a_confident_read": 36,
+    "share": 0.0086,
+    "interval_95_wilson_looks_as_independent": [
+     0.0062,
+     0.0119
+    ],
+    "crop_height_px_p10_p50_p90": [
+     33.0,
+     49.0,
+     70.0
+    ],
+    "tracklets": 256,
+    "tracklets_with_two_agreeing_confident_reads": {
+     "k": 5,
+     "n": 256,
+     "share": 0.0195,
+     "interval_95_wilson": [
+      0.0084,
+      0.0449
+     ]
+    },
+    "the_same_at_the_720p_time_gap": {
+     "k": 4,
+     "n": 256,
+     "share": 0.0156,
+     "interval_95_wilson": [
+      0.0061,
+      0.0395
+     ]
+    }
+   },
+   "720p_G30": {
+    "looks": 10757,
+    "looks_with_a_confident_read": 115,
+    "share": 0.0107,
+    "interval_95_wilson_looks_as_independent": [
+     0.0089,
+     0.0128
+    ],
+    "crop_height_px_p10_p50_p90": [
+     27.0,
+     34.0,
+     43.0
+    ],
+    "tracklets": 268,
+    "tracklets_with_two_agreeing_confident_reads": {
+     "k": 10,
+     "n": 268,
+     "share": 0.0373
+    }
+   },
+   "720p_G31": {
+    "looks": 10955,
+    "looks_with_a_confident_read": 125,
+    "share": 0.0114,
+    "interval_95_wilson_looks_as_independent": [
+     0.0096,
+     0.0136
+    ],
+    "crop_height_px_p10_p50_p90": [
+     27.0,
+     35.0,
+     46.0
+    ],
+    "tracklets": 354,
+    "tracklets_with_two_agreeing_confident_reads": {
+     "k": 11,
+     "n": 354,
+     "share": 0.0311
+    }
+   }
+  }
+ },
+ "tracking_1080p": {
+  "v2_frozen": {
+   "frames": 3616,
+   "track_ids_created": 212,
+   "tracked_persons_per_frame": {
+    "mean": 7.26,
+    "median": 8.0,
+    "share_8_to_13": 0.503,
+    "share_lt_5": 0.168
+   },
+   "cut_or_unusable_frames": 61,
+   "revivals": 60,
+   "fps_end_to_end": 5.6,
+   "at_true_frame_rate": {
+    "fps": 59.9401,
+    "clip_seconds": 60.33,
+    "track_ids_created_per_minute": 210.9,
+    "spawns_near_a_lost_track_per_min": 4.0,
+    "ids_created_not_at_frame_edge_per_min": 115.4,
+    "note": "the two per-minute numbers in the tool's own output divide by 30 frames a second; this commit has --fps and it was passed, so the tool's own numbers are already per real minute and are copied here unchanged"
+   }
+  },
+  "pass1_norevive": {
+   "frames": 3616,
+   "track_ids_created": 256,
+   "tracked_persons_per_frame": {
+    "mean": 7.3,
+    "median": 8.0,
+    "share_8_to_13": 0.507,
+    "share_lt_5": 0.162
+   },
+   "cut_or_unusable_frames": 61,
+   "revivals": 0,
+   "fps_end_to_end": 6.2,
+   "at_true_frame_rate": {
+    "fps": 59.9401,
+    "clip_seconds": 60.33,
+    "track_ids_created_per_minute": 254.6,
+    "spawns_near_a_lost_track_per_min": 38.8,
+    "ids_created_not_at_frame_edge_per_min": 155.2,
+    "note": "the two per-minute numbers in the tool's own output divide by 30 frames a second; this commit has --fps and it was passed, so the tool's own numbers are already per real minute and are copied here unchanged"
+   }
+  }
+ },
+ "pose_1080p": {
+  "frames_read": 3616,
+  "person_poses": 26242,
+  "mean_kp_conf": 0.79,
+  "share_both_ankles_conf_ge_0.5": 0.815,
+  "share_both_ankles_conf_ge_0.3": 0.876
+ },
+ "reading": [
+  "jersey crops are about 1.4 times as tall at 1080p, and the share of looks with a confident read is not higher (0.9 against 1.1 percent)",
+  "so a larger picture alone does not help this reader on this minute; the reader is the likelier limit",
+  "not a clean test of resolution: another game, other kits, 60 frames a second, and the recording may be 720p that was enlarged",
+  "the tracker makes 211 ids a minute here too, so 1080p and 60 frames a second do not mend the broken tracks either (all settings were made at 720p and 30 frames a second)"
+ ]
+}

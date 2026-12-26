@@ -8,7 +8,7 @@ Basis: two 120-second training clips (G30, G31); 16 short clips (G32, G35). Noth
 - **Camera from one still.** 15 of 15 stills matched a same-game still; 0 of 104 wrong-camera pairs did. [2]
 - **Whole clips.** The new camera is accepted on 74% (G32) and 68% (G35) of frames and finds both ends. Error at one clicked frame per clip: 0.07-0.22 m. [19]
 - **Short camera gaps** (5 frames) can be filled, always marked; hidden-gap test 0.064 m against a 0.10 m limit. An option in the tools. [20]
-- **End to end.** 13 clips, 4.9 minutes: 50,461 poses, 255 track pieces with parameters, no speed over 10 m/s. But 1,028 ids. [23]
+- **End to end.** 13 clips, 4.9 minutes: 50,461 poses, 255 track pieces with parameters, no speed over 10 m/s. But 1,028 ids; why is known, no repair passed. [23][24]
 - G30 and G31 still use the older line fit: 77% and 36% of frames. [4][7]
 - **Ankles are visible.** Both confident on 86.7% (G30) and 81.4% (G31) of player-frames with a court position. [4]
 
@@ -38,9 +38,9 @@ Nothing below is validated.
 ## What runs where
 
 - **Mac (CPU only):** code, tests, analysis. **Free Colab (T4):** detection, tracking, poses, jersey reading. [3]
-- **Running on Colab:** the 1080p test; players and parameters on all 16 clips.
-- **Prepared:** a 1080p jersey test on 60 seconds of training game G38. The recording may be enlarged 720p. [18]
+- **Running on Colab:** players and parameters on all 16 clips.
+- **Prepared:** a jersey reader trained on drawn numbers. 1080p did not help the present one: 0.9% confident looks against 1.1% at 720p, on one minute of another game. [18]
 
 ## Sources (under `results/vision/`)
 
-1 `validation.json`; 2 `ptz_from_clicks_g32_g35.json`; 3 `colab_run1.json`; 4 `ground_point_G30.json`, `ground_point_G31.json`; 5 `params_catalogue_G30.json`; 6 `anchor_fit_g32_g35_v0.json`; 7 `id_baseline_G31.json`; 8 `pose_profile_position_confound_G30.json`; 9 `decisions/`, board rows of 2026-12-25/26; 10 `blind_click_test.json`; 11 `kinematics_sim.json`; 12 `team_assign_G31.json`; 13 `params_catalogue_G31.json`; 14 `jersey_run1.json`; 15 `params_context_G30.json`; 16 `closeout_suggestions_G30.json`; 17 `team_assign_study.json`; 18 code, no results file: `src/msu_alpha/vision/jersey.py`, `track.py`, `tests/vision/test_track_fps.py`, `tools/vision/colab/vision_resolution_colab.ipynb`; 19 `ptz_clips_g32_g35.json`; 20 `camera_track_g32_g35.json`; 21 `ptz_joint_g32_g35.json`; 22 `jersey_run2.json`; 23 `clips_run1_g32_g35.json`.
+1 `validation.json`; 2 `ptz_from_clicks_g32_g35.json`; 3 `colab_run1.json`; 4 `ground_point_G30.json`, `ground_point_G31.json`; 5 `params_catalogue_G30.json`; 6 `anchor_fit_g32_g35_v0.json`; 7 `id_baseline_G31.json`; 8 `pose_profile_position_confound_G30.json`; 9 `decisions/`, board rows of 2026-12-25/26; 10 `blind_click_test.json`; 11 `kinematics_sim.json`; 12 `team_assign_G31.json`; 13 `params_catalogue_G31.json`; 14 `jersey_run1.json`; 15 `params_context_G30.json`; 16 `closeout_suggestions_G30.json`; 17 `team_assign_study.json`; 18 `resolution_test_g38.json`; 19 `ptz_clips_g32_g35.json`; 20 `camera_track_g32_g35.json`; 21 `ptz_joint_g32_g35.json`; 22 `jersey_run2.json`; 23 `clips_run1_g32_g35.json`; 24 `track_breaks_g32_g35.json`.
