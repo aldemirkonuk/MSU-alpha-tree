@@ -6,6 +6,12 @@
   PYTHONPATH=src python tools/vision/jersey_read.py --reads PRIVATE_DIR/reads_NAME.json --game G30 --out PRIVATE_DIR [--teams ... --roster ...] [--agg ...]
   python tools/vision/jersey_read.py --selfcheck
   PYTHONPATH=src python tools/vision/jersey_read.py --synthetic      (drawn pictures and a stand-in recogniser; prints what each crop setting delivers)
+  PYTHONPATH=src python tools/vision/jersey_read.py --reader drawn SEGMENT.mp4 TRACKS.json --game G30 --weights WEIGHTS.npz --out PRIVATE_DIR --roster ... --teams ... --team-features ... --agg AGG.json
+  PYTHONPATH=src python tools/vision/jersey_read.py --reader drawn --looks PRIVATE_DIR/NAME_looks.npz --game G30 --weights WEIGHTS.npz --out PRIVATE_DIR ...      (names again from saved looks)
+
+READER (--reader, opt-in): "parseq", the default, is everything described below. "drawn" is the small classifier trained on drawn numbers
+(tools/vision/jersey_train.py; record 03, amendment of 2026-12-26). It has its own command line (--reader drawn --help), files and
+settings hash and shares only the crops, tracks, poses and kit groups; the section "the drawn reader" near the end describes it.
 
 First form (Colab T4): every --every-th frame, every tracked box of that frame gets a torso crop (msu_alpha.vision.jersey:
 shoulders to hips from the cached keypoints, else box fractions; never above 18 percent of the box height nor above the lowest
@@ -650,6 +656,227 @@ def selfcheck() -> None:
     print("jersey_read selfcheck ok")
 
 
+# ---------------------------------------------------------------- the drawn reader (opt-in; nothing above uses it)
+# One look = one torso crop of one box on every third frame, read as a probability of being readable and one over the 101 numbers.
+# Looks covered over 25 percent, and looks that reach into the head rows of another box, are not read. Beside every look the same
+# crop moved to the shorts is read (the control). The looks of a tracklet are combined by log-likelihood (jersey.fuse_looks); the
+# roster file is opened only after the names are fixed. The margin is chosen on G30; any other clip needs the G30 record with
+# the same version hash (weights, code, settings, margin), and its video is read once.
+
+FITTING_GAME, TRAINED_ON = "G30", "G32"
+LOOK_KINDS = ("torso", "shorts")
+
+
+def _trainer():
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("jersey_train", os.path.join(os.path.dirname(os.path.abspath(__file__)), "jersey_train.py")); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
+    return m
+
+
+class DrawnReader:
+    """The trained classifier from its weights file. Refuses weights without a passed gate D."""
+
+    def __init__(self, path: str, device: str = "cpu"):
+        jt = _trainer(); self.net, self.meta = jt.load_weights(path, device); self.device, self._logits, self.code = device, jt.logits, jt.code_sha()
+        gate = self.meta.get("gate_d") or {}
+        if gate.get("passed") is not True or gate.get("n", 0) < jt.GATE_MIN_N:
+            raise RuntimeError(f"these weights have no passed gate D on at least {jt.GATE_MIN_N} samples (tools/vision/jersey_train.py gate): no real crop is read with them")
+
+    def __call__(self, images: list) -> tuple:
+        """BGR uint8 inputs (jersey.drawn_input) -> (readable (n,), tens (n, 11), units (n, 10)) probabilities."""
+        import torch
+        z = self._logits(self.net, torch.from_numpy(np.stack(images)[..., ::-1].copy()).permute(0, 3, 1, 2), self.device)
+        return jersey.split_logits(z, self.meta["temperature_readable"], self.meta["temperature_digits"])
+
+
+def drawn_settings(fp: jersey.FuseParams = jersey.FuseParams()) -> dict:
+    """Everything outside the weights that decides a look or a name, the margin apart."""
+    names = ("HEAD_FRAC", "HEAD_KPS", "HEAD_PAD", "BOX_ROWS", "BOX_COLS", "KP_CONF", "POSE_PAD", "MIN_HALF_WIDTH", "SIDE_ON_RATIO", "MIN_CROP_H", "MIN_CROP_W", "DRAWN_INPUT", "SHORTS_ROWS", "MARGIN_GRID")
+    return json.loads(json.dumps({"reader": "drawn", "crop": {k: getattr(jersey, k) for k in names}, "fuse": jersey.asdict(fp), "pose_iou": POSE_IOU, "team_margin": TEAM_MARGIN,
+                                  "looks": "crops covered over the limit, or reaching into another box's head rows, are not read; the shorts control follows the same two rules"}))
+
+
+def version_sha(weights_sha: str, code: str, margin: float) -> str:
+    return sha_obj({"weights": weights_sha, "code": code, "settings": drawn_settings(), "margin": float(margin)})
+
+
+def plan_looks(by_f: dict, poses: dict, frame_wh, fp: jersey.FuseParams = jersey.FuseParams()) -> tuple[dict, dict]:
+    """{frame: [(track id, kind, rect, side_on, occluded)]} of every crop the drawn reader reads, and counts. No image is needed."""
+    base, c = plan_crops(by_f, poses, frame_wh, fp.every); plan = {}; c = collections.Counter({k: c.get(k, 0) for k in ("boxes_on_sampled_frames", "crops")})
+    for f, rows in base.items():
+        boxes = dict(by_f[f]); out = []
+        for tid, crop, occ in rows:
+            others = [b for t, b in by_f[f] if t != tid]
+            if occ > fp.occluded_max:
+                c["not_read_covered"] += 1; continue
+            if jersey.shows_another_head(crop["rect"], others):
+                c["not_read_another_head_in_crop"] += 1; continue
+            c["looks_torso"] += 1; out.append((tid, "torso", crop["rect"], crop["side_on"], occ)); s = jersey.shorts_rect(crop["rect"], boxes[tid], frame_wh)
+            if s is None or (o := jersey.occluded_share(s, others)) > fp.occluded_max or jersey.shows_another_head(s, others):
+                c["shorts_not_read"] += 1; continue
+            c["looks_shorts"] += 1; out.append((tid, "shorts", s, crop["side_on"], o))
+        if out:
+            plan[f] = out
+    return plan, dict(c)
+
+
+def read_looks(frames, by_f: dict, poses: dict, reader, fp: jersey.FuseParams = jersey.FuseParams(), batch: int = 512) -> tuple[dict, dict]:
+    """Every planned look as flat arrays (one entry per look) and counts."""
+    cols = collections.defaultdict(list); pend, plan, wh, n = [], None, None, 0; counts = {}
+
+    def flush():
+        if pend:
+            r, t, u = reader(pend); cols["r"].append(r); cols["tens"].append(t); cols["units"].append(u); pend.clear()
+
+    for f, im in frames:
+        if f % fp.every or f not in by_f:
+            continue
+        if wh is None:
+            wh = (im.shape[1], im.shape[0]); plan, counts = plan_looks(by_f, poses, wh, fp)
+        if (im.shape[1], im.shape[0]) != wh:
+            raise RuntimeError("the frame size changes inside the segment")
+        n += 1
+        for tid, kind, (x0, y0, x1, y1), side, occ in plan.get(f, []):
+            px = im[y0:y1, x0:x1]; ink = jersey.ink_span(px); pend.append(jersey.drawn_input(px))
+            for k, v in (("track", tid), ("frame", f), ("kind", LOOK_KINDS.index(kind)), ("side_on", -1 if side is None else int(side)), ("occluded", occ), ("crop_h", y1 - y0), ("crop_w", x1 - x0),
+                         ("edge", -1 if not ink["ink"] else int(ink["touch_left"] or ink["touch_right"]))):
+                cols[k].append(v)
+        if len(pend) >= batch:
+            flush()
+    flush()
+    if not n or not cols["r"]:
+        raise RuntimeError("no look was read from the segment")
+    out = {k: np.concatenate(v).astype(np.float32) if k in ("r", "tens", "units") else np.array(v, np.float32 if k == "occluded" else np.int32) for k, v in cols.items()}
+    return out, {**counts, "frames_read": n}
+
+
+def fuse_all(looks: dict, tracklets: dict, margin: float, fp: jersey.FuseParams = jersey.FuseParams()) -> tuple[dict, dict, dict]:
+    """(torso results, shorts results, halves) per tracklet id. No roster comes near this function."""
+    p = jersey.number_probs(looks["tens"], looks["units"]); side = [None if s < 0 else bool(s) for s in looks["side_on"]]; idx = {k: collections.defaultdict(list) for k in (0, 1)}
+    for i, (t, k) in enumerate(zip(looks["track"].tolist(), looks["kind"].tolist())):
+        idx[k][t].append(i)
+    args = lambda i: (looks["frame"][i], looks["r"][i], p[i], [side[j] for j in i], margin, fp)
+    one = lambda k: {t: jersey.fuse_looks(*args(idx[k][t])) for t in tracklets}
+    return one(0), one(1), {t: jersey.fuse_halves(*args(idx[0][t])) for t in tracklets}
+
+
+def places_of(by_f: dict) -> dict:
+    out = collections.defaultdict(dict)
+    for f, rows in by_f.items():
+        for t, b in rows:
+            out[t][f] = ((b[0] + b[2]) / 2, (b[1] + b[3]) / 2, b[2] - b[0])
+    return dict(out)
+
+
+def old_vote(looks: dict, tracklets: dict, team_of: dict, roster: dict) -> dict:
+    """The new classifier under the general reader's two-look vote (jersey.vote, "torso" rule): separates what training did from what fusion did. Status counts only."""
+    p = jersey.number_probs(looks["tens"], looks["units"]); r = np.minimum(looks["r"], jersey.FuseParams.r_cap); reads = collections.defaultdict(list)
+    for i in np.flatnonzero(looks["kind"] == 0):
+        s, e = int(looks["side_on"][i]), int(looks["edge"][i])
+        reads[int(looks["track"][i])].append(jersey.Read(int(looks["frame"][i]), jersey.LEGAL_NUMBERS[int(p[i].argmax())], float(r[i] * p[i].max()), int(looks["crop_h"][i]), int(looks["crop_w"][i]),
+                                                         None if s < 0 else bool(s), None if e < 0 else bool(e), float(looks["occluded"][i])))
+    v = decide(reads, tracklets, team_of, roster); n = {t: x["n_frames"] for t, x in tracklets.items()}
+    a = jersey.aggregate(v, n, {t: (x["first"], x["last"]) for t, x in tracklets.items()}, team_of)
+    return {k: a[k] for k in ("status_counts", "tracklets_with_an_accepted_number", "track_frames_on_a_tracklet_with_an_accepted_number", "distinct_team_and_number_pairs_accepted", "pairs_of_one_team_with_the_same_accepted_number_at_once")}
+
+
+def drawn_judge(game: str, looks: dict, tracklets: dict, by_f: dict, roster_of, fit: dict | None, reader_info: dict) -> tuple[dict, dict]:
+    """(public result, private names). Names first, for every margin that may be used; then roster_of() is called, which opens
+    the roster and the kit groups: (roster, {id: roster team}, note, ids in a confident "other" group). fit: the fitting clip's record, for any other clip."""
+    fused = {m: fuse_all(looks, tracklets, m) for m in ((fit["margin"],) if fit else jersey.MARGIN_GRID)}
+    roster, team_of, note, other = roster_of(); n = {t: v["n_frames"] for t, v in tracklets.items()}; pl = places_of(by_f)
+    counts = {m: jersey.drawn_counts(a, s, h, n, pl, roster, team_of) for m, (a, s, h) in fused.items()}
+    if fit:
+        m = fit["margin"]; res = {"role_of_this_clip": "confirmation", "margin": m, "counts": counts[m], **jersey.drawn_verdict(counts[m])}
+    else:
+        ok = {k: jersey.fitting_margin_ok(c) for k, c in counts.items()}; good = [k for k in jersey.MARGIN_GRID if all(ok[k].values())]; m = good[0] if good else None
+        res = {"role_of_this_clip": "fitting", "by_margin": {str(k): {"counts": counts[k], "conditions": ok[k], "seven_rules_for_information": jersey.drawn_verdict(counts[k])["rules"]} for k in counts},
+               "fit_record": {"game": game, "passed": bool(good), "margin": m, **reader_info, "version_sha256": version_sha(reader_info["weights_sha256"], reader_info["code_sha256"], m) if good else None},
+               "verdict": "margin chosen" if good else "negative: no margin qualifies; the confirmation clip stays unread"}
+    use = m if m is not None else jersey.MARGIN_GRID[-1]; F = fused[use][0]; named = {t for t in F if F[t]["name"]}; why = collections.Counter(v["why"] or "named" for v in F.values())
+    q = lambda v: [round(float(x), 3) for x in np.percentile(v, [10, 50, 90])] if len(v) else None; torso = looks["kind"] == 0; lens = ((1, 30), (30, 100), (100, 300), (300, 10 ** 9))
+    A, B = (frozenset(v) for v in roster.values())
+    res["beside_the_result"] = {"at_margin": use, "tracklets_by_first_reason": dict(sorted(why.items())), "thinned_looks_per_tracklet_p10_p50_p90": q([v["looks"] for v in F.values()]),
+        "named_on_confident_other_tracklets": {"named": len(named & other), "tracklets": len(other)}, "names_worn_by_both_teams": sum(F[t]["name"] in A & B for t in named), "one_digit_names": sum(len(F[t]["name"]) == 1 for t in named),
+        "named_by_tracklet_length_in_frames": {f"{a}_to_{b - 1}" if b < 10 ** 9 else f"{a}_or_more": {"named": sum(a <= n[t] < b for t in named), "tracklets": sum(a <= v < b for v in n.values())} for a, b in lens},
+        "readable_probability_p10_p50_p90": {k: q(looks["r"][looks["kind"] == i]) for i, k in enumerate(LOOK_KINDS)}, "crop_height_px_p10_p50_p90": q(looks["crop_h"][torso]),
+        "the_same_classifier_under_the_old_two_look_vote": old_vote(looks, tracklets, team_of, roster), "names_after_removing_those_off_both_rosters": sum(F[t]["name"] in A | B for t in named)}
+    res["teams_and_roster"] = note
+    return res, {str(t): {**{k: v for k, v in F[t].items() if k != "kept"}, "team": team_of.get(t), **tracklets[t]} for t in F}
+
+
+def drawn_args(argv=None) -> argparse.Namespace:
+    ap = argparse.ArgumentParser(description="jersey_read.py --reader drawn: names from the classifier trained on drawn numbers")
+    ap.add_argument("--reader", choices=("drawn",), required=True); ap.add_argument("segment", nargs="?", default=""); ap.add_argument("tracks", nargs="?", default="")
+    ap.add_argument("--game", required=True); ap.add_argument("--weights", required=True); ap.add_argument("--out", required=True, help="PRIVATE folder for looks and names"); ap.add_argument("--looks", default="", help="a NAME_looks.npz of an earlier run: names again, no video")
+    ap.add_argument("--kp", default=""); ap.add_argument("--teams", required=True); ap.add_argument("--team-features", required=True); ap.add_argument("--roster", required=True); ap.add_argument("--kit-light", default="")
+    ap.add_argument("--fit-record", default="", help="the G30 aggregate; required for every other game"); ap.add_argument("--agg", default=""); ap.add_argument("--device", default="cuda"); ap.add_argument("--tag", default="")
+    ap.add_argument("--once", default="", help="a marker file; required to read the video of a confirmation clip, and the read is refused when it exists")
+    a = ap.parse_args(argv); jersey.require_training_game(a.game)
+    paths = [a.segment, a.tracks, a.looks, a.kp, a.teams, a.team_features, a.roster, a.agg, a.out, a.once]; jersey.refuse_other_games(*paths, a.weights, a.fit_record); named = jersey.game_codes(*paths)
+    if named - {a.game}:
+        ap.error(f"the paths name {sorted(named - {a.game})} but --game is {a.game}")
+    if a.game == TRAINED_ON:
+        raise jersey.GameRefused(f"{TRAINED_ON} gave the cloth patches of the training: it can neither fit nor confirm this reader")
+    if not a.tracks and not a.looks or bool(a.looks) == bool(a.segment and a.tracks):
+        ap.error("give either SEGMENT TRACKS or --looks FILE")
+    if a.game != FITTING_GAME and not a.fit_record:
+        ap.error(f"{a.game} is a confirmation clip: it needs --fit-record, the {FITTING_GAME} aggregate with a passed fit record")
+    if a.game == FITTING_GAME and a.fit_record:
+        ap.error(f"{FITTING_GAME} is the fitting clip; its margin is chosen, not given")
+    if a.game != FITTING_GAME and a.segment and not a.once:
+        ap.error("the video of a confirmation clip is read once: give --once, the marker file")
+    return a
+
+
+def drawn_main(argv=None) -> dict:
+    a = drawn_args(argv); fit = None
+    reader = DrawnReader(a.weights, a.device); info = {"weights_sha256": reader.meta["weights_sha256"], "code_sha256": reader.code, "settings_sha256": sha_obj(drawn_settings())}
+    if a.fit_record:
+        fit = json.load(open(a.fit_record)).get("fit_record") or {}
+        if fit.get("game") != FITTING_GAME or not fit.get("passed") or fit.get("margin") not in jersey.MARGIN_GRID:
+            raise RuntimeError(f"the {FITTING_GAME} record has no passed margin: {a.game} stays unread")
+        if fit.get("version_sha256") != version_sha(info["weights_sha256"], info["code_sha256"], fit["margin"]):
+            raise RuntimeError(f"the {FITTING_GAME} record was made with other weights, code or settings: {a.game} stays unread")
+    if a.looks:
+        with np.load(a.looks, allow_pickle=False) as z:
+            m = json.loads(str(z["meta"])); looks = {k: z[k] for k in z.files if k != "meta"}
+        if m["game"] != a.game:
+            raise jersey.GameRefused(f"the looks file is of game {m['game']!r}, not {a.game}")
+        if m["reader"] != info:
+            raise RuntimeError("the looks were made with other weights, code or settings; they are not judged with these")
+        if m.get("read_for_version") != (fit["version_sha256"] if fit else None):   # the margin of a confirmation clip was fixed when its video was read
+            raise RuntimeError(f"the looks of {a.game} were read under another {FITTING_GAME} record (another margin); they are not judged with this one")
+        counts, tag, tracks = m["counts"], a.tag or m["tag"], {int(f): [(int(t), b) for t, b in rows] for f, rows in m["tracks"].items()}
+    else:
+        from msu_alpha.vision import video
+        tag = a.tag or os.path.splitext(os.path.basename(a.tracks))[0]; path = os.path.join(a.out, f"{tag}_looks.npz")
+        for p in (a.once, path) if a.once else ():       # the looks alone are proof of a read too: a session may end between the two files
+            if os.path.exists(p):
+                raise RuntimeError(f"{a.game} was already read with this reader ({os.path.basename(p)} exists): there is no second run")
+        tracks = load_tracks(a.tracks); looks, counts = read_looks(video.frames(a.segment), tracks, load_poses(a.kp) if a.kp else {}, reader)
+        os.makedirs(a.out, exist_ok=True)
+        np.savez_compressed(path + ".part.npz", meta=np.array(json.dumps({"game": a.game, "tag": tag, "reader": info, "read_for_version": fit["version_sha256"] if fit else None, "counts": counts, "tracks": tracks})), **looks); os.replace(path + ".part.npz", path)
+        if a.once:                                       # before any name or count exists; from here on only the saved looks can be judged again
+            with open(a.once, "x") as fh:
+                json.dump({"game": a.game, **info, "version_sha256": fit["version_sha256"]}, fh)
+
+    def roster_of():
+        roster = jersey.load_roster(a.roster, a.game); require_usable_roster(roster, a.kit_light); team_of, note = resolve_teams(a.teams, a.team_features, roster, a.kit_light)
+        raw = json.load(open(a.teams)); return roster, team_of, note, {int(t) for t, v in raw.items() if isinstance(v, dict) and v.get("team") == "other" and float(v.get("margin") or 0) >= TEAM_MARGIN}
+
+    res, names = drawn_judge(a.game, looks, tracklet_table(tracks), tracks, roster_of, fit, info)
+    agg = {"what": "Jersey numbers read by the classifier trained on drawn numbers, combined per tracklet (decision record 03, amendment of 2026-12-26). Counts, shares and bounds only.", "game": a.game, "split": "training",
+           "tier": "computable", "tracks": tag, "reader": "drawn", "settings": drawn_settings(), **info, "gate_d": reader.meta["gate_d"], "crops_and_frames": counts, **res,
+           "caveats": ["no identity labels exist: a pass means computable, not validated, and never a lock", "a misread that repeats and lands on a roster passes every rule here",
+                       "tracklets of one player count as independent in the bounds", "which roster team wears the lighter kit is an input, not something read from the video",
+                       "the drawn calibration is not known to hold on real crops; the working threshold is the margin", *(["G30 reads were seen while this reader was designed: these are fitting numbers"] if not fit else [])]}
+    os.makedirs(a.out, exist_ok=True); json.dump(names, open(os.path.join(a.out, f"{tag}_names.json"), "w"))
+    if a.agg:
+        json.dump(agg, open(a.agg, "w"), indent=1)
+    print(json.dumps(agg, indent=1)); return agg
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("segment", nargs="?", default=""); ap.add_argument("tracks", nargs="?", default="")
@@ -661,6 +888,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     ap.add_argument("--agg", default=""); ap.add_argument("--every", type=int, default=3); ap.add_argument("--batch", type=int, default=256)
     ap.add_argument("--crops", default="", choices=("",) + jersey.CROP_SETTINGS, help="torso (default; the first run's setting): the whole-torso crop only. bands: also the number "
                     "bands, each enlarged to the recogniser's input; all crops of a frame are one look. With --reads: the setting of the saved reads is used and must not be contradicted")
+    ap.add_argument("--reader", default="parseq", choices=("parseq",), help="parseq (default). The other reader, --reader drawn, has a command line of its own: --reader drawn --help")
     ap.add_argument("--device", default="cuda"); ap.add_argument("--tag", default=""); ap.add_argument("--role", default="", help="fitting | confirmation; default: fitting for G30, confirmation otherwise")
     a = ap.parse_args(argv)
     jersey.require_training_game(a.game)
@@ -718,5 +946,7 @@ if __name__ == "__main__":
         selfcheck()
     elif sys.argv[1:] == ["--synthetic"]:
         print(json.dumps(synthetic_report(), indent=1))
+    elif "drawn" in sys.argv[1:] and "--reader" in sys.argv[1:] or "--reader=drawn" in sys.argv[1:]:
+        drawn_main()
     else:
         main()

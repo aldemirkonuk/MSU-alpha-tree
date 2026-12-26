@@ -1,0 +1,2092 @@
+{
+ "what": "Why track ids break on the 13 new-camera clips of training games G32 and G35, and settings tried against it. Aggregates only; no identity labels exist.",
+ "tool": "tools/vision/track_diagnose.py",
+ "verdict": "NOTHING ADOPTED. gate_hold_camera_floor, chosen on G32, passes there and on G30 and G31 but misses three conditions of the one confirmation on G35 (kit-change share, swaps and IDF1 of the hide scenes). The tracker is unchanged.",
+ "headline": {
+  "ids": 1028,
+  "on_the_floor": 590,
+  "in_shots_without_a_camera": 324,
+  "of_these_in_shots_at_playing_scale": 104,
+  "outside_the_lines": 52,
+  "main_view_without_a_camera_position": 62,
+  "on_the_floor_living_under_1_s": 196,
+  "fewest_ids_a_perfect_linker_needs_for_those_on_the_floor": 239,
+  "why_a_person_who_comes_back_gets_a_new_id": "The largest measured obstacle, not a proven cause: the filter keeps changing the size of a lost box at the speed it had when the person was being covered; about half of the boxes still lost after 60 frames have a height of zero or below, and the height gate then refuses. The height gate refused the nearest lost id at 259 of 405 births on G32, at 84 of them alone. Holding the size removes 139 of 470 ids on G32 but doubles the speed breaks, so part of what it joins is wrong."
+ },
+ "diagnosis": {
+  "G32": {
+   "clips": 8,
+   "ids": 615,
+   "seconds": {
+    "main": 184.5,
+    "without_a_camera": 12.0
+   },
+   "cuts_inside_clips": 5,
+   "false_resets": 44,
+   "false_resets_in_main_views": 2,
+   "ids_by_place": {
+    "on_the_floor": {
+     "ids": 401,
+     "boxes": 43803,
+     "life_s_p10_p50_p90": [
+      0.13,
+      2.27,
+      9.53
+     ],
+     "under_0.33_s": 72,
+     "under_1_s": 133,
+     "5_s_or_more": 102,
+     "life_of_an_average_box_s": 8.27
+    },
+    "no_camera_position": {
+     "ids": 41,
+     "boxes": 884,
+     "life_s_p10_p50_p90": [
+      0.03,
+      0.3,
+      2.4
+     ],
+     "under_0.33_s": 23,
+     "under_1_s": 32,
+     "5_s_or_more": 0,
+     "life_of_an_average_box_s": 2.12
+    },
+    "outside_the_lines": {
+     "ids": 29,
+     "boxes": 2518,
+     "life_s_p10_p50_p90": [
+      0.1,
+      0.77,
+      10.69
+     ],
+     "under_0.33_s": 5,
+     "under_1_s": 17,
+     "5_s_or_more": 6,
+     "life_of_an_average_box_s": 8.64
+    },
+    "shot_without_a_camera": {
+     "ids": 144,
+     "boxes": 2146,
+     "life_s_p10_p50_p90": [
+      0.03,
+      0.1,
+      1.09
+     ],
+     "under_0.33_s": 87,
+     "under_1_s": 119,
+     "5_s_or_more": 0,
+     "life_of_an_average_box_s": 1.64
+    }
+   },
+   "ids_without_a_camera_in_shots_at_playing_scale": 21,
+   "all_lives": {
+    "ids": 615,
+    "boxes": 49351,
+    "life_s_p10_p50_p90": [
+     0.03,
+     1.03,
+     8.22
+    ],
+    "under_0.33_s": 187,
+    "under_1_s": 301,
+    "5_s_or_more": 108,
+    "life_of_an_average_box_s": 7.89
+   },
+   "a_perfect_linker_needs_at_least": {
+    "on_the_floor": {
+     "ids_now": 401,
+     "fewest_chains": 143,
+     "most_ids_in_one_frame_summed_over_shots": 123
+    },
+    "main_view_all": {
+     "ids_now": 471,
+     "fewest_chains": 155,
+     "most_ids_in_one_frame_summed_over_shots": 130
+    },
+    "all_ids": {
+     "ids_now": 615,
+     "fewest_chains": 191,
+     "most_ids_in_one_frame_summed_over_shots": 163
+    }
+   },
+   "ends_in_main_views": {
+    "all": 471,
+    "at_a_clip_or_shot_border": 89,
+    "at_the_edge_of_the_picture": 61,
+    "inside_the_picture": 321,
+    "causes": {
+     "camera_motion_failed_tracks_thrown_away": {
+      "n": 10,
+      "share": 0.031
+     },
+     "detection_there_but_not_matched": {
+      "n": 26,
+      "share": 0.081,
+      "frames_until_a_usable_detection_p50_p90": [
+       0.0,
+       0.0
+      ],
+      "none_within_2_s": 0
+     },
+     "detection_below_the_score_threshold": {
+      "n": 0,
+      "share": 0.0
+     },
+     "floor_flag_false": {
+      "n": 97,
+      "share": 0.302,
+      "frames_until_a_usable_detection_p50_p90": [
+       60.0,
+       60.0
+      ],
+      "none_within_2_s": 55
+     },
+     "merged_or_hidden_behind_another_tracked_person": {
+      "n": 112,
+      "share": 0.349,
+      "frames_until_a_usable_detection_p50_p90": [
+       37.0,
+       60.0
+      ],
+      "none_within_2_s": 47
+     },
+     "detection_missing": {
+      "n": 76,
+      "share": 0.237,
+      "frames_until_a_usable_detection_p50_p90": [
+       56.5,
+       60.0
+      ],
+      "none_within_2_s": 36
+     }
+    }
+   },
+   "starts_in_main_views": {
+    "all": 471,
+    "at_a_clip_or_shot_border": 61,
+    "at_the_edge_of_the_picture": 62,
+    "inside_the_picture": 348,
+    "causes": {
+     "camera_motion_failed_tracks_thrown_away": {
+      "n": 8,
+      "share": 0.023
+     },
+     "detection_there_but_not_matched": {
+      "n": 34,
+      "share": 0.098,
+      "frames_until_a_usable_detection_p50_p90": [
+       0.0,
+       1.0
+      ],
+      "none_within_2_s": 0
+     },
+     "detection_below_the_score_threshold": {
+      "n": 122,
+      "share": 0.351,
+      "frames_until_a_usable_detection_p50_p90": [
+       36.0,
+       59.0
+      ],
+      "none_within_2_s": 45
+     },
+     "floor_flag_false": {
+      "n": 99,
+      "share": 0.284,
+      "frames_until_a_usable_detection_p50_p90": [
+       24.0,
+       59.0
+      ],
+      "none_within_2_s": 29
+     },
+     "merged_or_hidden_behind_another_tracked_person": {
+      "n": 53,
+      "share": 0.152,
+      "frames_until_a_usable_detection_p50_p90": [
+       54.0,
+       59.0
+      ],
+      "none_within_2_s": 25
+     },
+     "detection_missing": {
+      "n": 32,
+      "share": 0.092,
+      "frames_until_a_usable_detection_p50_p90": [
+       49.0,
+       59.0
+      ],
+      "none_within_2_s": 14
+     }
+    }
+   },
+   "ends_by_the_number_of_frames_looked_at": {
+    "3": {
+     "camera_motion_failed_tracks_thrown_away": 10,
+     "detection_there_but_not_matched": 29,
+     "detection_below_the_score_threshold": 0,
+     "floor_flag_false": 110,
+     "merged_or_hidden_behind_another_tracked_person": 114,
+     "detection_missing": 58
+    },
+    "5": {
+     "camera_motion_failed_tracks_thrown_away": 10,
+     "detection_there_but_not_matched": 26,
+     "detection_below_the_score_threshold": 0,
+     "floor_flag_false": 97,
+     "merged_or_hidden_behind_another_tracked_person": 112,
+     "detection_missing": 76
+    },
+    "10": {
+     "camera_motion_failed_tracks_thrown_away": 10,
+     "detection_there_but_not_matched": 24,
+     "detection_below_the_score_threshold": 0,
+     "floor_flag_false": 78,
+     "merged_or_hidden_behind_another_tracked_person": 103,
+     "detection_missing": 106
+    },
+    "20": {
+     "camera_motion_failed_tracks_thrown_away": 10,
+     "detection_there_but_not_matched": 19,
+     "detection_below_the_score_threshold": 0,
+     "floor_flag_false": 51,
+     "merged_or_hidden_behind_another_tracked_person": 78,
+     "detection_missing": 163
+    }
+   },
+   "the_crossings_are_drawn_from": {
+    "clear_stretches": 135,
+    "different_ids": 38
+   },
+   "ends_of_ids_on_the_floor": {
+    "all": 401,
+    "at_a_clip_or_shot_border": 82,
+    "at_the_edge_of_the_picture": 45,
+    "inside_the_picture": 274,
+    "causes": {
+     "camera_motion_failed_tracks_thrown_away": {
+      "n": 9,
+      "share": 0.033
+     },
+     "detection_there_but_not_matched": {
+      "n": 21,
+      "share": 0.077,
+      "frames_until_a_usable_detection_p50_p90": [
+       0.0,
+       0.0
+      ],
+      "none_within_2_s": 0
+     },
+     "detection_below_the_score_threshold": {
+      "n": 0,
+      "share": 0.0
+     },
+     "floor_flag_false": {
+      "n": 80,
+      "share": 0.292,
+      "frames_until_a_usable_detection_p50_p90": [
+       60.0,
+       60.0
+      ],
+      "none_within_2_s": 45
+     },
+     "merged_or_hidden_behind_another_tracked_person": {
+      "n": 104,
+      "share": 0.38,
+      "frames_until_a_usable_detection_p50_p90": [
+       38.5,
+       60.0
+      ],
+      "none_within_2_s": 44
+     },
+     "detection_missing": {
+      "n": 60,
+      "share": 0.219,
+      "frames_until_a_usable_detection_p50_p90": [
+       60.0,
+       60.0
+      ],
+      "none_within_2_s": 31
+     }
+    }
+   },
+   "starts_of_ids_on_the_floor": {
+    "all": 401,
+    "at_a_clip_or_shot_border": 50,
+    "at_the_edge_of_the_picture": 54,
+    "inside_the_picture": 297,
+    "causes": {
+     "camera_motion_failed_tracks_thrown_away": {
+      "n": 7,
+      "share": 0.024
+     },
+     "detection_there_but_not_matched": {
+      "n": 32,
+      "share": 0.108,
+      "frames_until_a_usable_detection_p50_p90": [
+       0.0,
+       1.0
+      ],
+      "none_within_2_s": 0
+     },
+     "detection_below_the_score_threshold": {
+      "n": 100,
+      "share": 0.337,
+      "frames_until_a_usable_detection_p50_p90": [
+       38.0,
+       59.0
+      ],
+      "none_within_2_s": 36
+     },
+     "floor_flag_false": {
+      "n": 85,
+      "share": 0.286,
+      "frames_until_a_usable_detection_p50_p90": [
+       27.0,
+       59.0
+      ],
+      "none_within_2_s": 26
+     },
+     "merged_or_hidden_behind_another_tracked_person": {
+      "n": 49,
+      "share": 0.165,
+      "frames_until_a_usable_detection_p50_p90": [
+       59.0,
+       59.0
+      ],
+      "none_within_2_s": 25
+     },
+     "detection_missing": {
+      "n": 24,
+      "share": 0.081,
+      "frames_until_a_usable_detection_p50_p90": [
+       44.5,
+       59.0
+      ],
+      "none_within_2_s": 10
+     }
+    }
+   },
+   "ends_with_a_new_id_within_reach_in_3_s": {
+    "n": 277,
+    "of_ends_not_at_a_border": 382,
+    "gap_frames_p50_p90": [
+     24.0,
+     75.4
+    ],
+    "gap_over_the_2_s_window": 52,
+    "by_cause_of_the_end": {
+     "merged_or_hidden_behind_another_tracked_person": 88,
+     "edge_of_the_picture": 25,
+     "detection_there_but_not_matched": 20,
+     "detection_missing": 66,
+     "floor_flag_false": 68,
+     "camera_motion_failed_tracks_thrown_away": 10
+    }
+   },
+   "why_a_lost_track_was_not_revived_at_a_birth": {
+    "births": 405,
+    "refused_by_height_of_the_coasted_box": 259,
+    "height_refused_but_the_last_seen_height_would_pass": 166,
+    "refused_by_distance_from_the_coasted_box": 158,
+    "refused_by_colour": 137,
+    "refused_by_height_of_the_coasted_box_alone": 84,
+    "no_lost_id_within_reach": 66,
+    "refused_by_speed": 49,
+    "refused_by_colour_alone": 22,
+    "refused_by_distance_from_the_coasted_box_alone": 17,
+    "refused_by_speed_alone": 9
+   },
+   "the_size_of_a_lost_box": {
+    "after_1_missed_frames": {
+     "n": 2714,
+     "height_ratio_p10_p50_p90": [
+      0.97,
+      1.0,
+      1.02
+     ],
+     "share_outside_the_revival_height_gate": 0.004
+    },
+    "after_15_missed_frames": {
+     "n": 523,
+     "height_ratio_p10_p50_p90": [
+      -0.02,
+      0.93,
+      1.37
+     ],
+     "share_outside_the_revival_height_gate": 0.323
+    },
+    "after_30_missed_frames": {
+     "n": 397,
+     "height_ratio_p10_p50_p90": [
+      -0.06,
+      0.63,
+      1.82
+     ],
+     "share_outside_the_revival_height_gate": 0.617
+    },
+    "after_60_missed_frames": {
+     "n": 322,
+     "height_ratio_p10_p50_p90": [
+      -0.07,
+      -0.0,
+      2.86
+     ],
+     "share_outside_the_revival_height_gate": 0.814
+    }
+   }
+  },
+  "G35": {
+   "clips": 5,
+   "ids": 413,
+   "seconds": {
+    "main": 73.6,
+    "without_a_camera": 24.4
+   },
+   "cuts_inside_clips": 20,
+   "false_resets": 76,
+   "false_resets_in_main_views": 1,
+   "ids_by_place": {
+    "on_the_floor": {
+     "ids": 189,
+     "boxes": 16852,
+     "life_s_p10_p50_p90": [
+      0.23,
+      1.6,
+      8.37
+     ],
+     "under_0.33_s": 22,
+     "under_1_s": 63,
+     "5_s_or_more": 36,
+     "life_of_an_average_box_s": 6.98
+    },
+    "outside_the_lines": {
+     "ids": 23,
+     "boxes": 1691,
+     "life_s_p10_p50_p90": [
+      0.05,
+      1.1,
+      7.3
+     ],
+     "under_0.33_s": 8,
+     "under_1_s": 11,
+     "5_s_or_more": 3,
+     "life_of_an_average_box_s": 7.08
+    },
+    "no_camera_position": {
+     "ids": 21,
+     "boxes": 302,
+     "life_s_p10_p50_p90": [
+      0.03,
+      0.17,
+      1.73
+     ],
+     "under_0.33_s": 15,
+     "under_1_s": 18,
+     "5_s_or_more": 0,
+     "life_of_an_average_box_s": 1.65
+    },
+    "shot_without_a_camera": {
+     "ids": 180,
+     "boxes": 4115,
+     "life_s_p10_p50_p90": [
+      0.03,
+      0.27,
+      2.25
+     ],
+     "under_0.33_s": 92,
+     "under_1_s": 133,
+     "5_s_or_more": 0,
+     "life_of_an_average_box_s": 2.15
+    }
+   },
+   "ids_without_a_camera_in_shots_at_playing_scale": 83,
+   "all_lives": {
+    "ids": 413,
+    "boxes": 22960,
+    "life_s_p10_p50_p90": [
+     0.03,
+     0.73,
+     4.79
+    ],
+    "under_0.33_s": 137,
+    "under_1_s": 225,
+    "5_s_or_more": 39,
+    "life_of_an_average_box_s": 6.05
+   },
+   "a_perfect_linker_needs_at_least": {
+    "on_the_floor": {
+     "ids_now": 189,
+     "fewest_chains": 96,
+     "most_ids_in_one_frame_summed_over_shots": 83
+    },
+    "main_view_all": {
+     "ids_now": 233,
+     "fewest_chains": 109,
+     "most_ids_in_one_frame_summed_over_shots": 91
+    },
+    "all_ids": {
+     "ids_now": 413,
+     "fewest_chains": 183,
+     "most_ids_in_one_frame_summed_over_shots": 155
+    }
+   },
+   "ends_in_main_views": {
+    "all": 233,
+    "at_a_clip_or_shot_border": 64,
+    "at_the_edge_of_the_picture": 38,
+    "inside_the_picture": 131,
+    "causes": {
+     "camera_motion_failed_tracks_thrown_away": {
+      "n": 12,
+      "share": 0.092
+     },
+     "detection_there_but_not_matched": {
+      "n": 13,
+      "share": 0.099,
+      "frames_until_a_usable_detection_p50_p90": [
+       0.0,
+       0.8000000000000007
+      ],
+      "none_within_2_s": 0
+     },
+     "detection_below_the_score_threshold": {
+      "n": 0,
+      "share": 0.0
+     },
+     "floor_flag_false": {
+      "n": 38,
+      "share": 0.29,
+      "frames_until_a_usable_detection_p50_p90": [
+       60.0,
+       60.0
+      ],
+      "none_within_2_s": 16
+     },
+     "merged_or_hidden_behind_another_tracked_person": {
+      "n": 38,
+      "share": 0.29,
+      "frames_until_a_usable_detection_p50_p90": [
+       36.0,
+       60.0
+      ],
+      "none_within_2_s": 14
+     },
+     "detection_missing": {
+      "n": 30,
+      "share": 0.229,
+      "frames_until_a_usable_detection_p50_p90": [
+       55.0,
+       60.0
+      ],
+      "none_within_2_s": 13
+     }
+    }
+   },
+   "starts_in_main_views": {
+    "all": 233,
+    "at_a_clip_or_shot_border": 48,
+    "at_the_edge_of_the_picture": 33,
+    "inside_the_picture": 152,
+    "causes": {
+     "camera_motion_failed_tracks_thrown_away": {
+      "n": 10,
+      "share": 0.066
+     },
+     "detection_there_but_not_matched": {
+      "n": 8,
+      "share": 0.053,
+      "frames_until_a_usable_detection_p50_p90": [
+       0.0,
+       0.0
+      ],
+      "none_within_2_s": 0
+     },
+     "detection_below_the_score_threshold": {
+      "n": 66,
+      "share": 0.434,
+      "frames_until_a_usable_detection_p50_p90": [
+       59.0,
+       59.0
+      ],
+      "none_within_2_s": 26
+     },
+     "floor_flag_false": {
+      "n": 35,
+      "share": 0.23,
+      "frames_until_a_usable_detection_p50_p90": [
+       59.0,
+       59.0
+      ],
+      "none_within_2_s": 15
+     },
+     "merged_or_hidden_behind_another_tracked_person": {
+      "n": 15,
+      "share": 0.099,
+      "frames_until_a_usable_detection_p50_p90": [
+       12.0,
+       59.0
+      ],
+      "none_within_2_s": 5
+     },
+     "detection_missing": {
+      "n": 18,
+      "share": 0.118,
+      "frames_until_a_usable_detection_p50_p90": [
+       36.0,
+       59.0
+      ],
+      "none_within_2_s": 5
+     }
+    }
+   },
+   "ends_by_the_number_of_frames_looked_at": {
+    "3": {
+     "camera_motion_failed_tracks_thrown_away": 12,
+     "detection_there_but_not_matched": 13,
+     "detection_below_the_score_threshold": 0,
+     "floor_flag_false": 38,
+     "merged_or_hidden_behind_another_tracked_person": 37,
+     "detection_missing": 31
+    },
+    "5": {
+     "camera_motion_failed_tracks_thrown_away": 12,
+     "detection_there_but_not_matched": 13,
+     "detection_below_the_score_threshold": 0,
+     "floor_flag_false": 38,
+     "merged_or_hidden_behind_another_tracked_person": 38,
+     "detection_missing": 30
+    },
+    "10": {
+     "camera_motion_failed_tracks_thrown_away": 12,
+     "detection_there_but_not_matched": 8,
+     "detection_below_the_score_threshold": 0,
+     "floor_flag_false": 29,
+     "merged_or_hidden_behind_another_tracked_person": 36,
+     "detection_missing": 46
+    },
+    "20": {
+     "camera_motion_failed_tracks_thrown_away": 12,
+     "detection_there_but_not_matched": 7,
+     "detection_below_the_score_threshold": 0,
+     "floor_flag_false": 26,
+     "merged_or_hidden_behind_another_tracked_person": 24,
+     "detection_missing": 62
+    }
+   },
+   "the_crossings_are_drawn_from": {
+    "clear_stretches": 34,
+    "different_ids": 11
+   },
+   "ends_of_ids_on_the_floor": {
+    "all": 189,
+    "at_a_clip_or_shot_border": 60,
+    "at_the_edge_of_the_picture": 29,
+    "inside_the_picture": 100,
+    "causes": {
+     "camera_motion_failed_tracks_thrown_away": {
+      "n": 6,
+      "share": 0.06
+     },
+     "detection_there_but_not_matched": {
+      "n": 13,
+      "share": 0.13,
+      "frames_until_a_usable_detection_p50_p90": [
+       0.0,
+       0.8000000000000007
+      ],
+      "none_within_2_s": 0
+     },
+     "detection_below_the_score_threshold": {
+      "n": 0,
+      "share": 0.0
+     },
+     "floor_flag_false": {
+      "n": 25,
+      "share": 0.25,
+      "frames_until_a_usable_detection_p50_p90": [
+       41.0,
+       60.0
+      ],
+      "none_within_2_s": 8
+     },
+     "merged_or_hidden_behind_another_tracked_person": {
+      "n": 32,
+      "share": 0.32,
+      "frames_until_a_usable_detection_p50_p90": [
+       37.5,
+       60.0
+      ],
+      "none_within_2_s": 13
+     },
+     "detection_missing": {
+      "n": 24,
+      "share": 0.24,
+      "frames_until_a_usable_detection_p50_p90": [
+       51.0,
+       60.0
+      ],
+      "none_within_2_s": 9
+     }
+    }
+   },
+   "starts_of_ids_on_the_floor": {
+    "all": 189,
+    "at_a_clip_or_shot_border": 46,
+    "at_the_edge_of_the_picture": 20,
+    "inside_the_picture": 123,
+    "causes": {
+     "camera_motion_failed_tracks_thrown_away": {
+      "n": 9,
+      "share": 0.073
+     },
+     "detection_there_but_not_matched": {
+      "n": 6,
+      "share": 0.049,
+      "frames_until_a_usable_detection_p50_p90": [
+       0.0,
+       0.0
+      ],
+      "none_within_2_s": 0
+     },
+     "detection_below_the_score_threshold": {
+      "n": 50,
+      "share": 0.407,
+      "frames_until_a_usable_detection_p50_p90": [
+       41.0,
+       59.0
+      ],
+      "none_within_2_s": 15
+     },
+     "floor_flag_false": {
+      "n": 29,
+      "share": 0.236,
+      "frames_until_a_usable_detection_p50_p90": [
+       58.0,
+       59.0
+      ],
+      "none_within_2_s": 11
+     },
+     "merged_or_hidden_behind_another_tracked_person": {
+      "n": 14,
+      "share": 0.114,
+      "frames_until_a_usable_detection_p50_p90": [
+       21.0,
+       59.0
+      ],
+      "none_within_2_s": 5
+     },
+     "detection_missing": {
+      "n": 15,
+      "share": 0.122,
+      "frames_until_a_usable_detection_p50_p90": [
+       12.0,
+       59.0
+      ],
+      "none_within_2_s": 3
+     }
+    }
+   },
+   "ends_with_a_new_id_within_reach_in_3_s": {
+    "n": 105,
+    "of_ends_not_at_a_border": 169,
+    "gap_frames_p50_p90": [
+     26.0,
+     76.80000000000003
+    ],
+    "gap_over_the_2_s_window": 16,
+    "by_cause_of_the_end": {
+     "floor_flag_false": 23,
+     "edge_of_the_picture": 16,
+     "detection_there_but_not_matched": 8,
+     "merged_or_hidden_behind_another_tracked_person": 24,
+     "camera_motion_failed_tracks_thrown_away": 12,
+     "detection_missing": 22
+    }
+   },
+   "why_a_lost_track_was_not_revived_at_a_birth": {
+    "births": 174,
+    "refused_by_height_of_the_coasted_box": 92,
+    "refused_by_distance_from_the_coasted_box": 75,
+    "height_refused_but_the_last_seen_height_would_pass": 63,
+    "no_lost_id_within_reach": 47,
+    "refused_by_height_of_the_coasted_box_alone": 41,
+    "refused_by_distance_from_the_coasted_box_alone": 20,
+    "refused_by_speed": 19,
+    "refused_by_colour": 9,
+    "refused_by_speed_alone": 7,
+    "refused_by_colour_alone": 1,
+    "refused_by_none": 1,
+    "refused_by_none_alone": 1
+   },
+   "the_size_of_a_lost_box": {
+    "after_1_missed_frames": {
+     "n": 1207,
+     "height_ratio_p10_p50_p90": [
+      0.97,
+      1.0,
+      1.02
+     ],
+     "share_outside_the_revival_height_gate": 0.001
+    },
+    "after_15_missed_frames": {
+     "n": 258,
+     "height_ratio_p10_p50_p90": [
+      0.13,
+      0.95,
+      1.38
+     ],
+     "share_outside_the_revival_height_gate": 0.287
+    },
+    "after_30_missed_frames": {
+     "n": 182,
+     "height_ratio_p10_p50_p90": [
+      -0.04,
+      0.69,
+      1.75
+     ],
+     "share_outside_the_revival_height_gate": 0.599
+    },
+    "after_60_missed_frames": {
+     "n": 129,
+     "height_ratio_p10_p50_p90": [
+      -0.04,
+      0.05,
+      2.59
+     ],
+     "share_outside_the_revival_height_gate": 0.822
+    }
+   }
+  }
+ },
+ "how_to_read_the_diagnosis": [
+  "A cause is the most common state of the detections in the 5 frames after an end (before a start) at the place the person is expected, not a proof.",
+  "Frames until a usable detection are counted at the place the last box is carried to by the camera; someone who walked on is counted as absent, so these are upper readings.",
+  "The lower bound takes every id as one person all its life; ids holding a swap make it wrong in either direction.",
+  "Referees on the floor are counted as people on the floor.",
+  "A box counts as usable at an end from score 0.2 (the tracker's second pass takes it) and at a start from 0.5 (an id can only begin there). The files hold no person box under 0.2, so nothing at an end can be below the threshold: such a box shows as missing.",
+  "The order of the causes depends on how many frames are looked at (ends_by_the_number_of_frames_looked_at): with 3 or 5 frames hidden and floor flag false lead, with 10 detection missing leads on G35 and is level on G32, with 20 it leads on both, partly because the place expected drifts off the person.",
+  "A shot without a camera is any shot with fewer than 30 frames with a camera position. Close-ups and replays are among them, but also shots whose people are as small as in a main view and which the registration may simply have missed (at playing scale); no picture was looked at. Single dark or faded frames count as shots of their own, so cuts_inside_clips on G35 is too high.",
+  "The lower bound also takes 8 m/s plus 1 m as the limit of a person's reach; a larger error of the camera would make it lower."
+ ],
+ "acceptance_rule": {
+  "written_before": "any candidate was run; today's own numbers on G32 had been seen",
+  "today": "the default tracker replayed on the saved detections with the stand-in colour (recorded run beside it)",
+  "G32_choose": [
+   "ids in main views at least 10 percent fewer than today",
+   "boxes at least 99 percent of today's",
+   "share of kit changes among confident window pairs not above today's",
+   "share of speed breaks among steps with a camera position at both ends not above today's",
+   "crossings, both kinds (cross, hide), 150 scenes each, seed 0: swaps not above today's and IDF1 not below today's"
+  ],
+  "choice": "of the settings that pass on G32 the one with the fewest ids in main views; one only",
+  "G35_confirm_once": [
+   "ids in main views at least 5 percent fewer than today",
+   "all other G32 conditions unchanged, crossings drawn from G35 with seed 0"
+  ],
+  "G30_G31_check": [
+   "ids not more than today",
+   "boxes at least 99 percent",
+   "share of kit changes at most 1.10 times today's"
+  ],
+  "adoption": "opt-in setting only if G32, G35, G30 and G31 all hold; otherwise the tracker stays as it is and no option is recommended",
+  "sha256_of_the_private_rule_file": "bd3bf3b3ffe8cb905aa876a5705cbe2b103f644983f45e9eb27c7b2a4700b057"
+ },
+ "settings_tried_on_G32": 26,
+ "G32_choice": {
+  "recorded_run": {
+   "ids": 615,
+   "ids_in_main_views": 471,
+   "ids_on_the_floor": 401,
+   "boxes": 49351,
+   "life_of_an_average_box_s": 7.89,
+   "swap_signs": {
+    "kit_changes": 137,
+    "kit_window_pairs": 3596,
+    "speed_breaks": 86,
+    "speed_pairs": 1478,
+    "steps_over_missing_frames": 2294
+   },
+   "kit_change_share": 0.0381,
+   "speed_break_share": 0.0582
+  },
+  "today": {
+   "ids": 613,
+   "ids_in_main_views": 470,
+   "ids_on_the_floor": 401,
+   "boxes": 49347,
+   "life_of_an_average_box_s": 7.89,
+   "swap_signs": {
+    "kit_changes": 140,
+    "kit_window_pairs": 3604,
+    "speed_breaks": 85,
+    "speed_pairs": 1474,
+    "steps_over_missing_frames": 2310
+   },
+   "kit_change_share": 0.0388,
+   "speed_break_share": 0.0577,
+   "cross": {
+    "scenes": 150,
+    "swaps": 131,
+    "idf1": 0.8915,
+    "ids_per_player_per_shot": 1.417,
+    "purity": 0.9339,
+    "scenes_without_break_or_swap": 62
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 82,
+    "idf1": 0.7897,
+    "ids_per_player_per_shot": 1.413,
+    "purity": 0.8651,
+    "scenes_without_break_or_swap": 31
+   }
+  },
+  "hold": {
+   "ids": 471,
+   "ids_in_main_views": 331,
+   "ids_on_the_floor": 295,
+   "boxes": 50415,
+   "life_of_an_average_box_s": 9.69,
+   "swap_signs": {
+    "kit_changes": 163,
+    "kit_window_pairs": 3723,
+    "speed_breaks": 170,
+    "speed_pairs": 1794,
+    "steps_over_missing_frames": 2726
+   },
+   "kit_change_share": 0.0438,
+   "speed_break_share": 0.0948,
+   "cross": {
+    "scenes": 150,
+    "swaps": 130,
+    "idf1": 0.8802,
+    "ids_per_player_per_shot": 1.423,
+    "purity": 0.9177,
+    "scenes_without_break_or_swap": 63
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 76,
+    "idf1": 0.8114,
+    "ids_per_player_per_shot": 1.373,
+    "purity": 0.869,
+    "scenes_without_break_or_swap": 43
+   },
+   "fails": [
+    "kit_change_share",
+    "speed_break_share",
+    "cross_idf1"
+   ],
+   "all_hold": false
+  },
+  "floor_0.5s": {
+   "ids": 585,
+   "ids_in_main_views": 444,
+   "ids_on_the_floor": 379,
+   "boxes": 55949,
+   "life_of_an_average_box_s": 8.68,
+   "swap_signs": {
+    "kit_changes": 163,
+    "kit_window_pairs": 4127,
+    "speed_breaks": 56,
+    "speed_pairs": 1020,
+    "steps_over_missing_frames": 1519
+   },
+   "kit_change_share": 0.0395,
+   "speed_break_share": 0.0549,
+   "cross": {
+    "scenes": 150,
+    "swaps": 131,
+    "idf1": 0.8999,
+    "ids_per_player_per_shot": 1.4,
+    "purity": 0.9377,
+    "scenes_without_break_or_swap": 65
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 81,
+    "idf1": 0.7942,
+    "ids_per_player_per_shot": 1.407,
+    "purity": 0.8662,
+    "scenes_without_break_or_swap": 34
+   },
+   "fails": [
+    "ids_in_main_views",
+    "kit_change_share"
+   ],
+   "all_hold": false
+  },
+  "floor_2s": {
+   "ids": 584,
+   "ids_in_main_views": 444,
+   "ids_on_the_floor": 379,
+   "boxes": 58697,
+   "life_of_an_average_box_s": 8.94,
+   "swap_signs": {
+    "kit_changes": 165,
+    "kit_window_pairs": 4382,
+    "speed_breaks": 60,
+    "speed_pairs": 1009,
+    "steps_over_missing_frames": 1499
+   },
+   "kit_change_share": 0.0377,
+   "speed_break_share": 0.0595,
+   "cross": {
+    "scenes": 150,
+    "swaps": 129,
+    "idf1": 0.8985,
+    "ids_per_player_per_shot": 1.403,
+    "purity": 0.9389,
+    "scenes_without_break_or_swap": 65
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 80,
+    "idf1": 0.7907,
+    "ids_per_player_per_shot": 1.413,
+    "purity": 0.8676,
+    "scenes_without_break_or_swap": 33
+   },
+   "fails": [
+    "ids_in_main_views",
+    "speed_break_share"
+   ],
+   "all_hold": false
+  },
+  "camera": {
+   "ids": 530,
+   "ids_in_main_views": 458,
+   "ids_on_the_floor": 392,
+   "boxes": 49606,
+   "life_of_an_average_box_s": 8.02,
+   "swap_signs": {
+    "kit_changes": 144,
+    "kit_window_pairs": 3644,
+    "speed_breaks": 85,
+    "speed_pairs": 1476,
+    "steps_over_missing_frames": 2342
+   },
+   "kit_change_share": 0.0395,
+   "speed_break_share": 0.0576,
+   "cross": {
+    "scenes": 150,
+    "swaps": 131,
+    "idf1": 0.8915,
+    "ids_per_player_per_shot": 1.417,
+    "purity": 0.9339,
+    "scenes_without_break_or_swap": 62
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 82,
+    "idf1": 0.7897,
+    "ids_per_player_per_shot": 1.413,
+    "purity": 0.8651,
+    "scenes_without_break_or_swap": 31
+   },
+   "fails": [
+    "ids_in_main_views",
+    "kit_change_share"
+   ],
+   "all_hold": false
+  },
+  "near": {
+   "ids": 588,
+   "ids_in_main_views": 445,
+   "ids_on_the_floor": 378,
+   "boxes": 49483,
+   "life_of_an_average_box_s": 8.28,
+   "swap_signs": {
+    "kit_changes": 142,
+    "kit_window_pairs": 3626,
+    "speed_breaks": 88,
+    "speed_pairs": 1495,
+    "steps_over_missing_frames": 2339
+   },
+   "kit_change_share": 0.0392,
+   "speed_break_share": 0.0589,
+   "cross": {
+    "scenes": 150,
+    "swaps": 134,
+    "idf1": 0.89,
+    "ids_per_player_per_shot": 1.41,
+    "purity": 0.93,
+    "scenes_without_break_or_swap": 62
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 82,
+    "idf1": 0.7897,
+    "ids_per_player_per_shot": 1.413,
+    "purity": 0.8651,
+    "scenes_without_break_or_swap": 31
+   },
+   "fails": [
+    "ids_in_main_views",
+    "kit_change_share",
+    "speed_break_share",
+    "cross_swaps",
+    "cross_idf1"
+   ],
+   "all_hold": false
+  },
+  "court": {
+   "ids": 586,
+   "ids_in_main_views": 443,
+   "ids_on_the_floor": 377,
+   "boxes": 49296,
+   "life_of_an_average_box_s": 8.14,
+   "swap_signs": {
+    "kit_changes": 148,
+    "kit_window_pairs": 3620,
+    "speed_breaks": 90,
+    "speed_pairs": 1481,
+    "steps_over_missing_frames": 2295
+   },
+   "kit_change_share": 0.0409,
+   "speed_break_share": 0.0608,
+   "cross": {
+    "scenes": 150,
+    "swaps": 131,
+    "idf1": 0.8988,
+    "ids_per_player_per_shot": 1.39,
+    "purity": 0.9347,
+    "scenes_without_break_or_swap": 69
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 90,
+    "idf1": 0.7763,
+    "ids_per_player_per_shot": 1.423,
+    "purity": 0.8448,
+    "scenes_without_break_or_swap": 26
+   },
+   "fails": [
+    "ids_in_main_views",
+    "kit_change_share",
+    "speed_break_share",
+    "hide_swaps",
+    "hide_idf1"
+   ],
+   "all_hold": false
+  },
+  "hold_clear": {
+   "ids": 494,
+   "ids_in_main_views": 353,
+   "ids_on_the_floor": 316,
+   "boxes": 50421,
+   "life_of_an_average_box_s": 9.53,
+   "swap_signs": {
+    "kit_changes": 164,
+    "kit_window_pairs": 3710,
+    "speed_breaks": 176,
+    "speed_pairs": 1773,
+    "steps_over_missing_frames": 2707
+   },
+   "kit_change_share": 0.0442,
+   "speed_break_share": 0.0993,
+   "cross": {
+    "scenes": 150,
+    "swaps": 130,
+    "idf1": 0.8802,
+    "ids_per_player_per_shot": 1.423,
+    "purity": 0.9177,
+    "scenes_without_break_or_swap": 63
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 74,
+    "idf1": 0.8129,
+    "ids_per_player_per_shot": 1.373,
+    "purity": 0.873,
+    "scenes_without_break_or_swap": 44
+   },
+   "fails": [
+    "kit_change_share",
+    "speed_break_share",
+    "cross_idf1"
+   ],
+   "all_hold": false
+  },
+  "hold_camera_clear": {
+   "ids": 412,
+   "ids_in_main_views": 343,
+   "ids_on_the_floor": 307,
+   "boxes": 50718,
+   "life_of_an_average_box_s": 9.77,
+   "swap_signs": {
+    "kit_changes": 167,
+    "kit_window_pairs": 3745,
+    "speed_breaks": 177,
+    "speed_pairs": 1783,
+    "steps_over_missing_frames": 2758
+   },
+   "kit_change_share": 0.0446,
+   "speed_break_share": 0.0993,
+   "cross": {
+    "scenes": 150,
+    "swaps": 130,
+    "idf1": 0.8802,
+    "ids_per_player_per_shot": 1.423,
+    "purity": 0.9177,
+    "scenes_without_break_or_swap": 63
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 74,
+    "idf1": 0.8129,
+    "ids_per_player_per_shot": 1.373,
+    "purity": 0.873,
+    "scenes_without_break_or_swap": 44
+   },
+   "fails": [
+    "kit_change_share",
+    "speed_break_share",
+    "cross_idf1"
+   ],
+   "all_hold": false
+  },
+  "hold_floor_camera_clear": {
+   "ids": 374,
+   "ids_in_main_views": 308,
+   "ids_on_the_floor": 268,
+   "boxes": 57132,
+   "life_of_an_average_box_s": 11.65,
+   "swap_signs": {
+    "kit_changes": 193,
+    "kit_window_pairs": 4317,
+    "speed_breaks": 174,
+    "speed_pairs": 1307,
+    "steps_over_missing_frames": 1920
+   },
+   "kit_change_share": 0.0447,
+   "speed_break_share": 0.1331,
+   "cross": {
+    "scenes": 150,
+    "swaps": 130,
+    "idf1": 0.8776,
+    "ids_per_player_per_shot": 1.447,
+    "purity": 0.9137,
+    "scenes_without_break_or_swap": 61
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 72,
+    "idf1": 0.8208,
+    "ids_per_player_per_shot": 1.353,
+    "purity": 0.8746,
+    "scenes_without_break_or_swap": 49
+   },
+   "fails": [
+    "kit_change_share",
+    "speed_break_share",
+    "cross_idf1"
+   ],
+   "all_hold": false
+  },
+  "hold_floor_camera_court": {
+   "ids": 361,
+   "ids_in_main_views": 295,
+   "ids_on_the_floor": 258,
+   "boxes": 57069,
+   "life_of_an_average_box_s": 11.44,
+   "swap_signs": {
+    "kit_changes": 195,
+    "kit_window_pairs": 4306,
+    "speed_breaks": 171,
+    "speed_pairs": 1261,
+    "steps_over_missing_frames": 1873
+   },
+   "kit_change_share": 0.0453,
+   "speed_break_share": 0.1356,
+   "cross": {
+    "scenes": 150,
+    "swaps": 129,
+    "idf1": 0.8794,
+    "ids_per_player_per_shot": 1.44,
+    "purity": 0.9132,
+    "scenes_without_break_or_swap": 63
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 87,
+    "idf1": 0.7971,
+    "ids_per_player_per_shot": 1.387,
+    "purity": 0.8492,
+    "scenes_without_break_or_swap": 39
+   },
+   "fails": [
+    "kit_change_share",
+    "speed_break_share",
+    "cross_idf1",
+    "hide_swaps"
+   ],
+   "all_hold": false
+  },
+  "all": {
+   "ids": 376,
+   "ids_in_main_views": 310,
+   "ids_on_the_floor": 270,
+   "boxes": 57060,
+   "life_of_an_average_box_s": 11.17,
+   "swap_signs": {
+    "kit_changes": 191,
+    "kit_window_pairs": 4298,
+    "speed_breaks": 173,
+    "speed_pairs": 1256,
+    "steps_over_missing_frames": 1861
+   },
+   "kit_change_share": 0.0444,
+   "speed_break_share": 0.1377,
+   "cross": {
+    "scenes": 150,
+    "swaps": 129,
+    "idf1": 0.8791,
+    "ids_per_player_per_shot": 1.443,
+    "purity": 0.9132,
+    "scenes_without_break_or_swap": 64
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 84,
+    "idf1": 0.7984,
+    "ids_per_player_per_shot": 1.383,
+    "purity": 0.8523,
+    "scenes_without_break_or_swap": 40
+   },
+   "fails": [
+    "kit_change_share",
+    "speed_break_share",
+    "cross_idf1",
+    "hide_swaps"
+   ],
+   "all_hold": false
+  },
+  "all_near": {
+   "ids": 373,
+   "ids_in_main_views": 307,
+   "ids_on_the_floor": 266,
+   "boxes": 57138,
+   "life_of_an_average_box_s": 11.27,
+   "swap_signs": {
+    "kit_changes": 202,
+    "kit_window_pairs": 4308,
+    "speed_breaks": 171,
+    "speed_pairs": 1264,
+    "steps_over_missing_frames": 1871
+   },
+   "kit_change_share": 0.0469,
+   "speed_break_share": 0.1353,
+   "cross": {
+    "scenes": 150,
+    "swaps": 134,
+    "idf1": 0.8743,
+    "ids_per_player_per_shot": 1.45,
+    "purity": 0.9108,
+    "scenes_without_break_or_swap": 63
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 84,
+    "idf1": 0.7984,
+    "ids_per_player_per_shot": 1.383,
+    "purity": 0.8523,
+    "scenes_without_break_or_swap": 40
+   },
+   "fails": [
+    "kit_change_share",
+    "speed_break_share",
+    "cross_swaps",
+    "cross_idf1",
+    "hide_swaps"
+   ],
+   "all_hold": false
+  },
+  "gate": {
+   "ids": 661,
+   "ids_in_main_views": 517,
+   "ids_on_the_floor": 443,
+   "boxes": 49054,
+   "life_of_an_average_box_s": 7.39,
+   "swap_signs": {
+    "kit_changes": 110,
+    "kit_window_pairs": 3540,
+    "speed_breaks": 2,
+    "speed_pairs": 1346,
+    "steps_over_missing_frames": 2155
+   },
+   "kit_change_share": 0.0311,
+   "speed_break_share": 0.0015,
+   "cross": {
+    "scenes": 150,
+    "swaps": 115,
+    "idf1": 0.8972,
+    "ids_per_player_per_shot": 1.363,
+    "purity": 0.9395,
+    "scenes_without_break_or_swap": 68
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 79,
+    "idf1": 0.7922,
+    "ids_per_player_per_shot": 1.41,
+    "purity": 0.8683,
+    "scenes_without_break_or_swap": 32
+   },
+   "fails": [
+    "ids_in_main_views"
+   ],
+   "all_hold": false
+  },
+  "gate_light": {
+   "ids": 683,
+   "ids_in_main_views": 535,
+   "ids_on_the_floor": 459,
+   "boxes": 48960,
+   "life_of_an_average_box_s": 7.08,
+   "swap_signs": {
+    "kit_changes": 93,
+    "kit_window_pairs": 3512,
+    "speed_breaks": 3,
+    "speed_pairs": 1326,
+    "steps_over_missing_frames": 2106
+   },
+   "kit_change_share": 0.0265,
+   "speed_break_share": 0.0023,
+   "cross": {
+    "scenes": 150,
+    "swaps": 113,
+    "idf1": 0.8952,
+    "ids_per_player_per_shot": 1.39,
+    "purity": 0.9386,
+    "scenes_without_break_or_swap": 65
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 75,
+    "idf1": 0.7955,
+    "ids_per_player_per_shot": 1.407,
+    "purity": 0.8759,
+    "scenes_without_break_or_swap": 35
+   },
+   "fails": [
+    "ids_in_main_views"
+   ],
+   "all_hold": false
+  },
+  "gate_after3": {
+   "ids": 621,
+   "ids_in_main_views": 479,
+   "ids_on_the_floor": 411,
+   "boxes": 49130,
+   "life_of_an_average_box_s": 7.85,
+   "swap_signs": {
+    "kit_changes": 122,
+    "kit_window_pairs": 3587,
+    "speed_breaks": 60,
+    "speed_pairs": 1392,
+    "steps_over_missing_frames": 2211
+   },
+   "kit_change_share": 0.034,
+   "speed_break_share": 0.0431,
+   "cross": {
+    "scenes": 150,
+    "swaps": 122,
+    "idf1": 0.897,
+    "ids_per_player_per_shot": 1.37,
+    "purity": 0.9384,
+    "scenes_without_break_or_swap": 66
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 79,
+    "idf1": 0.7892,
+    "ids_per_player_per_shot": 1.403,
+    "purity": 0.8673,
+    "scenes_without_break_or_swap": 32
+   },
+   "fails": [
+    "ids_in_main_views",
+    "hide_idf1"
+   ],
+   "all_hold": false
+  },
+  "gate_hold": {
+   "ids": 498,
+   "ids_in_main_views": 356,
+   "ids_on_the_floor": 309,
+   "boxes": 49652,
+   "life_of_an_average_box_s": 9.46,
+   "swap_signs": {
+    "kit_changes": 130,
+    "kit_window_pairs": 3698,
+    "speed_breaks": 7,
+    "speed_pairs": 1585,
+    "steps_over_missing_frames": 2461
+   },
+   "kit_change_share": 0.0352,
+   "speed_break_share": 0.0044,
+   "cross": {
+    "scenes": 150,
+    "swaps": 106,
+    "idf1": 0.9089,
+    "ids_per_player_per_shot": 1.333,
+    "purity": 0.9423,
+    "scenes_without_break_or_swap": 72
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 77,
+    "idf1": 0.8031,
+    "ids_per_player_per_shot": 1.383,
+    "purity": 0.8676,
+    "scenes_without_break_or_swap": 39
+   },
+   "fails": [],
+   "all_hold": true
+  },
+  "gate_hold_light": {
+   "ids": 525,
+   "ids_in_main_views": 381,
+   "ids_on_the_floor": 336,
+   "boxes": 49504,
+   "life_of_an_average_box_s": 9.25,
+   "swap_signs": {
+    "kit_changes": 110,
+    "kit_window_pairs": 3676,
+    "speed_breaks": 8,
+    "speed_pairs": 1514,
+    "steps_over_missing_frames": 2376
+   },
+   "kit_change_share": 0.0299,
+   "speed_break_share": 0.0053,
+   "cross": {
+    "scenes": 150,
+    "swaps": 103,
+    "idf1": 0.9097,
+    "ids_per_player_per_shot": 1.333,
+    "purity": 0.9452,
+    "scenes_without_break_or_swap": 74
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 71,
+    "idf1": 0.8083,
+    "ids_per_player_per_shot": 1.39,
+    "purity": 0.8785,
+    "scenes_without_break_or_swap": 39
+   },
+   "fails": [],
+   "all_hold": true
+  },
+  "gate_hold_clear": {
+   "ids": 536,
+   "ids_in_main_views": 393,
+   "ids_on_the_floor": 344,
+   "boxes": 49697,
+   "life_of_an_average_box_s": 8.8,
+   "swap_signs": {
+    "kit_changes": 125,
+    "kit_window_pairs": 3676,
+    "speed_breaks": 9,
+    "speed_pairs": 1581,
+    "steps_over_missing_frames": 2459
+   },
+   "kit_change_share": 0.034,
+   "speed_break_share": 0.0057,
+   "cross": {
+    "scenes": 150,
+    "swaps": 106,
+    "idf1": 0.9098,
+    "ids_per_player_per_shot": 1.33,
+    "purity": 0.9423,
+    "scenes_without_break_or_swap": 72
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 74,
+    "idf1": 0.8008,
+    "ids_per_player_per_shot": 1.383,
+    "purity": 0.8733,
+    "scenes_without_break_or_swap": 40
+   },
+   "fails": [],
+   "all_hold": true
+  },
+  "gate_hold_light_clear_camera": {
+   "ids": 474,
+   "ids_in_main_views": 403,
+   "ids_on_the_floor": 359,
+   "boxes": 49805,
+   "life_of_an_average_box_s": 8.68,
+   "swap_signs": {
+    "kit_changes": 113,
+    "kit_window_pairs": 3671,
+    "speed_breaks": 11,
+    "speed_pairs": 1514,
+    "steps_over_missing_frames": 2418
+   },
+   "kit_change_share": 0.0308,
+   "speed_break_share": 0.0073,
+   "cross": {
+    "scenes": 150,
+    "swaps": 103,
+    "idf1": 0.9097,
+    "ids_per_player_per_shot": 1.333,
+    "purity": 0.9452,
+    "scenes_without_break_or_swap": 74
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 68,
+    "idf1": 0.8098,
+    "ids_per_player_per_shot": 1.387,
+    "purity": 0.8828,
+    "scenes_without_break_or_swap": 40
+   },
+   "fails": [],
+   "all_hold": true
+  },
+  "gate_hold_light_clear_camera_floor": {
+   "ids": 413,
+   "ids_in_main_views": 345,
+   "ids_on_the_floor": 305,
+   "boxes": 56175,
+   "life_of_an_average_box_s": 10.1,
+   "swap_signs": {
+    "kit_changes": 134,
+    "kit_window_pairs": 4264,
+    "speed_breaks": 8,
+    "speed_pairs": 1030,
+    "steps_over_missing_frames": 1576
+   },
+   "kit_change_share": 0.0314,
+   "speed_break_share": 0.0078,
+   "cross": {
+    "scenes": 150,
+    "swaps": 105,
+    "idf1": 0.9111,
+    "ids_per_player_per_shot": 1.347,
+    "purity": 0.9462,
+    "scenes_without_break_or_swap": 71
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 69,
+    "idf1": 0.8135,
+    "ids_per_player_per_shot": 1.367,
+    "purity": 0.8813,
+    "scenes_without_break_or_swap": 44
+   },
+   "fails": [],
+   "all_hold": true
+  },
+  "gate_hold_camera": {
+   "ids": 413,
+   "ids_in_main_views": 344,
+   "ids_on_the_floor": 299,
+   "boxes": 49942,
+   "life_of_an_average_box_s": 9.74,
+   "swap_signs": {
+    "kit_changes": 132,
+    "kit_window_pairs": 3731,
+    "speed_breaks": 7,
+    "speed_pairs": 1591,
+    "steps_over_missing_frames": 2508
+   },
+   "kit_change_share": 0.0354,
+   "speed_break_share": 0.0044,
+   "cross": {
+    "scenes": 150,
+    "swaps": 106,
+    "idf1": 0.9089,
+    "ids_per_player_per_shot": 1.333,
+    "purity": 0.9423,
+    "scenes_without_break_or_swap": 72
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 77,
+    "idf1": 0.8031,
+    "ids_per_player_per_shot": 1.383,
+    "purity": 0.8676,
+    "scenes_without_break_or_swap": 39
+   },
+   "fails": [],
+   "all_hold": true
+  },
+  "gate_hold_camera_floor": {
+   "ids": 376,
+   "ids_in_main_views": 310,
+   "ids_on_the_floor": 267,
+   "boxes": 56311,
+   "life_of_an_average_box_s": 10.85,
+   "swap_signs": {
+    "kit_changes": 136,
+    "kit_window_pairs": 4286,
+    "speed_breaks": 7,
+    "speed_pairs": 1113,
+    "steps_over_missing_frames": 1669
+   },
+   "kit_change_share": 0.0317,
+   "speed_break_share": 0.0063,
+   "cross": {
+    "scenes": 150,
+    "swaps": 106,
+    "idf1": 0.9113,
+    "ids_per_player_per_shot": 1.343,
+    "purity": 0.9423,
+    "scenes_without_break_or_swap": 69
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 77,
+    "idf1": 0.8065,
+    "ids_per_player_per_shot": 1.373,
+    "purity": 0.8682,
+    "scenes_without_break_or_swap": 43
+   },
+   "fails": [],
+   "all_hold": true
+  },
+  "gate_hold_light_camera_floor": {
+   "ids": 396,
+   "ids_in_main_views": 329,
+   "ids_on_the_floor": 286,
+   "boxes": 56117,
+   "life_of_an_average_box_s": 10.26,
+   "swap_signs": {
+    "kit_changes": 134,
+    "kit_window_pairs": 4277,
+    "speed_breaks": 6,
+    "speed_pairs": 1027,
+    "steps_over_missing_frames": 1562
+   },
+   "kit_change_share": 0.0313,
+   "speed_break_share": 0.0058,
+   "cross": {
+    "scenes": 150,
+    "swaps": 105,
+    "idf1": 0.9111,
+    "ids_per_player_per_shot": 1.347,
+    "purity": 0.9462,
+    "scenes_without_break_or_swap": 71
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 72,
+    "idf1": 0.8098,
+    "ids_per_player_per_shot": 1.373,
+    "purity": 0.8756,
+    "scenes_without_break_or_swap": 42
+   },
+   "fails": [],
+   "all_hold": true
+  },
+  "gate_hold_light_camera_floor_near": {
+   "ids": 397,
+   "ids_in_main_views": 330,
+   "ids_on_the_floor": 286,
+   "boxes": 56166,
+   "life_of_an_average_box_s": 10.23,
+   "swap_signs": {
+    "kit_changes": 162,
+    "kit_window_pairs": 4277,
+    "speed_breaks": 8,
+    "speed_pairs": 1003,
+    "steps_over_missing_frames": 1534
+   },
+   "kit_change_share": 0.0379,
+   "speed_break_share": 0.008,
+   "cross": {
+    "scenes": 150,
+    "swaps": 109,
+    "idf1": 0.9096,
+    "ids_per_player_per_shot": 1.35,
+    "purity": 0.9423,
+    "scenes_without_break_or_swap": 71
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 72,
+    "idf1": 0.8119,
+    "ids_per_player_per_shot": 1.36,
+    "purity": 0.8756,
+    "scenes_without_break_or_swap": 44
+   },
+   "fails": [],
+   "all_hold": true
+  },
+  "gate_hold_light_camera_floor_court": {
+   "ids": 387,
+   "ids_in_main_views": 320,
+   "ids_on_the_floor": 278,
+   "boxes": 56096,
+   "life_of_an_average_box_s": 10.71,
+   "swap_signs": {
+    "kit_changes": 136,
+    "kit_window_pairs": 4278,
+    "speed_breaks": 7,
+    "speed_pairs": 1034,
+    "steps_over_missing_frames": 1556
+   },
+   "kit_change_share": 0.0318,
+   "speed_break_share": 0.0068,
+   "cross": {
+    "scenes": 150,
+    "swaps": 104,
+    "idf1": 0.9124,
+    "ids_per_player_per_shot": 1.343,
+    "purity": 0.9467,
+    "scenes_without_break_or_swap": 73
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 83,
+    "idf1": 0.7873,
+    "ids_per_player_per_shot": 1.41,
+    "purity": 0.8533,
+    "scenes_without_break_or_swap": 35
+   },
+   "fails": [
+    "hide_swaps",
+    "hide_idf1"
+   ],
+   "all_hold": false
+  },
+  "gate_hold_light_camera_floor_bridged": {
+   "ids": 404,
+   "ids_in_main_views": 337,
+   "ids_on_the_floor": 293,
+   "boxes": 56199,
+   "life_of_an_average_box_s": 10.15,
+   "swap_signs": {
+    "kit_changes": 134,
+    "kit_window_pairs": 4261,
+    "speed_breaks": 6,
+    "speed_pairs": 1041,
+    "steps_over_missing_frames": 1556
+   },
+   "kit_change_share": 0.0314,
+   "speed_break_share": 0.0058,
+   "cross": {
+    "scenes": 150,
+    "swaps": 105,
+    "idf1": 0.9111,
+    "ids_per_player_per_shot": 1.347,
+    "purity": 0.9462,
+    "scenes_without_break_or_swap": 71
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 71,
+    "idf1": 0.8108,
+    "ids_per_player_per_shot": 1.37,
+    "purity": 0.8766,
+    "scenes_without_break_or_swap": 43
+   },
+   "fails": [],
+   "all_hold": true
+  }
+ },
+ "G35_confirmation": {
+  "recorded_run": {
+   "ids": 413,
+   "ids_in_main_views": 233,
+   "ids_on_the_floor": 189,
+   "boxes": 22960,
+   "life_of_an_average_box_s": 6.05,
+   "swap_signs": {
+    "kit_changes": 68,
+    "kit_window_pairs": 1264,
+    "speed_breaks": 21,
+    "speed_pairs": 448,
+    "steps_over_missing_frames": 977
+   },
+   "kit_change_share": 0.0538,
+   "speed_break_share": 0.0469
+  },
+  "today": {
+   "ids": 405,
+   "ids_in_main_views": 227,
+   "ids_on_the_floor": 187,
+   "boxes": 22898,
+   "life_of_an_average_box_s": 6.22,
+   "swap_signs": {
+    "kit_changes": 71,
+    "kit_window_pairs": 1263,
+    "speed_breaks": 21,
+    "speed_pairs": 455,
+    "steps_over_missing_frames": 986
+   },
+   "kit_change_share": 0.0562,
+   "speed_break_share": 0.0462,
+   "cross": {
+    "scenes": 150,
+    "swaps": 219,
+    "idf1": 0.8468,
+    "ids_per_player_per_shot": 1.557,
+    "purity": 0.8974,
+    "scenes_without_break_or_swap": 46
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 113,
+    "idf1": 0.754,
+    "ids_per_player_per_shot": 1.51,
+    "purity": 0.8344,
+    "scenes_without_break_or_swap": 17
+   }
+  },
+  "gate_hold_camera_floor": {
+   "ids": 320,
+   "ids_in_main_views": 184,
+   "ids_on_the_floor": 151,
+   "boxes": 25670,
+   "life_of_an_average_box_s": 7.02,
+   "swap_signs": {
+    "kit_changes": 95,
+    "kit_window_pairs": 1439,
+    "speed_breaks": 1,
+    "speed_pairs": 382,
+    "steps_over_missing_frames": 862
+   },
+   "kit_change_share": 0.066,
+   "speed_break_share": 0.0026,
+   "cross": {
+    "scenes": 150,
+    "swaps": 176,
+    "idf1": 0.8724,
+    "ids_per_player_per_shot": 1.48,
+    "purity": 0.9093,
+    "scenes_without_break_or_swap": 59
+   },
+   "hide": {
+    "scenes": 150,
+    "swaps": 117,
+    "idf1": 0.7367,
+    "ids_per_player_per_shot": 1.533,
+    "purity": 0.828,
+    "scenes_without_break_or_swap": 16
+   },
+   "fails": [
+    "kit_change_share",
+    "hide_swaps",
+    "hide_idf1"
+   ],
+   "all_hold": false
+  }
+ },
+ "G30_check": {
+  "recorded_run": {
+   "ids": 200,
+   "ids_in_main_views": 200,
+   "ids_on_the_floor": 200,
+   "boxes": 37789,
+   "life_of_an_average_box_s": 15.11,
+   "swap_signs": {
+    "kit_changes": 131,
+    "kit_window_pairs": 2449,
+    "speed_breaks": 0,
+    "speed_pairs": 0,
+    "steps_over_missing_frames": 1395
+   },
+   "kit_change_share": 0.0535,
+   "speed_break_share": null
+  },
+  "today": {
+   "ids": 192,
+   "ids_in_main_views": 192,
+   "ids_on_the_floor": 192,
+   "boxes": 37803,
+   "life_of_an_average_box_s": 15.25,
+   "swap_signs": {
+    "kit_changes": 133,
+    "kit_window_pairs": 2449,
+    "speed_breaks": 0,
+    "speed_pairs": 0,
+    "steps_over_missing_frames": 1408
+   },
+   "kit_change_share": 0.0543,
+   "speed_break_share": null
+  },
+  "gate_hold_camera_floor": {
+   "ids": 127,
+   "ids_in_main_views": 127,
+   "ids_on_the_floor": 127,
+   "boxes": 41138,
+   "life_of_an_average_box_s": 20.16,
+   "swap_signs": {
+    "kit_changes": 151,
+    "kit_window_pairs": 2723,
+    "speed_breaks": 0,
+    "speed_pairs": 0,
+    "steps_over_missing_frames": 1097
+   },
+   "kit_change_share": 0.0555,
+   "speed_break_share": null,
+   "fails": [],
+   "all_hold": true
+  }
+ },
+ "G31_check": {
+  "recorded_run": {
+   "ids": 277,
+   "ids_in_main_views": 277,
+   "ids_on_the_floor": 277,
+   "boxes": 38166,
+   "life_of_an_average_box_s": 10.6,
+   "swap_signs": {
+    "kit_changes": 106,
+    "kit_window_pairs": 2491,
+    "speed_breaks": 0,
+    "speed_pairs": 0,
+    "steps_over_missing_frames": 1476
+   },
+   "kit_change_share": 0.0426,
+   "speed_break_share": null
+  },
+  "today": {
+   "ids": 275,
+   "ids_in_main_views": 275,
+   "ids_on_the_floor": 275,
+   "boxes": 38169,
+   "life_of_an_average_box_s": 10.75,
+   "swap_signs": {
+    "kit_changes": 107,
+    "kit_window_pairs": 2494,
+    "speed_breaks": 0,
+    "speed_pairs": 0,
+    "steps_over_missing_frames": 1482
+   },
+   "kit_change_share": 0.0429,
+   "speed_break_share": null
+  },
+  "gate_hold_camera_floor": {
+   "ids": 192,
+   "ids_in_main_views": 192,
+   "ids_on_the_floor": 192,
+   "boxes": 41587,
+   "life_of_an_average_box_s": 16.27,
+   "swap_signs": {
+    "kit_changes": 129,
+    "kit_window_pairs": 2811,
+    "speed_breaks": 0,
+    "speed_pairs": 0,
+    "steps_over_missing_frames": 1210
+   },
+   "kit_change_share": 0.0459,
+   "speed_break_share": null,
+   "fails": [],
+   "all_hold": true
+  }
+ },
+ "limits": [
+  "The 26 settings were made in three rounds on G32, the later ones after seeing the earlier numbers, so the G32 gains are optimistic; only G35 was untouched.",
+  "Today's tracker is replayed with a stand-in for the a/b colour histogram, which was not saved; it gives 613 ids against the recorded 615 on G32 and 405 against 413 on G35.",
+  "The kit sign and the colour gate read the same colour, so that gain is partly by construction; gate_lost uses the very limit of the speed sign (1 m plus 8 m/s), so its fall in speed breaks is by construction and shows nothing. The crossings are independent of that.",
+  "The crossings set a real person into a real scene; who hides whom is a drawn rule, not the detector's own behaviour.",
+  "On G35 the kit changes are 71 of 1263 against 95 of 1439 and the hide swaps 113 against 117. Resampling the 150 hide scenes in pairs gives a 95 percent interval of -8 to 16 for the swaps and -0.036 to 0.001 for the mean IDF1 per scene: no proof of harm, no excuse for the miss.",
+  "G35 is now used up as a confirmation for this family of settings; a further attempt needs another training game with saved detections and a camera.",
+  "The 150 scenes of a kind are drawn from few people: 135 clear stretches of 38 ids on G32, 34 stretches of 11 ids on G35. They are not 150 independent tests, and every interval over scenes is too narrow, that of the gain in the cross scenes too."
+ ]
+}

@@ -82,3 +82,38 @@ Results: `results/vision/id_baseline_G30.json`, `id_baseline_G31.json`, `team_as
 - Acceptance test: not run.
 
 Amended: the assumption "digits of about 10 px will name few boxes" is measured: they name none with this reader. Pure pass-1 tracklets did not make numbers readable (0 of 268 and 0 of 354). The team veto holds only where the colour groups look like two teams of five, which G31's do not.
+
+## Amendment: a jersey reader trained on drawn numbers (2026-12-26)
+
+**Decision (provisional, untrained).** A small classifier (readable or not, tens, units), trained on drawn numbers 0, 00 and 1-99, reads the torso crop. Looks at least 10 frames apart are combined by log-likelihood. "No number" is learned from drawn blanks, half-hidden numbers and, down-weighted, G32 shorts patches.
+
+**Why.** Run 2 on G30: 114 of 115 confident looks are on either roster (uniform guessing: 24%), so wrong-team reads may be kit-group errors. Most checks therefore ignore kit groups.
+
+**Rejected for now.** Fine-tuning PARSeq, self-training (locks in misreads), frame averaging, outside jersey data (licence unread).
+
+**Roster.** Only a check, never an input, tie-break or veto.
+
+**Acceptance, fixed now.** Threshold chosen on G30, then G31 once:
+1. At least 30 tracklets named, 6 numbers, none over 25% of names.
+2. Off both rosters, corrected for lucky hits: 95% upper bound at most 20%.
+3. No number in two places at once, unless both teams wear it.
+4. Kit matches roster side: at least 75% of 12 or more, lower bound above 50%.
+5. Shorts control: names on at most 1% of tracklets.
+6. Tracklet halves disagree at most 5%.
+7. At least 15% of tracked frames named.
+
+Missing only 7: clean, not useful. A pass is "computable", never a lock.
+
+### Settled before the run (2026-12-25, stream owner)
+
+Gate D keeps motion blur up to 5 px and contrast down to 15; the milder readings are shown beside it and do not count. The drawn crop shapes and the weight of real cloth stay as built. A change needs a new amendment before any result is read.
+
+## Why tracks break (2026-12-25)
+
+`results/vision/track_breaks_g32_g35.json`; first 13 clips, 1,028 ids.
+
+- 590 ids are on the floor (referees included), 324 are in shots without a camera position, 62 never get a position and 52 are outside the lines. Some of the 324 may be main views the camera missed.
+- A perfect linker would still need about 239 ids for the 590, if every id is one person throughout.
+- On G32, tracks ending inside the picture: 35% merge with or pass behind another person, 30% lose the floor flag, 24% have no detection, 8% are there but not matched, 3% are thrown away with the camera motion. The order depends on looking 5 frames ahead; at 20 frames, missing detections lead.
+- **No repair adopted.** 26 settings were tried on G32 and 10 met the rule written beforehand. The one with the fewest ids (470 to 310 on G32, 227 to 184 on G35) failed its single confirmation on G35: more shirt-colour changes inside a track and slightly more swaps behind another person. The misses are small and rest on 11 ids.
+- G35 is used up for this family. The next attempt needs another training game with clicked keyframes (G33, G34, G36 or G38), and should test replacing the colour-based floor flag by the court camera.

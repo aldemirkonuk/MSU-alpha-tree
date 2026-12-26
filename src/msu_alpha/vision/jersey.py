@@ -48,13 +48,16 @@ of that rule that needs no recogniser and no video, so that it can be tested wit
                   other crops say); it is not the setting's rule and is only counted beside it in the aggregate.
   aggregate       shares with intervals, the disagreement rate inside a tracklet, numbers off the roster, and one
                   truth-free sign of a wrong name: two tracklets of one team with the same accepted number at once.
+  drawn reader    at the end of this file, opt-in and apart from everything above: the input, network, fusion of looks and
+                  truth-free rules of the reader trained on drawn numbers (record 03, amendment of 2026-12-26). It changes
+                  no setting, threshold or result of the general reader.
 
 Every threshold below is a convention chosen before any real read, not a fitted value: no identity labels exist. A
 number accepted here is "computable", not validated. Jersey numbers and kit colour only: no face, skin or hair cue.
 Rosters and reads are loaded for development training games only (G30-G36, G38); anything else is refused."""
 from __future__ import annotations
 
-import collections, json, re
+import collections, json, math, re
 from dataclasses import dataclass, asdict
 import numpy as np
 
@@ -559,3 +562,223 @@ def read_to_json(r: Read) -> dict:
 def read_from_json(d: dict) -> Read:
     return Read(int(d["frame"]), str(d["text"]), float(d["conf"]), int(d["crop_h"]), int(d["crop_w"]), d["side_on"], d["edge"], float(d["occluded"]), d.get("source", "pose"),
                 d.get("crop", "torso"), None if d.get("off_centre") is None else float(d["off_centre"]))
+
+
+# ---------------------------------------------------------------- the reader trained on drawn numbers (opt-in)
+# Record 03, amendment of 2026-12-26. Everything here is new and separate: the general reader's crops, gate, vote and settings
+# hash do not use any of it. The network needs torch (imported only when it is built); the rest is NumPy.
+
+READERS = ("parseq", "drawn")    # "parseq": the general scene-text reader above (default). "drawn": the small classifier below
+LEGAL_NUMBERS = tuple(str(n) for n in range(100)) + ("00",)   # the 101 jersey numbers; 01-09 are not numbers
+_TENS = np.array([0 if len(n) == 1 else 1 + int(n[0]) for n in LEGAL_NUMBERS]); _UNITS = np.array([int(n[-1]) for n in LEGAL_NUMBERS])   # tens class: 0 = blank, 1 + digit
+DRAWN_INPUT = 64                 # the torso crop, letterboxed to a square, in this many pixels a side
+DRAWN_CHANNELS = (32, 64, 128, 192)
+SHORTS_ROWS = (0.50, 0.70)       # box rows of the shorts control (a place where a number is not expected)
+MARGIN_GRID = (3.0, 5.0, 7.0, 9.0, 12.0)   # the only values of the naming margin; the smallest that passes on the fitting clip is taken
+
+
+@dataclass(frozen=True)
+class FuseParams:
+    every: int = 3               # every third frame is read
+    occluded_max: float = 0.25   # a crop covered by more than this share is dropped
+    min_gap_frames: int = 10     # looks closer than this are one look; the first is kept
+    r_cap: float = 0.98          # the most a look may claim to be readable: one wrong look moves the score by at most about 8.5
+    support_rp: float = 0.5      # a supporting look: the number on top with r * p at least this
+    support_n: int = 2           # ... and this many of them
+    contra_rp: float = 0.9       # another number on top with r * p at least this blocks the name
+
+
+def number_classes(number: str) -> tuple[int, int]:
+    """(tens class, units class) of a legal number: tens 0 = blank, 1 + digit otherwise. "0" is (0, 0), "00" is (1, 0)."""
+    if number not in LEGAL_NUMBERS:
+        raise ValueError(f"{number!r} is not a jersey number")
+    return (0 if len(number) == 1 else 1 + int(number[0])), int(number[-1])
+
+
+def number_probs(tens, units) -> np.ndarray:
+    """(n, 101) probabilities of LEGAL_NUMBERS from tens (n, 11: blank, 0-9) and units (n, 10) probabilities: the product,
+    renormalised over the legal numbers (the mass on 01-09 is shared out)."""
+    p = np.asarray(tens, float).reshape(-1, 11)[:, _TENS] * np.asarray(units, float).reshape(-1, 10)[:, _UNITS]
+    return p / np.maximum(p.sum(1, keepdims=True), 1e-300)
+
+
+def drawn_input(crop: np.ndarray) -> np.ndarray:
+    """A crop (H, W, 3 uint8) as the drawn reader's input: letterboxed to a square and resized (bicubic) to DRAWN_INPUT."""
+    import cv2
+    return cv2.resize(letterbox(crop, 1.0), (DRAWN_INPUT, DRAWN_INPUT), interpolation=cv2.INTER_CUBIC)
+
+
+def shorts_rect(torso_rect, box, frame_wh) -> tuple | None:
+    """The torso crop moved to box rows SHORTS_ROWS, same columns, cut to the frame; None when under 12 x 12 px."""
+    h = float(box[3]) - float(box[1]); y0 = int(np.ceil(max(box[1] + SHORTS_ROWS[0] * h, 0))); y1 = int(np.floor(min(box[1] + SHORTS_ROWS[1] * h, frame_wh[1])))
+    x0, x1 = int(torso_rect[0]), int(torso_rect[2])
+    return (x0, y0, x1, y1) if y1 - y0 >= 12 and x1 - x0 >= 12 else None
+
+
+def shows_another_head(rect, other_boxes) -> bool:
+    """Does the rectangle reach into the head rows (the top HEAD_FRAC) of another tracked box? Such a crop is not used by the
+    drawn reader, neither to train nor to read: a crop never includes a head."""
+    x0, y0, x1, y1 = rect
+    return any(min(x1, b[2]) > max(x0, b[0]) and min(y1, b[1] + HEAD_FRAC * (b[3] - b[1])) > max(y0, b[1]) for b in other_boxes)
+
+
+def drawn_net(channels=DRAWN_CHANNELS, blocks: int = 2):
+    """The classifier: a residual net of four stages, from scratch. Input (n, 3, 64, 64) RGB in -1..1; output (n, 22) logits:
+    readable, tens (blank, 0-9), units (0-9). The last map keeps 2 x 4 places, so that left and right stay apart."""
+    import torch
+    from torch import nn
+
+    class Block(nn.Module):
+        def __init__(self, a, b, stride):
+            super().__init__()
+            self.c1, self.b1 = nn.Conv2d(a, b, 3, stride, 1, bias=False), nn.BatchNorm2d(b); self.c2, self.b2 = nn.Conv2d(b, b, 3, 1, 1, bias=False), nn.BatchNorm2d(b)
+            self.skip = nn.Sequential() if a == b and stride == 1 else nn.Sequential(nn.Conv2d(a, b, 1, stride, bias=False), nn.BatchNorm2d(b))
+
+        def forward(self, x):
+            return torch.relu(self.b2(self.c2(torch.relu(self.b1(self.c1(x))))) + self.skip(x))
+
+    layers, a = [nn.Conv2d(3, channels[0], 5, 2, 2, bias=False), nn.BatchNorm2d(channels[0]), nn.ReLU()], channels[0]
+    for i, b in enumerate(channels):
+        for k in range(blocks):
+            layers.append(Block(a, b, 2 if k == 0 and i in (1, 2) else 1)); a = b
+    return nn.Sequential(*layers, nn.AdaptiveAvgPool2d((2, 4)), nn.Flatten(), nn.Linear(a * 8, 22))
+
+
+def split_logits(z, t_r: float = 1.0, t_d: float = 1.0) -> tuple:
+    """(readable (n,), tens (n, 11), units (n, 10)) probabilities from the net's logits as a NumPy array, with the two temperatures."""
+    z = np.asarray(z, float).reshape(-1, 22); soft = lambda a: (lambda e: e / e.sum(1, keepdims=True))(np.exp(a - a.max(1, keepdims=True)))
+    return 1 / (1 + np.exp(-np.clip(z[:, 0] / t_r, -60, 60))), soft(z[:, 1:12] / t_d), soft(z[:, 12:] / t_d)
+
+
+# -------- fusion of the looks of one tracklet; no roster anywhere in it
+
+def thin_looks(frames, gap: int = FuseParams.min_gap_frames) -> list:
+    """Indices of the looks kept: in frame order, each at least `gap` frames after the last one kept."""
+    out, last = [], None; frames = np.asarray(frames)
+    for i in np.argsort(frames, kind="stable"):
+        if last is None or frames[i] - last >= gap:
+            out.append(int(i)); last = frames[i]
+    return out
+
+
+def look_scores(r, p, cap: float = FuseParams.r_cap) -> np.ndarray:
+    """S(n) = sum over looks of log(r * p(n) + (1 - r) / 101), r cut at `cap`. A look with r = 0 or a flat p moves all numbers alike."""
+    r = np.minimum(np.asarray(r, float).reshape(-1), cap)[:, None]; p = np.asarray(p, float).reshape(-1, len(LEGAL_NUMBERS))
+    return np.log(r * p + (1 - r) / len(LEGAL_NUMBERS)).sum(0)
+
+
+def fuse_looks(frames, r, p, side_on, margin: float, fp: FuseParams = FuseParams(), already_thin: bool = False) -> dict:
+    """The name of one tracklet, or None. frames (n,), r (n,), p (n, 101), side_on: n of True | False | None. The looks must
+    already be the uncovered ones. Named when the best score leads the second by at least `margin`, at least support_n thinned
+    looks have that number on top with r * p >= support_rp (for a ONE-digit number only looks whose side_on is False count
+    as support), and no thinned look has another number on top with r * p >= contra_rp."""
+    k = list(range(len(frames))) if already_thin else thin_looks(frames, fp.min_gap_frames)
+    out = {"name": None, "best": None, "second": None, "margin": 0.0, "looks": len(k), "support": 0, "why": "no_looks", "kept": k}
+    if not k:
+        return out
+    rr = np.minimum(np.asarray(r, float)[k], fp.r_cap); pp = np.asarray(p, float).reshape(-1, len(LEGAL_NUMBERS))[k]; S = look_scores(rr, pp, fp.r_cap)
+    order = np.argsort(-S, kind="stable"); best = int(order[0]); n = LEGAL_NUMBERS[best]; top = pp.argmax(1); rp = rr * pp.max(1)
+    sup = [i for i in range(len(k)) if top[i] == best and rp[i] >= fp.support_rp and (len(n) == 2 or side_on[k[i]] is False)]
+    against = bool(((top != best) & (rp >= fp.contra_rp)).any())
+    out.update(best=n, second=LEGAL_NUMBERS[int(order[1])], margin=float(S[order[0]] - S[order[1]]), support=len(sup))
+    out["why"] = "margin" if out["margin"] < margin else "support" if len(sup) < fp.support_n else "contradicted" if against else ""
+    out["name"] = n if not out["why"] else None
+    return out
+
+
+def fuse_halves(frames, r, p, side_on, margin: float, fp: FuseParams = FuseParams()) -> tuple | None:
+    """(name from the odd thinned looks, name from the even ones); None for a tracklet with fewer than 4 thinned looks."""
+    k = thin_looks(frames, fp.min_gap_frames)
+    if len(k) < 4:
+        return None
+    r, p = np.asarray(r, float), np.asarray(p, float); f = np.asarray(frames)
+    return tuple(fuse_looks(f[h], r[h], p[h], [side_on[i] for i in h], margin, fp, already_thin=True)["name"] for h in (k[0::2], k[1::2]))
+
+
+# -------- checks after the names are fixed; the roster is opened only here
+
+def clopper_pearson(k: int, n: int, side: str, alpha: float = 0.05) -> float:
+    """One-sided 1 - alpha Clopper-Pearson bound of a share k of n: side "upper" or "lower". n = 0: 1.0 and 0.0."""
+    cdf = lambda q, m: sum(math.comb(n, i) * q ** i * (1 - q) ** (n - i) for i in range(m + 1))   # P(X <= m)
+    if side == "upper":
+        if n == 0 or k == n:
+            return 1.0
+        high = lambda q: cdf(q, k) > alpha              # true below the bound
+    elif side == "lower":
+        if n == 0 or k == 0:
+            return 0.0
+        high = lambda q: 1 - cdf(q, k - 1) < alpha
+    else:
+        raise ValueError(side)
+    lo, hi = 0.0, 1.0
+    for _ in range(60):
+        mid = (lo + hi) / 2; lo, hi = (mid, hi) if high(mid) else (lo, mid)
+    return (lo + hi) / 2
+
+
+def same_name_pairs(names: dict, places: dict, both_teams: frozenset) -> dict:
+    """Pairs of tracklets with the same name in one frame. places = {id: {frame: (centre x, centre y, box width)}}. "clash":
+    in some shared frame the centres are more than one box width (the narrower of the two) apart and the number is not worn by
+    both teams. "duplicate_boxes": never that far apart. "both_teams_wear_it": far apart, number on both rosters, says nothing."""
+    out = {"clash": 0, "duplicate_boxes": 0, "both_teams_wear_it": 0}; by = collections.defaultdict(list)
+    for t, n in names.items():
+        by[n].append(t)
+    for n, ts in by.items():
+        for i, a in enumerate(ts):
+            for b in ts[:i]:
+                shared = places[a].keys() & places[b].keys()
+                if not shared:
+                    continue
+                far = any(math.dist(places[a][f][:2], places[b][f][:2]) > min(places[a][f][2], places[b][f][2]) for f in shared)
+                out["duplicate_boxes" if not far else "both_teams_wear_it" if n in both_teams else "clash"] += 1
+    return out
+
+
+def drawn_counts(fused: dict, shorts: dict, halves: dict, n_frames: dict, places: dict, roster: dict, team_of: dict) -> dict:
+    """Every count the rules need, after the names are fixed. fused, shorts = {id: result of fuse_looks} (torso and shorts looks);
+    halves = {id: result of fuse_halves}; n_frames = {id: boxes} for EVERY tracklet; team_of = {id: roster team} for tracklets
+    whose kit margin is large enough. No name is changed or removed here: a name off both rosters stays counted as named."""
+    if len(roster) != 2:
+        raise ValueError("a game has two roster teams")
+    A, B = (frozenset(v) for v in roster.values()); union, both = A | B, A & B; ids = list(n_frames); names = {t: fused[t]["name"] for t in ids if t in fused and fused[t]["name"]}
+    second = sum(fused[t]["second"] in union for t in names); q_union = len(union) / len(LEGAL_NUMBERS); q_second = second / len(names) if names else 0.0
+    kit = [(n in roster[team_of[t]]) for t, n in names.items() if t in team_of and (n in A) != (n in B)]
+    pairs = [h for t, h in halves.items() if t in n_frames and h is not None and h[0] and h[1]]
+    most = max(collections.Counter(names.values()).values(), default=0)
+    return {"tracklets": len(ids), "named": len(names), "distinct_numbers": len(set(names.values())), "most_names_on_one_number": most,
+            "off_both_rosters": sum(n not in union for n in names.values()), "q_union": q_union, "q_second": q_second, "q": max(q_union, q_second),
+            "same_name_at_once": same_name_pairs(names, places, both), "kit_judged": len(kit), "kit_match": sum(kit),
+            "shorts_names_differing": sum(1 for t in ids if t in shorts and shorts[t]["name"] and shorts[t]["name"] != names.get(t)),
+            "half_pairs": len(pairs), "half_disagree": sum(a != b for a, b in pairs),
+            "track_frames": int(sum(n_frames.values())), "track_frames_named": int(sum(n_frames[t] for t in names))}
+
+
+def fitting_margin_ok(c: dict) -> dict:
+    """The four conditions on the fitting clip, for one margin: {condition: holds}. The smallest margin with all of them is taken."""
+    off = c["off_both_rosters"] / c["named"] if c["named"] else 1.0
+    return {"at_least_20_named": c["named"] >= 20, "off_both_rosters_corrected_at_most_5_percent": c["q"] < 1 and off / (1 - c["q"]) <= 0.05,
+            "no_clash": c["same_name_at_once"]["clash"] == 0, "shorts_control_at_most_1_percent": c["shorts_names_differing"] <= 0.01 * c["tracklets"]}
+
+
+def drawn_verdict(c: dict) -> dict:
+    """The seven rules on the confirmation clip and the verdict. Each rule is "holds", "missed" or "too_few" (not enough cases
+    to judge). Verdicts: "not confirmable" (q over 0.6), "fail" (any rule missed), "not shown" (none missed, some too few),
+    "clean, not useful" (only rule 7 missed), "pass". Rule 2 counts as too_few only under 30 names, when it would be missed at
+    this number even with none off the rosters AND the corrected share itself is within the limit; a share over the limit is a miss
+    at any number of names. Rule 6 is too_few when no tracklet has both halves named. Neither can turn a miss into a pass."""
+    n, q = c["named"], c["q"]; rules = {}
+    most = c["most_names_on_one_number"] / n if n else 0.0
+    rules["1_names"] = "missed" if n and most > 0.25 and n >= 30 else "too_few" if n < 30 or c["distinct_numbers"] < 6 else "holds"
+    bound = lambda k: clopper_pearson(k, n, "upper") / (1 - q) if q < 1 else math.inf
+    rules["2_off_both_rosters"] = "holds" if n and bound(c["off_both_rosters"]) <= 0.20 else "too_few" if n < 30 and bound(0) > 0.20 and c["off_both_rosters"] <= 0.20 * (1 - q) * n else "missed"
+    rules["3_no_clash"] = "holds" if c["same_name_at_once"]["clash"] == 0 else "missed"
+    k, m = c["kit_match"], c["kit_judged"]
+    rules["4_kit_match"] = "too_few" if m < 12 else "holds" if k / m >= 0.75 and clopper_pearson(k, m, "lower") > 0.5 else "missed"
+    rules["5_shorts_control"] = "holds" if c["shorts_names_differing"] <= 0.01 * c["tracklets"] else "missed"
+    rules["6_halves"] = "too_few" if not c["half_pairs"] else "holds" if c["half_disagree"] <= 0.05 * c["half_pairs"] else "missed"
+    rules["7_track_frames"] = "holds" if c["track_frames"] and c["track_frames_named"] >= 0.15 * c["track_frames"] else "missed"
+    six = [v for name, v in rules.items() if name != "7_track_frames"]
+    verdict = ("not confirmable" if q > 0.6 else "fail" if "missed" in six else "not shown" if "too_few" in six else
+               "clean, not useful" if rules["7_track_frames"] == "missed" else "pass")
+    return {"verdict": verdict, "rules": rules, "off_both_rosters_upper_bound_corrected": None if not n or q >= 1 else round(bound(c["off_both_rosters"]), 4),
+            "kit_match_lower_bound": round(clopper_pearson(k, m, "lower"), 4)}
