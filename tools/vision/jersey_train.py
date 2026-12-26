@@ -96,6 +96,21 @@ def fetch_fonts(folder: str) -> None:
             fh.write(data)
 
 
+def digit_shapes(folder: str) -> list[str]:
+    """Which digit of which font is not one piece with its usual holes: as the font draws it and as the atlas keeps it, with a small text
+    picture of every odd one. Changes nothing; for reading a stop of the font step."""
+    out = []
+    for name, f, axes in (*TRAIN_SETS, *HELD_OUT_SETS):
+        for d, m in enumerate(synth.font_digits(os.path.join(folder, f), axes)):
+            field = synth._field(m)[0]; raw, kept, want = synth._shape(m), synth._shape(field > 0), synth.HOLES[d]
+            odd = [k for k, v in (("font", raw), ("atlas", kept)) if v[0] != 1 or (want is not None and v[1] != want)] + (["four differs"] if want is None and raw != kept else [])
+            if odd:
+                on = field > 0; on = on[on.any(1)][:, on.any(0)]
+                out.append(f"{name} {axes or ''} digit {d}: (pieces, holes) font {raw}, atlas {kept}, usual (1, {want}); odd: {odd}")
+                out += ["    " + "".join("#" if v else "." for v in row) for row in on[::2]]
+    return out or ["every digit of every font is one piece with its usual holes"]
+
+
 def atlases(folder: str, which: str) -> dict:
     """The glyph atlas of the training sets (fonts and block digits) or of the held-out fonts. folder "" = block digits only (tests, sheets).
     The held-out atlas has lettering of its own (other strings, set in the held-out fonts) and other noise: a gate that showed the net
@@ -344,7 +359,7 @@ def code_sha() -> str:
 def parse_args(argv=None) -> argparse.Namespace:
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0]); sub = ap.add_subparsers(dest="do", required=True)
     s = sub.add_parser("sheet"); s.add_argument("--out", required=True, help="PRIVATE picture file"); s.add_argument("--fonts", default=""); s.add_argument("--gate-ranges", action="store_true")
-    s = sub.add_parser("fonts"); s.add_argument("--out", required=True); s.add_argument("--fetch", action="store_true")
+    s = sub.add_parser("fonts"); s.add_argument("--out", required=True); s.add_argument("--fetch", action="store_true"); s.add_argument("--shapes", action="store_true")
     s = sub.add_parser("negatives"); s.add_argument("--game", required=True); s.add_argument("--pair", nargs=2, action="append", required=True); s.add_argument("--out", required=True); s.add_argument("--every", type=int, default=10)
     s = sub.add_parser("train"); s.add_argument("--fonts", required=True); s.add_argument("--negatives", default=""); s.add_argument("--out", required=True); s.add_argument("--agg", required=True)
     s.add_argument("--samples", type=int, default=3_000_000); s.add_argument("--batch", type=int, default=256); s.add_argument("--max-minutes", type=float, default=60); s.add_argument("--device", default="cuda"); s.add_argument("--calib-n", type=int, default=20000)
@@ -365,6 +380,8 @@ def main(argv=None) -> None:
     elif a.do == "fonts":
         if a.fetch:
             fetch_fonts(a.out)
+        if a.shapes:
+            check_fonts(a.out); say("\n".join(digit_shapes(a.out))); return
         got = check_fonts(a.out); [atlases(a.out, w) for w in ("train", "held_out")]; say(json.dumps({"font_files_as_pinned": len(got), "commit": FONT_COMMIT, "sha256": got}))
     elif a.do == "negatives":
         say(json.dumps(cut_negatives(a.pair, a.out, a.every)))

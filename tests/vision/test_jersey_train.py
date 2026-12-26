@@ -541,3 +541,12 @@ def test_a_busy_font_server_is_asked_again_and_a_missing_file_stops_at_once(monk
 def _load_tool_for_fetch():
     spec = importlib.util.spec_from_file_location("jersey_train_fetch", ROOT / "tools" / "vision" / "jersey_train.py"); m = importlib.util.module_from_spec(spec); spec.loader.exec_module(m)
     return m
+
+
+def test_the_shape_report_names_the_odd_digit_and_no_other(monkeypatch):
+    """Block digits with the 8 filled in: the report names digit 8 of every font set and nothing else; whole digits give one all-clear line."""
+    good = synth.block_digits(0.16, 0.62, 0.0); bad = [m.copy() for m in good]; ys, xs = np.nonzero(bad[8]); bad[8][ys.min():ys.max() + 1, xs.min():xs.max() + 1] = True
+    monkeypatch.setattr(jt.synth, "font_digits", lambda path, axes=None: bad)
+    heads = [l for l in jt.digit_shapes("x") if not l.startswith("    ")]
+    assert len(heads) == len(jt.TRAIN_SETS) + len(jt.HELD_OUT_SETS) and all(" digit 8: " in l and "font (1, 0), atlas (1, 0), usual (1, 2)" in l for l in heads)
+    monkeypatch.setattr(jt.synth, "font_digits", lambda path, axes=None: good); assert jt.digit_shapes("x") == ["every digit of every font is one piece with its usual holes"]
